@@ -121,8 +121,10 @@ const TAB_OF = {};
 const tabOf = v => TAB_OF[v] || v;
 const SECTION_OF = { scout: "analysis", practice: "practice", notes: "practice", video: "video", jp: "video", train: "physical", plan: "physical", rec: "physical", season: "schedule", comps: "schedule", cup: "cup", fr: "cup", campus: "cup", money: "cup", sched: "schedule", report: "admin", roster: "admin", intake: "admin" };
 // 새 틀(?ui=soft): 아래 탭 5칸 — 홈 · 일정 · 훈련(훈련 + 피지컬) · 대회(대회 + 전력분석) · 더보기(영상 · 관리 · 설정)
+// 웹(넓은 화면 1024px~)은 예전 배치 그대로(위 메뉴 한 줄, 묶지 않음) — 휴대폰 · 태블릿만 묶음
 const uiSoft = () => document.documentElement.dataset.ui === "soft";
-if (uiSoft()) {
+const softApp = uiSoft() && !matchMedia("(min-width: 1024px)").matches;
+if (softApp) {
   SECTIONS.practice.views = [...SECTIONS.practice.views, ["train", "피지컬"], ["plan", "프로그램"], ["rec", "운동 기록"]];
   SECTIONS.cup.views = [...SECTIONS.cup.views.slice(0, 3), ["scout", "전력분석"], ...SECTIONS.cup.views.slice(3)];
   for (const v of ["train", "plan", "rec"]) SECTION_OF[v] = "practice";
@@ -394,7 +396,9 @@ function header() {
     // 7칸: 훈련 · 피지컬 · 영상 | 홈 | 일정 · 대회 · 전력분석
     // 휴대폰은 가운데 홈 버튼만 보이고, 길게 누르면 다이얼 메뉴(dialBind)
     bar.innerHTML = bt("practice", "ball", "훈련") + bt("train", "physical", "피지컬") + bt("video", "video", "영상") + bt("home", "home", "홈", "center") + bt("season", "schedule", "일정") + bt("cup", "trophy", "대회") + bt("scout", "chart", "전력분석") + (dialHintOn() ? `<span class="dial-hint" aria-hidden="true">길게 눌러 메뉴</span>` : "");
-    if (uiSoft()) bar.innerHTML = bt("home", "home", "홈") + bt("season", "schedule", "일정") + bt("practice", "ball", "훈련") + bt("cup", "trophy", "대회") + `<button type="button" class="bt ${moreOn() ? "on" : ""}" data-act="drawer" data-more="1"><span class="bi">${svg("more")}</span><span>더보기</span></button>`;
+    const adm = secViews(SECTIONS.admin);
+    if (uiSoft() && !softApp) bar.innerHTML = bt("home", "home", "홈") + bt("season", "schedule", "일정") + bt("practice", "ball", "훈련") + bt("train", "physical", "피지컬") + bt("video", "video", "영상") + bt("cup", "trophy", "대회") + bt("scout", "chart", "전력분석") + (adm.length ? bt(adm[0][0], "admin", "관리") : ""); // 웹: 위 메뉴 한 줄
+    else if (softApp) bar.innerHTML = bt("home", "home", "홈") + bt("season", "schedule", "일정") + bt("practice", "ball", "훈련") + bt("cup", "trophy", "대회") + `<button type="button" class="bt ${moreOn() ? "on" : ""}" data-act="drawer" data-more="1"><span class="bi">${svg("more")}</span><span>더보기</span></button>`;
     bar._built = true; if (!uiSoft()) dialBind(bar);
   }
   bar.hidden = false; document.body.classList.add("has-bar");
@@ -420,6 +424,7 @@ function softHead(sec) {
   if (!t) { t = document.createElement("h2"); t.id = "ltitle"; brand.querySelector(".home-link").after(t);
     addEventListener("scroll", () => document.documentElement.classList.toggle("scrolled", scrollY > 8), { passive: true }); }
   t.textContent = state.view === "home" ? "" : sec ? sec.label : "";
+  document.documentElement.dataset.sec = SECTION_OF[state.view] || "home"; // 메뉴마다 색 포인트(--sec)
   const sb = document.getElementById("setBtn"), ch = (myName() || "?").slice(0, 1);
   if (sb && sb.dataset.av !== ch) { sb.dataset.av = ch; sb.innerHTML = `<span class="av">${esc(ch)}</span>`; }
 }

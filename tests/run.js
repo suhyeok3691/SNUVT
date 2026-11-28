@@ -1362,6 +1362,14 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     await p.goto("http://local.test/?ui=court#home", { waitUntil: "domcontentloaded" }); await p.waitForTimeout(1500);
     assert.strictEqual(await p.$(".up-rail"), null);
     clean(a); await a.ctx.close();
+    // 웹(넓은 화면): 위 메뉴 한 줄 · 예전 배치 그대로(피지컬 · 전력분석 따로)
+    const w = await openApp(b, "coach", { width: 1280, height: 800 }), q = w.page;
+    await q.goto("http://local.test/?ui=soft#home", { waitUntil: "domcontentloaded" }); await q.waitForTimeout(1500);
+    assert.deepStrictEqual(await q.$$eval("#tabbar .bt", l => l.map(x => x.textContent.trim())), ["홈", "일정", "훈련", "피지컬", "영상", "대회", "전력분석", "관리"]);
+    await w.go("plan");
+    assert.match(await w.text("#tabs"), /오늘 프로그램 기록/);
+    assert.ok(await q.$eval("#tabbar", e => e.getBoundingClientRect().top < 80), "메뉴는 위");
+    clean(w); await w.ctx.close();
   },
   // 훈련 계획: 기본 틀이 드릴 목록 이름과 맞고, 드릴 설명이 뜸
   async practice(b) {
