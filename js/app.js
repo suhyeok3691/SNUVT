@@ -120,6 +120,14 @@ const SECTIONS = {
 const TAB_OF = {};
 const tabOf = v => TAB_OF[v] || v;
 const SECTION_OF = { scout: "analysis", practice: "practice", notes: "practice", video: "video", jp: "video", train: "physical", plan: "physical", rec: "physical", season: "schedule", comps: "schedule", cup: "cup", fr: "cup", campus: "cup", money: "cup", sched: "schedule", report: "admin", roster: "admin", intake: "admin" };
+// 새 틀(?ui=soft): 아래 탭 5칸 — 홈 · 일정 · 훈련(훈련 + 피지컬) · 대회(대회 + 전력분석) · 더보기(영상 · 관리 · 설정)
+const uiSoft = () => document.documentElement.dataset.ui === "soft";
+if (uiSoft()) {
+  SECTIONS.practice.views = [...SECTIONS.practice.views, ["train", "피지컬"], ["plan", "프로그램"], ["rec", "운동 기록"]];
+  SECTIONS.cup.views = [...SECTIONS.cup.views.slice(0, 3), ["scout", "전력분석"], ...SECTIONS.cup.views.slice(3)];
+  for (const v of ["train", "plan", "rec"]) SECTION_OF[v] = "practice";
+  SECTION_OF.scout = "cup";
+}
 // 직책: 관리자·주장 = 전체 / 부주장·훈련 담당·총무·피지컬 담당 = 맡은 일만 (서버 규칙 private.can 과 같게)
 const TITLES = { admin: "관리자", captain: "주장", vice: "부주장", treasurer: "총무", ops: "훈련 담당", trainer: "피지컬 담당", analyst: "전력분석 담당", media: "영상 담당" };
 // 한 사람이 직책을 여러 개 맡을 수 있음 (players.titles)
@@ -148,6 +156,7 @@ const ICON = {
   physical: '<path d="M6.5 7v10M17.5 7v10M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/>',
   home: '<path d="M4 11.5 12 4.5l8 7V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  more: '<circle cx="5.5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18.5" cy="12" r="1.4"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   video: '<rect x="3" y="5.5" width="13" height="13" rx="2.5"/><path d="M16 10.5l5-3v9l-5-3z"/>',
   // 배구공 (lucide volleyball, ISC)
@@ -377,13 +386,16 @@ function header() {
   // 아래 탭 (휴대폰): 훈련 · 피지컬 · 홈(가운데) · 일정 · 대회. 한 번 만들고, 그다음엔 고른 칸 표시만 바꿈 (깜빡임 없음)
   const onOf = v => (SECTION_OF[state.view] || "home") === (SECTION_OF[v] || "home");
   const bt = (v, k, label, cls = "") => `<button type="button" class="bt ${cls} ${onOf(v) ? "on" : ""}" data-act="view" data-v="${v}" ${onOf(v) ? 'aria-current="page"' : ""}><span class="bi">${svg(k)}</span><span>${label}</span></button>`;
+  const moreOn = () => ["video", "admin"].includes(SECTION_OF[state.view]);
+  if (uiSoft()) softHead(sec);
   if (bar._built) {
-    for (const b of bar.querySelectorAll(".bt")) { const on = onOf(b.dataset.v); b.classList.toggle("on", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); }
+    for (const b of bar.querySelectorAll(".bt")) { const on = b.dataset.more ? moreOn() : onOf(b.dataset.v); b.classList.toggle("on", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); }
   } else {
     // 7칸: 훈련 · 피지컬 · 영상 | 홈 | 일정 · 대회 · 전력분석
     // 휴대폰은 가운데 홈 버튼만 보이고, 길게 누르면 다이얼 메뉴(dialBind)
     bar.innerHTML = bt("practice", "ball", "훈련") + bt("train", "physical", "피지컬") + bt("video", "video", "영상") + bt("home", "home", "홈", "center") + bt("season", "schedule", "일정") + bt("cup", "trophy", "대회") + bt("scout", "chart", "전력분석") + (dialHintOn() ? `<span class="dial-hint" aria-hidden="true">길게 눌러 메뉴</span>` : "");
-    bar._built = true; dialBind(bar);
+    if (uiSoft()) bar.innerHTML = bt("home", "home", "홈") + bt("season", "schedule", "일정") + bt("practice", "ball", "훈련") + bt("cup", "trophy", "대회") + `<button type="button" class="bt ${moreOn() ? "on" : ""}" data-act="drawer" data-more="1"><span class="bi">${svg("more")}</span><span>더보기</span></button>`;
+    bar._built = true; if (!uiSoft()) dialBind(bar);
   }
   bar.hidden = false; document.body.classList.add("has-bar");
   const vs = sec ? secViews(sec) : [];
@@ -401,6 +413,16 @@ function header() {
   }
 }
 
+// 새 틀: 머리띠 큰 제목(섹션 이름, 스크롤하면 작아짐) · 설정 대신 내 이름 첫 글자 동그라미
+function softHead(sec) {
+  const brand = document.querySelector("header.top .brand"); if (!brand) return;
+  let t = document.getElementById("ltitle");
+  if (!t) { t = document.createElement("h2"); t.id = "ltitle"; brand.querySelector(".home-link").after(t);
+    addEventListener("scroll", () => document.documentElement.classList.toggle("scrolled", scrollY > 8), { passive: true }); }
+  t.textContent = state.view === "home" ? "" : sec ? sec.label : "";
+  const sb = document.getElementById("setBtn"), ch = (myName() || "?").slice(0, 1);
+  if (sb && sb.dataset.av !== ch) { sb.dataset.av = ch; sb.innerHTML = `<span class="av">${esc(ch)}</span>`; }
+}
 // 화면 맨 위 제목이 바로 위 탭 이름과 같으면(대회 | 대회, 영상 → "영상") 눈에는 숨김 (읽어 주기 · 옆 버튼은 그대로)
 function dupTitle(main) {
   const sec = SECTIONS[SECTION_OF[state.view]], vs = sec ? secViews(sec) : []; if (vs.length < 2) return;
@@ -1079,6 +1101,7 @@ function viewNotes() {
 /* ---------- 메뉴 (왼쪽에서 열림) ---------- */
 function openDrawer() {
   const el = document.getElementById("drawer"); if (!el) return;
+  if (uiSoft()) return openMore(el);
   const link = (v, l) => `<button type="button" class="dr-link ${state.view === v ? "on" : ""}" data-act="view" data-v="${v}">${l}</button>`;
   const group = (k, ic) => { const sec = SECTIONS[k]; return `<div class="dr-group"><div class="dr-h">${svg(ic)}<span>${sec.label}</span></div>${secViews(sec).map(([v, l]) => link(v, l)).join("")}</div>`; };
   el.querySelector(".drawer-body").innerHTML = `<div class="dr-top"><button type="button" class="dr-brand" data-act="view" data-v="home" aria-label="홈으로"><img class="logo logo-light" src="img/logo.png?v=5" alt="" width="32" height="31"><img class="logo logo-dark" src="img/logo-white.png?v=5" alt="" width="32" height="31"><b>SNUVT</b></button><button class="btn link" type="button" data-act="drawerclose" aria-label="닫기">닫기</button></div>
@@ -1087,6 +1110,15 @@ function openDrawer() {
     ${group("practice", "ball")}${group("physical", "physical")}${group("video", "video")}${group("schedule", "schedule")}${group("cup", "trophy")}${group("analysis", "chart")}${secViews(SECTIONS.admin).length ? group("admin", "admin") : ""}
     <div class="dr-group"><button type="button" class="dr-link" data-act="settings">설정</button></div>`;
   el.hidden = false; document.body.classList.add("noscroll");
+}
+// 새 틀 '더보기': 아래에서 올라오는 창 — 영상 · 관리 · 화면 보기 · 설정
+function openMore(el) {
+  const tile = (v, ic, l) => `<button type="button" class="mo-tile ${state.view === v ? "on" : ""}" data-act="view" data-v="${v}"><span class="mo-ic">${svg(ic)}</span><span>${l}</span></button>`;
+  const adm = secViews(SECTIONS.admin);
+  el.querySelector(".drawer-body").innerHTML = `<div class="mo-head"><b>더보기</b><button class="btn link" type="button" data-act="drawerclose">닫기</button></div>
+    <div class="mo-grid">${secViews(SECTIONS.video).map(([v, l]) => tile(v, "video", l)).join("")}${adm.map(([v, l]) => tile(v, "admin", l)).join("")}<button type="button" class="mo-tile" data-act="settings"><span class="mo-ic">${svg("gear")}</span><span>설정</span></button></div>
+    ${state.staff ? `<label class="fl mo-view">화면 보기<select id="drViewAs">${viewOptions().map(k => `<option value="${k}" ${state.viewAs === k ? "selected" : ""}>${VIEW_LABEL(k)}</option>`).join("")}</select></label>` : ""}`;
+  el.classList.add("more"); el.hidden = false; document.body.classList.add("noscroll");
 }
 function closeDrawer() { const el = document.getElementById("drawer"); if (el && !el.hidden) { el.hidden = true; document.body.classList.remove("noscroll"); } }
 /* ---------- 설정 ---------- */
