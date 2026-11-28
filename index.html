@@ -1559,6 +1559,25 @@ td .btn.link.danger:hover, td .btn.link.danger.armed { color: var(--crit); backg
 }
 /* 일본 고교: 학교 없는 지역은 흐리게 */
 .jp-zero { opacity: .55; }
+/* ===== 홈 다듬기 (2026-11-29) ===== */
+/* 맨 위 '오늘': 큰 날짜 · 요일 · 오늘 일정, 바로 아래 오늘 할 것(훈련 계획 · 불참 · 피지컬) — 같은 말을 두 번 쓰지 않음 */
+.home-today { display: grid; gap: 14px; }
+.home-today .todo-card { display: grid; gap: 0; }
+.home-today .home-hero { align-items: flex-start; }
+.home-today .hh-d { padding-top: 4px; }
+.hh-acts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.hh-acts .chip { align-self: center; }
+.home-today .td-row { border: 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; padding: 12px 0; min-height: 46px; }
+.home-today button.td-row:hover { border-color: var(--line); color: var(--blue); }
+/* 할 일: 승인 대기 · 학사일정 · 미응답 투표를 한 목록으로 (회색 칸 · 노란 띠 없이 줄로) */
+.mv-go { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 40px; padding: 0; font: inherit; color: var(--ink); background: none; border: 0; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.mv-go .go { color: var(--muted); font-size: 18px; padding: 0 4px; }
+.mv-go:hover b { color: var(--blue); }
+.home-todo .mv-head .chip { font-family: var(--f-data); font-weight: 700; font-size: 13px; min-width: 22px; text-align: center; }
+/* 공지 · 팀 현황 */
+.notices .btn.add { min-height: 36px; padding: 4px 12px; font-size: 13.5px; }
+.team-status .stat.hot { border-top: 1px solid var(--line); }
+.team-status .stat.hot .v { color: var(--warn); }
 </style>
 </head>
 <body>
@@ -1583,11 +1602,11 @@ td .btn.link.danger:hover, td .btn.link.danger.armed { color: var(--crit); backg
 <script src="js/program.js?v=213"></script>
 <script src="js/guide.js?v=194"></script>
 <script src="js/library.js?v=196"></script>
-<script src="js/campus.js?v=198"></script>
+<script src="js/campus.js?v=199"></script>
 <script src="js/court.js?v=253"></script>
 <script src="js/live.js?v=250"></script>
 <script src="js/report.js?v=5"></script>
 <script src="js/money.js?v=3"></script>
-<script src="js/app.js?v=287"></script>
+<script src="js/app.js?v=288"></script>
 </body>
 </html>
