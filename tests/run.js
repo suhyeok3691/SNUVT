@@ -1387,7 +1387,7 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     await w.go("season"); assert.ok(await q.$eval("main .sched-cols > .sec:first-child", e => e.classList.contains("sched-cal")), "일정: 달력 먼저");
     await q.mouse.move(700, 600); await q.click('#tabbar [data-v="cup"]'); await q.waitForTimeout(150);
     assert.strictEqual(await q.evaluate(() => state.view), "season");
-    assert.match(await w.text('#tabbar [data-v="cup"] + .nav-dd'), /교류전 상대 · 출전 명단/);
+    assert.match(await w.text('#tabbar [data-v="cup"] + .nav-dd'), /대회 교류전 교내 대회 정산/);
     await q.click('.nav-i.open .dd-it[data-v="fr"]'); await q.waitForTimeout(300);
     assert.strictEqual(await q.evaluate(() => state.view), "fr"); assert.strictEqual(await q.$(".nav-i.open"), null);
     // 전력분석도 펼침(경기 · 실시간 · 시즌 · 팀별 · 리포트) · 웹 메뉴엔 '홈' 없음(로고가 홈)

@@ -1959,6 +1959,18 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
 }
 @media (min-width: 1024px) and (hover: hover) { :root[data-ui="soft"] .tabbar:not(.nohover) .nav-i:hover > .nav-dd { display: block; } }
 @keyframes ddIn { from { opacity: 0; transform: translateY(-6px); } }
+/* 웹 위 메뉴 3 (2026-11-29): 메뉴는 머리띠 가운데(로고는 왼쪽), 펼친 판은 화면 이름만 가운데 가로 한 줄 */
+@media (min-width: 1024px) {
+  :root[data-ui="soft"] header.top .tabbar { position: absolute; z-index: 41; grid-area: auto; grid-column: 1 / -1; grid-row: 1; top: 0; left: 50%; transform: translateX(-50%); height: 58px; align-items: center; }
+  :root[data-ui="soft"] .dd-in { padding: 20px 32px 24px; }
+  :root[data-ui="soft"] .dd-list { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px 44px; }
+  :root[data-ui="soft"] .dd-it b { font-size: 20px; }
+  :root[data-ui="soft"] .dd-it.on b { color: var(--sec); }
+}
+/* 화면 보기 창: 스크롤 없이 한눈에(넓은 화면은 두 줄 칸) · 스크롤 막대가 생겨도 네 모서리 모두 둥글게 */
+:root[data-ui="soft"] .sheet { clip-path: inset(0 round 20px 20px 0 0); }
+@media (min-width: 700px) { :root[data-ui="soft"] .sheet { clip-path: inset(0 round 20px); } :root[data-ui="soft"] .role-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } }
+:root[data-ui="soft"] .role-opt { padding: 12px 16px; }
 </style>
 </head>
 <body>
@@ -1988,6 +2000,6 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
 <script src="js/live.js?v=250"></script>
 <script src="js/report.js?v=5"></script>
 <script src="js/money.js?v=3"></script>
-<script src="js/app.js?v=298"></script>
+<script src="js/app.js?v=299"></script>
 </body>
 </html>

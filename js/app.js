@@ -425,20 +425,19 @@ function softHead(sec) {
     const ta = document.createElement("div"); ta.id = "tabAct"; ta.className = "tab-act"; document.getElementById("tabs").after(ta); }
   if (act) setHtml(document.getElementById("shView"), state.staff && state.loaded ? `<button class="btn mode sh-view" type="button" data-act="rolepick" title="어느 화면으로 볼지 골라요">${esc(VIEW_LABEL(state.viewAs))} 화면<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>` : "");
 }
-// 새 틀 웹 위 메뉴: 마우스를 올리거나 누르면 그 메뉴의 화면들이 아래로 펼쳐짐(claude.com 메뉴처럼). 화면이 하나뿐(홈 · 전력분석)이면 바로 이동
-const VIEW_DESC = { season: "이번 주 일정 · 달력", comps: "대회 · 교류전 · 교내 대회", sched: "정규 훈련 변경 · 자율 훈련", practice: "날마다 드릴 순서", notes: "훈련 뒤 느낀 점", train: "오늘 할 운동", plan: "주간 피지컬 프로그램", rec: "운동 · 통증 · 측정 기록", video: "훈련 · 교류전 재생목록", jp: "일본 고교 학교 · 대회 영상", cup: "엔트리 · 라인업", fr: "상대 · 출전 명단", campus: "대진 · 심판 · 가능일", money: "대회 비용 나누기", roster: "부원 · 직책", intake: "가입 · 부원 정보", report: "훈련 · 출석 리포트" };
+// 새 틀 웹 위 메뉴(가운데): 마우스를 올리거나 누르면 그 메뉴의 화면들이 아래 판에 가로 한 줄로 펼쳐짐(apple.com처럼). 전력분석은 안의 탭을 펼침
 function navDd(bar) {
   for (const it of bar.querySelectorAll(".nav-i")) {
     const b = it.querySelector(".bt"), sk = SECTION_OF[b.dataset.v], sec = SECTIONS[sk], vs = sec ? secViews(sec) : [];
     // 전력분석은 화면 하나라 그 안의 탭(경기 · 실시간 · 시즌 · 팀별 · 리포트)을 펼침
-    const items = sk === "analysis" ? SC_NAV.map(([k, l, d]) => `<button type="button" class="dd-it ${state.view === "scout" && sc().ltab === k ? "on" : ""}" role="menuitem" data-act="navsc" data-k="${k}"><b>${l}</b><span>${d}</span></button>`)
-      : vs.length < 2 ? [] : vs.map(([v, l]) => `<button type="button" class="dd-it ${tabOf(state.view) === v ? "on" : ""}" role="menuitem" data-act="view" data-v="${v}"><b>${l}</b>${VIEW_DESC[v] ? `<span>${VIEW_DESC[v]}</span>` : ""}</button>`);
+    const items = sk === "analysis" ? SC_NAV.map(([k, l]) => `<button type="button" class="dd-it ${state.view === "scout" && sc().ltab === k ? "on" : ""}" role="menuitem" data-act="navsc" data-k="${k}"><b>${l}</b></button>`)
+      : vs.length < 2 ? [] : vs.map(([v, l]) => `<button type="button" class="dd-it ${tabOf(state.view) === v ? "on" : ""}" role="menuitem" data-act="view" data-v="${v}"><b>${l}</b></button>`);
     if (!items.length) { delete b.dataset.dd; setHtml(it.querySelector(".nav-dd"), ""); continue; }
     b.dataset.dd = "1"; b.setAttribute("aria-haspopup", "menu");
-    setHtml(it.querySelector(".nav-dd"), `<div class="dd-in"><span class="dd-h">${esc(sec.label)}</span><div class="dd-list">${items.join("")}</div></div>`);
+    setHtml(it.querySelector(".nav-dd"), `<div class="dd-in"><div class="dd-list">${items.join("")}</div></div>`); // 메뉴 이름 · 설명 없이 화면 이름만 가로 한 줄
   }
 }
-const SC_NAV = [["match", "경기", "영상으로 분석한 경기"], ["live", "실시간", "경기 중 실시간 기록"], ["season", "시즌", "선수별 시즌 누적"], ["opp", "팀별", "상대 팀별 분석"], ["report", "리포트", "상대 분석 리포트 · PPT"]];
+const SC_NAV = [["match", "경기"], ["live", "실시간"], ["season", "시즌"], ["opp", "팀별"], ["report", "리포트"]];
 const navWide = () => uiSoft() && matchMedia("(min-width: 1024px)").matches;
 function navClose() { for (const x of document.querySelectorAll(".nav-i.open")) x.classList.remove("open"); }
 // 화면 맨 위 제목이 바로 위 탭 이름과 같으면(대회 | 대회, 영상 → "영상") 눈에는 숨김 (읽어 주기 · 옆 버튼은 그대로)
