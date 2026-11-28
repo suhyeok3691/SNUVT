@@ -1563,9 +1563,8 @@ td .btn.link.danger:hover, td .btn.link.danger.armed { color: var(--crit); backg
 /* 맨 위 '오늘': 큰 날짜 · 요일 · 오늘 일정, 바로 아래 오늘 할 것(훈련 계획 · 불참 · 피지컬) — 같은 말을 두 번 쓰지 않음 */
 .home-today { display: grid; gap: 14px; }
 .home-today .todo-card { display: grid; gap: 0; }
-.home-today .home-hero { align-items: flex-start; }
-.home-today .hh-d { padding-top: 4px; }
-.hh-acts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.home-today .hh-t { flex: 1; }
+.hh-acts { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: wrap; margin-left: auto; align-self: center; flex: none; max-width: 46%; }
 .hh-acts .chip { align-self: center; }
 .home-today .td-row { border: 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; padding: 12px 0; min-height: 46px; }
 .home-today button.td-row:hover { border-color: var(--line); color: var(--blue); }
@@ -1607,6 +1606,6 @@ td .btn.link.danger:hover, td .btn.link.danger.armed { color: var(--crit); backg
 <script src="js/live.js?v=250"></script>
 <script src="js/report.js?v=5"></script>
 <script src="js/money.js?v=3"></script>
-<script src="js/app.js?v=288"></script>
+<script src="js/app.js?v=289"></script>
 </body>
 </html>

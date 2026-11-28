@@ -1171,23 +1171,23 @@ function heroLine(t) {
 // 홈 맨 위: 큰 날짜(등번호 숫자) + 요일 · 오늘 팀 일정, 그 아래 오늘 할 것(훈련 계획 · 불참 · 피지컬)
 function homeHero(me) {
   const d = today(), { k, line } = heroLine(iso(d));
-  return `<section class="home-today"><div class="home-hero"><b class="hh-d" aria-label="${longDate(d)}">${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}</b><span class="hh-t"><span class="hh-w">${["일", "월", "화", "수", "목", "금", "토"][d.getDay()]}요일</span><span class="hh-k${k ? " k-" + k : ""}">${esc(line)}</span>${me ? todoActs(me) : ""}</span></div>${me ? todoHtml(me, line) : ""}</section>`;
+  return `<section class="home-today"><div class="home-hero"><b class="hh-d" aria-label="${longDate(d)}">${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}</b><span class="hh-t"><span class="hh-w">${["일", "월", "화", "수", "목", "금", "토"][d.getDay()]}요일</span><span class="hh-k${k ? " k-" + k : ""}">${esc(line)}</span></span>${me ? todoActs(me) : ""}</div>${me ? todoHtml(me, line) : ""}</section>`;
 }
-// 오늘 할 것 ① 팀 훈련: 훈련 계획 › · 불참 (일정 이름은 큰 날짜 옆에 있어서 다시 안 씀)
+// 오늘 할 것 ① 팀 훈련 불참 — 큰 날짜 줄 오른쪽 빈자리에 (일정 이름은 날짜 옆에 있어서 다시 안 씀)
 function todoActs(me) {
   const t = iso(today()), i = infoFor(me.id, t), acts = [];
   if (!isTeamDay(i)) return "";
-  if (state.practice[t] && state.practice[t].published !== false) acts.push(`<button type="button" class="btn small" data-act="prgo" data-d="${t}">훈련 계획 ›</button>`);
   if (i.slot !== "friendly" && !i.ob) { const a = absOf(me.id, t); acts.push(a ? `<span class="chip warn">불참</span><button class="btn link small" type="button" data-act="absopen" data-date="${t}">수정</button>` : `<button class="btn small vote-btn" type="button" data-act="absopen" data-date="${t}">불참</button>`); }
   else if (i.absent) acts.push(`<span class="chip warn">불참</span>`);
   return acts.length ? `<span class="hh-acts">${acts.join("")}</span>` : "";
 }
-// 오늘 할 것 ② 오늘 피지컬 › — 피지컬이 그날 팀 훈련·교류전·대회 그 자체면 안 보임
+// 오늘 할 것 ② 줄: 오늘 훈련 계획 ›(공개됐을 때) · 오늘 피지컬 › — 피지컬이 그날 팀 훈련·교류전·대회 그 자체면 안 보임
 function todoHtml(me, line) {
   const t = iso(today()), i = infoFor(me.id, t);
   let plan = null; try { plan = planOn(me, t); } catch (e) { /* 계산 실패 */ }
+  const pr = isTeamDay(i) && state.practice[t] && state.practice[t].published !== false ? `<button type="button" class="td-row td-pr" data-act="prgo" data-d="${t}"><span>오늘 <b>훈련 계획</b></span><span class="go" aria-hidden="true">›</span></button>` : "";
   const phys = plan && plan.slot !== "rest" && !(isTeamDay(i) && plan.slot === i.slot) && plan.title !== line ? `<button type="button" class="td-row td-go" data-act="view" data-v="train"><span>피지컬 · <b>${esc(plan.title)}</b></span><span class="go" aria-hidden="true">›</span></button>` : "";
-  return phys ? `<div class="todo-card">${phys}</div>` : "";
+  return pr || phys ? `<div class="todo-card">${pr}${phys}</div>` : "";
 }
 // 피지컬 · 오늘
 function viewTrain() {
