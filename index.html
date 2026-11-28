@@ -1402,7 +1402,7 @@ label.rp-ck { display: inline-flex !important; align-items: center; gap: 6px; fo
   --bg: #ffffff; --surface: #ffffff; --surface-2: #f3f5f9; --ink: #0f1a3a; --muted: #586380; --line: #e1e5ee; --rule: #0f1a3a;
   --blue: #1c3c8c; --blue-soft: #e9eef9; --yellow: #ffc83d; --on-yellow: #2a1f00;
   --brand: #1c3c8c; --fill: #1c3c8c; --seg-track: transparent; --seg-thumb: var(--yellow);
-  --c-team: #1c3c8c; --c-match: #e0612a; --c-fr: #1f7a4d;
+  --c-team: #1c3c8c; --c-match: #c2501b; --c-fr: #1f7a4d;
   --f-display: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   --f-data: "Saira Condensed", "IBM Plex Sans KR", system-ui, sans-serif;
   --r: 4px;
@@ -1493,6 +1493,75 @@ i.dot.k-team { background: var(--c-team); } i.dot.k-open { background: var(--c-o
 b, strong, h3, .btn { font-weight: 600; }
 h2 b, h3 b, .sec-head h3, .panel > h3:first-child, .cal-head h3 { font-weight: 700; }
 .dr-brand { font-family: var(--f-data); font-size: 24px; } .dr-brand b { font-weight: 700; letter-spacing: .02em; }
+/* ===== 디자인 비평 반영 (2026-11-28) ===== */
+/* 위 띠: 밝기 버튼은 설정 안으로(로그인 뒤), 휴대폰은 한 줄(날짜 숨김 · 대회 이름 줄임) */
+#setBtn:not([hidden]) ~ .theme-btn { display: none; }
+#setBtn:not([hidden]) { right: max(16px, env(safe-area-inset-right, 0px)); }
+.top-row:has(~ #setBtn:not([hidden])) { padding-right: 46px; }
+.dd-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.team-tag { white-space: nowrap; flex: none; border-radius: 4px; }
+@media (max-width: 759px) {
+  .brand { flex-wrap: nowrap; gap: 6px; }
+  .brand .logo { height: 32px; }
+  .brand h1 { font-size: 22px; }
+  .home-link { gap: 6px; padding-right: 4px; }
+  .team-tag { font-size: 11px; padding: 2px 5px; }
+  .dday { gap: 4px; font-size: 12.5px; }
+  .dd-n { max-width: 5.2em; }
+  .brand .today { display: none; }
+  .when, .dday { min-width: 0; }
+  .top-row { padding-block: 8px 6px; }
+  nav.tabs { padding-bottom: 6px; }
+  main { padding-top: 14px; }
+}
+/* 섹션 이름 = 다른 메뉴로 가는 버튼 */
+button.tab-title { font: inherit; font-weight: 700; font-size: 15px; color: var(--ink); background: none; border: 0; padding: 8px 2px; min-height: 40px; display: inline-flex; align-items: center; gap: 3px; cursor: pointer; border-radius: 4px; -webkit-tap-highlight-color: transparent; }
+button.tab-title:active { background: var(--surface-2); }
+.tt-caret { display: inline-grid; color: var(--muted); } .tt-caret svg { width: 14px; height: 14px; }
+/* 탭 이름과 같은 화면 제목은 눈에만 숨김 */
+.vh { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.sec-head:has(> .vh) { justify-content: flex-end; }
+/* 아래 홈 · 메모 버튼: 내려 읽는 동안 숨김, 경기 기록 화면에선 홈 버튼 숨김 */
+@media (max-width: 759px) {
+  .tabbar, .mnote-btn { transition: transform .22s cubic-bezier(.2, .8, .2, 1), opacity .18s; }
+  body.bar-away:not(.dial-on) .tabbar { transform: translate(-50%, calc(100% + 40px)); opacity: 0; pointer-events: none; }
+  body.bar-away .mnote-btn { transform: translateY(calc(100% + 40px)); opacity: 0; pointer-events: none; }
+  body.has-note .tabbar { display: none; } /* 경기 기록 중엔 홈 버튼 없음 (‹ 목록으로 나가면 다시) */
+}
+body.noscroll .mnote-btn { display: none; }
+.ct-reset { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px; display: flex; justify-content: flex-end; }
+/* 홈 맨 위 날짜는 작게, 할 일이 먼저 보이게 */
+.hh-d { font-size: 48px; line-height: .8; }
+.home-hero { padding-bottom: 2px; }
+/* 투표 버튼: 칠하지 않은 파란 테 (응답하면 색) · 누르기 쉬운 높이 */
+.vote-btn.primary { background: transparent; color: var(--blue); border-color: var(--blue); }
+.vote-btn.primary:hover { background: var(--blue-soft); }
+.vote-btn, .mv-row .vote-btn { min-height: 36px; padding-inline: 14px; }
+/* 다크 모드 달력도 칸을 칠하지 않고 밑줄 (밝은 모드와 같은 규칙) */
+.cal .cd[class*="k-"]:not(.today) { background: none !important; box-shadow: none !important; }
+.cal .cd.k-ob { --k: var(--c-fr); } .cal .cd.k-ob .n { color: var(--ink); } .cal .cd.k-ob .cl { color: var(--c-fr); }
+.cal .cd.sel { box-shadow: inset 0 0 0 2px var(--ink) !important; }
+/* 달력 글자: 9.5px → 10.5px */
+.cd .cl { font-size: 10.5px; }
+/* 회색 둥근 카드(내 지표 · 팀 현황)도 선으로 */
+.stats { gap: 0 16px; }
+.stat, .stat.hot { background: transparent; border-radius: 0; border-top: 1px solid var(--line); padding: 8px 0 6px; }
+.stat.hot { border-top: 2px solid var(--warn); }
+.stat .v { font-size: 18px; }
+/* 남은 둥근 알약도 각지게 */
+.ev-cnt, .who-c, .btn.mode, .btn.add, .chip-check span, table.roster .t-inline, .vote-btn { border-radius: 4px; }
+/* 표 안 삭제: 빨간 상자 대신 흐린 글자 (누르면 확인) */
+td .btn.link.danger { border: 0; background: none; color: var(--muted); padding: 6px 4px; font-weight: 500; }
+td .btn.link.danger:hover, td .btn.link.danger.armed { color: var(--crit); background: none; }
+/* 누르는 칸: 휴대폰에서 최소 40px */
+@media (max-width: 759px) {
+  .btn, .btn.add { min-height: 40px; }
+  .btn.small, .btn.link.small { min-height: 36px; }
+  .cal-head .btn.link { min-width: 40px; min-height: 40px; }
+  td .btn.link, td .btn.link.danger { min-height: 36px; }
+}
+/* 일본 고교: 학교 없는 지역은 흐리게 */
+.jp-zero { opacity: .55; }
 </style>
 </head>
 <body>
@@ -1518,10 +1587,10 @@ h2 b, h3 b, .sec-head h3, .panel > h3:first-child, .cal-head h3 { font-weight: 7
 <script src="js/guide.js?v=194"></script>
 <script src="js/library.js?v=196"></script>
 <script src="js/campus.js?v=198"></script>
-<script src="js/court.js?v=251"></script>
+<script src="js/court.js?v=252"></script>
 <script src="js/live.js?v=250"></script>
 <script src="js/report.js?v=5"></script>
 <script src="js/money.js?v=3"></script>
-<script src="js/app.js?v=285"></script>
+<script src="js/app.js?v=286"></script>
 </body>
 </html>

@@ -364,7 +364,7 @@ function header() {
   document.getElementById("today").textContent = longDate(today());
   const nm = nextMajor(events(), iso(today()));
   const d = nm ? daysBetween(parseD(nm.start), today()) : null;
-  setHtml(document.getElementById("dday"), !nm ? "" : d > 0 ? `${esc(nm.name)} <strong>D-${d}</strong>` : `${esc(nm.name)} <strong>${d === 0 ? "D-DAY" : "대회 중"}</strong>`);
+  setHtml(document.getElementById("dday"), !nm ? "" : d > 0 ? `<span class="dd-n">${esc(nm.name)}</span> <strong>D-${d}</strong>` : `<span class="dd-n">${esc(nm.name)}</span> <strong>${d === 0 ? "D-DAY" : "대회 중"}</strong>`);
   const who = document.getElementById("who");
   const roleKo = (state.titles || []).length ? titlesKo(titlesOf(state)) : state.coach ? "관리자" : state.role === "player" ? "선수" : "";
   const modeBtn = state.staff && state.loaded ? `<button class="btn mode ${state.admin ? "" : "on"}" type="button" data-act="rolepick" title="어느 화면으로 볼지 골라요">${VIEW_LABEL(state.viewAs)} 화면 ▾</button>` : "";
@@ -387,7 +387,7 @@ function header() {
   }
   bar.hidden = false; document.body.classList.add("has-bar");
   const vs = sec ? secViews(sec) : [];
-  if (!sec || vs.length < 2) { const h = sec && sec.views.length > 1 ? `<span class="tab-title">${sec.label}</span>` : ""; /* 화면이 하나뿐인 섹션(전력분석)은 제목 줄 없이 */ setHtml(nav, h); nav._key = ""; nav.hidden = !h; return; }
+  if (!sec || vs.length < 2) { const h = sec && sec.views.length > 1 ? secTitle(sec) : ""; /* 화면이 하나뿐인 섹션(전력분석)은 제목 줄 없이 */ setHtml(nav, h); nav._key = ""; nav.hidden = !h; return; }
   nav.hidden = false;
   const key = secKey + "|" + vs.map(v => v[0] + v[1]).join(",");
   if (nav._key === key) {
@@ -395,12 +395,20 @@ function header() {
     for (const b of nav.querySelectorAll(".seg-tab")) { const on = b.dataset.v === tabOf(state.view); b.classList.toggle("on", on); b.setAttribute("aria-selected", on); }
     placeThumb(nav, true);
   } else {
-    nav.innerHTML = `<span class="tab-title">${sec.label}</span><div class="seg" role="tablist"><span class="seg-thumb"></span>${vs.map(([k, l]) => `<button type="button" class="seg-tab ${tabOf(state.view) === k ? "on" : ""}" role="tab" aria-selected="${tabOf(state.view) === k}" data-act="view" data-v="${k}">${l}</button>`).join("")}</div>`;
+    nav.innerHTML = `${secTitle(sec)}<div class="seg" role="tablist"><span class="seg-thumb"></span>${vs.map(([k, l]) => `<button type="button" class="seg-tab ${tabOf(state.view) === k ? "on" : ""}" role="tab" aria-selected="${tabOf(state.view) === k}" data-act="view" data-v="${k}">${l}</button>`).join("")}</div>`;
     nav._key = key; nav._h = null;
     placeThumb(nav, false);
   }
 }
 
+// 화면 맨 위 제목이 바로 위 탭 이름과 같으면(대회 | 대회, 영상 → "영상") 눈에는 숨김 (읽어 주기 · 옆 버튼은 그대로)
+function dupTitle(main) {
+  const sec = SECTIONS[SECTION_OF[state.view]], vs = sec ? secViews(sec) : []; if (vs.length < 2) return;
+  const lab = (vs.find(v => v[0] === tabOf(state.view)) || [])[1], h = main.querySelector(":scope > section.sec:first-of-type > .sec-head > :is(h2, h3), :scope > section.sec:first-of-type > h2");
+  const t = h && h.textContent.trim(); if (t && (t === lab || t === sec.label)) h.classList.add("vh");
+}
+// 위 탭 줄 왼쪽 섹션 이름: 누르면 다른 섹션으로 (휴대폰 = 다이얼, 넓은 화면 = 전체 메뉴)
+const secTitle = sec => `<button type="button" class="tab-title" data-act="secmenu" aria-label="${sec.label} · 다른 메뉴로">${sec.label}<span class="tt-caret" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span></button>`;
 // 하위 탭 밑의 흰 칸: 위치는 다음 프레임에 한 번만 잼 (그리는 도중에 강제로 레이아웃을 계산하지 않음)
 function placeThumb(nav, animate) {
   requestAnimationFrame(() => {
@@ -565,7 +573,7 @@ function viewVideo() {
   const cat = state.vidCat || "all", list = state.videos.filter(v => cat === "all" || v.cat === cat).map((v, i) => [v, i]).sort((a, b) => vidKey(b[0]).localeCompare(vidKey(a[0])) || a[1] - b[1]).map(x => x[0]);
   const cats = ["all", ...Object.keys(VID_CATS).filter(k => state.videos.some(v => v.cat === k))];
   return `<section class="sec"><div class="sec-head"><h2>영상</h2>${can("video") ? `<button class="btn add" type="button" data-act="videdit" data-id="">＋ 영상 추가</button>` : ""}</div>
-    <div class="lib-cats">${cats.map(k => `<button type="button" class="chip ${k === cat ? "on" : ""}" data-act="vidcat" data-c="${k}">${k === "all" ? "전체" : VID_CATS[k]}</button>`).join("")}</div>
+    ${cats.length < 3 ? "" : `<div class="lib-cats">${cats.map(k => `<button type="button" class="chip ${k === cat ? "on" : ""}" data-act="vidcat" data-c="${k}">${k === "all" ? "전체" : VID_CATS[k]}</button>`).join("")}</div>`}
     <div class="vid-list">${list.length ? list.map(v => vidCard(v, state.vidOpen === v.id)).join("") : emptyLine("아직 올라온 영상이 없어요.")}</div></section>`;
 }
 function openVidForm(id) {
@@ -922,15 +930,15 @@ function viewJp() {
         ${l.length ? `<div class="boxes box-cols">${l.map(s => jpSchoolRow(s, cnt)).join("")}</div>` : emptyLine("이 현의 학교가 아직 없어요.")}`;
     } else if (J.reg != null && JP_REGIONS[J.reg]) {
       inner = `<div class="row">${back("jpreg", "", "전체 지역")}</div><div class="jp-head"><h3>${JP_REGIONS[J.reg]}</h3></div>
-        <div class="boxes box-cols">${prefsOf(J.reg).map(pf => { const l = inPref(pf); return `<button type="button" class="panel jp-box" data-act="jppref" data-v="${pf}"><b>${JP_PREF[pf][0]} <span class="jp-ja">${pf}</span></b><span class="small muted">${l.length ? `${l.length}개교 · ${top(l)}` : "학교 없음"}</span></button>`; }).join("")}</div>`;
+        <div class="boxes box-cols">${prefsOf(J.reg).map(pf => { const l = inPref(pf); return `<button type="button" class="panel jp-box ${l.length ? "" : "jp-zero"}" data-act="jppref" data-v="${pf}"><b>${JP_PREF[pf][0]} <span class="jp-ja">${pf}</span></b><span class="small muted">${l.length ? `${l.length}개교 · ${top(l)}` : "학교 없음"}</span></button>`; }).join("")}</div>`;
     } else {
       const regs = JP_REGIONS.map((name, i) => ({ i, name, l: list.filter(s => JP_PREF[s.pref] && JP_PREF[s.pref][1] === i) }));
       const ranked = list.filter(s => jpRank(s.id, J.g)), more = J.rankMore ? 100 : 20;
-      inner = `<div class="jp-head"><h3>랭킹</h3><span class="small muted">최근 대회 성적</span></div>
-        <div class="boxes box-cols">${ranked.slice(0, more).map(s => jpSchoolRow(s, cnt)).join("")}</div>
+      inner = `${ranked.length ? `<div class="jp-head"><h3>랭킹</h3><span class="small muted">최근 대회 성적</span></div>
+        <div class="boxes box-cols">${ranked.slice(0, more).map(s => jpSchoolRow(s, cnt)).join("")}</div>` : ""}
         ${ranked.length > more ? `<div class="row"><button class="btn small" type="button" data-act="jprankmore">더 보기</button></div>` : ""}
         <div class="jp-head"><h3>지역별</h3></div>
-        <div class="boxes box-cols">${regs.map(r => `<button type="button" class="panel jp-box" data-act="jpreg" data-v="${r.i}"><b>${r.name}</b><span class="small muted">${r.l.length}개교${r.l.length ? " · " + top(r.l) : ""}</span></button>`).join("")}</div>`;
+        <div class="boxes box-cols">${regs.map(r => `<button type="button" class="panel jp-box ${r.l.length ? "" : "jp-zero"}" data-act="jpreg" data-v="${r.i}"><b>${r.name}</b><span class="small muted">${r.l.length ? `${r.l.length}개교 · ${top(r.l)}` : "학교 없음"}</span></button>`).join("")}</div>`;
     }
     body = `<div class="row between">${gsel}</div>
       <label class="fl wide jp-q"><input id="jpq" type="search" placeholder="학교·선수 이름 찾기 (한글·일본어)" value="${esc(J.q || "")}" autocomplete="off"></label>
@@ -1148,8 +1156,9 @@ function viewHome() {
   ].join("");
   const tm = can("schedule") ? termsMissing() : [];
   const termPill = tm.length ? `<button type="button" class="pending-pill" data-act="termedit" data-id="${tm[0]}"><span class="chip warn">학사일정</span><span class="small">${termLab(tm[0])} 개강·종강 넣기 ›</span></button>` : "";
-  // 큰 날짜 바로 다음이 공지
-  return `${homeHero()}${noticesHtml()}${pendingHtml()}${termPill}<div id="pushNudge"></div>${me ? todoHtml(me) : ""}${myVotesHtml()}<section class="panel home-cal">${calHtml(me)}</section>${todayAbsHtml()}${can("full") || can("training") ? teamStatusHtml() : ""}
+  // 큰 날짜 → 할 일(승인 대기 · 학사일정 · 오늘 할 것 · 내 투표) → 공지 → 달력
+  const mv = myVotesHtml(), mvTop = mv.includes("미응답"); // 다 응답했으면 공지 아래로
+  return `${homeHero()}${pendingHtml()}${termPill}${me ? todoHtml(me) : ""}${mvTop ? mv : ""}${noticesHtml()}${mvTop ? "" : mv}<div id="pushNudge"></div><section class="panel home-cal">${calHtml(me)}</section>${todayAbsHtml()}${can("full") || can("training") ? teamStatusHtml() : ""}
     ${!me && state.admin ? `<nav class="tiles-grid" aria-label="기능">${tiles}</nav>` : ""}`;
 }
 // 홈 맨 위 큰 날짜(등번호 숫자) + 오늘 팀 일정 한 줄
@@ -1278,7 +1287,7 @@ function viewRoster() {
   if (!can("roster")) return `<div class="panel empty"><strong>명단 담당만 볼 수 있어요</strong></div>`;
   const ps = sortedPlayers().slice().sort((a, b) => (a.number ?? 999) - (b.number ?? 999) || a.name.localeCompare(b.name, "ko"));
   const staff = ps.filter(p => p.titles.length);
-  return `<section class="sec"><div class="sec-head"><h3>명단 <span class="small muted">${ps.length}명</span></h3>${can("full") ? `<button class="btn link small" type="button" data-act="view" data-v="intake">직책·정보 바꾸기 →</button>` : ""}</div>
+  return `<section class="sec"><div class="sec-head"><h3>명단 <span class="small muted">${ps.length}명</span></h3>${can("full") ? `<button class="btn link small" type="button" data-act="view" data-v="intake">직책·정보 바꾸기 ›</button>` : ""}</div>
     ${(() => { const hasT = ps.some(p => p.titles.length || p.military); const tel = p => state.contacts[p.id] ? `<a class="r-tel" href="tel:${esc(state.contacts[p.id].replace(/[^0-9+]/g, ""))}">${esc(state.contacts[p.id])}</a>` : `<span class="muted">—</span>`;
       return `<div class="tw"><table class="roster"><thead><tr><th class="num">번호</th><th>이름</th><th>포지션</th><th>학년</th>${hasT ? `<th class="c-title">직책</th>` : ""}<th>전화</th></tr></thead><tbody>
       ${ps.map(p => `<tr><td class="num">${p.number ?? ""}</td><td><b>${esc(p.name)}</b>${titleChips(p, " t-inline")}${p.military ? `<span class="chip mil t-inline">군</span>` : ""}</td><td><span class="chip pos">${esc(p.pos)}</span></td><td>${esc(String(p.year || "").replace(/학년$/, ""))}</td>${hasT ? `<td class="c-title">${titleChips(p)}${p.military ? `<span class="chip mil">군 복무</span>` : ""}</td>` : ""}<td>${tel(p)}</td></tr>`).join("")}
@@ -1342,7 +1351,7 @@ function blockHtml(b, edit) {
   }
   return `<section class="blk b-${esc(b.key)}"><h4>${esc(b.title)}</h4><ul class="rows">${b.items.map(x => {
     const rec = x.name === "통증 체크" ? "pain" : x.name === "세션 RPE 기록" ? "log" : "";
-    if (rec) return `<li class="tap" data-act="gorec" data-focus="${rec}" role="button" tabindex="0"><div class="nm">${esc(x.name)} <span class="mod">기록 →</span></div><div class="rx">${esc(fmtRx(x.rx))}</div></li>`;
+    if (rec) return `<li class="tap" data-act="gorec" data-focus="${rec}" role="button" tabindex="0"><div class="nm">${esc(x.name)} <span class="mod">기록 ›</span></div><div class="rx">${esc(fmtRx(x.rx))}</div></li>`;
     const tap = exGuide(x.name) || exSeconds(x.rx) || exLink(x.name);
     return `<li${tap ? ` class="tap" data-act="ex" data-n="${esc(x.name)}" data-r="${esc(x.rx ?? "")}" data-c="${esc(x.cue || "")}" role="button" tabindex="0"` : ""}>
     <div class="nm">${esc(x.name)}${x.mod ? ` <span class="mod">${esc(x.mod)}</span>` : ""}</div><div class="rx">${esc(rxMain(x.rx))}</div>${rxRest(x.rx) ? `<div class="sub">${rxRest(x.rx)}</div>` : ""}</li>`; }).join("")}</ul>
@@ -3180,6 +3189,7 @@ function render(soft) {
   const main = document.getElementById("main"), out = bar + html;
   if (soft === true && out === lastMain && main.childElementCount) return;
   main.innerHTML = lastMain = out;
+  dupTitle(main);
   navSave();
   refreshSettings();
   scoutDock();
@@ -3337,8 +3347,16 @@ function dialBind(bar) {
     if (mob() && state.view === "home") { ev.preventDefault(); ev.stopPropagation(); dialOpen(btn, "tap"); }
   }, true);
 }
+// 휴대폰: 내려 읽는 동안은 아래 홈 · 메모 버튼을 숨겨 내용을 가리지 않음 (올리거나 맨 위 · 맨 아래면 다시)
+(() => { let y0 = 0, acc = 0;
+  addEventListener("scroll", () => {
+    const y = scrollY, dy = y - y0, b = document.body; y0 = y;
+    if (y < 60 || innerHeight + y >= document.documentElement.scrollHeight - 40) { acc = 0; b.classList.remove("bar-away"); return; }
+    acc = (acc > 0) === (dy > 0) ? acc + dy : dy;
+    if (acc > 24) b.classList.add("bar-away"); else if (acc < -24) b.classList.remove("bar-away");
+  }, { passive: true }); })();
 function go(view) {
-  const from = state.view;
+  const from = state.view; document.body.classList.remove("bar-away");
   state.view = view; state.dirty = false; state.armed = null;
   // 화면을 바꿀 때마다 기록을 쌓아 휴대폰 뒤로 가기(버튼·밀기)로 돌아올 수 있게
   try { if (from !== view) history.pushState(null, "", "#" + view); else history.replaceState(null, "", "#" + view); } catch (e) {}
@@ -3520,6 +3538,7 @@ document.addEventListener("click", async ev => {
     state.dirty = false; return loadAll();
   }
   if (act === "logout") { closeSettings(); lsDel(snapKey()); jpCacheDel(); await pushOff(true); await sb.auth.signOut(); return; }
+  if (act === "secmenu") { const hb = document.querySelector("#tabbar .bt.center"); return hb && matchMedia(DIAL_MQ).matches ? dialOpen(hb, "tap") : openDrawer(); }
   if (act === "drawer") return openDrawer();
   if (act === "settings") { closeDrawer(); return openSettings(); }
   if (act === "setclose") return closeSettings();

@@ -227,12 +227,11 @@ function ctPad(m, ev) {
       ${(w => { if (!w) return ""; const all = sc().events[m.id] || [], over = ctMatchOver(m, all), sw = ctSetWins(m, all).w;
         return `<div class="ct-end"><b>${setNo}세트 ${esc(ctTN(m, w))} 승 · ${s.us}:${s.op}${over ? ` — 경기 끝 ${esc(ctTN(m, over))} ${Math.max(sw.us, sw.opp)}:${Math.min(sw.us, sw.opp)}` : ""}</b>${!over && (setNo < SET_MAX || !ctRules(m).bo) ? `<button class="btn primary small" type="button" data-act="scset" data-v="${setNo + 1}">${setNo + 1}세트로</button>` : ""}</div>`; })(ctWinner(m, s.us, s.op, setNo))}
       <div class="ct-btns">
-        <button class="btn small" type="button" data-act="ctundo" ${s.list.length ? "" : "disabled"}>Undo</button>
-        <button class="btn small" type="button" data-act="ctcfg">Settings</button>
-        <button class="btn small" type="button" data-act="ctflip">Change Court</button>
-        ${can("analysis") ? `<button class="btn small" type="button" data-act="ctlineup">Edit Lineup</button>` : ""}
-        <button class="btn small ct-more" type="button" data-act="scxlsx" data-id="${esc(m.id)}">Export Excel</button>
-        ${can("analysis") ? `<button class="btn small danger ct-more" type="button" data-act="ctreset">RESET</button>` : ""}
+        <button class="btn small" type="button" data-act="ctundo" ${s.list.length ? "" : "disabled"}>되돌리기</button>
+        <button class="btn small" type="button" data-act="ctcfg">설정</button>
+        <button class="btn small" type="button" data-act="ctflip">코트 바꾸기</button>
+        ${can("analysis") ? `<button class="btn small" type="button" data-act="ctlineup">라인업</button>` : ""}
+        <button class="btn small ct-more" type="button" data-act="scxlsx" data-id="${esc(m.id)}">엑셀</button>
       </div>
     </div>
     <div class="ct-court ${land ? "h" : ""}">${court}</div>
@@ -614,7 +613,7 @@ function ctLineupForm(src) {
     const sel9 = i => `<div class="ct-lu-c"><span class="ct-lu-n">${CT_POS9[i]}</span><select id="ctu-${i}" aria-label="${CT_POS9[i]}"><option value="">선택</option>${ps.map(p => `<option value="${p.id}" ${us[i] === p.id ? "selected" : ""}>${esc(pNo(p) + p.name)}</option>`).join("")}</select></div>`;
     const num9p = (pre, sl) => i => `<div class="ct-lu-c"><span class="ct-lu-n">${CT_POS9[i]}</span><input id="${pre}-${i}" type="number" inputmode="numeric" min="0" max="99" placeholder="번호" value="${esc(sl[i] ?? "")}" aria-label="${CT_POS9[i]}"></div>`, num9 = num9p("cto", op);
     const grid9 = f => `<span class="ct-netl">네트</span>${CT_ROWS9.map(r => `<div class="ct-lu9" style="grid-template-columns:repeat(${r.length},minmax(0,1fr))">${r.map(f).join("")}</div>`).join("")}`;
-    el.querySelector(".sheet-body").innerHTML = `<div class="row between"><h3>Edit Lineup · 9인제</h3><button class="btn link" type="button" data-act="sheetclose">닫기</button></div>
+    el.querySelector(".sheet-body").innerHTML = `<div class="row between"><h3>라인업 · 9인제</h3><button class="btn link" type="button" data-act="sheetclose">닫기</button></div>
       <form class="f" id="ctLineupForm"><h4>${esc(ctTA(m))}${ros ? ` ${qpBtn()}` : ""}</h4><div class="ct-lu nine">${grid9(ros ? sel9 : num9p("ctn", us))}</div>
         <h4>${esc(m.opponent || "상대")}</h4><div class="ct-lu nine">${grid9(num9)}</div>
         <h4>${setNo}세트 시작</h4><div class="fields"><label class="fl">첫 서브<select id="cts-serve"><option value="us" ${st.serve !== "opp" ? "selected" : ""}>${esc(ctTA(m))}</option><option value="opp" ${st.serve === "opp" ? "selected" : ""}>${esc(m.opponent || "상대")}</option></select></label></div>
@@ -728,14 +727,14 @@ async function ctPtsSave() {
 function ctCfgForm() {
   const S = sc(), m = scMatch(), setNo = S.sel.set || 1, s = ctState(m, ctEv(m), setNo), el = document.getElementById("sheet");
   const rot = (id, cur, l) => `<label class="fl">${l}<select id="${id}" ${s.nine ? "disabled" : ""}>${[1, 2, 3, 4, 5, 6].map(n => `<option ${n === cur ? "selected" : ""}>${n}</option>`).join("")}</select></label>`;
-  el.querySelector(".sheet-body").innerHTML = `<div class="row between"><h3>Settings</h3><button class="btn link" type="button" data-act="sheetclose">닫기</button></div>
+  el.querySelector(".sheet-body").innerHTML = `<div class="row between"><h3>설정</h3><button class="btn link" type="button" data-act="sheetclose">닫기</button></div>
     <form class="f" id="ctCfgForm"><div class="fields">
-      <label class="fl">Set<select id="ctc-set">${ctSetNos(S.events[m.id] || [], m, true).map(n => `<option ${n === setNo ? "selected" : ""}>${n}</option>`).join("")}</select></label>
-      ${s.nine ? "" : rot("ctc-rot", s.rot, "Our Rot") + rot("ctc-orot", s.orot, "Opp Rot")}
-      <label class="fl">Serving<select id="ctc-serve"><option value="us" ${s.serve !== "opp" ? "selected" : ""}>${esc(ctTA(m))}</option><option value="opp" ${s.serve === "opp" ? "selected" : ""}>${esc(m.opponent || "상대")}</option></select></label>
-      <label class="fl">Rally<input id="ctc-rally" type="number" inputmode="numeric" min="1" max="200" value="${s.rally}"></label>
-    </div><div class="row"><button class="btn primary" type="submit">Confirm</button></div></form>
-    ${can("analysis") ? `<div id="ctTrash" class="ct-trash"></div>` : ""}`;
+      <label class="fl">세트<select id="ctc-set">${ctSetNos(S.events[m.id] || [], m, true).map(n => `<option ${n === setNo ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+      ${s.nine ? "" : rot("ctc-rot", s.rot, "우리 로테") + rot("ctc-orot", s.orot, "상대 로테")}
+      <label class="fl">서브<select id="ctc-serve"><option value="us" ${s.serve !== "opp" ? "selected" : ""}>${esc(ctTA(m))}</option><option value="opp" ${s.serve === "opp" ? "selected" : ""}>${esc(m.opponent || "상대")}</option></select></label>
+      <label class="fl">랠리<input id="ctc-rally" type="number" inputmode="numeric" min="1" max="200" value="${s.rally}"></label>
+    </div><div class="row"><button class="btn primary" type="submit">저장</button></div></form>
+    ${can("analysis") ? `<div id="ctTrash" class="ct-trash"></div><div class="ct-reset"><button class="btn small danger" type="button" data-act="ctreset">${setNo}세트 기록 모두 지우기</button></div>` : ""}`;
   el.hidden = false; document.body.classList.add("noscroll");
   if (can("analysis")) ctTrashLoad();
 }
@@ -816,7 +815,7 @@ function courtClick(b, act) {
   if (act === "ctpts") return ctPtsForm();
   if (act === "ctptsv") { const x = document.getElementById("ctr-pts"); if (x) x.value = b.dataset.v; document.querySelectorAll(".ct-ptc").forEach(c => c.classList.toggle("on", c === b)); return; }
   if (act === "cttrashres") return ctTrashRestore(Number(b.dataset.i));
-  if (act === "ctreset") return ctReset();
+  if (act === "ctreset") { closeSheet(); return ctReset(); }
   if (act === "ctspotp") { S.spotPick = { ...(S.spotPick || {}), [b.dataset.side]: b.dataset.v }; state.dirty = false; return render(); }
   if (act === "ctflip") { try { localStorage.setItem("snuvt-ctflip", ctFlip() ? "0" : "1"); } catch (e) {} state.dirty = false; return render(); }
 }
