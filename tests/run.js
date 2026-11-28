@@ -1344,6 +1344,9 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.strictEqual(await p.evaluate(() => document.documentElement.dataset.ui), "soft");
     assert.deepStrictEqual(await p.$$eval(".up-card .up-name", l => l.map(x => x.textContent)).then(l => l.slice(0, 2)), ["9인제 OO배", "연세대와 교류전"]);
     assert.match(await a.text(".up-card .up-dd"), /D-3/);
+    // 새 틀 홈: 안 한 투표는 공지 안 맨 위 카드로 (따로 '할 일'에 섞지 않음)
+    assert.match(await a.text(".notices .nt-vote"), /9인제 OO배/);
+    assert.doesNotMatch(await a.text(".home-todo").catch(() => ""), /9인제 OO배/);
     assert.ok(await p.$eval("#tabbar", e => e.getBoundingClientRect().bottom >= innerHeight - 2), "아래 탭 바는 화면 맨 아래");
     // 새 틀: 아래 탭 = 예전 메뉴 순서 그대로(묶지 않음, 더보기 없음) · 오른쪽 위 화면 보기 · 밝기 · 이름 동그라미
     assert.deepStrictEqual(await p.$$eval("#tabbar .bt", l => l.map(x => x.textContent.trim())), ["홈", "일정", "훈련", "피지컬", "영상", "대회", "전력분석", "관리"]);

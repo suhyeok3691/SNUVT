@@ -1193,6 +1193,9 @@ function viewHome() {
   // 큰 날짜 + 오늘 할 것 → 할 일(승인 대기 · 학사일정 · 미응답 투표 한 구역) → 공지 → 달력
   const jobs = [pendingHtml(), tm.length ? homeGo(`data-act="termedit" data-id="${tm[0]}"`, "학사일정", `${termLab(tm[0])} 개강·종강 넣기`) : ""].filter(Boolean);
   const mv = myVotesHtml(jobs), mvTop = mv.includes("home-todo"); // 할 일이 없으면(다 응답) 공지 아래로
+  // 새 틀: 공지가 맨 위(관리자는 가입 승인 · 학사일정 '할 일' 다음), 투표는 공지 안에 같이
+  if (uiSoft()) return `${homeHero(me)}<div class="home-cols"><div class="hc">${jobs.length ? `<section class="panel my-votes home-todo"><div class="mv-head"><h3>할 일</h3><span class="chip warn">${jobs.length}</span></div><ul class="mv-list">${jobs.map(h => `<li class="mv-row">${h}</li>`).join("")}</ul></section>` : ""}${noticesHtml(myVoteRows())}${upRailHtml()}<div id="pushNudge"></div></div><div class="hc"><section class="panel home-cal">${calHtml(me, true)}</section>${todayAbsHtml()}${can("full") || can("training") ? teamStatusHtml() : ""}</div></div>
+    ${!me && state.admin ? `<nav class="tiles-grid" aria-label="기능">${tiles}</nav>` : ""}`;
   // 새 틀 웹(넓은 화면): 왼쪽 할 일 · 다가오는 일정 · 공지 | 오른쪽 달력 · 출석 · 팀 현황 (휴대폰은 칸 없이 한 줄로)
   return `${homeHero(me)}<div class="home-cols"><div class="hc">${mvTop ? mv : ""}${upRailHtml()}${noticesHtml()}${mvTop ? "" : mv}<div id="pushNudge"></div></div><div class="hc"><section class="panel home-cal">${calHtml(me, true)}</section>${todayAbsHtml()}${can("full") || can("training") ? teamStatusHtml() : ""}</div></div>
     ${!me && state.admin ? `<nav class="tiles-grid" aria-label="기능">${tiles}</nav>` : ""}`;
@@ -2153,18 +2156,23 @@ function attendLi({ date, i, open, guest }, me) {
 const sortedNotices = () => [...state.notices].sort((a, b) => (b.pinned - a.pinned) || String(b.created).localeCompare(String(a.created)));
 const SEEN_KEY = () => "snuvt-notice-seen-" + uid();
 // 공지는 홈 맨 위: 고정 + 최근 2주, 나머지는 '지난 공지'로 접어 둠. 관리자는 여기서 올리고 고정·삭제
-function noticesHtml() {
+// votes(새 틀): 내 투표 줄을 공지 맨 위에 같이 띄움 — 안 한 투표는 공지처럼, 응답한 건 접어 둠
+function noticesHtml(votes) {
   const list = sortedNotices(), t = Date.now(), seen = lsGet(SEEN_KEY()) || "";
   const recent = list.filter(n => n.pinned || t - new Date(n.created).getTime() < 14 * 864e5), old = list.filter(n => !recent.includes(n));
   if (list.length) setTimeout(() => lsSet(SEEN_KEY(), list.map(n => String(n.created)).sort().at(-1)), 0);
-  if (!list.length && !can("notice")) return "";
+  const vt = votes ? votes.todo : [], vd = votes ? votes.done : [];
+  if (!list.length && !can("notice") && !vt.length && !vd.length) return "";
+  const vli = r => `<li class="mv-row">${r.html}</li>`;
+  const vHtml = vt.length ? `<article class="notice nt-vote"><div class="nt-head"><b><span class="chip new">투표</span> 응답해 주세요</b><span class="small muted">${vt.length}개</span></div><ul class="mv-list">${vt.map(vli).join("")}</ul></article>` : "";
+  const vDone = vd.length ? `<details class="mv-done" data-keep="mv-done" ${keepOpen("mv-done", false)}><summary class="small muted">응답한 투표 ${vd.length}</summary><ul class="mv-list">${vd.map(vli).join("")}</ul></details>` : "";
   const card = n => `<article class="notice ${n.pinned ? "pinned" : ""} ${String(n.created) > seen ? "new" : ""}">
       <div class="nt-head"><b>${n.pinned ? `<span class="chip">고정</span> ` : String(n.created) > seen ? `<span class="chip new">NEW</span> ` : ""}${esc(n.title)}</b><span class="small muted">${md(new Date(n.created))}</span></div>
       ${n.body ? `<p class="nbody">${esc(n.body)}</p>` : ""}
       ${can("notice") ? `<div class="row"><button class="btn link small" type="button" data-act="ntpin" data-id="${esc(n.id)}" data-p="${n.pinned ? "0" : "1"}">${n.pinned ? "고정 풀기" : "고정"}</button><button class="btn link small danger" type="button" data-act="ntdel" data-id="${esc(n.id)}">삭제</button></div>` : ""}
     </article>`;
   return `<section class="panel notices"><div class="row between"><h3>공지</h3>${can("notice") ? `<button class="btn add" type="button" data-act="addform" data-f="notice">+ 공지</button>` : ""}</div>
-    ${recent.length ? recent.map(card).join("") : `<p class="small muted">${list.length ? "최근 공지가 없어요" : "아직 공지가 없어요"}</p>`}
+    ${vHtml}${recent.length ? recent.map(card).join("") : vt.length ? "" : `<p class="small muted">${list.length ? "최근 공지가 없어요" : "아직 공지가 없어요"}</p>`}${vDone}
     ${old.length ? `<details data-keep="old-notices" ${keepOpen("old-notices", false)}><summary class="small muted">지난 공지 ${old.length}</summary>${old.map(card).join("")}</details>` : ""}
   </section>`;
 }

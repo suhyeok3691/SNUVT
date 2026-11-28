@@ -1857,6 +1857,23 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
   :root[data-ui="soft"] .hh-w { font-size: 17px; flex: none; }
   :root[data-ui="soft"] .hh-k { font-size: 15px; }
 }
+/* 홈 공지 안 투표 (2026-11-29): 안 한 투표는 공지 맨 위 카드 하나에, 응답한 건 접음 */
+:root[data-ui="soft"] .nt-vote .mv-list { margin: 4px 0 0; padding: 0; list-style: none; }
+:root[data-ui="soft"] .nt-vote .mv-row { min-height: 48px; border-top: 1px solid var(--line); }
+:root[data-ui="soft"] .nt-vote .mv-row:first-child { border-top: 0; }
+:root[data-ui="soft"] .nt-vote .vote-btn, :root[data-ui="soft"] .notices .mv-done .vote-btn { background: var(--surface); }
+:root[data-ui="soft"] .notices .mv-done { margin-top: 2px; }
+:root[data-ui="soft"] .notices .mv-done .mv-list { padding: 0 16px; background: var(--card); border-radius: var(--rc); list-style: none; margin: 8px 0 0; }
+:root[data-ui="soft"] .notices { display: grid; gap: 10px; }
+/* 머리띠 높이 (2026-11-29): 큰 제목 줄을 넉넉히(오른쪽 위 버튼과 칩 줄이 겹치지 않게) · 영상 · 관리도 색 하나(검정 칸 대신) */
+@media (max-width: 1023px) {
+  :root[data-ui="soft"] header.top .top-row { min-height: 58px; padding-block: 9px 6px !important; }
+  :root[data-ui="soft"] .sh-act { top: 9px; }
+  :root[data-ui="soft"] header.top nav.tabs { padding-top: 4px; }
+}
+:root[data-ui="soft"][data-sec="video"] { --sec: #0284c7; } :root[data-ui="soft"][data-sec="admin"] { --sec: #475569; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"])[data-ui="soft"][data-sec="video"] { --sec: #38bdf8; } :root:not([data-theme="light"])[data-ui="soft"][data-sec="admin"] { --sec: #94a3b8; } }
+:root[data-theme="dark"][data-ui="soft"][data-sec="video"] { --sec: #38bdf8; } :root[data-theme="dark"][data-ui="soft"][data-sec="admin"] { --sec: #94a3b8; }
 </style>
 </head>
 <body>
@@ -1881,11 +1898,11 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
 <script src="js/program.js?v=213"></script>
 <script src="js/guide.js?v=194"></script>
 <script src="js/library.js?v=196"></script>
-<script src="js/campus.js?v=199"></script>
+<script src="js/campus.js?v=200"></script>
 <script src="js/court.js?v=253"></script>
 <script src="js/live.js?v=250"></script>
 <script src="js/report.js?v=5"></script>
 <script src="js/money.js?v=3"></script>
-<script src="js/app.js?v=295"></script>
+<script src="js/app.js?v=296"></script>
 </body>
 </html>

@@ -235,6 +235,14 @@ function pickHtml(c) {
 /* ---------- 홈: 내 투표 (한 줄씩, 응답한 건 접어 둠) ---------- */
 // 홈 '할 일': 앞에 받은 줄(승인 대기 · 학사일정) + 미응답 투표. 할 일이 없으면 '내 투표 · 모두 응답'(접힘)
 function myVotesHtml(jobs = []) {
+  const { todo, done } = myVoteRows(), li = r => `<li class="mv-row">${r.html}</li>`, n = jobs.length + todo.length;
+  if (!n && !done.length) return "";
+  return `<section class="panel my-votes${n ? " home-todo" : ""}"><div class="mv-head"><h3>${n ? "할 일" : "내 투표"}</h3>${n ? `<span class="chip warn">${n}</span>` : `<span class="chip ok">모두 응답</span>`}</div>
+    ${n ? `<ul class="mv-list">${jobs.map(h => `<li class="mv-row">${h}</li>`).join("")}${todo.map(li).join("")}</ul>` : ""}
+    ${done.length ? `<details class="mv-done" data-keep="mv-done" ${keepOpen("mv-done", false)}><summary class="small muted">응답한 투표 ${done.length}</summary><ul class="mv-list">${done.map(li).join("")}</ul></details>` : ""}</section>`;
+}
+// 내 투표 줄: 대회 · 교류전 · 자율 훈련 · 교내 대회 가능일 (todo = 아직 응답 안 함)
+function myVoteRows() {
   const me = playerOf(state.myPid), t = iso(today()), rows = [];
   if (me && !me.military) {
     const line = (name, when, right) => `<span class="mv-n"><b>${esc(name)}</b> <span class="small muted">${esc(when)}</span></span>${right}`;
@@ -253,11 +261,7 @@ function myVotesHtml(jobs = []) {
     }
   }
   rows.sort((a, b) => a.d.localeCompare(b.d));
-  const todo = rows.filter(r => r.todo), done = rows.filter(r => !r.todo), li = r => `<li class="mv-row">${r.html}</li>`, n = jobs.length + todo.length;
-  if (!n && !done.length) return "";
-  return `<section class="panel my-votes${n ? " home-todo" : ""}"><div class="mv-head"><h3>${n ? "할 일" : "내 투표"}</h3>${n ? `<span class="chip warn">${n}</span>` : `<span class="chip ok">모두 응답</span>`}</div>
-    ${n ? `<ul class="mv-list">${jobs.map(h => `<li class="mv-row">${h}</li>`).join("")}${todo.map(li).join("")}</ul>` : ""}
-    ${done.length ? `<details class="mv-done" data-keep="mv-done" ${keepOpen("mv-done", false)}><summary class="small muted">응답한 투표 ${done.length}</summary><ul class="mv-list">${done.map(li).join("")}</ul></details>` : ""}</section>`;
+  return { todo: rows.filter(r => r.todo), done: rows.filter(r => !r.todo) };
 }
 // 달력에서 고른 날이 교내 대회 날이면: 경기 · 내 심판 · 내 가능 투표
 function cupDayHtml(c, d) {
