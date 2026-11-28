@@ -1347,9 +1347,18 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     // 새 틀 홈: 안 한 투표는 공지 안 맨 위 카드로 (따로 '할 일'에 섞지 않음)
     assert.match(await a.text(".notices .nt-vote"), /9인제 OO배/);
     assert.doesNotMatch(await a.text(".home-todo").catch(() => ""), /9인제 OO배/);
-    assert.ok(await p.$eval("#tabbar", e => e.getBoundingClientRect().bottom >= innerHeight - 2), "아래 탭 바는 화면 맨 아래");
-    // 새 틀: 아래 탭 = 예전 메뉴 순서 그대로(묶지 않음, 더보기 없음) · 오른쪽 위 화면 보기 · 밝기 · 이름 동그라미
-    assert.deepStrictEqual(await p.$$eval("#tabbar .bt", l => l.map(x => x.textContent.trim())), ["홈", "일정", "훈련", "피지컬", "영상", "대회", "전력분석", "관리"]);
+    // 휴대폰 = apple.com처럼: 아래 탭 바 없음 · 오른쪽 위 두 줄 버튼 → 전체 화면 큰 글씨 메뉴(예전 메뉴 순서 그대로)
+    assert.ok(await p.$eval("#tabbar", e => getComputedStyle(e).display === "none"), "아래 탭 바 없음");
+    await p.click("#amBtn"); await p.waitForTimeout(300);
+    assert.deepStrictEqual(await p.$$eval("#amenu .am-it", l => l.map(x => x.firstChild.textContent.trim())), ["홈", "일정", "훈련", "피지컬", "영상", "대회", "전력분석", "관리"]);
+    // 화면이 여럿인 메뉴는 옆으로 하위 메뉴(‹ 뒤로) → 고르면 이동하고 닫힘
+    await p.click('#amenu .am-it[data-s="practice"]'); await p.waitForTimeout(300);
+    assert.deepStrictEqual(await p.$$eval("#amenu .am-sub .am-it", l => l.map(x => x.textContent.trim())), ["훈련 계획", "훈련 노트"]);
+    await p.click("#amenu .am-back"); await p.waitForTimeout(200);
+    assert.strictEqual(await p.$eval("#amenu", e => e.dataset.lv), "0", "뒤로 = 첫 메뉴");
+    await p.click('#amenu .am-it[data-s="practice"]'); await p.waitForTimeout(300);
+    await p.click('#amenu .am-it[data-v="notes"]'); await p.waitForTimeout(300);
+    assert.deepStrictEqual(await p.evaluate(() => [state.view, document.getElementById("amenu").hidden]), ["notes", true]);
     assert.match(await a.text("#shAct"), /관리자 화면/);
     assert.ok(await p.$("#shAct .theme-btn") && await p.$("#shAct #setBtn"), "밝기 · 설정 버튼이 오른쪽 위에");
     const th0 = await p.evaluate(() => document.documentElement.dataset.theme || "");
@@ -1358,7 +1367,9 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     await p.click("#shAct .sh-view"); await p.waitForTimeout(300);
     assert.match(await a.text("#sheet .role-list"), /부원/, "화면 보기 고르는 창");
     await p.click('#sheet [data-act="sheetclose"]'); await a.go("video");
-    assert.ok(await p.$eval('#tabbar [data-v="video"]', e => e.classList.contains("on")), "영상 칸 켜짐");
+    await p.click("#amBtn"); await p.waitForTimeout(200);
+    assert.ok(await p.$eval('#amenu .am-it[data-s="video"]', e => e.classList.contains("on")), "메뉴에 지금 칸 표시");
+    await p.click("#amBtn"); await p.waitForTimeout(200);
     await a.go("plan");
     assert.match(await a.text("#tabs"), /오늘 프로그램 기록/);
     assert.strictEqual(await a.text("#ltitle"), "피지컬");
@@ -1381,6 +1392,7 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.ok(await q.$eval("#tabbar", e => e.getBoundingClientRect().top < 80), "메뉴는 위");
     // 웹: 숨은 제목 줄의 추가 버튼은 위 칩 줄 오른쪽으로 · 홈은 두 칸 · 피지컬 오늘엔 내 지표 · 통증 칸 없음
     await w.go("video"); assert.match(await w.text("#tabAct"), /영상 추가/);
+    assert.ok(await q.$eval("#tabs .seg", e => { const t = [...e.querySelectorAll(".seg-tab")], l = t[0].getBoundingClientRect().left, r = t.at(-1).getBoundingClientRect().right; return Math.abs((l + r) / 2 - innerWidth / 2) < 30; }), "웹 미니 메뉴는 가운데");
     assert.ok(await q.$eval("main .sec-head.to-head", e => getComputedStyle(e).display === "none"), "빈 줄 없음");
     await w.go("train"); assert.doesNotMatch(await w.text("main"), /내 지표|지금 아픈 곳/);
     // 웹 위 메뉴: '대회'를 누르면 바로 넘어가지 않고 아래로 펼침 → 고르면 이동 · 닫힘. 홈은 바로 이동

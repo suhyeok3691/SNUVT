@@ -422,6 +422,7 @@ function softHead(sec) {
   let act = document.getElementById("shAct");
   if (!act && sb) { act = document.createElement("div"); act.id = "shAct"; act.className = "sh-act"; act.innerHTML = `<span id="shView"></span>`;
     act.append(document.querySelector("header.top .theme-btn"), sb); document.querySelector("header.top .top-row").after(act);
+    act.insertAdjacentHTML("beforeend", `<button class="btn am-btn" id="amBtn" type="button" data-act="amenu" aria-label="메뉴" aria-expanded="false"><span></span><span></span></button>`); // 휴대폰: apple.com처럼 두 줄 메뉴 버튼
     const ta = document.createElement("div"); ta.id = "tabAct"; ta.className = "tab-act"; document.getElementById("tabs").after(ta); }
   if (act) setHtml(document.getElementById("shView"), state.staff && state.loaded ? `<button class="btn mode sh-view" type="button" data-act="rolepick" title="어느 화면으로 볼지 골라요">${esc(VIEW_LABEL(state.viewAs))} 화면<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>` : "");
 }
@@ -440,6 +441,28 @@ function navDd(bar) {
 const SC_NAV = [["match", "경기"], ["live", "실시간"], ["season", "시즌"], ["opp", "팀별"], ["report", "리포트"]];
 const navWide = () => uiSoft() && matchMedia("(min-width: 1024px)").matches;
 function navClose() { for (const x of document.querySelectorAll(".nav-i.open")) x.classList.remove("open"); }
+// 새 틀 휴대폰 메뉴(iPhone 사파리의 apple.com처럼): 오른쪽 위 두 줄 버튼 → 화면 전체에 큰 글씨 메뉴, 화면이 여럿인 메뉴는 누르면 옆으로 밀려 들어가 그 화면들(‹ 뒤로)
+const AM_SECS = [["home", null, "홈"], ["season", "schedule"], ["practice", "practice"], ["train", "physical"], ["video", "video"], ["cup", "cup"], ["scout", "analysis"], ["roster", "admin"]];
+function amItems(sk) {
+  if (sk === "analysis") return SC_NAV.map(([k, l]) => `<button type="button" class="am-it ${state.view === "scout" && sc().ltab === k ? "on" : ""}" data-act="navsc" data-k="${k}">${l}</button>`);
+  return secViews(SECTIONS[sk]).map(([v, l]) => `<button type="button" class="am-it ${tabOf(state.view) === v ? "on" : ""}" data-act="view" data-v="${v}">${l}</button>`);
+}
+function amRender(sk) {
+  const el = document.getElementById("amenu"); if (!el) return;
+  const list = sk ? `<div class="am-sub"><button type="button" class="am-back" data-act="amsec" data-s="" aria-label="뒤로">‹</button><span class="am-h">${esc(SECTIONS[sk].label)}</span><div class="am-list">${amItems(sk).join("")}</div></div>`
+    : `<div class="am-list">${AM_SECS.map(([v, k, l]) => { if (!k) return `<button type="button" class="am-it ${state.view === "home" ? "on" : ""}" data-act="view" data-v="home">${l}</button>`;
+        const n = k === "analysis" ? 2 : secViews(SECTIONS[k]).length; if (!n) return "";
+        const on = SECTION_OF[state.view] === k;
+        return n > 1 ? `<button type="button" class="am-it ${on ? "on" : ""}" data-act="amsec" data-s="${k}">${SECTIONS[k].label}<span class="am-go" aria-hidden="true">›</span></button>` : `<button type="button" class="am-it ${on ? "on" : ""}" data-act="view" data-v="${secViews(SECTIONS[k])[0][0]}">${SECTIONS[k].label}</button>`; }).join("")}</div>`;
+  el.querySelector(".am-body").innerHTML = list; el.dataset.lv = sk ? "1" : "0";
+}
+function amOpen(on) {
+  let el = document.getElementById("amenu");
+  if (!el) { document.body.insertAdjacentHTML("beforeend", `<div class="amenu" id="amenu" hidden role="dialog" aria-label="메뉴"><div class="am-body"></div></div>`); el = document.getElementById("amenu"); }
+  if (on) amRender(null);
+  el.hidden = !on; document.documentElement.classList.toggle("am-open", on); document.body.classList.toggle("noscroll", on);
+  const b = document.getElementById("amBtn"); if (b) b.setAttribute("aria-expanded", on);
+}
 // 화면 맨 위 제목이 바로 위 탭 이름과 같으면(대회 | 대회, 영상 → "영상") 눈에는 숨김 (읽어 주기 · 옆 버튼은 그대로)
 function dupTitle(main) {
   const slot = document.getElementById("tabAct"); if (slot) slot.replaceChildren();
@@ -3483,9 +3506,11 @@ document.addEventListener("click", async ev => {
   if (ASK[act] && !await confirmDel(...ASK[act])) return;
   if (act === "teamoff" && state.teamOff[b.dataset.date] && !await confirmDel("훈련 없음을 취소할까요?\n정규 훈련 있음으로 돌아가요.", "네, 취소")) return;
   if (act === "cupedit" && cupState().edit && !await confirmDel("엔트리 선정을 취소할까요?\n바꾼 내용은 저장되지 않아요.", "네, 취소")) return;
-  if (act === "navsc") { const S = sc(); S.ltab = b.dataset.k; state.scoutId = null; navClose(); const tb = document.getElementById("tabbar"); tb.classList.add("nohover"); tb.addEventListener("mouseleave", () => tb.classList.remove("nohover"), { once: true }); if (state.view === "scout") { state.dirty = false; return render(); } return go("scout"); } // 웹 위 메뉴 → 전력분석 탭
+  if (act === "amenu") return amOpen(!document.documentElement.classList.contains("am-open"));
+  if (act === "amsec") return amRender(b.dataset.s || null);
+  if (act === "navsc") { const S = sc(); S.ltab = b.dataset.k; state.scoutId = null; navClose(); amOpen(false); const tb = document.getElementById("tabbar"); tb.classList.add("nohover"); tb.addEventListener("mouseleave", () => tb.classList.remove("nohover"), { once: true }); if (state.view === "scout") { state.dirty = false; return render(); } return go("scout"); } // 웹 위 메뉴 → 전력분석 탭
   if (act === "view" && b.dataset.dd && navWide()) { ev.preventDefault(); const it = b.closest(".nav-i"), on = !it.classList.contains("open"); navClose(); it.classList.toggle("open", on); b.blur(); return; } // 웹 위 메뉴: 누르면 펼치기만
-  if (act === "view") { ev.preventDefault(); closeDrawer(); navClose();
+  if (act === "view") { ev.preventDefault(); closeDrawer(); navClose(); if (document.documentElement.classList.contains("am-open")) amOpen(false);
     if (navWide() && b.closest(".nav-i")) { const tb = document.getElementById("tabbar"); tb.classList.add("nohover"); tb.addEventListener("mouseleave", () => tb.classList.remove("nohover"), { once: true }); document.activeElement.blur(); } // 고른 뒤엔 펼친 메뉴 닫기
     return go(b.dataset.v); }
   if (act === "upgo") { const C = cupState(); C.key = b.dataset.k; C.edit = false; C.set = 1; return go(b.dataset.v); } // 다가오는 일정 카드 → 그 대회 · 교류전
