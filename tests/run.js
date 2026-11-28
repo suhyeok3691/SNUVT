@@ -1390,6 +1390,11 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.match(await w.text('#tabbar [data-v="cup"] + .nav-dd'), /교류전 상대 · 출전 명단/);
     await q.click('.nav-i.open .dd-it[data-v="fr"]'); await q.waitForTimeout(300);
     assert.strictEqual(await q.evaluate(() => state.view), "fr"); assert.strictEqual(await q.$(".nav-i.open"), null);
+    // 전력분석도 펼침(경기 · 실시간 · 시즌 · 팀별 · 리포트) · 웹 메뉴엔 '홈' 없음(로고가 홈)
+    await q.mouse.move(700, 700); await q.click('#tabbar [data-v="scout"]'); await q.waitForTimeout(150);
+    await q.click('.nav-i.open .dd-it[data-k="live"]'); await q.waitForTimeout(300);
+    assert.deepStrictEqual(await q.evaluate(() => [state.view, sc().ltab]), ["scout", "live"]);
+    assert.ok(!(await q.$eval('#tabbar [data-v="home"]', e => e.offsetParent)), "웹 메뉴에 홈 없음");
     await w.go("home"); assert.strictEqual(await q.$$eval(".home-cols > .hc", l => l.filter(x => x.getBoundingClientRect().width > 300).length), 2, "웹 홈 두 칸");
     clean(w); await w.ctx.close();
   },

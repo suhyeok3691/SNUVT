@@ -429,12 +429,16 @@ function softHead(sec) {
 const VIEW_DESC = { season: "이번 주 일정 · 달력", comps: "대회 · 교류전 · 교내 대회", sched: "정규 훈련 변경 · 자율 훈련", practice: "날마다 드릴 순서", notes: "훈련 뒤 느낀 점", train: "오늘 할 운동", plan: "주간 피지컬 프로그램", rec: "운동 · 통증 · 측정 기록", video: "훈련 · 교류전 재생목록", jp: "일본 고교 학교 · 대회 영상", cup: "엔트리 · 라인업", fr: "상대 · 출전 명단", campus: "대진 · 심판 · 가능일", money: "대회 비용 나누기", roster: "부원 · 직책", intake: "가입 · 부원 정보", report: "훈련 · 출석 리포트" };
 function navDd(bar) {
   for (const it of bar.querySelectorAll(".nav-i")) {
-    const b = it.querySelector(".bt"), sec = SECTIONS[SECTION_OF[b.dataset.v]], vs = sec ? secViews(sec) : [];
-    if (vs.length < 2) { delete b.dataset.dd; setHtml(it.querySelector(".nav-dd"), ""); continue; }
+    const b = it.querySelector(".bt"), sk = SECTION_OF[b.dataset.v], sec = SECTIONS[sk], vs = sec ? secViews(sec) : [];
+    // 전력분석은 화면 하나라 그 안의 탭(경기 · 실시간 · 시즌 · 팀별 · 리포트)을 펼침
+    const items = sk === "analysis" ? SC_NAV.map(([k, l, d]) => `<button type="button" class="dd-it ${state.view === "scout" && sc().ltab === k ? "on" : ""}" role="menuitem" data-act="navsc" data-k="${k}"><b>${l}</b><span>${d}</span></button>`)
+      : vs.length < 2 ? [] : vs.map(([v, l]) => `<button type="button" class="dd-it ${tabOf(state.view) === v ? "on" : ""}" role="menuitem" data-act="view" data-v="${v}"><b>${l}</b>${VIEW_DESC[v] ? `<span>${VIEW_DESC[v]}</span>` : ""}</button>`);
+    if (!items.length) { delete b.dataset.dd; setHtml(it.querySelector(".nav-dd"), ""); continue; }
     b.dataset.dd = "1"; b.setAttribute("aria-haspopup", "menu");
-    setHtml(it.querySelector(".nav-dd"), vs.map(([v, l]) => `<button type="button" class="dd-it ${tabOf(state.view) === v ? "on" : ""}" role="menuitem" data-act="view" data-v="${v}"><b>${l}</b>${VIEW_DESC[v] ? `<span>${VIEW_DESC[v]}</span>` : ""}</button>`).join(""));
+    setHtml(it.querySelector(".nav-dd"), `<div class="dd-in"><span class="dd-h">${esc(sec.label)}</span><div class="dd-list">${items.join("")}</div></div>`);
   }
 }
+const SC_NAV = [["match", "경기", "영상으로 분석한 경기"], ["live", "실시간", "경기 중 실시간 기록"], ["season", "시즌", "선수별 시즌 누적"], ["opp", "팀별", "상대 팀별 분석"], ["report", "리포트", "상대 분석 리포트 · PPT"]];
 const navWide = () => uiSoft() && matchMedia("(min-width: 1024px)").matches;
 function navClose() { for (const x of document.querySelectorAll(".nav-i.open")) x.classList.remove("open"); }
 // 화면 맨 위 제목이 바로 위 탭 이름과 같으면(대회 | 대회, 영상 → "영상") 눈에는 숨김 (읽어 주기 · 옆 버튼은 그대로)
@@ -1207,8 +1211,7 @@ function viewHome() {
   const jobs = [pendingHtml(), tm.length ? homeGo(`data-act="termedit" data-id="${tm[0]}"`, "학사일정", `${termLab(tm[0])} 개강·종강 넣기`) : ""].filter(Boolean);
   const mv = myVotesHtml(jobs), mvTop = mv.includes("home-todo"); // 할 일이 없으면(다 응답) 공지 아래로
   // 새 틀: 공지가 맨 위(관리자는 가입 승인 · 학사일정 '할 일' 다음), 투표는 공지 안에 같이
-  if (uiSoft()) return `${homeHero(me)}<div class="home-cols"><div class="hc">${jobs.length ? `<section class="panel my-votes home-todo"><div class="mv-head"><h3>할 일</h3><span class="chip warn">${jobs.length}</span></div><ul class="mv-list">${jobs.map(h => `<li class="mv-row">${h}</li>`).join("")}</ul></section>` : ""}${noticesHtml(myVoteRows())}${upRailHtml()}<div id="pushNudge"></div></div><div class="hc"><section class="panel home-cal">${calHtml(me, true)}</section>${todayAbsHtml()}${can("full") || can("training") ? teamStatusHtml() : ""}</div></div>
-    ${!me && state.admin ? `<nav class="tiles-grid" aria-label="기능">${tiles}</nav>` : ""}`;
+  if (uiSoft()) return `${homeHero(me)}<div class="home-cols"><div class="hc">${jobs.length ? `<section class="panel my-votes home-todo"><div class="mv-head"><h3>할 일</h3><span class="chip warn">${jobs.length}</span></div><ul class="mv-list">${jobs.map(h => `<li class="mv-row">${h}</li>`).join("")}</ul></section>` : ""}${noticesHtml(myVoteRows())}${upRailHtml()}<div id="pushNudge"></div></div><div class="hc"><section class="panel home-cal">${calHtml(me, true)}</section>${todayAbsHtml()}${can("full") || can("training") ? teamStatusHtml() : ""}</div></div>`; // 새 틀: 남녀부 똑같이 — 선수로 등록 안 된 팀(관리자만)이어도 아래 기능 타일 없음(메뉴가 있음)
   // 새 틀 웹(넓은 화면): 왼쪽 할 일 · 다가오는 일정 · 공지 | 오른쪽 달력 · 출석 · 팀 현황 (휴대폰은 칸 없이 한 줄로)
   return `${homeHero(me)}<div class="home-cols"><div class="hc">${mvTop ? mv : ""}${upRailHtml()}${noticesHtml()}${mvTop ? "" : mv}<div id="pushNudge"></div></div><div class="hc"><section class="panel home-cal">${calHtml(me, true)}</section>${todayAbsHtml()}${can("full") || can("training") ? teamStatusHtml() : ""}</div></div>
     ${!me && state.admin ? `<nav class="tiles-grid" aria-label="기능">${tiles}</nav>` : ""}`;
@@ -3481,6 +3484,7 @@ document.addEventListener("click", async ev => {
   if (ASK[act] && !await confirmDel(...ASK[act])) return;
   if (act === "teamoff" && state.teamOff[b.dataset.date] && !await confirmDel("훈련 없음을 취소할까요?\n정규 훈련 있음으로 돌아가요.", "네, 취소")) return;
   if (act === "cupedit" && cupState().edit && !await confirmDel("엔트리 선정을 취소할까요?\n바꾼 내용은 저장되지 않아요.", "네, 취소")) return;
+  if (act === "navsc") { const S = sc(); S.ltab = b.dataset.k; state.scoutId = null; navClose(); const tb = document.getElementById("tabbar"); tb.classList.add("nohover"); tb.addEventListener("mouseleave", () => tb.classList.remove("nohover"), { once: true }); if (state.view === "scout") { state.dirty = false; return render(); } return go("scout"); } // 웹 위 메뉴 → 전력분석 탭
   if (act === "view" && b.dataset.dd && navWide()) { ev.preventDefault(); const it = b.closest(".nav-i"), on = !it.classList.contains("open"); navClose(); it.classList.toggle("open", on); b.blur(); return; } // 웹 위 메뉴: 누르면 펼치기만
   if (act === "view") { ev.preventDefault(); closeDrawer(); navClose();
     if (navWide() && b.closest(".nav-i")) { const tb = document.getElementById("tabbar"); tb.classList.add("nohover"); tb.addEventListener("mouseleave", () => tb.classList.remove("nohover"), { once: true }); document.activeElement.blur(); } // 고른 뒤엔 펼친 메뉴 닫기
