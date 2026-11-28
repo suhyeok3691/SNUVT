@@ -420,14 +420,22 @@ function softHead(sec) {
   // 오른쪽 위: 화면 보기 · 밝기 · 이름 동그라미 한 줄
   let act = document.getElementById("shAct");
   if (!act && sb) { act = document.createElement("div"); act.id = "shAct"; act.className = "sh-act"; act.innerHTML = `<span id="shView"></span>`;
-    act.append(document.querySelector("header.top .theme-btn"), sb); document.querySelector("header.top .top-row").after(act); }
+    act.append(document.querySelector("header.top .theme-btn"), sb); document.querySelector("header.top .top-row").after(act);
+    const ta = document.createElement("div"); ta.id = "tabAct"; ta.className = "tab-act"; document.getElementById("tabs").after(ta); }
   if (act) setHtml(document.getElementById("shView"), state.staff && state.loaded ? `<button class="btn mode sh-view" type="button" data-act="rolepick" title="어느 화면으로 볼지 골라요">${esc(VIEW_LABEL(state.viewAs))} 화면<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>` : "");
 }
 // 화면 맨 위 제목이 바로 위 탭 이름과 같으면(대회 | 대회, 영상 → "영상") 눈에는 숨김 (읽어 주기 · 옆 버튼은 그대로)
 function dupTitle(main) {
+  const slot = document.getElementById("tabAct"); if (slot) slot.replaceChildren();
   const sec = SECTIONS[SECTION_OF[state.view]], vs = sec ? secViews(sec) : []; if (vs.length < 2) return;
   const lab = (vs.find(v => v[0] === tabOf(state.view)) || [])[1], h = main.querySelector(":scope > section.sec:first-of-type > .sec-head > :is(h2, h3), :scope > section.sec:first-of-type > h2");
-  const t = h && h.textContent.trim(); if (t && (t === lab || t === sec.label)) h.classList.add("vh");
+  const t = h && h.textContent.trim(); if (!(t && (t === lab || t === sec.label))) return;
+  h.classList.add("vh");
+  // 새 틀 웹: 제목이 숨으면 그 줄의 '+ 영상 추가' 같은 버튼은 위 칩 줄 오른쪽으로 (빈 줄을 만들지 않음). 휴대폰은 오른쪽 아래 둥근 버튼(CSS)
+  const hd = h.parentElement; if (!uiSoft() || !hd.classList.contains("sec-head")) return;
+  if (hd.children.length === 1) return hd.classList.add("to-head"); // 숨은 제목뿐인 줄은 통째로 숨김
+  if (!slot || !matchMedia("(min-width: 1024px)").matches) return;
+  slot.append(...[...hd.children].filter(x => x !== h)); hd.classList.add("to-head");
 }
 // 위 탭 줄 왼쪽 섹션 이름: 누르면 다른 섹션으로 (휴대폰 = 다이얼, 넓은 화면 = 전체 메뉴)
 const secTitle = sec => `<button type="button" class="tab-title" data-act="secmenu" aria-label="${sec.label} · 다른 메뉴로">${sec.label}<span class="tt-caret" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span></button>`;
@@ -1046,7 +1054,11 @@ function jpYosenPref(l, tourn, yr, g) {
   const prefs = Object.keys(JP_PREF).filter(k => byP[k] || res.some(r => r.pref === k)), sel = J.ypref && (prefs.includes(J.ypref) || (J.ypref === "?" && byP["?"])) ? J.ypref : null;
   const chip = k => { const n = (byP[k] || []).length, ok = res.some(r => r.pref === k);
     return `<button type="button" class="chip sc-chip ${sel === k ? "on" : ""}" data-act="jpypref" data-v="${esc(k)}">${k === "?" ? "현 모름" : esc(JP_PREF[k][0])}${n ? ` <span class="sc-n-in">${n}</span>` : ""}${ok && !n ? ` <span class="sc-n-in">결과</span>` : ""}</button>`; };
-  const chips = `<div class="sc-row jp-prefs">${prefs.map(chip).join("")}${byP["?"] ? chip("?") : ""}</div>`;
+  // 주요 현(영상 많은 순 8개 + 고른 현)만 칩으로, 나머지는 '다른 현 N곳'에 지역별로 접어 둠 (2026-11-29, 칩이 너무 많아 난잡해서)
+  const nOf = k => (byP[k] || []).length, top = prefs.filter(k => nOf(k)).sort((x, y) => nOf(y) - nOf(x)).slice(0, 8);
+  if (sel && sel !== "?" && !top.includes(sel)) top.push(sel);
+  const main = prefs.filter(k => top.includes(k)), rest = prefs.filter(k => !top.includes(k));
+  const chips = `<div class="sc-row jp-prefs">${main.map(chip).join("")}${byP["?"] ? chip("?") : ""}</div>${rest.length ? `<details class="jp-more"${main.length ? "" : " open"}><summary>다른 현 ${rest.length}곳</summary>${JP_REGIONS.map((rn, i) => { const r = rest.filter(k => JP_PREF[k][1] === i); return r.length ? `<div class="jp-reg"><span class="jp-rn">${rn}</span><div class="sc-row jp-prefs">${r.map(chip).join("")}</div></div>` : ""; }).join("")}</details>` : ""}`;
   if (!sel) return `${chips}<p class="small muted">현을 고르면 그 현 결과와 영상이 나와요.</p>`;
   const r = res.filter(x => x.pref === sel), card = r.length ? `<div class="panel jp-honor"><b>${esc(JP_PREF[sel][0])} ${yr} 결과 <span class="small muted">${esc(sel)}</span></b>${[[1, "우승"], [2, "준우승"], [3, "4강"]].map(([pl, lab]) => { const t = r.filter(x => x.place === pl); return t.length ? `<div class="jp-res"><span class="jp-rl">${lab}</span><div class="jp-chips">${t.map(x => `<span class="chip">${esc(jpKo(x.name))}${jpKo(x.name) !== x.name ? ` <small class="muted">${esc(x.name)}</small>` : ""}</span>`).join("")}</div></div>` : ""; }).join("")}</div>` : "";
   const q = sel === "?" ? "" : `${JP_TOURN_Q[tourn] || ""} ${sel} 予選 ${tourn === "haruko" && yr > 0 ? "代表決定戦 " : ""}${yr > 0 ? yr : ""} ${g === "w" ? "女子" : "男子"}`.replace(/\s+/g, " ").trim();
@@ -1181,7 +1193,8 @@ function viewHome() {
   // 큰 날짜 + 오늘 할 것 → 할 일(승인 대기 · 학사일정 · 미응답 투표 한 구역) → 공지 → 달력
   const jobs = [pendingHtml(), tm.length ? homeGo(`data-act="termedit" data-id="${tm[0]}"`, "학사일정", `${termLab(tm[0])} 개강·종강 넣기`) : ""].filter(Boolean);
   const mv = myVotesHtml(jobs), mvTop = mv.includes("home-todo"); // 할 일이 없으면(다 응답) 공지 아래로
-  return `${homeHero(me)}${mvTop ? mv : ""}${upRailHtml()}${noticesHtml()}${mvTop ? "" : mv}<div id="pushNudge"></div><section class="panel home-cal">${calHtml(me, true)}</section>${todayAbsHtml()}${can("full") || can("training") ? teamStatusHtml() : ""}
+  // 새 틀 웹(넓은 화면): 왼쪽 할 일 · 다가오는 일정 · 공지 | 오른쪽 달력 · 출석 · 팀 현황 (휴대폰은 칸 없이 한 줄로)
+  return `${homeHero(me)}<div class="home-cols"><div class="hc">${mvTop ? mv : ""}${upRailHtml()}${noticesHtml()}${mvTop ? "" : mv}<div id="pushNudge"></div></div><div class="hc"><section class="panel home-cal">${calHtml(me, true)}</section>${todayAbsHtml()}${can("full") || can("training") ? teamStatusHtml() : ""}</div></div>
     ${!me && state.admin ? `<nav class="tiles-grid" aria-label="기능">${tiles}</nav>` : ""}`;
 }
 // 다가오는 일정 카드 (가로로 넘김, 새 스타일 ?ui=soft 시안에서만): 30일 안 대회 · 교류전 · 교내 대회 · OB전 · 트라이아웃
@@ -1233,7 +1246,7 @@ function viewTrain() {
   const me = playerOf(state.myPid);
   const parts = [];
   if (state.admin && !me) parts.push(`<section class="panel row between"><div><h3>내 선수 정보가 아직 없어요</h3></div><button class="btn primary" type="button" data-act="editself">내 정보 입력</button></section>`);
-  if (me) parts.push(todayHtml(me), myStatusHtml(me));
+  if (me) parts.push(todayHtml(me)); // 오늘 기록 · 내 지표 · 통증 칸은 없앰(2026-11-29, 안 쓸 것 같아서)
   else if (!state.admin) parts.push(`<div class="panel empty"><strong>계정이 선수와 연결되지 않았어요</strong><span>관리자에게 연결을 요청해 주세요.</span></div>`);
   return parts.join("");
 }
@@ -1265,44 +1278,6 @@ function todayHtml(p) {
     <div class="row between">
       <span class="small muted">${mine.length ? `개인 ${mine.map(b => b.title.replace(/ \(.*\)$/, "")).join(" · ")}` : ""}</span>
       <span class="row nowrap">${runBtn(p, t, plan, true)}<button class="btn ${canEditSelf(p) && hasRun(plan) ? "" : "primary"}" type="button" data-act="openday" data-m="${mon}" data-d="${d}">전체 프로그램 보기</button></span>
-    </div>
-  </section>`;
-}
-function myStatusHtml(p) {
-  const t = latest(p.id);
-  const rel = relOf(ctxFor(p));
-  const mv = maxVertOf(t), v = vertOf(t);
-  const mvRuns = runs(p.id).filter(x => maxVertOf(x) != null);
-  const dMv = mv != null && mvRuns.length > 1 ? mv - maxVertOf(mvRuns[0]) : null;
-  const blk = overNet(t, mv);
-  const todayLog = logsOf(p.id).filter(e => e.date === iso(today()));
-  const weekLogs = logsOf(p.id).filter(e => mondayOf(e.date) === thisMon());
-  const nm = nextMeasure(iso(today()), events());
-  const au = weekLogs.reduce((s, e) => s + (Number(e.rpe) || 0) * (Number(e.minutes) || 0), 0);
-  const mods = modsFor(p);
-  const stat = (k, v, sub = "") => `<div class="stat"><div class="k">${k}</div><div class="v">${v}${sub}</div></div>`;
-  return `<section class="tiles">
-    <div class="panel tile">
-      <h3>오늘 기록</h3>
-      ${todayLog.length ? `<p class="done">✓ ${todayLog.map(e => `${esc((LOG_TYPES[e.type] || ["기타"])[0])} RPE ${esc(e.rpe)} × ${esc(e.minutes)}분`).join(", ")}</p>`
-        : `<button class="btn primary" type="button" data-act="view" data-v="rec">기록하기</button>`}
-      <p class="small muted">이번 주 ${au.toLocaleString("ko-KR")} AU</p>
-    </div>
-    <div class="panel tile">
-      <h3>내 지표</h3>
-      ${t ? `<div class="stats">
-        ${stat("맥스 버티컬", mv != null ? mv : "—", dMv != null ? ` <small class="${dMv < 0 ? "neg" : ""}">${dMv > 0 ? "+" : ""}${dMv}</small>` : "")}
-        ${stat("버티컬", v != null ? v : "—")}
-        ${stat("스파이크 네트 위", blk != null ? (blk >= 0 ? "+" : "") + blk : "—")}
-        ${stat("상대 근력", rel != null ? rel.toFixed(2) : "—")}
-        ${stat("사이드 스텝", t.sideStep != null ? t.sideStep + "회" : "—")}
-</div>` : emptyLine("측정 후 나와요.")}
-      ${nm ? `<p class="small muted">다음 측정 ${md(parseD(nm.mon))} 주${nm.mon === thisMon() ? " (이번 주)" : ""}</p>` : ""}
-    </div>
-    <div class="panel tile">
-      <h3>통증</h3>
-      ${mods.length ? `<ul class="plain">${mods.map(m => `<li><b>${esc(painLabel(m))}</b>${m.fromCheck ? ' <span class="small muted">최근 체크</span>' : ""}</li>`).join("")}</ul>` : `<p class="small muted">지금 아픈 곳 없음</p>`}
-      ${painCheckForm(p, "home")}
     </div>
   </section>`;
 }
@@ -1931,12 +1906,12 @@ function viewComps() {
     <section class="sec"><div class="sec-head"><h3>대회·일정 <span class="small muted">${sy}.3 – ${sy + 1}.2</span></h3>${can("schedule") ? addBtn("event", "일정") : ""}</div>
       ${list.length ? `<ul class="ev-list boxes">${list.map(e => `<li class="${e.end < t ? "past" : ""}"><span class="num">${range(e)}</span><span class="ev-main"><b>${esc(e.name)}</b> <span class="chip ${e.kind === "major" ? "warn" : ""}">${esc(EVENT_KINDS[e.kind] || e.kind)}</span>${e.kind === "ob" ? `<span class="small"><span class="chip ok">전원 참</span> <span class="muted">경조사는 개별 연락</span></span>` : ""}${e.note ? `<span class="small muted">${esc(e.note)}</span>` : ""}${e.id && (e.kind === "major" || e.kind === "minor") && e.end >= t ? voteBox("event", e.id) : ""}</span>${can("schedule") && e.id ? `<span class="ev-acts"><button class="btn link small" type="button" data-act="editevent" data-id="${esc(e.id)}">수정</button></span>` : ""}</li>`).join("")}</ul>` : emptyLine("등록된 일정이 없어요.")}
     </section>
-    <section class="sec"><div class="sec-head"><h3>교류전</h3>${can("schedule") ? addBtn("friendly", "교류전") : ""}</div>
+    <div class="col-stack"><section class="sec"><div class="sec-head"><h3>교류전</h3>${can("schedule") ? addBtn("friendly", "교류전") : ""}</div>
       ${frs.length ? `<ul class="ev-list boxes">${frs.map(([d, f]) => `<li class="${d < t ? "past" : ""}"><span class="num">${md(parseD(d))} (${DOW_KO[parseD(d).getDay()]})</span><span class="ev-main"><b>${esc(frName(f.opponent))}</b> <span class="chip">${fmtKo(f)}</span>${f.to ? ` <span class="chip">지정 ${f.to.length}명</span>` : ""}<span class="small muted">${esc([f.start && f.start + (f.end ? "–" + f.end : ""), f.place, f.note].filter(Boolean).join(" · "))}</span>${d >= t ? voteBox("friendly", f.id) : ""}</span>${can("schedule") ? `<span class="ev-acts"><button class="btn link small" type="button" data-act="editfriendly" data-id="${esc(f.id)}">수정</button></span>` : ""}</li>`).join("")}</ul>` : emptyLine("잡힌 교류전이 없어요.")}
     </section>
     <section class="sec"><div class="sec-head"><h3>교내 대회</h3>${can("schedule") ? `<button class="btn add" type="button" data-act="cmpform" data-f="cup">+ 교내 대회</button>` : ""}</div>
       ${(state.cups || []).length ? `<ul class="ev-list boxes">${state.cups.slice().sort((a, b) => a.start.localeCompare(b.start)).map(c => `<li class="${c.end < t ? "past" : ""}"><span class="num">${md(parseD(c.start))} – ${md(parseD(c.end))}</span><span class="ev-main"><b>${esc(c.name)}</b> <span class="chip">${esc(CUP_KIND[c.kind] || "")}</span>${c.place ? `<span class="small muted">${esc(c.place)}</span>` : ""}</span><span class="ev-acts"><button class="btn link small" type="button" data-act="cmpgo" data-id="${c.id}">보기</button>${can("schedule") ? `<button class="btn link small" type="button" data-act="cmpform" data-f="cup" data-id="${c.id}">수정</button>` : ""}</span></li>`).join("")}</ul>` : emptyLine("등록된 교내 대회가 없어요.")}
-    </section>
+    </section></div>
   </div>`;
 }
 function viewSched() {

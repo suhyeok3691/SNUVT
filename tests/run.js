@@ -1376,6 +1376,11 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     await w.go("plan");
     assert.match(await w.text("#tabs"), /오늘 프로그램 기록/);
     assert.ok(await q.$eval("#tabbar", e => e.getBoundingClientRect().top < 80), "메뉴는 위");
+    // 웹: 숨은 제목 줄의 추가 버튼은 위 칩 줄 오른쪽으로 · 홈은 두 칸 · 피지컬 오늘엔 내 지표 · 통증 칸 없음
+    await w.go("video"); assert.match(await w.text("#tabAct"), /영상 추가/);
+    assert.ok(await q.$eval("main .sec-head.to-head", e => getComputedStyle(e).display === "none"), "빈 줄 없음");
+    await w.go("train"); assert.doesNotMatch(await w.text("main"), /내 지표|지금 아픈 곳/);
+    await w.go("home"); assert.strictEqual(await q.$$eval(".home-cols > .hc", l => l.filter(x => x.getBoundingClientRect().width > 300).length), 2, "웹 홈 두 칸");
     clean(w); await w.ctx.close();
   },
   // 훈련 계획: 기본 틀이 드릴 목록 이름과 맞고, 드릴 설명이 뜸
