@@ -388,9 +388,10 @@ function header() {
     // 휴대폰은 가운데 홈 버튼만 보이고, 길게 누르면 다이얼 메뉴(dialBind)
     bar.innerHTML = bt("practice", "ball", "훈련") + bt("train", "physical", "피지컬") + bt("video", "video", "영상") + bt("home", "home", "홈", "center") + bt("season", "schedule", "일정") + bt("cup", "trophy", "대회") + bt("scout", "chart", "전력분석") + (dialHintOn() ? `<span class="dial-hint" aria-hidden="true">길게 눌러 메뉴</span>` : "");
     const adm = secViews(SECTIONS.admin);
-    if (uiSoft()) bar.innerHTML = bt("home", "home", "홈") + bt("season", "schedule", "일정") + bt("practice", "ball", "훈련") + bt("train", "physical", "피지컬") + bt("video", "video", "영상") + bt("cup", "trophy", "대회") + bt("scout", "chart", "전력분석") + (adm.length ? bt(adm[0][0], "admin", "관리") : ""); // 새 틀: 앱 아래 탭 · 웹 위 메뉴, 순서는 예전 그대로
+    if (uiSoft()) bar.innerHTML = (bt("home", "home", "홈") + bt("season", "schedule", "일정") + bt("practice", "ball", "훈련") + bt("train", "physical", "피지컬") + bt("video", "video", "영상") + bt("cup", "trophy", "대회") + bt("scout", "chart", "전력분석") + (adm.length ? bt(adm[0][0], "admin", "관리") : "")).replace(/(<button type="button" class="bt [^]*?<\/button>)/g, `<div class="nav-i">$1<div class="nav-dd" role="menu"></div></div>`); // 새 틀: 앱 아래 탭 · 웹 위 메뉴(마우스를 올리면 아래로 펼침), 순서는 예전 그대로
     bar._built = true; if (!uiSoft()) dialBind(bar);
   }
+  if (uiSoft()) navDd(bar);
   bar.hidden = false; document.body.classList.add("has-bar");
   const vs = sec ? secViews(sec) : [];
   if (!sec || vs.length < 2) { const h = sec && sec.views.length > 1 ? secTitle(sec) : ""; /* 화면이 하나뿐인 섹션(전력분석)은 제목 줄 없이 */ setHtml(nav, h); nav._key = ""; nav.hidden = !h; return; }
@@ -424,6 +425,18 @@ function softHead(sec) {
     const ta = document.createElement("div"); ta.id = "tabAct"; ta.className = "tab-act"; document.getElementById("tabs").after(ta); }
   if (act) setHtml(document.getElementById("shView"), state.staff && state.loaded ? `<button class="btn mode sh-view" type="button" data-act="rolepick" title="어느 화면으로 볼지 골라요">${esc(VIEW_LABEL(state.viewAs))} 화면<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>` : "");
 }
+// 새 틀 웹 위 메뉴: 마우스를 올리거나 누르면 그 메뉴의 화면들이 아래로 펼쳐짐(claude.com 메뉴처럼). 화면이 하나뿐(홈 · 전력분석)이면 바로 이동
+const VIEW_DESC = { season: "이번 주 일정 · 달력", comps: "대회 · 교류전 · 교내 대회", sched: "정규 훈련 변경 · 자율 훈련", practice: "날마다 드릴 순서", notes: "훈련 뒤 느낀 점", train: "오늘 할 운동", plan: "주간 피지컬 프로그램", rec: "운동 · 통증 · 측정 기록", video: "훈련 · 교류전 재생목록", jp: "일본 고교 학교 · 대회 영상", cup: "엔트리 · 라인업", fr: "상대 · 출전 명단", campus: "대진 · 심판 · 가능일", money: "대회 비용 나누기", roster: "부원 · 직책", intake: "가입 · 부원 정보", report: "훈련 · 출석 리포트" };
+function navDd(bar) {
+  for (const it of bar.querySelectorAll(".nav-i")) {
+    const b = it.querySelector(".bt"), sec = SECTIONS[SECTION_OF[b.dataset.v]], vs = sec ? secViews(sec) : [];
+    if (vs.length < 2) { delete b.dataset.dd; setHtml(it.querySelector(".nav-dd"), ""); continue; }
+    b.dataset.dd = "1"; b.setAttribute("aria-haspopup", "menu");
+    setHtml(it.querySelector(".nav-dd"), vs.map(([v, l]) => `<button type="button" class="dd-it ${tabOf(state.view) === v ? "on" : ""}" role="menuitem" data-act="view" data-v="${v}"><b>${l}</b>${VIEW_DESC[v] ? `<span>${VIEW_DESC[v]}</span>` : ""}</button>`).join(""));
+  }
+}
+const navWide = () => uiSoft() && matchMedia("(min-width: 1024px)").matches;
+function navClose() { for (const x of document.querySelectorAll(".nav-i.open")) x.classList.remove("open"); }
 // 화면 맨 위 제목이 바로 위 탭 이름과 같으면(대회 | 대회, 영상 → "영상") 눈에는 숨김 (읽어 주기 · 옆 버튼은 그대로)
 function dupTitle(main) {
   const slot = document.getElementById("tabAct"); if (slot) slot.replaceChildren();
@@ -1866,9 +1879,11 @@ function teamReportHtml(ps) {
 const seasonRange = () => { const t = iso(today()), y = Number(t.slice(0, 4)), m = Number(t.slice(5, 7)), sy = m >= 3 ? y : y - 1; return { t, sy, from: `${sy}-03-01`, to: `${sy + 1}-02-28` }; };
 const addBtn = (form, label) => `<button class="btn add" type="button" data-act="addform" data-f="${form}">+ ${label}</button>`;
 function viewSeason() {
-  const { t } = seasonRange(), me = playerOf(state.myPid), l = upcomingAll(t, 14, me);
-  return `<div class="sched-cols"><section class="sec sched-list"><h3>다가오는 일정 <span class="small muted">2주</span></h3>${l ? `<ul class="attend">${l}</ul>` : emptyLine("2주 안에 일정이 없어요.")}</section>
-    <section class="sec sched-cal">${calHtml(me)}</section></div>`;
+  // 새 틀: 달력을 크게 먼저, 다가오는 일정은 1주만 짧게 (2주 목록이 화면을 너무 차지해서)
+  const soft = uiSoft(), n = soft ? 7 : 14, wk = soft ? "1주" : "2주";
+  const { t } = seasonRange(), me = playerOf(state.myPid), l = upcomingAll(t, n, me);
+  const list = `<section class="sec sched-list"><h3>다가오는 일정 <span class="small muted">${wk}</span></h3>${l ? `<ul class="attend">${l}</ul>` : emptyLine(`${wk} 안에 일정이 없어요.`)}</section>`, cal = `<section class="sec sched-cal">${calHtml(me)}</section>`;
+  return `<div class="sched-cols">${soft ? cal + list : list + cal}</div>`;
 }
 // 달력: 정규 훈련 · 자율 훈련 · 교류전 · 대회 색을 나눠서 한 달을 한눈에
 const CAL_KIND = (i, d) => i.cup ? "cup" : i.ob ? "ob" : i.slot === "match" ? "match" : i.slot === "friendly" ? "fr" : i.slot === "tryout" ? "try" : i.slot === "team" && !i.teamOff ? "team" : state.guestMine && state.guestMine.has(d) && guestOn(d) ? "guest" : opensOn(d).length ? "open" : i.slot === "team" ? "off" : "";
@@ -3466,7 +3481,10 @@ document.addEventListener("click", async ev => {
   if (ASK[act] && !await confirmDel(...ASK[act])) return;
   if (act === "teamoff" && state.teamOff[b.dataset.date] && !await confirmDel("훈련 없음을 취소할까요?\n정규 훈련 있음으로 돌아가요.", "네, 취소")) return;
   if (act === "cupedit" && cupState().edit && !await confirmDel("엔트리 선정을 취소할까요?\n바꾼 내용은 저장되지 않아요.", "네, 취소")) return;
-  if (act === "view") { ev.preventDefault(); closeDrawer(); return go(b.dataset.v); }
+  if (act === "view" && b.dataset.dd && navWide()) { ev.preventDefault(); const it = b.closest(".nav-i"), on = !it.classList.contains("open"); navClose(); it.classList.toggle("open", on); b.blur(); return; } // 웹 위 메뉴: 누르면 펼치기만
+  if (act === "view") { ev.preventDefault(); closeDrawer(); navClose();
+    if (navWide() && b.closest(".nav-i")) { const tb = document.getElementById("tabbar"); tb.classList.add("nohover"); tb.addEventListener("mouseleave", () => tb.classList.remove("nohover"), { once: true }); document.activeElement.blur(); } // 고른 뒤엔 펼친 메뉴 닫기
+    return go(b.dataset.v); }
   if (act === "upgo") { const C = cupState(); C.key = b.dataset.k; C.edit = false; C.set = 1; return go(b.dataset.v); } // 다가오는 일정 카드 → 그 대회 · 교류전
   if (act === "addinj") { document.getElementById(b.dataset.prefix + "-inj").insertAdjacentHTML("beforeend", injRowHtml()); state.dirty = true; return; }
   if (act === "delinj") { b.closest(".inj-row").remove(); state.dirty = true; return; }
@@ -3781,6 +3799,8 @@ document.addEventListener("click", async ev => {
   }
 });
 // 직책 고르기 창: 바깥을 누르면 닫힘
+document.addEventListener("click", ev => { if (!ev.target.closest(".nav-i")) navClose(); });
+document.addEventListener("keydown", ev => { if (ev.key === "Escape") navClose(); });
 document.addEventListener("click", ev => { const d = document.querySelector(".pf-tsel[open]"); if (d && !d.contains(ev.target)) d.open = false; });
 document.addEventListener("input", ev => { if (ev.target && ev.target.id === "scOpp") sc().sel.opp = ev.target.value; });
 document.addEventListener("change", ev => {

@@ -1874,6 +1874,54 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
 :root[data-ui="soft"][data-sec="video"] { --sec: #0284c7; } :root[data-ui="soft"][data-sec="admin"] { --sec: #475569; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"])[data-ui="soft"][data-sec="video"] { --sec: #38bdf8; } :root:not([data-theme="light"])[data-ui="soft"][data-sec="admin"] { --sec: #94a3b8; } }
 :root[data-theme="dark"][data-ui="soft"][data-sec="video"] { --sec: #38bdf8; } :root[data-theme="dark"][data-ui="soft"][data-sec="admin"] { --sec: #94a3b8; }
+/* ===== 다듬기 3 (2026-11-29): 칸 위쪽 여백 · 글자 크기 차이 · 일정은 달력 크게 · 웹 위 메뉴 펼침 ===== */
+/* 칸: 첫 줄이 위에 붙지 않게 */
+:root[data-ui="soft"] ul.boxes, :root[data-ui="soft"] .boxes:not(ul) { padding: 6px 18px; }
+:root[data-ui="soft"] main .boxes > .panel, :root[data-ui="soft"] main .boxes > li, :root[data-ui="soft"] main .boxes > .sc-card { padding-top: 15px; padding-bottom: 15px; }
+:root[data-ui="soft"] main .boxes > .panel.jp-honor, :root[data-ui="soft"] main .panel.jp-honor { padding: 16px 0 14px; }
+:root[data-ui="soft"] main .panel.jp-honor:not(.boxes > *) { padding: 16px 18px 14px; background: var(--card); border-radius: var(--rc); }
+:root[data-ui="soft"] .boxes + .row, :root[data-ui="soft"] .boxes + div > .btn { margin-top: 12px; }
+:root[data-ui="soft"] .notices .notice { padding: 16px 18px 14px; }
+:root[data-ui="soft"] .home-today .td-row { padding: 16px 18px; }
+:root[data-ui="soft"] .home-todo .mv-list { padding: 6px 18px; }
+:root[data-ui="soft"] .home-cal { padding: 18px 14px 14px; }
+:root[data-ui="soft"] .jp-head { margin-top: 10px; margin-bottom: 10px; }
+/* 글자: 제목 · 이름 · 설명 크기를 나눔 (다 같은 크기라 보고서처럼 보이던 것) */
+:root[data-ui="soft"] .jp-head h3, :root[data-ui="soft"] .sched-list > h3, :root[data-ui="soft"] .sec > h3 { font-family: var(--f-display); font-size: 20px; font-weight: 700; letter-spacing: -.02em; }
+:root[data-ui="soft"] .jp-st > b, :root[data-ui="soft"] .sc-card > b, :root[data-ui="soft"] .ev-main > b, :root[data-ui="soft"] .nt-head b, :root[data-ui="soft"] .attend .at-when > b, :root[data-ui="soft"] .jp-box > b { font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
+:root[data-ui="soft"] .mv-n > b { font-size: 15px; font-weight: 700; }
+:root[data-ui="soft"] main .small, :root[data-ui="soft"] .jp-ja { font-size: 12.5px; }
+:root[data-ui="soft"] .jp-rk { font-family: var(--f-data); font-size: 22px; font-weight: 700; }
+:root[data-ui="soft"] .jp-rk.top { color: var(--sec); }
+:root[data-ui="soft"] .cal-head h3 { font-size: 22px; }
+/* 일정 '다가오는': 달력이 크게(먼저), 다가오는 일정은 옆에 좁게 */
+:root[data-ui="soft"] .sched-cal { background: var(--card); border-radius: var(--rc); padding: 18px 14px 14px; }
+@media (min-width: 1024px) { :root[data-ui="soft"] .sched-cols { grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr); gap: 32px; } :root[data-ui="soft"] .sched-cal .cd { height: 76px; } }
+/* 웹 위 메뉴: 마우스를 올리거나 누르면 아래로 펼침 */
+:root[data-ui="soft"] .nav-dd { display: none; }
+@media (max-width: 1023px) { :root[data-ui="soft"] .tabbar .nav-i { display: contents; } }
+@media (min-width: 1024px) {
+  :root[data-ui="soft"] .tabbar .nav-i { position: relative; }
+  :root[data-ui="soft"] .tabbar .bt[data-dd]::after { content: ""; width: 7px; height: 7px; margin-left: 6px; border: solid currentColor; border-width: 0 1.6px 1.6px 0; transform: translateY(-2px) rotate(45deg); opacity: .55; transition: transform .15s; }
+  :root[data-ui="soft"] .tabbar .bt { display: inline-flex; align-items: center; }
+  :root[data-ui="soft"] .nav-dd { position: absolute; top: 100%; left: -8px; z-index: 30; min-width: 250px; padding: 14px 0 0; }
+  :root[data-ui="soft"] .nav-dd:empty { display: none !important; }
+  :root[data-ui="soft"] .nav-dd::before { content: ""; position: absolute; inset: 10px 0 0; z-index: -1; background: var(--surface); border-radius: 16px; box-shadow: 0 12px 32px rgba(17, 20, 40, .14), 0 0 0 1px var(--line); }
+  :root[data-ui="soft"] .nav-dd { flex-direction: column; gap: 2px; }
+  :root[data-ui="soft"] .nav-dd > .dd-it:first-child { margin-top: 8px; } :root[data-ui="soft"] .nav-dd > .dd-it:last-child { margin-bottom: 8px; }
+  :root[data-ui="soft"] .dd-it { display: grid; gap: 2px; margin: 0 8px; padding: 10px 12px; border: 0; border-radius: 10px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+  :root[data-ui="soft"] .dd-it b { font-size: 15px; font-weight: 700; }
+  :root[data-ui="soft"] .dd-it span { font-size: 12.5px; color: var(--muted); }
+  :root[data-ui="soft"] .dd-it:hover, :root[data-ui="soft"] .dd-it:focus-visible { background: var(--surface-2); }
+  :root[data-ui="soft"] .dd-it.on b { color: var(--sec); }
+  :root[data-ui="soft"] .nav-i.open > .nav-dd { display: flex; }
+  :root[data-ui="soft"] .nav-i.open > .bt[data-dd]::after { transform: translateY(1px) rotate(-135deg); }
+}
+@media (min-width: 1024px) and (hover: hover) {
+  :root[data-ui="soft"] .tabbar:not(.nohover) .nav-i:hover > .nav-dd { display: flex; }
+  :root[data-ui="soft"] .tabbar:not(.nohover) .nav-i:hover > .bt[data-dd]::after { transform: translateY(1px) rotate(-135deg); }
+}
+:root[data-ui="soft"] .boxes.box-cols { row-gap: 0; column-gap: 32px; } /* 한 칸 안 두 줄: 줄 사이는 선만 */
 </style>
 </head>
 <body>
@@ -1903,6 +1951,6 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
 <script src="js/live.js?v=250"></script>
 <script src="js/report.js?v=5"></script>
 <script src="js/money.js?v=3"></script>
-<script src="js/app.js?v=296"></script>
+<script src="js/app.js?v=297"></script>
 </body>
 </html>

@@ -1383,6 +1383,13 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     await w.go("video"); assert.match(await w.text("#tabAct"), /영상 추가/);
     assert.ok(await q.$eval("main .sec-head.to-head", e => getComputedStyle(e).display === "none"), "빈 줄 없음");
     await w.go("train"); assert.doesNotMatch(await w.text("main"), /내 지표|지금 아픈 곳/);
+    // 웹 위 메뉴: '대회'를 누르면 바로 넘어가지 않고 아래로 펼침 → 고르면 이동 · 닫힘. 홈은 바로 이동
+    await w.go("season"); assert.ok(await q.$eval("main .sched-cols > .sec:first-child", e => e.classList.contains("sched-cal")), "일정: 달력 먼저");
+    await q.mouse.move(700, 600); await q.click('#tabbar [data-v="cup"]'); await q.waitForTimeout(150);
+    assert.strictEqual(await q.evaluate(() => state.view), "season");
+    assert.match(await w.text('#tabbar [data-v="cup"] + .nav-dd'), /교류전 상대 · 출전 명단/);
+    await q.click('.nav-i.open .dd-it[data-v="fr"]'); await q.waitForTimeout(300);
+    assert.strictEqual(await q.evaluate(() => state.view), "fr"); assert.strictEqual(await q.$(".nav-i.open"), null);
     await w.go("home"); assert.strictEqual(await q.$$eval(".home-cols > .hc", l => l.filter(x => x.getBoundingClientRect().width > 300).length), 2, "웹 홈 두 칸");
     clean(w); await w.ctx.close();
   },
