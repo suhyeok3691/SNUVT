@@ -3347,16 +3347,8 @@ function dialBind(bar) {
     if (mob() && state.view === "home") { ev.preventDefault(); ev.stopPropagation(); dialOpen(btn, "tap"); }
   }, true);
 }
-// 휴대폰: 내려 읽는 동안은 아래 홈 · 메모 버튼을 숨겨 내용을 가리지 않음 (올리거나 맨 위 · 맨 아래면 다시)
-(() => { let y0 = 0, acc = 0;
-  addEventListener("scroll", () => {
-    const y = scrollY, dy = y - y0, b = document.body; y0 = y;
-    if (y < 60 || innerHeight + y >= document.documentElement.scrollHeight - 40) { acc = 0; b.classList.remove("bar-away"); return; }
-    acc = (acc > 0) === (dy > 0) ? acc + dy : dy;
-    if (acc > 24) b.classList.add("bar-away"); else if (acc < -24) b.classList.remove("bar-away");
-  }, { passive: true }); })();
 function go(view) {
-  const from = state.view; document.body.classList.remove("bar-away");
+  const from = state.view;
   state.view = view; state.dirty = false; state.armed = null;
   // 화면을 바꿀 때마다 기록을 쌓아 휴대폰 뒤로 가기(버튼·밀기)로 돌아올 수 있게
   try { if (from !== view) history.pushState(null, "", "#" + view); else history.replaceState(null, "", "#" + view); } catch (e) {}

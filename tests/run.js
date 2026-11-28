@@ -1295,7 +1295,7 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.strictEqual(await p.evaluate(() => __db.live_rallies.length), 1, "서버도 1개");
     clean(a); await a.ctx.close();
   },
-  // 디자인(2026-11-28): 섹션 이름 → 다이얼 · 탭과 같은 제목 숨김 · 내려 읽으면 홈 버튼 숨김 · 홈은 미응답 투표가 공지 위 · 코트 버튼 한국어, 세트 지우기는 설정 안
+  // 디자인(2026-11-28): 섹션 이름 → 다이얼 · 탭과 같은 제목 숨김 · 스크롤해도 홈 버튼 그대로 · 홈은 미응답 투표가 공지 위 · 코트 버튼 영어 그대로, RESET은 설정 안
   async design(b) {
     const a = await openApp(b, "coach"), p = a.page;
     await a.go("cup");
@@ -1304,19 +1304,17 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     await p.click("button.tab-title"); await p.waitForTimeout(300);
     assert.ok(await p.evaluate(() => !document.getElementById("dial").hidden), "섹션 이름 → 다이얼");
     await p.evaluate(() => dialClose());
-    await a.go("season"); await p.mouse.wheel(0, 100); await p.waitForTimeout(150); await p.mouse.wheel(0, 120); await p.waitForTimeout(300);
-    assert.ok(await p.evaluate(() => document.body.classList.contains("bar-away")), "내려 읽으면 숨김");
-    await p.mouse.wheel(0, -100); await p.waitForTimeout(300);
-    assert.ok(await p.evaluate(() => !document.body.classList.contains("bar-away")), "올리면 다시");
+    await a.go("season"); await p.mouse.wheel(0, 300); await p.waitForTimeout(300);
+    assert.ok(await p.$eval("#tabbar .bt.center", e => e.getBoundingClientRect().bottom <= innerHeight && getComputedStyle(e).visibility !== "hidden"), "스크롤해도 홈 버튼 그대로");
     await a.go("home");
     const order = await p.evaluate(() => [".my-votes", ".notices"].map(s => { const e = document.querySelector("main " + s); return e ? [...document.querySelectorAll("main *")].indexOf(e) : -1; }));
     assert.ok(order[0] >= 0, "내 투표 있음");
     assert.ok(order[1] < 0 || order[0] < order[1], "미응답 투표가 공지 위 " + order);
     await a.go("scout"); await p.click('[data-act="scopen"][data-id="m1"]'); await p.waitForTimeout(400);
-    assert.deepStrictEqual(await p.$$eval(".ct-btns .btn", l => l.map(x => x.textContent.trim())), ["되돌리기", "설정", "코트 바꾸기", "라인업", "엑셀"]);
+    assert.deepStrictEqual(await p.$$eval(".ct-btns .btn", l => l.map(x => x.textContent.trim())), ["Undo", "Settings", "Change Court", "Edit Lineup", "Export Excel"]);
     assert.ok(await p.$eval("#tabbar", e => getComputedStyle(e).display === "none"), "경기 기록 중 홈 버튼 숨김");
     await p.click('[data-act="ctcfg"]'); await p.waitForTimeout(300);
-    assert.match(await a.text("#sheet .ct-reset"), /1세트 기록 모두 지우기/);
+    assert.match(await a.text("#sheet .ct-reset"), /RESET · 1세트 기록 모두 지우기/);
     clean(a); await a.ctx.close();
   },
   // 훈련 계획: 기본 틀이 드릴 목록 이름과 맞고, 드릴 설명이 뜸
