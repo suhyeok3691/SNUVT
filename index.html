@@ -1922,6 +1922,7 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
   :root[data-ui="soft"] .tabbar:not(.nohover) .nav-i:hover > .bt[data-dd]::after { transform: translateY(1px) rotate(-135deg); }
 }
 :root[data-ui="soft"] .boxes.box-cols { row-gap: 0; column-gap: 32px; } /* 한 칸 안 두 줄: 줄 사이는 선만 */
+@media (max-width: 759px) { :root[data-ui="soft"] .cal .cd { aspect-ratio: auto; height: 54px; } } /* 휴대폰 달력: 날짜 · 글자 · 색 띠가 겹치지 않게 */
 </style>
 </head>
 <body>
