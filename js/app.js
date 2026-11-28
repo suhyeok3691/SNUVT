@@ -1158,8 +1158,23 @@ function viewHome() {
   // 큰 날짜 + 오늘 할 것 → 할 일(승인 대기 · 학사일정 · 미응답 투표 한 구역) → 공지 → 달력
   const jobs = [pendingHtml(), tm.length ? homeGo(`data-act="termedit" data-id="${tm[0]}"`, "학사일정", `${termLab(tm[0])} 개강·종강 넣기`) : ""].filter(Boolean);
   const mv = myVotesHtml(jobs), mvTop = mv.includes("home-todo"); // 할 일이 없으면(다 응답) 공지 아래로
-  return `${homeHero(me)}${mvTop ? mv : ""}${noticesHtml()}${mvTop ? "" : mv}<div id="pushNudge"></div><section class="panel home-cal">${calHtml(me, true)}</section>${todayAbsHtml()}${can("full") || can("training") ? teamStatusHtml() : ""}
+  return `${homeHero(me)}${mvTop ? mv : ""}${upRailHtml()}${noticesHtml()}${mvTop ? "" : mv}<div id="pushNudge"></div><section class="panel home-cal">${calHtml(me, true)}</section>${todayAbsHtml()}${can("full") || can("training") ? teamStatusHtml() : ""}
     ${!me && state.admin ? `<nav class="tiles-grid" aria-label="기능">${tiles}</nav>` : ""}`;
+}
+// 다가오는 일정 카드 (가로로 넘김, 새 스타일 ?ui=soft 시안에서만): 30일 안 대회 · 교류전 · 교내 대회 · OB전 · 트라이아웃
+function upRailHtml() {
+  if (document.documentElement.dataset.ui !== "soft") return "";
+  const t = iso(today()), to = dAdd(t, 30), out = [];
+  for (const e of normEvents(events())) if (e.end >= t && e.start <= to && ["major", "minor", "ob", "tryout"].includes(e.kind))
+    out.push({ d: e.start, end: e.end, k: e.kind === "ob" ? "fr" : e.kind === "tryout" ? "try" : "match", name: e.name, sub: e.start === e.end ? (EVENT_KINDS[e.kind] || "") : `${md(parseD(e.start))}–${md(parseD(e.end))}`, attrs: e.id && (e.kind === "major" || e.kind === "minor") ? `data-act="upgo" data-v="cup" data-k="event:${esc(e.id)}"` : `data-act="view" data-v="season"` });
+  for (const [d, fs] of Object.entries(state.friendlies)) if (d >= t && d <= to) for (const f of fs)
+    out.push({ d, end: d, k: "fr", name: frName(f.opponent), sub: [frTime(f), f.place].filter(Boolean).join(" · "), attrs: `data-act="upgo" data-v="fr" data-k="friendly:${esc(f.id)}"` });
+  for (const c of state.cups || []) if (c.end >= t && c.start <= to) out.push({ d: c.start, end: c.end, k: "cup", name: c.name, sub: c.place || "", attrs: `data-act="view" data-v="campus"` });
+  if (!out.length) return "";
+  out.sort((a, b) => a.d.localeCompare(b.d));
+  const card = x => { const n = dDiff(x.d, t), dt = parseD(x.d);
+    return `<button type="button" class="up-card k-${x.k}" ${x.attrs}><span class="up-top" aria-hidden="true"><span class="up-dd">${n > 0 ? "D-" + n : x.end > t && n < 0 ? "진행 중" : "오늘"}</span><b class="up-date">${String(dt.getMonth() + 1).padStart(2, "0")}.${String(dt.getDate()).padStart(2, "0")}</b><span class="up-dow">${DOW_KO[dt.getDay()]}요일</span></span><span class="up-body"><b class="up-name">${esc(x.name)}</b><span class="up-sub">${esc(x.sub)}</span><span class="vh">${longDate(dt)}</span></span></button>`; };
+  return `<section class="panel up-rail"><div class="sec-head"><h3>다가오는 일정</h3><button class="btn link small" type="button" data-act="view" data-v="season">전체 ›</button></div><div class="up-row">${out.slice(0, 10).map(card).join("")}</div></section>`;
 }
 // 홈 '할 일' 한 줄: 이름 · 설명 · ›
 const homeGo = (attrs, name, sub) => `<button type="button" class="mv-go" ${attrs}><span class="mv-n"><b>${esc(name)}</b> <span class="small muted">${esc(sub)}</span></span><span class="go" aria-hidden="true">›</span></button>`;
@@ -3446,6 +3461,7 @@ document.addEventListener("click", async ev => {
   if (act === "teamoff" && state.teamOff[b.dataset.date] && !await confirmDel("훈련 없음을 취소할까요?\n정규 훈련 있음으로 돌아가요.", "네, 취소")) return;
   if (act === "cupedit" && cupState().edit && !await confirmDel("엔트리 선정을 취소할까요?\n바꾼 내용은 저장되지 않아요.", "네, 취소")) return;
   if (act === "view") { ev.preventDefault(); closeDrawer(); return go(b.dataset.v); }
+  if (act === "upgo") { const C = cupState(); C.key = b.dataset.k; C.edit = false; C.set = 1; return go(b.dataset.v); } // 다가오는 일정 카드 → 그 대회 · 교류전
   if (act === "addinj") { document.getElementById(b.dataset.prefix + "-inj").insertAdjacentHTML("beforeend", injRowHtml()); state.dirty = true; return; }
   if (act === "delinj") { b.closest(".inj-row").remove(); state.dirty = true; return; }
   if (act === "ex") return openSheet(b.dataset.n, b.dataset.r, b.dataset.c);

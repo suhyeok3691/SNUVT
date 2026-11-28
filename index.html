@@ -15,6 +15,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Saira+Condensed:wght@600;700&display=swap">
 <script>try { const t = localStorage.getItem("snuvt-theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}</script>
+<script>/* 디자인 시안 고르기: ?ui=soft (새 스타일) · ?ui=court (지금) — 이 기기에 저장 */try { const u = new URLSearchParams(location.search).get("ui"); if (u === "soft" || u === "court") localStorage.setItem("snuvt-ui", u); if (localStorage.getItem("snuvt-ui") === "soft") { document.documentElement.dataset.ui = "soft"; document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.content = /dark/.test(m.media) ? "#0d0f16" : "#ffffff"); } } catch (e) {}</script>
 <style>
 /* 레이아웃: 위에는 오늘·요일, 아래는 프로그램 블록을 빈칸 없이 쌓는다 (다단 배치) */
 :root {
@@ -1649,6 +1650,90 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
 .mem-list { border: 0; border-radius: 0; background: transparent; }
 .mem-list li { padding-inline: 0; }
 </style>
+<style id="soft">
+/* ===== 새 스타일 시안 (2026-11-29, 주소에 ?ui=soft → 이 기기에 저장, ?ui=court 로 되돌림) — 인스타그램 · 에어비앤비 같은 흰 바탕 · 둥근 카드 ===== */
+/* 토큰: 흰 바탕 · 거의 검은 글자 · 여백으로 구역 · 둥근 카드(16px) · 옅은 그림자 */
+:root[data-ui="soft"] { --bg: #ffffff; --surface: #ffffff; --surface-2: #f4f5f7; --ink: #1b1e2b; --muted: #6a7082; --line: #eceef2; --rule: transparent;
+  --blue: #1c3c8c; --blue-soft: #edf1fa; --fill: #1c3c8c; --brand: #1c3c8c;
+  --band: rgba(255, 255, 255, .86); --band-ink: #1b1e2b; --band-muted: #6a7082; --band-line: #eceef2;
+  --shadow: 0 1px 2px rgba(17, 20, 40, .05), 0 6px 20px rgba(17, 20, 40, .07); --rc: 16px; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"])[data-ui="soft"] { --bg: #0d0f16; --surface: #171a24; --surface-2: #1f2330; --ink: #eef0f6; --muted: #9aa1b4; --line: #262a38;
+  --blue: #93b1ff; --blue-soft: #1d2645; --band: rgba(13, 15, 22, .86); --band-ink: #eef0f6; --band-muted: #9aa1b4; --band-line: #262a38; --shadow: 0 0 0 1px #232737; } }
+:root[data-theme="dark"][data-ui="soft"] { --bg: #0d0f16; --surface: #171a24; --surface-2: #1f2330; --ink: #eef0f6; --muted: #9aa1b4; --line: #262a38;
+  --blue: #93b1ff; --blue-soft: #1d2645; --band: rgba(13, 15, 22, .86); --band-ink: #eef0f6; --band-muted: #9aa1b4; --band-line: #262a38; --shadow: 0 0 0 1px #232737; }
+:root[data-ui="soft"] body { background: var(--bg); }
+/* 맨 위: 흰 반투명 + 흐림, 아래 가는 선 하나. 로고는 원래 색 */
+:root[data-ui="soft"] header.top { background: transparent; border-bottom: 1px solid var(--band-line); }
+:root[data-ui="soft"] header.top::after { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--band); -webkit-backdrop-filter: saturate(180%) blur(16px); backdrop-filter: saturate(180%) blur(16px); } /* 흐림은 뒤 칸에만(header에 주면 홈 버튼이 위로 붙음) */
+:root[data-ui="soft"] .boxes > .sc-card { box-shadow: none; border-radius: 0; background: transparent; border-bottom: 1px solid var(--line); }
+:root[data-ui="soft"] .boxes > .sc-card:last-child { border-bottom: 0; }
+:root[data-ui="soft"] header.top .logo-light { display: block; } :root[data-ui="soft"] header.top .logo-dark { display: none; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"])[data-ui="soft"] header.top .logo-light { display: none; } :root:not([data-theme="light"])[data-ui="soft"] header.top .logo-dark { display: block; } }
+:root[data-theme="dark"][data-ui="soft"] header.top .logo-light { display: none; } :root[data-theme="dark"][data-ui="soft"] header.top .logo-dark { display: block; }
+:root[data-ui="soft"] header.top .team-tag { background: var(--surface-2); color: var(--band-ink); border-radius: 999px; padding-inline: 8px; }
+:root[data-ui="soft"] .dday strong { border-radius: 999px; }
+:root[data-ui="soft"] header.top .set-btn:hover, :root[data-ui="soft"] header.top .menu-btn:hover, :root[data-ui="soft"] header.top button.tab-title:active { background: var(--surface-2); }
+/* 탭: 노란 밑줄 대신 검은 2px 밑줄 (노랑은 오늘 · D-day만) */
+:root[data-ui="soft"] .seg-thumb { background: var(--ink); height: 2px; }
+:root[data-ui="soft"] .seg-tab.solid { box-shadow: inset 0 -2px 0 var(--ink); }
+:root[data-ui="soft"] .seg, :root[data-ui="soft"] .seg.fill { border-bottom: 1px solid var(--line); }
+:root[data-ui="soft"] header.top .seg { border-bottom: 0; }
+/* 구역: 선 대신 여백, 제목은 크게 */
+:root[data-ui="soft"] main { gap: 30px; }
+:root[data-ui="soft"] main .panel, :root[data-ui="soft"] .cols > .col > .sec, :root[data-ui="soft"] .sched-cols > .sec, :root[data-ui="soft"] .sched-cal { border-top: 0; padding-top: 0; }
+:root[data-ui="soft"] .notices h3, :root[data-ui="soft"] .today-abs h3, :root[data-ui="soft"] .sec-head h3, :root[data-ui="soft"] .panel > h3:first-child, :root[data-ui="soft"] .cal-head h3, :root[data-ui="soft"] h3.sh, :root[data-ui="soft"] .mv-head h3 { font-size: 20px; letter-spacing: -.02em; }
+:root[data-ui="soft"] .sec-head { margin-bottom: 4px; }
+/* 카드: 흰 바탕 · 16px 모서리 · 옅은 그림자 */
+:root[data-ui="soft"] .home-todo .mv-list, :root[data-ui="soft"] .home-cal, :root[data-ui="soft"] .notices .notice, :root[data-ui="soft"] ul.boxes, :root[data-ui="soft"] .boxes:not(ul), :root[data-ui="soft"] .mem-list, :root[data-ui="soft"] .tw, :root[data-ui="soft"] .blk, :root[data-ui="soft"] .sc-card { background: var(--surface); border: 0; border-radius: var(--rc); box-shadow: var(--shadow); }
+:root[data-ui="soft"] .home-todo .mv-list { padding: 2px 16px; margin-top: 10px; }
+:root[data-ui="soft"] .mv-row { min-height: 54px; }
+:root[data-ui="soft"] .home-cal { padding: 14px 12px 12px; }
+:root[data-ui="soft"] ul.boxes, :root[data-ui="soft"] .boxes:not(ul) { padding: 2px 16px; }
+:root[data-ui="soft"] main .sec > .boxes:first-child, :root[data-ui="soft"] main .sec-head + .boxes { border-top: 0; }
+:root[data-ui="soft"] .boxes > .panel { padding-inline: 0; }
+:root[data-ui="soft"] .notices .notice { border-left: 0; padding: 12px 16px; }
+:root[data-ui="soft"] .notices .notice.pinned { box-shadow: var(--shadow), inset 3px 0 0 var(--yellow); }
+:root[data-ui="soft"] .mem-list li { padding-inline: 16px; }
+:root[data-ui="soft"] .blk { overflow: hidden; border-left: 0; }
+:root[data-ui="soft"] .tw { overflow: hidden; }
+/* 오늘 */
+:root[data-ui="soft"] .hh-d { font-size: 52px; letter-spacing: -.01em; }
+:root[data-ui="soft"] .home-today .td-row { border: 0; background: var(--surface); border-radius: var(--rc); box-shadow: var(--shadow); padding: 14px 16px; }
+:root[data-ui="soft"] .home-today .todo-card { gap: 10px; }
+/* 버튼: 10px 둥근 모서리, 투표 · 칩은 알약 */
+:root[data-ui="soft"] .btn, :root[data-ui="soft"] .btn.link, :root[data-ui="soft"] .btn.add, :root[data-ui="soft"] .btn.mode, :root[data-ui="soft"] input, :root[data-ui="soft"] select, :root[data-ui="soft"] textarea, :root[data-ui="soft"] .tile-btn { border-radius: 10px; }
+:root[data-ui="soft"] .vote-btn, :root[data-ui="soft"] .chip, :root[data-ui="soft"] .btn.mode, :root[data-ui="soft"] .chip-check span, :root[data-ui="soft"] .vote-pick span { border-radius: 999px; }
+:root[data-ui="soft"] .btn.primary { box-shadow: 0 2px 8px color-mix(in srgb, var(--fill) 30%, transparent); }
+:root[data-ui="soft"] .vote-btn, :root[data-ui="soft"] .mv-row .vote-btn { padding-inline: 16px; font-weight: 600; }
+/* 달력: 둥근 칸, 오늘은 노란 동그라미 느낌 */
+:root[data-ui="soft"] .cd { border-radius: 12px; }
+:root[data-ui="soft"] .cd.sel, :root[data-ui="soft"] .cal .cd.sel { box-shadow: inset 0 0 0 2px var(--ink) !important; }
+:root[data-ui="soft"] .cd[class*="k-"]:not(.k-off)::after { border-radius: 2px; }
+:root[data-ui="soft"] .day, :root[data-ui="soft"] .pr-day { border-radius: 12px; }
+:root[data-ui="soft"] .day::after { border-radius: 2px; }
+:root[data-ui="soft"] .callout { border-radius: 0 10px 10px 0; background: var(--blue-soft); border-left-width: 3px; }
+:root[data-ui="soft"] .sheet { border-radius: 20px 20px 0 0; border-top: 0; }
+:root[data-ui="soft"] .stat, :root[data-ui="soft"] .stat.hot { border-top: 0; background: var(--surface-2); border-radius: 12px; padding: 10px 12px; }
+:root[data-ui="soft"] .stats { gap: 8px; }
+:root[data-ui="soft"] fieldset { border-top: 0; }
+/* 다가오는 일정: 가로로 넘기는 카드 — 위는 종류 색 + 흰 코트 선(네트 · 어택 라인), 아래 이름 */
+:root[data-ui="soft"] .up-row { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 6px -16px 0; padding: 4px 16px 14px; scroll-padding-inline: 16px; scrollbar-width: none; }
+:root[data-ui="soft"] .up-row::-webkit-scrollbar { display: none; }
+:root[data-ui="soft"] .up-card { flex: none; width: 156px; scroll-snap-align: start; display: grid; align-content: start; padding: 0; border: 0; border-radius: var(--rc); background: var(--surface); box-shadow: var(--shadow); overflow: hidden; font: inherit; color: var(--ink); text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .12s; }
+:root[data-ui="soft"] .up-card:active { transform: scale(.97); }
+:root[data-ui="soft"] .up-card.k-match { --k: #c2501b; } :root[data-ui="soft"] .up-card.k-fr { --k: #1f7a4d; } :root[data-ui="soft"] .up-card.k-cup { --k: #a16207; } :root[data-ui="soft"] .up-card.k-try { --k: #6d35d6; } /* 다크에서도 같은 진한 색(흰 글자 대비) */
+:root[data-ui="soft"] .up-top { position: relative; height: 100px; display: grid; align-content: end; padding: 10px 14px 12px; color: #fff; background: var(--k); isolation: isolate; }
+:root[data-ui="soft"] .up-top::before { content: ""; position: absolute; inset: 8px; z-index: -1; border: 1.5px solid rgba(255, 255, 255, .32); border-radius: 3px;
+  background: linear-gradient(90deg, transparent calc(50% - 1px), rgba(255, 255, 255, .45) calc(50% - 1px), rgba(255, 255, 255, .45) calc(50% + 1px), transparent calc(50% + 1px)),
+    linear-gradient(90deg, transparent 33%, rgba(255, 255, 255, .2) 33%, rgba(255, 255, 255, .2) calc(33% + 1px), transparent calc(33% + 1px), transparent calc(67% - 1px), rgba(255, 255, 255, .2) calc(67% - 1px), rgba(255, 255, 255, .2) 67%, transparent 67%); }
+:root[data-ui="soft"] .up-dd { position: absolute; top: 10px; left: 10px; font-family: var(--f-data); font-weight: 700; font-size: 13px; line-height: 1; padding: 4px 8px 3px; border-radius: 999px; background: var(--yellow); color: var(--on-yellow); }
+:root[data-ui="soft"] .up-date { font-family: var(--f-data); font-weight: 700; font-size: 32px; line-height: .9; letter-spacing: -.01em; text-shadow: 0 1px 8px rgba(0, 0, 0, .18); }
+:root[data-ui="soft"] .up-dow { font-size: 12px; font-weight: 600; opacity: .92; }
+:root[data-ui="soft"] .up-body { display: grid; gap: 2px; padding: 10px 12px 12px; min-height: 62px; }
+:root[data-ui="soft"] .up-name { font-size: 14px; font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+:root[data-ui="soft"] .up-sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:root[data-ui="soft"] .up-rail .sec-head { display: flex; align-items: center; justify-content: space-between; }
+</style>
 </head>
 <body>
 <header class="top">
@@ -1677,6 +1762,6 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
 <script src="js/live.js?v=250"></script>
 <script src="js/report.js?v=5"></script>
 <script src="js/money.js?v=3"></script>
-<script src="js/app.js?v=289"></script>
+<script src="js/app.js?v=290"></script>
 </body>
 </html>

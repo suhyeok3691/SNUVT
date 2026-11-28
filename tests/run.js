@@ -1336,6 +1336,22 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.strictEqual(await q.evaluate(() => state.view), "intake");
     clean(c); await c.ctx.close();
   },
+  // 새 스타일 시안(?ui=soft): 이 기기에 저장 · 홈 '다가오는 일정' 가로 카드 → 누르면 그 대회, ?ui=court 로 되돌리면 카드 없음
+  async soft(b) {
+    const a = await openApp(b, "coach", { now: new Date("2026-11-04T10:00:00+09:00") }), p = a.page;
+    assert.strictEqual(await p.$(".up-rail"), null, "지금 스타일엔 카드 없음");
+    await p.goto("http://local.test/?ui=soft#home", { waitUntil: "domcontentloaded" }); await p.waitForTimeout(1500);
+    assert.strictEqual(await p.evaluate(() => document.documentElement.dataset.ui), "soft");
+    assert.deepStrictEqual(await p.$$eval(".up-card .up-name", l => l.map(x => x.textContent)).then(l => l.slice(0, 2)), ["9인제 OO배", "연세대와 교류전"]);
+    assert.match(await a.text(".up-card .up-dd"), /D-3/);
+    assert.ok(await p.$eval("#tabbar .bt.center", e => e.getBoundingClientRect().bottom > innerHeight - 120), "홈 버튼은 아래");
+    await p.evaluate(() => { try { popAt = 0; } catch (e) {} }); await p.click(".up-card"); await p.waitForTimeout(400);
+    assert.strictEqual(await p.evaluate(() => state.view), "cup");
+    assert.match(await a.text("main"), /9인제 OO배/);
+    await p.goto("http://local.test/?ui=court#home", { waitUntil: "domcontentloaded" }); await p.waitForTimeout(1500);
+    assert.strictEqual(await p.$(".up-rail"), null);
+    clean(a); await a.ctx.close();
+  },
   // 훈련 계획: 기본 틀이 드릴 목록 이름과 맞고, 드릴 설명이 뜸
   async practice(b) {
     const L = require("../js/library.js"), names = new Set(L.DRILL_LIB.map(x => x.n));
