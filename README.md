@@ -43,7 +43,8 @@ supabase/schema.sql     DB 전체 정의 (표·함수·정책·트리거·예약
 supabase/functions/*    서버 함수 (아래 5절)
 tests/                  화면 테스트 (Playwright · 가짜 Supabase, 7절)
 docs/archive/           예전에 만든 설계 · 자료 문서 사본 (앱에 들어간 뒤 원본은 지움)
-.vercelignore           tests/ · supabase/ · README.md 는 사이트에 안 올림
+CLAUDE.md               Claude Code 작업 규칙 (말투 · 고칠 때 순서 · 지켜야 할 것)
+.vercelignore           tests/ · supabase/ · README.md · CLAUDE.md 는 사이트에 안 올림
 ```
 
 | `js/` 파일 | 역할 |
