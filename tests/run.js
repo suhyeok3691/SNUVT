@@ -12,7 +12,7 @@ const VIEWS = ["home", "practice", "notes", "video", "jp", "scout", "train", "pl
 const TYPES = { js: "text/javascript", html: "text/html", css: "text/css", png: "image/png", webmanifest: "application/manifest+json", json: "application/json" };
 
 async function openApp(browser, role, { width = 390, height = 844, now = NOW, fonts = false } = {}) {
-  const ctx = await browser.newContext({ viewport: { width, height }, serviceWorkers: "block" });
+  const ctx = await browser.newContext({ viewport: { width, height }, serviceWorkers: "block", timezoneId: "Asia/Seoul", locale: "ko-KR" });
   const page = await ctx.newPage(), errs = [], missing = [];
   await page.clock.setFixedTime(now);
   await page.route("**/*", r => {
