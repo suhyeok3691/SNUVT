@@ -1407,6 +1407,14 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     await q.click('.nav-i.open .dd-it[data-k="live"]'); await q.waitForTimeout(300);
     assert.deepStrictEqual(await q.evaluate(() => [state.view, sc().ltab]), ["scout", "live"]);
     assert.ok(!(await q.$eval('#tabbar [data-v="home"]', e => e.offsetParent)), "웹 메뉴에 홈 없음");
+    // 마우스를 올리면 펼침 → 판으로 천천히 내려가도(사이 틈 포함) 닫히지 않음 → 메뉴 · 판 밖으로 나가면 닫힘
+    const vb = await (await q.$('#tabbar [data-v="video"]')).boundingBox(), vx = vb.x + vb.width / 2;
+    await q.mouse.move(vx, 500); await q.mouse.move(vx, vb.y + 10, { steps: 4 }); await q.waitForTimeout(250);
+    assert.ok(await q.$('.nav-i.open [data-v="jp"]'), "올리면 펼침");
+    const db = await q.$eval(".nav-i.open .nav-dd", e => e.getBoundingClientRect().bottom);
+    for (let y = vb.y + 10; y < db - 4; y += 4) { await q.mouse.move(vx, y); await q.waitForTimeout(30); }
+    await q.waitForTimeout(500); assert.ok(await q.$(".nav-i.open"), "판 위에선 계속 열림");
+    await q.mouse.move(vx, 700, { steps: 3 }); await q.waitForTimeout(450); assert.strictEqual(await q.$(".nav-i.open"), null, "밖으로 나가면 닫힘");
     await w.go("home"); assert.strictEqual(await q.$$eval(".home-cols > .hc", l => l.filter(x => x.getBoundingClientRect().width > 300).length), 2, "웹 홈 두 칸");
     clean(w); await w.ctx.close();
   },

@@ -441,6 +441,22 @@ function navDd(bar) {
 const SC_NAV = [["match", "경기"], ["live", "실시간"], ["season", "시즌"], ["opp", "팀별"], ["report", "리포트"]];
 const navWide = () => uiSoft() && matchMedia("(min-width: 1024px)").matches;
 function navClose() { for (const x of document.querySelectorAll(".nav-i.open")) x.classList.remove("open"); }
+// 웹 위 메뉴: 마우스를 메뉴 이름에 올리면 펼치고(처음엔 살짝 늦게, 이미 열려 있으면 바로 바꿈), 메뉴 · 판 밖으로 나가면 0.3초 뒤 닫음. 판 위에 있는 동안은 계속 열림(apple.com처럼)
+let navT = 0;
+function navHover(ev) {
+  if (!navWide() || !matchMedia("(hover: hover)").matches) return;
+  const tb = document.getElementById("tabbar"), open = document.querySelector(".nav-i.open");
+  if (!tb) return;
+  if (!tb.contains(ev.target)) { if (open) { clearTimeout(navT); navT = setTimeout(navClose, 300); } return; }
+  clearTimeout(navT);
+  const bt = ev.target.closest(".nav-i > .bt"); if (!bt || tb.classList.contains("nohover")) return;
+  const it = bt.parentElement; if (it.classList.contains("open")) return;
+  if (!bt.dataset.dd) { if (open) navT = setTimeout(navClose, 150); return; }
+  const show = () => { navClose(); it.classList.add("open"); };
+  if (open) show(); else navT = setTimeout(show, 120);
+}
+document.addEventListener("mouseover", navHover);
+document.documentElement.addEventListener("mouseleave", () => { if (document.querySelector(".nav-i.open")) { clearTimeout(navT); navT = setTimeout(navClose, 300); } });
 // 새 틀 휴대폰 메뉴(iPhone 사파리의 apple.com처럼): 오른쪽 위 두 줄 버튼 → 화면 전체에 큰 글씨 메뉴, 화면이 여럿인 메뉴는 누르면 옆으로 밀려 들어가 그 화면들(‹ 뒤로)
 const AM_SECS = [["home", null, "홈"], ["season", "schedule"], ["practice", "practice"], ["train", "physical"], ["video", "video"], ["cup", "cup"], ["scout", "analysis"], ["roster", "admin"]];
 function amItems(sk) {
@@ -3509,7 +3525,7 @@ document.addEventListener("click", async ev => {
   if (act === "amenu") return amOpen(!document.documentElement.classList.contains("am-open"));
   if (act === "amsec") return amRender(b.dataset.s || null);
   if (act === "navsc") { const S = sc(); S.ltab = b.dataset.k; state.scoutId = null; navClose(); amOpen(false); const tb = document.getElementById("tabbar"); tb.classList.add("nohover"); tb.addEventListener("mouseleave", () => tb.classList.remove("nohover"), { once: true }); if (state.view === "scout") { state.dirty = false; return render(); } return go("scout"); } // 웹 위 메뉴 → 전력분석 탭
-  if (act === "view" && b.dataset.dd && navWide()) { ev.preventDefault(); const it = b.closest(".nav-i"), on = !it.classList.contains("open"); navClose(); it.classList.toggle("open", on); b.blur(); return; } // 웹 위 메뉴: 누르면 펼치기만
+  if (act === "view" && b.dataset.dd && navWide()) { ev.preventDefault(); const it = b.closest(".nav-i"), on = matchMedia("(hover: hover)").matches || !it.classList.contains("open"); clearTimeout(navT); b.closest(".tabbar")?.classList.remove("nohover"); navClose(); it.classList.toggle("open", on); b.blur(); return; } // 웹 위 메뉴: 누르면 펼치기만
   if (act === "view") { ev.preventDefault(); closeDrawer(); navClose(); if (document.documentElement.classList.contains("am-open")) amOpen(false);
     if (navWide() && b.closest(".nav-i")) { const tb = document.getElementById("tabbar"); tb.classList.add("nohover"); tb.addEventListener("mouseleave", () => tb.classList.remove("nohover"), { once: true }); document.activeElement.blur(); } // 고른 뒤엔 펼친 메뉴 닫기
     return go(b.dataset.v); }

@@ -1918,10 +1918,6 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
   :root[data-ui="soft"] .nav-i.open > .nav-dd { display: flex; }
   :root[data-ui="soft"] .nav-i.open > .bt[data-dd]::after { transform: translateY(1px) rotate(-135deg); }
 }
-@media (min-width: 1024px) and (hover: hover) {
-  :root[data-ui="soft"] .tabbar:not(.nohover) .nav-i:hover > .nav-dd { display: flex; }
-  :root[data-ui="soft"] .tabbar:not(.nohover) .nav-i:hover > .bt[data-dd]::after { transform: translateY(1px) rotate(-135deg); }
-}
 :root[data-ui="soft"] .boxes.box-cols { row-gap: 0; column-gap: 32px; } /* 한 칸 안 두 줄: 줄 사이는 선만 */
 @media (max-width: 759px) { :root[data-ui="soft"] .cal .cd { aspect-ratio: auto; height: 54px; } } /* 휴대폰 달력: 날짜 · 글자 · 색 띠가 겹치지 않게 */
 /* 둥근 칸 점검 (2026-11-29): 'main .panel { padding-top: 0 }' 에 눌려 위가 붙던 칸들 — 모두 위 16px 이상 */
@@ -1954,10 +1950,9 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
   :root[data-ui="soft"] .dd-it:hover b, :root[data-ui="soft"] .dd-it:focus-visible b { color: var(--sec); }
   :root[data-ui="soft"] .dd-it:hover, :root[data-ui="soft"] .dd-it:focus-visible { background: none; }
   :root[data-ui="soft"] .nav-i.open > .nav-dd { display: block; }
-  :root[data-ui="soft"]:has(.nav-i.open > .nav-dd:not(:empty)) main, :root[data-ui="soft"]:has(.tabbar:not(.nohover) .nav-i:hover > .nav-dd:not(:empty)) main { filter: blur(10px); opacity: .55; transition: filter .2s, opacity .2s; }
+  :root[data-ui="soft"]:has(.nav-i.open > .nav-dd:not(:empty)) main main { filter: blur(10px); opacity: .55; transition: filter .2s, opacity .2s; }
   :root[data-ui="soft"] main { transition: filter .2s, opacity .2s; }
 }
-@media (min-width: 1024px) and (hover: hover) { :root[data-ui="soft"] .tabbar:not(.nohover) .nav-i:hover > .nav-dd { display: block; } }
 @keyframes ddIn { from { opacity: 0; transform: translateY(-6px); } }
 /* 웹 위 메뉴 3 (2026-11-29): 메뉴는 머리띠 가운데(로고는 왼쪽), 펼친 판은 화면 이름만 가운데 가로 한 줄 */
 @media (min-width: 1024px) {
@@ -2016,6 +2011,10 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
 }
 /* 휴대폰: 머리 줄이 좁아 남자부 · 여자부 표시는 숨김(팀 바꾸기는 이름 동그라미 설정에) */
 @media (max-width: 1023px) { :root[data-ui="soft"] header.top .team-tag { display: none !important; } }
+/* 웹 위 메뉴 펼침은 마우스 :hover가 아니라 .open(js `navHover`)으로: 메뉴 → 판으로 내려가는 사이 틈에서 닫히지 않게(apple.com처럼 판 위에 있는 동안 계속 열림, 나가면 잠깐 뒤 닫힘) */
+@media (min-width: 1024px) {
+  :root[data-ui="soft"] .nav-i.open > .nav-dd::after { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 14px; }
+}
 </style>
 </head>
 <body>
@@ -2045,6 +2044,6 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
 <script src="js/live.js?v=250"></script>
 <script src="js/report.js?v=5"></script>
 <script src="js/money.js?v=3"></script>
-<script src="js/app.js?v=300"></script>
+<script src="js/app.js?v=301"></script>
 </body>
 </html>
