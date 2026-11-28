@@ -1345,16 +1345,23 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.deepStrictEqual(await p.$$eval(".up-card .up-name", l => l.map(x => x.textContent)).then(l => l.slice(0, 2)), ["9인제 OO배", "연세대와 교류전"]);
     assert.match(await a.text(".up-card .up-dd"), /D-3/);
     assert.ok(await p.$eval("#tabbar", e => e.getBoundingClientRect().bottom >= innerHeight - 2), "아래 탭 바는 화면 맨 아래");
-    // 새 틀: 아래 탭 5칸(다이얼 없음) · 훈련 = 훈련 + 피지컬 칩 · 더보기 = 영상 · 관리 · 설정 창
-    assert.deepStrictEqual(await p.$$eval("#tabbar .bt", l => l.map(x => x.textContent.trim())), ["홈", "일정", "훈련", "대회", "더보기"]);
-    await p.click('#tabbar [data-more]'); await p.waitForTimeout(300);
-    assert.match(await a.text("#drawer .mo-grid"), /팀 영상 일본 고교 명단 부원 리포트 설정/);
-    await p.click('#drawer [data-v="video"]'); await p.waitForTimeout(400);
-    assert.strictEqual(await p.evaluate(() => state.view), "video");
-    assert.ok(await p.$eval("#tabbar [data-more]", e => e.classList.contains("on")), "영상이면 더보기 칸 켜짐");
+    // 새 틀: 아래 탭 = 예전 메뉴 순서 그대로(묶지 않음, 더보기 없음) · 오른쪽 위 화면 보기 · 밝기 · 이름 동그라미
+    assert.deepStrictEqual(await p.$$eval("#tabbar .bt", l => l.map(x => x.textContent.trim())), ["홈", "일정", "훈련", "피지컬", "영상", "대회", "전력분석", "관리"]);
+    assert.match(await a.text("#shAct"), /관리자 화면/);
+    assert.ok(await p.$("#shAct .theme-btn") && await p.$("#shAct #setBtn"), "밝기 · 설정 버튼이 오른쪽 위에");
+    const th0 = await p.evaluate(() => document.documentElement.dataset.theme || "");
+    await p.click("#shAct .theme-btn"); await p.waitForTimeout(200);
+    assert.notStrictEqual(await p.evaluate(() => document.documentElement.dataset.theme), th0, "밝기 바뀜");
+    await p.click("#shAct .sh-view"); await p.waitForTimeout(300);
+    assert.match(await a.text("#sheet .role-list"), /부원/, "화면 보기 고르는 창");
+    await p.click('#sheet [data-act="sheetclose"]'); await a.go("video");
+    assert.ok(await p.$eval('#tabbar [data-v="video"]', e => e.classList.contains("on")), "영상 칸 켜짐");
     await a.go("plan");
-    assert.match(await a.text("#tabs"), /훈련 계획 훈련 노트 피지컬 프로그램 운동 기록/);
-    assert.strictEqual(await a.text("#ltitle"), "훈련");
+    assert.match(await a.text("#tabs"), /오늘 프로그램 기록/);
+    assert.strictEqual(await a.text("#ltitle"), "피지컬");
+    // 휴대폰 목록 화면: '+ 일정'은 빈 줄 없이 오른쪽 아래 둥근 버튼
+    await a.go("cup");
+    assert.strictEqual(await p.$eval("main .sec-head > .btn.add", e => getComputedStyle(e).position), "fixed");
     await a.go("home");
     await p.evaluate(() => { try { popAt = 0; } catch (e) {} }); await p.click(".up-card"); await p.waitForTimeout(400);
     assert.strictEqual(await p.evaluate(() => state.view), "cup");
