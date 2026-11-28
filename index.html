@@ -7,7 +7,8 @@
 <link rel="icon" type="image/png" href="img/favicon.png?v=5">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png?v=2">
-<meta name="theme-color" content="#173f8f">
+<meta name="theme-color" content="#0f1a3a" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#060a18" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SNUVT">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1577,6 +1578,76 @@ td .btn.link.danger:hover, td .btn.link.danger.armed { color: var(--crit); backg
 .notices .btn.add { min-height: 36px; padding: 4px 12px; font-size: 13.5px; }
 .team-status .stat.hot { border-top: 1px solid var(--line); }
 .team-status .stat.hot .v { color: var(--warn); }
+/* ===== 남색 유니폼 띠 (2026-11-29) =====
+   위 띠 = 유니폼 남색(흰 로고 · 노란 D-day · 노란 탭 밑줄). 버튼은 세 가지만: 파랑 채움(primary) · 연파랑(기본) · 글자(link).
+   입력칸은 회색 바탕 · 테 없음 → 버튼과 헷갈리지 않게 */
+:root { --band: #0f1a3a; --band-ink: #ffffff; --band-muted: rgba(255, 255, 255, .68); --band-line: rgba(255, 255, 255, .16); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --band: #060a18; --band-line: rgba(255, 255, 255, .1); } }
+:root[data-theme="dark"] { --band: #060a18; --band-line: rgba(255, 255, 255, .1); }
+header.top { background: var(--band); border-bottom: 0; color: var(--band-ink); --ink: var(--band-ink); --muted: var(--band-muted); --line: var(--band-line); --surface-2: rgba(255, 255, 255, .08); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) header.top { border-bottom: 1px solid var(--band-line); } }
+:root[data-theme="dark"] header.top { border-bottom: 1px solid var(--band-line); }
+header.top::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: env(safe-area-inset-top, 0px); background: var(--band); }
+header.top .logo-light { display: none; } header.top .logo-dark { display: block; }
+header.top .brand h1, header.top .menu-btn, header.top .tab-title { color: var(--band-ink); }
+header.top .team-tag { background: rgba(255, 255, 255, .14); color: var(--band-ink); }
+header.top .dday { color: var(--band-muted); }
+header.top .set-btn { background: transparent; border: 0; color: var(--band-ink); }
+header.top .set-btn:hover, header.top .menu-btn:hover { background: rgba(255, 255, 255, .1); }
+header.top button.tab-title:active { background: rgba(255, 255, 255, .1); }
+header.top .seg { border-bottom: 0; }
+header.top .seg-tab { color: var(--band-muted); }
+header.top .seg-tab.on { color: var(--band-ink); }
+header.top nav.tabs { padding-bottom: 0; }
+header.top nav.tabs .seg-tab { padding-block: 10px 11px; }
+@media (max-width: 759px) { header.top .tabbar { --ink: #0f1a3a; --muted: #586380; --line: #e1e5ee; } }
+@media (min-width: 760px) { header.top .tabbar .bt { color: var(--band-muted); } header.top .tabbar .bt.on, header.top .tabbar .bt:hover { color: var(--band-ink); } }
+/* 버튼: 기본 = 연파랑 채움(테 없음), primary = 파랑 채움, link = 글자만 */
+.btn, .btn.add { background: var(--blue-soft); border-color: transparent; color: var(--blue); }
+.btn:hover, .btn.add:hover { background: color-mix(in srgb, var(--blue) 16%, var(--surface)); border-color: transparent; }
+.btn.primary, .btn.primary:hover { background: var(--fill); border-color: var(--fill); color: #fff; }
+.btn.link, .btn.link:hover { background: transparent; border-color: transparent; color: var(--blue); }
+.btn.link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.btn.danger-fill { background: var(--crit); color: #fff; }
+.btn.link.danger, .watch .btn.link.danger { background: transparent; border-color: transparent; color: var(--crit); }
+.btn.danger:not(.link) { background: var(--crit-soft); border-color: transparent; color: var(--crit); }
+.btn.danger.armed, .btn.link.danger.armed { background: var(--crit); color: #fff; }
+.btn.mode { background: var(--surface-2); color: var(--muted); }
+.btn.mode.on { background: var(--fill); color: #fff; }
+/* 투표 버튼: 아직 안 했으면 연파랑, 하면 결과 색 */
+.vote-btn.primary, .vote-btn { background: var(--blue-soft); border-color: transparent; color: var(--blue); }
+.vote-btn.primary:hover { background: color-mix(in srgb, var(--blue) 16%, var(--surface)); }
+.vote-btn.voted.go { background: transparent; border: 1px solid var(--blue); }
+.vote-btn.voted.no { background: transparent; border: 1px solid var(--crit); }
+/* 입력칸: 회색 바탕 · 테 없음, 고르면 파란 테 */
+main input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), main select, main textarea, .sheet input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), .sheet select, .sheet textarea { background: var(--surface-2); border-color: transparent; }
+main input:focus, main select:focus, main textarea:focus, .sheet input:focus, .sheet select:focus, .sheet textarea:focus { border-color: var(--blue); outline: none; background: var(--surface); }
+/* 구역 제목은 한 단계 크게 */
+.sec-head h3, .panel > h3:first-child, h3.sh, .mv-head h3 { font-size: 17px; }
+/* 요일 칸 · 훈련 계획 날짜 칸: 상자 대신 달력처럼 — 아래 짧은 색 띠(종류), 고른 날은 남색 테, 오늘은 노란 표 */
+.days { gap: 2px; }
+.day, .day.cup, .day.rest { background: transparent; border: 0; border-radius: 4px; padding: 6px 2px 9px; }
+.day::after { content: ""; position: absolute; left: 26%; right: 26%; bottom: 3px; height: 3px; background: var(--k, transparent); }
+.day.gym { --k: var(--c-team); } .day.team { --k: var(--c-fr); } .day.cup { --k: var(--c-match); }
+.day.gym .kd { color: var(--c-team); } .day.team .kd { color: var(--c-fr); } .day.cup .kd { color: var(--c-match); }
+.day.rest .dw, .day.rest .kd { color: var(--muted); }
+.day.opt::after { opacity: .45; }
+.day[aria-pressed="true"] { background: transparent; border: 0; box-shadow: inset 0 0 0 2px var(--ink); }
+.day .tdy { background: var(--yellow); color: var(--on-yellow); border-radius: 2px; }
+.pr-day { border: 0; border-radius: 4px; background: transparent; }
+.pr-day[aria-pressed="true"], .pr-day.on, .pr-day.sel { box-shadow: inset 0 0 0 2px var(--ink); background: transparent; }
+.wnav .wcur { border: 0; background: transparent; }
+.wnav .wcur b { font-family: var(--f-data); font-weight: 700; font-size: 19px; letter-spacing: .01em; }
+/* 코치 메모(callout): 주황 칸 대신 왼쪽 파란 선 */
+.callout { background: transparent; border-left: 3px solid var(--blue); border-radius: 0; color: var(--ink); }
+/* 팀 세션 · 개인 제목: 색 밑줄 대신 같은 남색 선 */
+.scope-h, .scope-h.me { border-bottom: 2px solid var(--rule); font-size: 15px; }
+/* 묶음 상자(입력 묶음 · 표 테두리)도 선으로 */
+fieldset { border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 10px 0 4px; }
+legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
+.tw { border-left: 0; border-right: 0; border-radius: 0; }
+.mem-list { border: 0; border-radius: 0; background: transparent; }
+.mem-list li { padding-inline: 0; }
 </style>
 </head>
 <body>
