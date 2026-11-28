@@ -345,12 +345,12 @@ const SUITES = {
     await a.go("train");
     assert.doesNotMatch(await a.text("main"), /아침 컨디션/);
     clean(a); await a.ctx.close();
-    // 교류전 날: 홈 '오늘 할 것'에는 교류전 한 줄만 (피지컬 줄과 겹치지 않게), 피지컬 화면에는 그대로
+    // 교류전 날: 홈 맨 위 '오늘'에는 교류전 한 줄만 (피지컬 줄과 겹치지 않게), 피지컬 화면에는 그대로
     const c = await openApp(b, "coach", { now: new Date("2026-11-08T10:00:00+09:00") });
     await c.go("home");
-    const td = await c.text(".todo-card");
+    const td = await c.text(".home-today");
     assert.strictEqual((td.match(/연세대와 교류전/g) || []).length, 1, td);
-    assert.strictEqual(await c.page.$$eval(".todo-card .td-row", x => x.length), 1);
+    assert.strictEqual(await c.page.$$eval(".home-today .td-go", x => x.length), 0);
     await c.go("train");
     assert.match(await c.text("main"), /연세대와 교류전/);
     clean(c); await c.ctx.close();
@@ -1316,6 +1316,25 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     await p.click('[data-act="ctcfg"]'); await p.waitForTimeout(300);
     assert.match(await a.text("#sheet .ct-reset"), /RESET · 1세트 기록 모두 지우기/);
     clean(a); await a.ctx.close();
+  },
+  // 홈(2026-11-29): 맨 위 '오늘'(큰 날짜 · 일정 · 불참) → 할 일 한 구역(가입 승인 · 학사일정 · 미응답 투표) → 공지 → 달력(누른 날만 설명)
+  async home(b) {
+    const a = await openApp(b, "player", { now: new Date("2026-11-04T10:00:00+09:00") }), p = a.page;
+    await a.go("home");
+    assert.match(await a.text(".home-hero"), /11\.04 수요일 정규 훈련 · 18:00–21:00 불참/);
+    assert.strictEqual(await p.$(".home-cal .cal-detail"), null, "오늘은 위에 있어서 달력 설명 없음");
+    await p.click('.home-cal [data-d="2026-11-06"]'); await p.waitForTimeout(200);
+    assert.match(await a.text(".home-cal .cal-detail"), /11월 6일/);
+    await p.click('.hh-acts [data-act="absopen"]'); await p.waitForTimeout(300);
+    assert.ok(await p.isVisible("#sheet"), "불참 창");
+    clean(a); await a.ctx.close();
+    const c = await openApp(b, "coach"), q = c.page;
+    await c.go("home");
+    assert.match(await c.text(".home-todo"), /^할 일 5 가입 승인 1명 기다려요 › 학사일정 2026 2학기 개강·종강 넣기 › 9인제 OO배/);
+    assert.strictEqual(await q.$(".pending-pill"), null, "회색 칸 없음");
+    await q.click('.home-todo [data-act="view"][data-v="intake"]'); await q.waitForTimeout(300);
+    assert.strictEqual(await q.evaluate(() => state.view), "intake");
+    clean(c); await c.ctx.close();
   },
   // 훈련 계획: 기본 틀이 드릴 목록 이름과 맞고, 드릴 설명이 뜸
   async practice(b) {

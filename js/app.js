@@ -1155,26 +1155,39 @@ function viewHome() {
     adm.length ? tile("view", adm[0][0], "admin", "관리", "", pending).replace('class="tile-btn"', 'class="tile-btn wide"') : "",
   ].join("");
   const tm = can("schedule") ? termsMissing() : [];
-  const termPill = tm.length ? `<button type="button" class="pending-pill" data-act="termedit" data-id="${tm[0]}"><span class="chip warn">학사일정</span><span class="small">${termLab(tm[0])} 개강·종강 넣기 ›</span></button>` : "";
-  // 큰 날짜 → 할 일(승인 대기 · 학사일정 · 오늘 할 것 · 내 투표) → 공지 → 달력
-  const mv = myVotesHtml(), mvTop = mv.includes("미응답"); // 다 응답했으면 공지 아래로
-  return `${homeHero()}${pendingHtml()}${termPill}${me ? todoHtml(me) : ""}${mvTop ? mv : ""}${noticesHtml()}${mvTop ? "" : mv}<div id="pushNudge"></div><section class="panel home-cal">${calHtml(me)}</section>${todayAbsHtml()}${can("full") || can("training") ? teamStatusHtml() : ""}
+  // 큰 날짜 + 오늘 할 것 → 할 일(승인 대기 · 학사일정 · 미응답 투표 한 구역) → 공지 → 달력
+  const jobs = [pendingHtml(), tm.length ? homeGo(`data-act="termedit" data-id="${tm[0]}"`, "학사일정", `${termLab(tm[0])} 개강·종강 넣기`) : ""].filter(Boolean);
+  const mv = myVotesHtml(jobs), mvTop = mv.includes("home-todo"); // 할 일이 없으면(다 응답) 공지 아래로
+  return `${homeHero(me)}${mvTop ? mv : ""}${noticesHtml()}${mvTop ? "" : mv}<div id="pushNudge"></div><section class="panel home-cal">${calHtml(me, true)}</section>${todayAbsHtml()}${can("full") || can("training") ? teamStatusHtml() : ""}
     ${!me && state.admin ? `<nav class="tiles-grid" aria-label="기능">${tiles}</nav>` : ""}`;
 }
-// 홈 맨 위 큰 날짜(등번호 숫자) + 오늘 팀 일정 한 줄
-function homeHero() {
-  const d = today(), t = iso(d), i = infoOn(t), k = CAL_KIND(i, t);
-  const line = k === "match" ? (i.event && i.event.name) || "대회" : isTeamDay(i) ? tdLabel(i) : i.cup ? (i.cup.name || "교내 대회") : k ? CAL_LABEL[k] : "팀 일정 없는 날";
-  return `<section class="home-hero"><b class="hh-d" aria-label="${longDate(d)}">${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}</b><span class="hh-t"><span class="hh-w">${["일", "월", "화", "수", "목", "금", "토"][d.getDay()]}요일</span><span class="hh-k${k ? " k-" + k : ""}">${esc(line)}</span></span></section>`;
+// 홈 '할 일' 한 줄: 이름 · 설명 · ›
+const homeGo = (attrs, name, sub) => `<button type="button" class="mv-go" ${attrs}><span class="mv-n"><b>${esc(name)}</b> <span class="small muted">${esc(sub)}</span></span><span class="go" aria-hidden="true">›</span></button>`;
+// 오늘 팀 일정 한 줄 (홈 맨 위)
+function heroLine(t) {
+  const i = infoOn(t), k = CAL_KIND(i, t);
+  return { k, line: k === "match" ? (i.event && i.event.name) || "대회" : isTeamDay(i) ? tdLabel(i) : i.cup ? (i.cup.name || "교내 대회") : k ? CAL_LABEL[k] : "팀 일정 없는 날" };
 }
-// 홈 맨 위: 오늘 할 것 — 오늘 피지컬 · 오늘 팀 훈련(훈련 계획). 둘 다 없으면 안 보임
-// 피지컬이 그날 팀 훈련·교류전 그 자체면(같은 일정) 한 줄만 보임
-function todoHtml(me) {
+// 홈 맨 위: 큰 날짜(등번호 숫자) + 요일 · 오늘 팀 일정, 그 아래 오늘 할 것(훈련 계획 · 불참 · 피지컬)
+function homeHero(me) {
+  const d = today(), { k, line } = heroLine(iso(d));
+  return `<section class="home-today"><div class="home-hero"><b class="hh-d" aria-label="${longDate(d)}">${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}</b><span class="hh-t"><span class="hh-w">${["일", "월", "화", "수", "목", "금", "토"][d.getDay()]}요일</span><span class="hh-k${k ? " k-" + k : ""}">${esc(line)}</span></span>${me ? todoActs(me) : ""}</div>${me ? todoHtml(me, line) : ""}</section>`;
+}
+// 오늘 할 것 ① 팀 훈련 불참 — 큰 날짜 줄 오른쪽 빈자리에 (일정 이름은 날짜 옆에 있어서 다시 안 씀)
+function todoActs(me) {
+  const t = iso(today()), i = infoFor(me.id, t), acts = [];
+  if (!isTeamDay(i)) return "";
+  if (i.slot !== "friendly" && !i.ob) { const a = absOf(me.id, t); acts.push(a ? `<span class="chip warn">불참</span><button class="btn link small" type="button" data-act="absopen" data-date="${t}">수정</button>` : `<button class="btn small vote-btn" type="button" data-act="absopen" data-date="${t}">불참</button>`); }
+  else if (i.absent) acts.push(`<span class="chip warn">불참</span>`);
+  return acts.length ? `<span class="hh-acts">${acts.join("")}</span>` : "";
+}
+// 오늘 할 것 ② 줄: 오늘 훈련 계획 ›(공개됐을 때) · 오늘 피지컬 › — 피지컬이 그날 팀 훈련·교류전·대회 그 자체면 안 보임
+function todoHtml(me, line) {
   const t = iso(today()), i = infoFor(me.id, t);
   let plan = null; try { plan = planOn(me, t); } catch (e) { /* 계산 실패 */ }
-  const team = isTeamDay(i) ? `<div class="td-row"><span><b>${esc(tdLabel(i))}</b>${i.absent ? ` <span class="chip warn">불참</span>` : ""}</span>${state.practice[t] && state.practice[t].published !== false ? `<button type="button" class="btn link small" data-act="prgo" data-d="${t}">훈련 계획 ›</button>` : ""}</div>` : "";
-  const phys = plan && plan.slot !== "rest" && !(team && plan.slot === i.slot) ? `<button type="button" class="td-row td-go" data-act="view" data-v="train"><span>피지컬 · <b>${esc(plan.title)}</b></span><span class="go">›</span></button>` : "";
-  return phys || team ? `<section class="panel todo-card"><div class="row between"><h3>오늘 할 것</h3><span class="small muted">${longDate(today())}</span></div>${phys}${team}</section>` : "";
+  const pr = isTeamDay(i) && state.practice[t] && state.practice[t].published !== false ? `<button type="button" class="td-row td-pr" data-act="prgo" data-d="${t}"><span>오늘 <b>훈련 계획</b></span><span class="go" aria-hidden="true">›</span></button>` : "";
+  const phys = plan && plan.slot !== "rest" && !(isTeamDay(i) && plan.slot === i.slot) && plan.title !== line ? `<button type="button" class="td-row td-go" data-act="view" data-v="train"><span>피지컬 · <b>${esc(plan.title)}</b></span><span class="go" aria-hidden="true">›</span></button>` : "";
+  return pr || phys ? `<div class="todo-card">${pr}${phys}</div>` : "";
 }
 // 피지컬 · 오늘
 function viewTrain() {
@@ -1847,10 +1860,11 @@ const CAL_LABEL = { team: "정규 훈련", open: "자율 훈련", fr: "교류전
 // 남자부에선 "여자부 훈련 참가", 여자부에선 "남자부 훈련 참가"
 Object.defineProperty(CAL_LABEL, "guest", { get: () => `${state.guest ? state.guest.team.label : "다른 팀"} 훈련 참가`, enumerable: true });
 const CAL_SHORT = (k, i) => k === "cup" ? CUP_SHORT[i.cup.kind] || "교내" : k === "guest" ? (state.guest ? state.guest.team.label : "같이") : { team: "훈련", open: "자율", fr: "교류전", match: "대회", try: "트라이", ob: "OB전" }[k] || "";
-function calHtml(me) {
+// home: 홈 달력은 고른 날이 없으면 아래 설명 없음(오늘은 맨 위 큰 날짜에 있음) — 날을 누르면 그날 일정
+function calHtml(me, home) {
   const t = iso(today()), ym = state.calMonth || t.slice(0, 7), [y, m] = ym.split("-").map(Number);
   const first = new Date(y, m - 1, 1), days = new Date(y, m, 0).getDate(), lead = first.getDay();
-  const sel = state.calDay && state.calDay.startsWith(ym) ? state.calDay : (t.startsWith(ym) ? t : null);
+  const sel = state.calDay && state.calDay.startsWith(ym) ? state.calDay : (t.startsWith(ym) && !home ? t : null);
   const cells = [];
   for (let k = 0; k < lead; k++) cells.push(`<span class="cd blank"></span>`);
   for (let d = 1; d <= days; d++) {
@@ -2738,7 +2752,7 @@ function voteWhoHtml(type, id) {
 function pendingHtml() {
   if (!can("full")) return "";
   const n = state.profiles.filter(m => m.role === "pending" && m.id !== state.session.user.id).length;
-  return n ? `<button type="button" class="pending-pill" data-act="view" data-v="intake"><span class="chip warn">승인 대기 ${n}</span><span class="small">부원에서 승인하기 ›</span></button>` : "";
+  return n ? homeGo('data-act="view" data-v="intake"', "가입 승인", `${n}명 기다려요`) : "";
 }
 // 주장·훈련 담당: 오늘 훈련 불참자 (정규 훈련·교류전·자율 훈련)
 function todayAbsHtml() {

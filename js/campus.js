@@ -233,29 +233,31 @@ function pickHtml(c) {
   return out.join("");
 }
 /* ---------- 홈: 내 투표 (한 줄씩, 응답한 건 접어 둠) ---------- */
-function myVotesHtml() {
-  const me = playerOf(state.myPid); if (!me || me.military) return "";
-  const t = iso(today()), rows = [];
-  const line = (name, when, right) => `<span class="mv-n"><b>${esc(name)}</b> <span class="small muted">${esc(when)}</span></span>${right}`;
-  for (const x of voteItems()) {
-    if (x.kind === "friendly" && !frIn(frById(x.id), me.id)) continue; // 지정 투표에서 빠진 교류전
-    const v = evVotesOf(x.kind, x.id)[me.id];
-    rows.push({ d: x.d, todo: !v, html: line(x.name, x.when, voteBtn(x.kind, x.id, v ? (v.going ? "go" : "no") : "")) });
+// 홈 '할 일': 앞에 받은 줄(승인 대기 · 학사일정) + 미응답 투표. 할 일이 없으면 '내 투표 · 모두 응답'(접힘)
+function myVotesHtml(jobs = []) {
+  const me = playerOf(state.myPid), t = iso(today()), rows = [];
+  if (me && !me.military) {
+    const line = (name, when, right) => `<span class="mv-n"><b>${esc(name)}</b> <span class="small muted">${esc(when)}</span></span>${right}`;
+    for (const x of voteItems()) {
+      if (x.kind === "friendly" && !frIn(frById(x.id), me.id)) continue; // 지정 투표에서 빠진 교류전
+      const v = evVotesOf(x.kind, x.id)[me.id];
+      rows.push({ d: x.d, todo: !v, html: line(x.name, x.when, voteBtn(x.kind, x.id, v ? (v.going ? "go" : "no") : "")) });
+    }
+    for (const [d, os] of Object.entries(state.opens)) if (d >= t && d <= dAdd(t, 14)) for (const o of os) {
+      const v = o.votes[me.id];
+      rows.push({ d, todo: v === undefined, html: line("자율 훈련", `${md(parseD(d))}${o.start ? " " + o.start : ""}`, voteBtn("open", o.id, v === true ? "go" : v === false ? "no" : "")) });
+    }
+    for (const c of state.cups || []) {
+      const days = cupDays(c).filter(d => d >= t); if (!days.length) continue;
+      rows.push({ d: c.start, todo: days.some(d => !availOf(c, d)[me.id]), html: `<span class="mv-n"><b>${esc(CUP_SHORT[c.kind] || c.name)}</b> <span class="small muted">가능일</span></span><span class="cmp-days">${days.map(d => availBtns(c, d, true)).join("")}</span>` });
+    }
   }
-  for (const [d, os] of Object.entries(state.opens)) if (d >= t && d <= dAdd(t, 14)) for (const o of os) {
-    const v = o.votes[me.id];
-    rows.push({ d, todo: v === undefined, html: line("자율 훈련", `${md(parseD(d))}${o.start ? " " + o.start : ""}`, voteBtn("open", o.id, v === true ? "go" : v === false ? "no" : "")) });
-  }
-  for (const c of state.cups || []) {
-    const days = cupDays(c).filter(d => d >= t); if (!days.length) continue;
-    rows.push({ d: c.start, todo: days.some(d => !availOf(c, d)[me.id]), html: `<span class="mv-n"><b>${esc(CUP_SHORT[c.kind] || c.name)}</b> <span class="small muted">가능일</span></span><span class="cmp-days">${days.map(d => availBtns(c, d, true)).join("")}</span>` });
-  }
-  if (!rows.length) return "";
   rows.sort((a, b) => a.d.localeCompare(b.d));
-  const todo = rows.filter(r => r.todo), done = rows.filter(r => !r.todo), li = r => `<li class="mv-row">${r.html}</li>`;
-  return `<section class="panel my-votes"><div class="mv-head"><h3>내 투표</h3>${todo.length ? `<span class="chip warn">미응답 ${todo.length}</span>` : `<span class="chip ok">모두 응답</span>`}</div>
-    ${todo.length ? `<ul class="mv-list">${todo.map(li).join("")}</ul>` : ""}
-    ${done.length ? `<details class="mv-done" data-keep="mv-done" ${keepOpen("mv-done", false)}><summary class="small muted">응답 ${done.length}</summary><ul class="mv-list">${done.map(li).join("")}</ul></details>` : ""}</section>`;
+  const todo = rows.filter(r => r.todo), done = rows.filter(r => !r.todo), li = r => `<li class="mv-row">${r.html}</li>`, n = jobs.length + todo.length;
+  if (!n && !done.length) return "";
+  return `<section class="panel my-votes${n ? " home-todo" : ""}"><div class="mv-head"><h3>${n ? "할 일" : "내 투표"}</h3>${n ? `<span class="chip warn">${n}</span>` : `<span class="chip ok">모두 응답</span>`}</div>
+    ${n ? `<ul class="mv-list">${jobs.map(h => `<li class="mv-row">${h}</li>`).join("")}${todo.map(li).join("")}</ul>` : ""}
+    ${done.length ? `<details class="mv-done" data-keep="mv-done" ${keepOpen("mv-done", false)}><summary class="small muted">응답한 투표 ${done.length}</summary><ul class="mv-list">${done.map(li).join("")}</ul></details>` : ""}</section>`;
 }
 // 달력에서 고른 날이 교내 대회 날이면: 경기 · 내 심판 · 내 가능 투표
 function cupDayHtml(c, d) {
