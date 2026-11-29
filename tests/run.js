@@ -1270,6 +1270,10 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.deepStrictEqual(await p.evaluate(() => [document.documentElement.dataset.ui, localStorage.getItem("snuvt-ui")]), ["soft", null]);
     assert.deepStrictEqual(await p.$$eval(".up-card .up-name", l => l.map(x => x.textContent)).then(l => l.slice(0, 2)), ["9인제 OO배", "연세대와 교류전"]);
     assert.match(await a.text(".up-card .up-dd"), /D-3/);
+    // 종류마다 다른 배경 그림: 9인제 = 코트, 교류전 = 네트, 주요 대회 = 트로피 (배경 그림 + 그라데이션, 서로 다름)
+    const bgs = await p.$$eval(".up-card", l => l.map(x => [x.className.match(/bg-(\w+)/)?.[1], getComputedStyle(x.querySelector(".up-top")).backgroundImage]));
+    const kinds = bgs.map(x => x[0]); assert.ok(["minor", "fr", "major"].every(k => kinds.includes(k)), kinds.join());
+    assert.ok(bgs.every(x => /svg/.test(x[1]) && /gradient/.test(x[1])), "배경 그림 없음"); assert.strictEqual(new Set(bgs.map(x => x[1])).size, new Set(kinds).size);
     // 새 틀 홈: 안 한 투표는 공지 안 맨 위 카드로 (따로 '할 일'에 섞지 않음)
     assert.match(await a.text(".notices .nt-vote"), /9인제 OO배/);
     assert.doesNotMatch(await a.text(".home-todo").catch(() => ""), /9인제 OO배/);

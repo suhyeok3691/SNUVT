@@ -1238,18 +1238,18 @@ function viewHome() {
   // 새 틀: 공지가 맨 위(관리자는 가입 승인 · 학사일정 '할 일' 다음), 투표는 공지 안에 같이
   return `${homeHero(me)}<div class="home-cols"><div class="hc">${jobs.length ? `<section class="panel my-votes home-todo"><div class="mv-head"><h3>할 일</h3><span class="chip warn">${jobs.length}</span></div><ul class="mv-list">${jobs.map(h => `<li class="mv-row">${h}</li>`).join("")}</ul></section>` : ""}${noticesHtml(myVoteRows())}${upRailHtml()}<div id="pushNudge"></div></div><div class="hc"><section class="panel home-cal">${calHtml(me, true)}</section>${todayAbsHtml()}${can("full") || can("training") ? teamStatusHtml() : ""}</div></div>`; // 새 틀: 남녀부 똑같이 — 선수로 등록 안 된 팀(관리자만)이어도 아래 기능 타일 없음(메뉴가 있음)
 }
-// 다가오는 일정 카드 (가로로 넘김, 새 스타일 ?ui=soft 시안에서만): 30일 안 대회 · 교류전 · 교내 대회 · OB전 · 트라이아웃
+// 다가오는 일정 카드 (가로로 넘김, 종류마다 다른 배경 그림 bg-major · minor · ob · fr · cup · try): 30일 안 대회 · 교류전 · 교내 대회 · OB전 · 트라이아웃
 function upRailHtml() {
   const t = iso(today()), to = dAdd(t, 30), out = [];
   for (const e of normEvents(events())) if (e.end >= t && e.start <= to && ["major", "minor", "ob", "tryout"].includes(e.kind))
-    out.push({ d: e.start, end: e.end, k: e.kind === "ob" ? "fr" : e.kind === "tryout" ? "try" : "match", name: e.name, sub: e.start === e.end ? (EVENT_KINDS[e.kind] || "") : `${md(parseD(e.start))}–${md(parseD(e.end))}`, attrs: e.id && (e.kind === "major" || e.kind === "minor") ? `data-act="upgo" data-v="cup" data-k="event:${esc(e.id)}"` : `data-act="view" data-v="season"` });
+    out.push({ d: e.start, end: e.end, k: e.kind === "ob" ? "fr" : e.kind === "tryout" ? "try" : "match", bg: e.kind === "tryout" ? "try" : e.kind, name: e.name, sub: e.start === e.end ? (EVENT_KINDS[e.kind] || "") : `${md(parseD(e.start))}–${md(parseD(e.end))}`, attrs: e.id && (e.kind === "major" || e.kind === "minor") ? `data-act="upgo" data-v="cup" data-k="event:${esc(e.id)}"` : `data-act="view" data-v="season"` });
   for (const [d, fs] of Object.entries(state.friendlies)) if (d >= t && d <= to) for (const f of fs)
-    out.push({ d, end: d, k: "fr", name: frName(f.opponent), sub: [frTime(f), f.place].filter(Boolean).join(" · "), attrs: `data-act="upgo" data-v="fr" data-k="friendly:${esc(f.id)}"` });
-  for (const c of state.cups || []) if (c.end >= t && c.start <= to) out.push({ d: c.start, end: c.end, k: "cup", name: c.name, sub: c.place || "", attrs: `data-act="view" data-v="campus"` });
+    out.push({ d, end: d, k: "fr", bg: "fr", name: frName(f.opponent), sub: [frTime(f), f.place].filter(Boolean).join(" · "), attrs: `data-act="upgo" data-v="fr" data-k="friendly:${esc(f.id)}"` });
+  for (const c of state.cups || []) if (c.end >= t && c.start <= to) out.push({ d: c.start, end: c.end, k: "cup", bg: "cup", name: c.name, sub: c.place || "", attrs: `data-act="view" data-v="campus"` });
   if (!out.length) return "";
   out.sort((a, b) => a.d.localeCompare(b.d));
   const card = x => { const n = dDiff(x.d, t), dt = parseD(x.d);
-    return `<button type="button" class="up-card k-${x.k}" ${x.attrs}><span class="up-top" aria-hidden="true"><span class="up-dd">${n > 0 ? "D-" + n : x.end > t && n < 0 ? "진행 중" : "오늘"}</span><b class="up-date">${String(dt.getMonth() + 1).padStart(2, "0")}.${String(dt.getDate()).padStart(2, "0")}</b><span class="up-dow">${DOW_KO[dt.getDay()]}요일</span></span><span class="up-body"><b class="up-name">${esc(x.name)}</b><span class="up-sub">${esc(x.sub)}</span><span class="vh">${longDate(dt)}</span></span></button>`; };
+    return `<button type="button" class="up-card k-${x.k} bg-${x.bg}" ${x.attrs}><span class="up-top" aria-hidden="true"><span class="up-dd">${n > 0 ? "D-" + n : x.end > t && n < 0 ? "진행 중" : "오늘"}</span><b class="up-date">${String(dt.getMonth() + 1).padStart(2, "0")}.${String(dt.getDate()).padStart(2, "0")}</b><span class="up-dow">${DOW_KO[dt.getDay()]}요일</span></span><span class="up-body"><b class="up-name">${esc(x.name)}</b><span class="up-sub">${esc(x.sub)}</span><span class="vh">${longDate(dt)}</span></span></button>`; };
   return `<section class="panel up-rail"><div class="sec-head"><h3>다가오는 일정</h3><button class="btn link small" type="button" data-act="view" data-v="season">전체 ›</button></div><div class="up-row">${out.slice(0, 10).map(card).join("")}</div></section>`;
 }
 // 홈 '할 일' 한 줄: 이름 · 설명 · ›
