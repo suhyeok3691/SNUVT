@@ -691,6 +691,12 @@ const MO_MAP = [
   [/^오픈북/, "openbook"],
   [/^폼롤러/, "foamroll"],
   [/^무릎 벽 대기/, "kneewall"],
+  [/^고관절 스윙/, "legswing"],
+  [/^견갑 · 몸통/, "quadshift"],
+  [/^민첩성/, "run"],
+  [/^유연성/, "wgs"],
+  [/^슈퍼맨/, "superman"],
+  [/^힙 리프트/, "bridge"],
 ];
 function moFig(name) { const k = moKey(name); return k ? `<div class="mo-box">${moSvg(k)}</div>` : ""; }
 function moKey(name) { const n = String(name || ""); const h = MO_MAP.find(([re]) => re.test(n)); return h && h[1] && MO_LIB[h[1]] ? h[1] : null; }

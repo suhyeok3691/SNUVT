@@ -21,12 +21,12 @@ const BAND_SHOULDER = [
   { name: "히팅 풀백", rx: "1×5 (좌우 각)", cue: "스파이크 팔 동작을 천천히 거꾸로" },
   { name: "히팅 액셀러레이터", rx: "1×4 (좌우 각)", cue: "스파이크 팔 스윙을 밴드 저항으로 빠르게" },
 ];
-// 워밍업은 짧게 4가지 (하체 날은 코어 하나 더)
+// 워밍업은 짧게 4가지 (하체 날은 코어 하나 더) — 2026-11-29 JVA 지침의 '매일 기능적 동작'(견갑 · 고관절 · 몸통) + 짧은 대시
 const WARMUP = [
-  { name: "조깅 · 셔플 · 스킵", rx: "3분", cue: "체온 올리기" },
-  { name: "회전 런지 · 옆 런지", rx: "3분", cue: "정적 스트레칭을 넣는다면 근육당 30초 이내" },
+  { name: "조깅 · 짧은 대시 (10m × 4)", rx: "3분", cue: "체온 올리기 · 대시는 70~90%" },
+  { name: "고관절 스윙 · 런지 (앞뒤 · 옆 · 안팎 돌리기)", rx: "3분", cue: "반동 없이 끝 범위까지 · 정적 스트레칭은 근육당 30초 이내" },
   { name: "스쿼트 점프 착지 고정", rx: "5회", cue: "무릎은 발끝 방향, 착지 소리 작게" },
-  { name: "어깨 밴드 · Y·T · 오픈북", rx: "3분", cue: "어깨 외회전·견갑·흉추" },
+  { name: "견갑 · 몸통 (V자 가슴 열기 · 캣앤도그 · 밴드 Y·T)", rx: "3분", cue: "어깨 외회전·견갑·흉추" },
 ];
 // 핸드스탠드 단계 — 목표는 버티기를 넘어 다 같이 코트를 걸어가는 것 (5단계 핸드스탠드 워크)
 // 1–4단계는 버틴 시간(초), 5단계는 걸은 거리(m)로 기록. 기준을 넘으면 다음 단계로.
@@ -263,7 +263,6 @@ const BW_U = [
   { key: "hs" },
   { key: "walk" },
   { key: "hollow", name: "할로우 홀드 · 슈퍼맨", rx: "3×20초 · 2×10", cue: "허리 뜨지 않게" },
-  { key: "mob", name: "가동성 스트레칭", rx: "5분" },
 ];
 const BW_L = [
   { key: "split", name: "스플릿 스쿼트", rx: "3×8 (다리당)", cue: "앞발 뒤꿈치로 밀기, 뒷무릎은 바닥 가까이" },
@@ -275,6 +274,7 @@ const BW_L = [
   { key: "ybal", name: "Y 밸런스 뻗기", rx: "3방향 각 3회, 2세트 (다리당)", cue: "한 발로 서서 반대 발을 앞·뒤 양옆으로 멀리 · 발목 안정성" },
   { key: "catch", name: "한 발 서서 공 받기", rx: "좌우 각 1분", cue: "발목 안정성" },
   { key: "side", name: "사이드 플랭크 · 코펜하겐 플랭크 (짧게)", rx: "각 2×20초 (좌우)" },
+  { key: "agil", name: "민첩성: 래더 · 반응 대시", rx: "8분", cue: "래더 3종(한 발씩 · 옆으로 · 안팎) → 손뼉 신호에 3m 대시 · 점프 없이 발만 빠르게" },
 ];
 
 /* ---------- 통증 단계별 재활 ----------
@@ -557,7 +557,7 @@ function measureNote(c) {
   const { fx } = c, tests = [], skip = [];
   const legPain = (fx.knee && fx.knee <= 2) || fx.ankle === 1 || fx.tierMax < 2;
   if (!c.t || c.t.reach == null) tests.push("리치");
-  if (fx.noJumps || fx.tierMax < 2) skip.push("점프"); else { tests.push("버티컬"); if (fx.tierMax >= 3) tests.push("맥스 버티컬"); else skip.push("맥스 버티컬"); }
+  if (fx.noJumps || fx.tierMax < 2) skip.push("점프"); else { tests.push("버티컬"); tests.push("연속 점프"); if (fx.tierMax >= 3) tests.push("맥스 버티컬"); else skip.push("맥스 버티컬"); }
   if (legPain) skip.push("사이드 스텝"); else tests.push("사이드 스텝");
   const head = "이번 달 측정";
   if (!tests.length) return `${head} · 통증 줄면`;
@@ -614,7 +614,7 @@ function slotPlan(ctx, slot, w, o = {}) {
     if (i === 1 && fx.knee === 2) return [{ ...x, cue: "통증 없는 범위로 얕게", mod: "무릎 통증" }];
     if (i === 2 && slot === "gymB") return []; // 상체 날은 점프 워밍업 없이
     if (i === 2 && fx.noJumps) return [{ name: "스쿼트 착지 자세 연습 (점프 없이)", rx: "5회", cue: "무릎은 발끝 방향", mod: "통증" }];
-    if (i === 3 && fx.noOverhead) return [{ ...x, name: "어깨 밴드 · Y·T (통증 없는 범위)", mod: "어깨 통증" }];
+    if (i === 3 && fx.noOverhead) return [{ ...x, name: "견갑 · 몸통 (캣앤도그 · 밴드 Y·T, 통증 없는 범위)", mod: "어깨 통증" }];
     return [x];
   }) });
   const rehabBlock = (title, filter, cap = REHAB_CAP) => {
@@ -643,6 +643,8 @@ function slotPlan(ctx, slot, w, o = {}) {
   };
   const h = { add, warm, rehabBlock };
   (SLOT_FN[slot] || SLOT_FN.rest)(c, w, o, out, h);
+  // 매일 유연성 5분 (2026-11-29, 일본 고교식 · 체후굴 등 유연성이 대표 선수보다 약했던 고교 선발 자료)
+  if (["gymA", "gymB", "bwU", "bwL"].includes(slot)) add({ key: "flex", title: "유연성", items: [{ name: "유연성: 고관절 · 개각 · 흉추", rx: "5분", cue: "근육당 30초 이상, 반동 없이 · 개각 앞으로 숙이기 · 오픈북" }] });
   if (!["rest", "match", "recover", "prep"].includes(slot)) out.notes.push(...injuryNotes(c));
   if (o.optional && out.title && !/^(자율|자유|회복|휴식)/.test(out.title)) out.title = "자율 · " + out.title;
   dedupe(out);
@@ -686,6 +688,19 @@ function capAddons(out, slot) {
   out.blocks = out.blocks.filter(b => b.items.length || b.key === "team");
 }
 
+// 補強 (정규 훈련 끝나고 따로 10분, 2026-11-29): JVA 지침처럼 낮은 강도로 등 · 엉덩이 · 가슴 · 배 고르게 + 물구나무.
+// 다리 무게 · 점프 없음(다음 날 하체 웨이트 보호). 대회 주 · 회복 주 · 적응 주 · 가벼운 날은 한 바퀴 5분.
+function hokyo(c, w, o) {
+  const { fx } = c, short = LIGHT(w) || o.light;
+  const items = [
+    { name: "플랭크 · 사이드 플랭크", rx: "각 30초" },
+    fx.back && fx.back <= 2 ? { name: "버드독", rx: "좌우 각 8회", mod: "허리" } : { name: "슈퍼맨 · 엎드려 Y·T", rx: "각 10회" },
+    fx.handstandMax < 1 ? null : { name: "푸시업", rx: "10회" },
+    { name: "힙 리프트", rx: "15회", cue: "엉덩이로 끝까지 · 맨몸" },
+    hsItem(c, "2분"),
+  ].filter(Boolean);
+  return { key: "hokyo", title: `補強 · 훈련 끝나고 ${short ? 5 : 10}분`, items, note: short ? "한 바퀴" : "두 바퀴" };
+}
 const SLOT_FN = {
   // ---- 점프 + 하체 근력
   gymA(c, w, o, out, h) {
@@ -721,6 +736,10 @@ const SLOT_FN = {
       plyo = plyo.map(x => x.tier === 2 ? { ...x, sets: Math.max(1, x.sets - 1) } : x);
       out.notes.push("RPE 높음 · 점프 줄임");
     }
+    // 연속 점프 RSI가 낮으면(탄성 약함) 포고 1세트 더 (有賀 · 藤井 2021: CMJ와 연속 점프 탄성은 따로 감, 2026-11-29)
+    if (c.t && c.t.rsi != null && Number(c.t.rsi) < 1.5 && !fx.noJumps) plyo = plyo.map(x => x.key === "pogo" ? { ...x, sets: x.sets + 1, mod: "탄성 보완" } : x);
+    // 볼 연습이 많은 주(정규 훈련 · 교류전 3번 이상)는 중간 강도 점프 1세트씩 줄임 (横沢 외 2022: 연습량이 많으면 점프가 떨어짐)
+    if ((o.ballDays || 0) >= 3 && !LIGHT(w)) { plyo = plyo.map(x => x.tier === 2 ? { ...x, sets: Math.max(1, x.sets - 1) } : x); out.notes.push("볼 연습 많은 주 · 점프 줄임"); }
     if (c.rtpHold) out.notes.push(`한 발 홉 좌우 차이 ${Math.round((1 - c.lsi) * 100)}%`);
     if (tierMax < 3) {
       plyo = plyo.filter(x => x.tier <= tierMax);
@@ -824,11 +843,13 @@ const SLOT_FN = {
   team(c, w, o, out, h) {
     const { fx } = c;
     if (c.recentAnkle) out.notes.push("발목 테이핑");
+    else if (c.p.pos !== "Li") out.notes.push("발목 보호대 권장"); // 駿台学園: 리베로 빼고 전원 (2026-11-29)
     out.kind = "정규 훈련"; out.logType = "team"; out.minutes = 180;
     out.title = o.light ? "정규 훈련 · 가볍게" : "정규 훈련";
     if (fx.preIso) h.add({ key: "pre", scope: "me", title: "훈련 전", items: [{ name: "레그 익스텐션 등척성 (무릎 약 60°)", rx: "45초 × 5", cue: "세트 간 2분", mod: "무릎 통증" }] });
     h.add({ key: "team", title: "정규 훈련", items: [{ name: "정규 훈련", rx: o.teamTime || "18:00–21:00" }] });
     if (o.teamTimeNote) out.notes.push(`오늘 훈련 시간 ${o.teamTime} · ${o.teamTimeNote}`);
+    h.add(hokyo(c, w, o));
     h.add({ key: "after", title: "훈련 후", items: [{ name: "통증 체크", rx: "아픈 곳 있으면" }, { name: "세션 RPE 기록", rx: "30분 안에" }] });
     h.add(prevBlock(c, "team"));
     out.notes.push(...teamNotes(c));
@@ -933,11 +954,12 @@ function bwPlan(c, w, o, out, h, upper) {
     if (!upper && legLow && ["split", "latl", "pistol"].includes(x.key)) return x.key === "pistol" ? { name: "벽 기대 앉기 (무릎 60–90°)", rx: "4×45초", cue: "통증 5 이하로", mod: kneeLow ? "무릎 통증" : "발목 통증" } : null;
     if (!upper && x.key === "side" && fx.noCph) return { name: "사이드 플랭크 (짧게)", rx: "2×20초 (좌우)", mod: "사타구니 재활" };
     if (!upper && ankleLow && ["ybal", "catch", "calf"].includes(x.key)) return null;
+    if (!upper && x.key === "agil" && (legLow || (fx.knee && fx.knee <= 2) || (fx.ankle && fx.ankle <= 2))) return null; // 다리 통증이면 민첩성 빼기
     if (!upper && x.key === "nordic" && (novice || o.noNordic || fx.noNordic)) return null;
     if (two || (!upper && !o.offSeason)) rx = String(rx).replace(/^3×/, "2×"); // 시즌 중 맨몸 하체는 2세트 (정규 훈련·웨이트 A와 겹침)
     return { name, rx, cue, mod };
   }).filter(Boolean);
-  h.add({ key: "warm", title: "워밍업 5분", items: [{ name: "가볍게 조깅 · 동적 스트레칭", rx: "3분" }, ...(upper ? [] : [{ ...CORE_WARM }]), upper ? { name: "어깨 밴드 · Y·T · 오픈북", rx: "2분" } : fx.ankle === 1 ? { name: "발목 알파벳 그리기", rx: "2분", mod: "발목 통증" } : { name: "한 발 서기 (좌우)", rx: "2분" }] });
+  h.add({ key: "warm", title: "워밍업 5분", items: [{ name: "가볍게 조깅 · 동적 스트레칭", rx: "3분" }, ...(upper ? [] : [{ ...CORE_WARM }]), upper ? { name: "견갑 · 몸통 (V자 가슴 열기 · 캣앤도그 · 밴드 Y·T)", rx: "2분" } : fx.ankle === 1 ? { name: "발목 알파벳 그리기", rx: "2분", mod: "발목 통증" } : { name: "한 발 서기 (좌우)", rx: "2분" }] });
   h.add({ key: "bw", title: upper ? "맨몸 상체·코어·핸드스탠드" : "맨몸 하체·발목·균형", items });
   // 컨디셔닝(2026-11-29): 대회 4~6주 전(근력·파워 · 피크)에 주 1회, 맨몸 상체 날 끝에 점프 없는 배구식 짧은 인터벌
   const legPain = (fx.knee && fx.knee <= 2) || (fx.ankle && fx.ankle <= 2) || fx.noJumps;
