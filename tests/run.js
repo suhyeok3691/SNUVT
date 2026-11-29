@@ -1434,7 +1434,7 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     await q.click('[data-act="prnew"][data-k="tpl"]'); await q.waitForTimeout(300);
     assert.ok(await q.$(".pr-list .bx"), "편집 화면"); await q.click('[data-act="predit"]'); await q.waitForTimeout(200);
     const times = await q.$$eval(".pr-tl .tl-t", l => l.map(x => x.textContent));
-    assert.strictEqual(times[0], "18:00"); assert.strictEqual(times[1], "18:20"); assert.strictEqual(await q.$(".pr-tl .bx"), null, "보기엔 ✕ 없음");
+    assert.strictEqual(times[0], "18:00"); assert.strictEqual(times[1], "18:25"); assert.strictEqual(await q.$(".pr-tl .bx"), null, "보기엔 ✕ 없음");
     await c.go("notes"); assert.strictEqual(await q.$("main #noteForm"), null);
     await q.click('[data-act="noteopen"]'); await q.waitForTimeout(200);
     await q.fill("#nt-good", "리시브 발 먼저"); await q.click('#noteForm button[type="submit"]'); await q.waitForTimeout(500);
@@ -1453,6 +1453,21 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     await a.go("practice"); await p.click(".pr-day:not(.past)"); await p.waitForTimeout(200);
     await p.click('[data-act="prnew"][data-k="tpl"]'); await p.waitForTimeout(300);
     assert.strictEqual(await p.evaluate(() => document.querySelectorAll(".pr-blk").length), L.PRACTICE_TEMPLATE().length);
+    // 기본 틀은 정규 훈련 18:00–21:00 을 꽉 채움 (빈 시간 알림 없음, 보기 흐름 끝 21:00)
+    assert.strictEqual(L.PRACTICE_TEMPLATE().reduce((s, x) => s + x.minutes, 0), 180, "기본 틀 180분");
+    assert.ok(!(await p.$(".pr-gap")), "꽉 채우면 빈 시간 알림 없음");
+    await p.click('[data-act="predit"]'); await p.waitForTimeout(300);
+    assert.strictEqual(await p.evaluate(() => [...document.querySelectorAll(".pr-tl .tl-t")].at(-1).textContent), "21:00");
+    // 블록을 빼면 빈 시간 알림
+    await p.click('[data-act="predit"]'); await p.waitForTimeout(300);
+    await p.evaluate(() => prSave(prDateNow(), x => { x.blocks.pop(); })); await p.waitForTimeout(300);
+    assert.match(await p.innerText(".pr-gap"), /20:50에 끝나요 · 21:00까지 10분 비어요/);
+    await p.click('[data-act="prfit"]'); await p.waitForTimeout(300);
+    assert.ok(!(await p.$(".pr-gap")), "채우면 알림 사라짐");
+    assert.match(await p.innerText(".pr-list .pr-blk:last-child"), /게임형[\s\S]*50분/);
+    // 그날 시간이 2시간이면 기본 틀이 그 길이에 맞춰짐
+    assert.strictEqual(await p.evaluate(() => { const d = prDateNow(); state.ptimes[d] = { start: "19:00", end: "21:00" }; return prFit(PRACTICE_TEMPLATE(), d).reduce((s, x) => s + x.minutes, 0); }), 150, "게임형은 10분 아래로 안 줄임 (넘치면 알림)");
+    assert.strictEqual(await p.evaluate(() => { const d = prDateNow(); state.ptimes[d] = { start: "18:00", end: "21:30" }; return prFit(PRACTICE_TEMPLATE(), d).reduce((s, x) => s + x.minutes, 0); }), 210);
     clean(a); await a.ctx.close();
   },
 };
