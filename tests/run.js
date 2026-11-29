@@ -355,6 +355,7 @@ const SUITES = {
     await a.go("scout"); await p.click('[data-act="scopen"][data-id="m1"]'); await p.waitForTimeout(500);
     const bg = await p.$$eval(".ct-court .ct-p.lib", l => l.map(x => getComputedStyle(x).backgroundColor));
     assert.ok(bg.length >= 2, "리베로 칸");
+    assert.strictEqual(await p.$$eval(".ct-side .ct-p", l => l.length), 0, "코트 안에 있는 리베로는 옆 칸에 또 안 나옴");
     for (const c of bg) assert.ok(!/rgba\(0, 0, 0, 0\)|transparent/.test(c), "리베로 칸 색: " + c);
     const nm = await p.$$eval(".ct-sname", l => l.map(x => x.textContent));
     assert.ok(nm.includes("경상국립대"), "학교 이름 줄임: " + nm);

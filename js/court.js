@@ -73,6 +73,8 @@ const CT_POS9 = ["C", "S", "L", "FS", "BS", "R", "LB", "CB", "RB"];
 const CT_ROWS9 = [[0, 1], [2, 3, 4, 5], [6, 7, 8]];
 const ctNine = m => !!m && m.division === "9";
 const ctSame = (a, b) => a != null && b != null && String(a) === String(b);
+// 이 리베로가 지금 코트 안에 서 있나 (그럼 옆 칸 리베로 줄엔 안 보임)
+const ctLibOn = (s, side, v) => !s.nine && [1, 2, 3, 4, 5, 6].some(z => { const x = ctSideAt(s, side, z); return x.lib && ctSame(x.v, v); });
 // 코트 옆 좁은 칸용 짧은 이름: 경상국립대학교 → 경상국립대
 const ctShort = n => String(n || "").replace(/대학교(?=\s|$)/g, "대");
 const ctLibs = (L, side) => ((L[side] || {}).libero || []).filter(x => x !== "" && x != null);
@@ -200,7 +202,7 @@ function ctPad(m, ev) {
     return `<div class="ct-half ${side}">${rows.map(row => `<div class="ct-row">${row.map(z => { const x = ctSideAt(s, side, z); return ctBtn(side, x.v, z, srv && z === 1, x.lib, false, x.pos); }).join("")}</div>`).join("")}</div>`; };
   // 리베로 줄 (작게): 지금 코트 리베로는 색칠, 일반 선수로 들어간 리베로는 빠짐
   const libRow = side => { const slots = side === "us" ? s.usSlots : s.opSlots, cur = side === "us" ? s.lib : s.olib;
-    const l = ctLibs(L, side).filter(x => !slots.some(y => ctSame(y, x)));
+    const l = ctLibs(L, side).filter(x => !slots.some(y => ctSame(y, x)) && !ctLibOn(s, side, x));
     if (s.nine) return `<div class="ct-lrow ${side}"><span class="sc-k">${esc(ctTN(m, side))}</span><button class="btn small ct-subbtn" type="button" data-act="ctsubopen" data-side="${side}">교체</button></div>`;
     return `<div class="ct-lrow ${side}"><span class="sc-k">${esc(ctTN(m, side))}</span>${l.length ? `<span class="ct-lk">L</span>${l.map(v => ctBtn(side, v, 0, false, ctSame(v, cur), true)).join("")}` : ""}<button class="btn small ct-subbtn" type="button" data-act="ctsubopen" data-side="${side}">교체</button></div>`; };
   const recent = s.list.slice(-6).reverse(), q = ctQ.list.length;
@@ -215,7 +217,7 @@ function ctPad(m, ev) {
       return `<div class="ct-hh" style="grid-template-columns:repeat(3,minmax(0,1fr))">${cols.map(c => `<div class="ct-col">${c.map(i => ctBtn(side, slots[i], 0, false, false, false, pos[i])).join("")}</div>`).join("")}</div>`; }
     return `<div class="ct-hh">${(left ? [[5, 6, 1], [4, 3, 2]] : [[2, 3, 4], [1, 6, 5]]).map(c => `<div class="ct-col">${c.map(z => { const x = ctSideAt(s, side, z); return ctBtn(side, x.v, z, srv && z === 1, x.lib, false, x.pos); }).join("")}</div>`).join("")}</div>`; };
   // 가로 양 끝: 그 팀 이름 · 리베로 · 교체 (예전 프로그램 SUB 칸 자리)
-  const strip = side => { const slots = side === "us" ? s.usSlots : s.opSlots, cur = side === "us" ? s.lib : s.olib, l = s.nine ? [] : ctLibs(L, side).filter(x => !slots.some(y => ctSame(y, x)));
+  const strip = side => { const slots = side === "us" ? s.usSlots : s.opSlots, cur = side === "us" ? s.lib : s.olib, l = s.nine ? [] : ctLibs(L, side).filter(x => !slots.some(y => ctSame(y, x)) && !ctLibOn(s, side, x));
     return `<div class="ct-side ${side}"><b class="ct-sname" title="${esc(ctTN(m, side))}">${esc(ctShort(ctTN(m, side)))}</b>${l.map(v => ctBtn(side, v, 0, false, ctSame(v, cur), true)).join("")}<button class="btn small ct-subbtn" type="button" data-act="ctsubopen" data-side="${side}">교체</button></div>`; };
   const court = land ? `${strip(LS)}${colsH(LS, true)}<div class="ct-netv" aria-hidden="true"><span>네트</span></div>${colsH(RS, false)}${strip(RS)}`
     : flip ? `${H("us", true)}<div class="ct-net"><span>네트</span></div>${H("opp", false)}` : `${H("opp", true)}<div class="ct-net"><span>네트</span></div>${H("us", false)}`;
