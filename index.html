@@ -1265,8 +1265,8 @@ tr.ct-strong td { background: var(--warn-soft); } tr.ct-weak td { background: co
 .ct-netv { position: relative; display: grid; place-items: center; }
 .ct-netv::before { content: ""; position: absolute; top: -8px; bottom: -8px; left: 50%; border-left: 3px solid var(--ink); transform: translateX(-50%); }
 .ct-netv span { position: relative; writing-mode: vertical-rl; font-size: 10px; letter-spacing: .3em; color: var(--muted); padding: 6px 0; background: var(--court-pad); }
-.ct-side { display: flex; flex-direction: column; justify-content: center; gap: 6px; width: 58px; min-width: 0; }
-.ct-sname { font-size: 12px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ct-side { display: flex; flex-direction: column; justify-content: center; gap: 6px; width: 68px; min-width: 0; }
+.ct-sname { font-size: 12px; line-height: 1.25; text-align: center; overflow: hidden; word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .ct-side .ct-p.mini { justify-content: center; padding: 5px 4px; }
 .ct-side .ct-subbtn { width: 100%; padding: 6px 0; font-size: 12.5px; }
 .ct-last { text-align: center; color: var(--muted); padding: 2px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1311,7 +1311,7 @@ tr.ct-strong td { background: var(--warn-soft); } tr.ct-weak td { background: co
   body.mnote-open main { padding-bottom: calc(min(46vh, 420px) + 16px); }
 }
 @media (min-width: 1100px) {
-  body.has-note .wrap { margin-left: max(16px, calc((100vw - 1080px - 316px) / 2)); max-width: min(1080px, calc(100vw - 348px)); }
+  body.has-note .wrap:not(.top .wrap) { margin-left: max(16px, calc((100vw - 1080px - 316px) / 2)); max-width: min(1080px, calc(100vw - 348px)); }
   .mnote { top: var(--mn-top, 80px); bottom: 16px; width: 300px; left: calc(max(16px, calc((100vw - 1080px - 316px) / 2)) + min(1080px, calc(100vw - 348px)) + 16px); }
   .mnote-btn, .mnote-x { display: none; }
 }
@@ -1793,6 +1793,8 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
   :root[data-ui="soft"] main { padding-top: 24px; gap: 26px; }
   :root[data-ui="soft"] .wrap { max-width: 1200px; }
 }
+/* 웹 1024~1279px: 위 메뉴와 날짜가 겹치지 않게 날짜는 빼고 D-day만 */
+@media (min-width: 1024px) and (max-width: 1279px) { :root[data-ui="soft"] header.top .brand .today { display: none; } }
 /* ===== 다듬기 (2026-11-29): 빈 여백 줄이기 · 오른쪽 위 화면 보기 · 밝기 · 이름 동그라미 ===== */
 :root[data-ui="soft"] main { gap: 20px; padding-top: 12px; }
 :root[data-ui="soft"] .sec-head { margin-bottom: 8px; }
@@ -2016,7 +2018,7 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
 }
 /* 넓은 화면 경기 기록 중 메모 칸: 새 스타일의 넓은 본문(1440px)이 오른쪽 메모 칸과 겹치지 않게 본문을 줄임 */
 @media (min-width: 1100px) {
-  :root[data-ui="soft"] body.has-note .wrap { margin-left: max(16px, calc((100vw - 1080px - 316px) / 2)); max-width: min(1080px, calc(100vw - 348px)); }
+  :root[data-ui="soft"] body.has-note .wrap:not(.top .wrap) { margin-left: max(16px, calc((100vw - 1080px - 316px) / 2)); max-width: min(1080px, calc(100vw - 348px)); }
 }
 /* 웹 위 메뉴: 다른 메뉴로 옮기면 판은 그대로(등장 움직임 없음) · 안의 화면 이름만 살짝 바뀜 */
 @media (min-width: 1024px) {
@@ -2182,10 +2184,10 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
 :root[data-ui="soft"] :is(.btn:not(.rec-add):not(.add), input, select, textarea) { border-radius: var(--r-in); }
 :root[data-ui="soft"] :is(.panel, .tw, .rlist, .lc, .rest-card, .rpe-tap, .note, .blk) { border-radius: var(--r-card); }
 /* 편집 칸(피지컬 프로그램 편집 · 훈련 계획 편집 · 운동/드릴 추가 목록): 상자 대신 줄 */
-:root[data-ui="soft"] :is(.pr-list, .blk.editing, .lib) .boxes, :root[data-ui="soft"] .blk.editing .boxes, :root[data-ui="soft"] .lib { display: block; padding: 0; margin: 0; border: 0; border-radius: 0; background: none; }
-:root[data-ui="soft"] :is(.pr-list, .blk.editing, .lib) .box { display: flex; width: 100%; max-width: none; min-height: 44px; padding: 10px 0; gap: 10px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; box-shadow: none; text-align: left; font-size: 14.5px; }
-:root[data-ui="soft"] :is(.pr-list, .blk.editing, .lib) .box .bn { flex: 1 1 50%; min-width: 0; font-weight: 500; }
-:root[data-ui="soft"] :is(.pr-list, .blk.editing, .lib) .box .br { flex: 0 1 auto; max-width: 50%; white-space: normal; text-align: right; line-height: 1.35; }
+:root[data-ui="soft"] :is(.pr-list, .blk.editing, div.lib) .boxes, :root[data-ui="soft"] .blk.editing .boxes, :root[data-ui="soft"] div.lib { display: block; padding: 0; margin: 0; border: 0; border-radius: 0; background: none; }
+:root[data-ui="soft"] :is(.pr-list, .blk.editing, div.lib) .box { display: flex; width: 100%; max-width: none; min-height: 44px; padding: 10px 0; gap: 10px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; box-shadow: none; text-align: left; font-size: 14.5px; }
+:root[data-ui="soft"] :is(.pr-list, .blk.editing, div.lib) .box .bn { flex: 1 1 50%; min-width: 0; font-weight: 500; }
+:root[data-ui="soft"] :is(.pr-list, .blk.editing, div.lib) .box .br { flex: 0 1 auto; max-width: 50%; white-space: normal; text-align: right; line-height: 1.35; }
 :root[data-ui="soft"] :is(.pr-list, .blk.editing) .box .bx { width: 30px; height: 30px; margin-right: -6px; background: none; color: var(--muted); font-size: 13px; }
 :root[data-ui="soft"] :is(.pr-list, .blk.editing) .box .bx:hover { background: var(--surface-2); color: var(--ink); }
 :root[data-ui="soft"] :is(.pr-list, .blk.editing) .box.added { background: none; }
@@ -2244,7 +2246,7 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
 <script src="js/guide.js?v=194"></script>
 <script src="js/library.js?v=197"></script>
 <script src="js/campus.js?v=200"></script>
-<script src="js/court.js?v=253"></script>
+<script src="js/court.js?v=254"></script>
 <script src="js/live.js?v=251"></script>
 <script src="js/report.js?v=5"></script>
 <script src="js/money.js?v=3"></script>

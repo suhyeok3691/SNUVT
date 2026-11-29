@@ -45,7 +45,7 @@ const SUITES = {
       const a = await openApp(b, "coach", { width: w, height: w === 390 ? 844 : 900, fonts: true });
       if (process.env.DARK) await a.page.emulateMedia({ colorScheme: "dark" });
       for (const v of (process.env.SHOTV || "home,season,cup,scout,train,practice,jp").split(",")) { await a.go(v); await a.page.waitForTimeout(500); await a.page.screenshot({ path: `${dir}/${tag}-${v}.png`, fullPage: !!process.env.FULL }); }
-      if (tag === "m") { await a.go("scout"); await a.page.click('[data-act="scopen"][data-id="m1"]').catch(() => {}); await a.page.waitForTimeout(600); await a.page.screenshot({ path: `${dir}/${tag}-court.png` }); }
+      { await a.go("scout"); await a.page.click('[data-act="scopen"][data-id="m1"]').catch(() => {}); await a.page.waitForTimeout(600); await a.page.screenshot({ path: `${dir}/${tag}-court.png` }); }
       await a.ctx.close();
     }
   },
@@ -346,6 +346,21 @@ const SUITES = {
     await p.evaluate(() => { document.getElementById("lvl-opp-2").value = ""; });
     await p.click("#lvLineupForm button[type=submit]"); await p.waitForTimeout(200);
     assert.ok(await p.isVisible("#lvLineupForm"), "빈 칸 있으면 창 그대로");
+    clean(a); await a.ctx.close();
+  },
+  // 코트 리베로 칸 색 (soft의 .lib 목록 규칙이 지우지 않게) · 옆 칸 팀 이름 줄임 · 메모 칸 있어도 위 메뉴 그대로
+  async ctlib(b) {
+    const a = await openApp(b, "coach", { width: 1200, height: 900 }), p = a.page;
+    await p.evaluate(() => { const m = window.__db.scout_matches[0]; m.opponent = "경상국립대학교"; });
+    await a.go("scout"); await p.click('[data-act="scopen"][data-id="m1"]'); await p.waitForTimeout(500);
+    const bg = await p.$$eval(".ct-court .ct-p.lib", l => l.map(x => getComputedStyle(x).backgroundColor));
+    assert.ok(bg.length >= 2, "리베로 칸");
+    for (const c of bg) assert.ok(!/rgba\(0, 0, 0, 0\)|transparent/.test(c), "리베로 칸 색: " + c);
+    const nm = await p.$$eval(".ct-sname", l => l.map(x => x.textContent));
+    assert.ok(nm.includes("경상국립대"), "학교 이름 줄임: " + nm);
+    const tb = () => p.evaluate(() => [document.getElementById("tabbar").getBoundingClientRect().height, Math.round(document.getElementById("setBtn").getBoundingClientRect().right)]), h1 = await tb();
+    await a.go("home"); await p.waitForTimeout(200);
+    assert.deepStrictEqual(h1, await tb(), "메모 칸 있어도 위 메뉴 높이 · 오른쪽 위 아이콘 자리 그대로");
     clean(a); await a.ctx.close();
   },
   // 전력분석 = 예전 프로그램: 선수 → Attack → Spike Kill → 떨어진 자리 누르기 → 점수 · x/y/구역 저장, 분석 탭에 점
