@@ -108,7 +108,7 @@ const DOW_KO = ["일", "월", "화", "수", "목", "금", "토"];
 const VIEWS = ["home", "practice", "notes", "video", "jp", "scout", "train", "plan", "rec", "season", "comps", "cup", "fr", "campus", "money", "sched", "report", "roster", "intake"];
 // 섹션 (위 탭 묶음): 훈련 · 피지컬 · 일정 · 대회 · 관리. 공지는 홈 맨 위, 설정은 오른쪽 위
 const SECTIONS = {
-  physical: { label: "피지컬", views: [["train", "오늘"], ["plan", "프로그램"], ["rec", "기록"]] },
+  physical: { label: "피지컬", views: [["train", "이번 주"], ["rec", "기록"]] }, // 2026-11-29: 오늘 + 프로그램 → 이번 주 하나 (plan 주소는 같은 화면)
   schedule: { label: "일정", views: [["season", "다가오는"], ["comps", "전체 일정"], ["sched", "훈련 관리", "attend"]] },
   cup: { label: "대회", views: [["cup", "대회"], ["fr", "교류전"], ["campus", "교내 대회"], ["money", "정산"]] },
   analysis: { label: "전력분석", views: [["scout", "전력분석"]] },
@@ -117,7 +117,7 @@ const SECTIONS = {
   practice: { label: "훈련", views: [["practice", "훈련 계획"], ["notes", "훈련 노트"]] },
 };
 // 위 탭 없이 다른 탭 안에 들어간 화면 (지금은 없음 — 교내 대회도 '대회' 위 탭 하나)
-const TAB_OF = {};
+const TAB_OF = { plan: "train" };
 const tabOf = v => TAB_OF[v] || v;
 const SECTION_OF = { scout: "analysis", practice: "practice", notes: "practice", video: "video", jp: "video", train: "physical", plan: "physical", rec: "physical", season: "schedule", comps: "schedule", cup: "cup", fr: "cup", campus: "cup", money: "cup", sched: "schedule", report: "admin", roster: "admin", intake: "admin" };
 // 새 틀(?ui=soft): 앱 · 웹 모두 예전 메뉴 순서 그대로(묶지 않음). 앱 = 아래 탭, 웹(1024px~) = 위 메뉴 한 줄
@@ -356,7 +356,7 @@ const doneTxt = c => (DONE_OPTS.find(x => x[0] === c) || [0, ""])[1];
 const doneSelect = (id, cur = "all") => `<select id="${id}">${DONE_OPTS.map(([v, l]) => `<option value="${v}" ${v === cur ? "selected" : ""}>${l}</option>`).join("")}</select>`;
 function playerPicker(pid) {
   if (!can("training")) return "";
-  return `<label class="fl picker">선수<select id="pp-select">${state.view === "plan" ? `<option value="__team" ${pid === "__team" ? "selected" : ""}>팀 세션만 보기</option>` : ""}${sortedPlayers().map(x => `<option value="${esc(x.id)}" ${x.id === pid ? "selected" : ""}>${esc(x.name)} · ${esc(x.pos)}</option>`).join("")}</select></label>`;
+  return `<label class="fl picker">선수<select id="pp-select">${["plan", "train"].includes(state.view) ? `<option value="__team" ${pid === "__team" ? "selected" : ""}>팀 세션만 보기</option>` : ""}${sortedPlayers().map(x => `<option value="${esc(x.id)}" ${x.id === pid ? "selected" : ""}>${esc(x.name)} · ${esc(x.pos)}</option>`).join("")}</select></label>`;
 }
 function myName() {
   const p = (state.myPid && state.players[state.myPid]) || state.selfPlayer;
@@ -516,14 +516,21 @@ function viewPractice() {
   const days = practiceDays(), date = prDateNow(), canEd = can("practice"), edit = canEd && state.prEdit;
   if (!date) return emptyLine("앞으로 정규 훈련 날이 없어요.");
   const plan = state.practice[date], me = playerOf(state.myPid), info = infoOn(date);
-  const chips = `<div class="pr-days">${days.map(d => `<button type="button" class="pr-day ${d.date === date ? "on" : ""} ${d.date < iso(today()) ? "past" : ""}" data-act="prday" data-d="${d.date}"><b>${md(parseD(d.date))}</b><span>${DOW_KO[parseD(d.date).getDay()]}</span>${state.practice[d.date] ? `<i class="dot"></i>` : ""}</button>`).join("")}</div>`;
-  const head = `<div class="row between pr-head"><div><h3>${longDate(parseD(date))}</h3><span class="small muted">${esc(tdLabel(info))}</span></div>
-    ${canEd && plan ? `<div class="row">${edit ? `<label class="check"><input type="checkbox" data-act="prpub" ${plan.published ? "checked" : ""}> 선수에게 공개</label>` : ""}<button class="btn ${edit ? "primary" : ""} small" type="button" data-act="predit">${edit ? "완료" : "편집"}</button></div>` : ""}</div>`;
-  if (!plan) return `${chips}<section class="sec">${head}
+  // 날짜 띠: 피지컬 요일 띠와 같은 모양(요일 위 · 날짜 아래 · 계획 있으면 아래 띠 · 고른 날은 파랑)
+  const t = iso(today());
+  const chips = `<div class="pr-days">${days.map(d => `<button type="button" class="pr-day ${d.date === date ? "on" : ""} ${d.date < t ? "past" : ""} ${state.practice[d.date] ? "has" : ""}" data-act="prday" data-d="${d.date}" aria-pressed="${d.date === date}"><span>${DOW_KO[parseD(d.date).getDay()]}</span><b>${md(parseD(d.date))}</b>${d.date === t ? '<span class="tdy">오늘</span>' : ""}</button>`).join("")}</div>`;
+  const right = canEd && plan ? `${edit ? `<label class="check"><input type="checkbox" data-act="prpub" ${plan.published ? "checked" : ""}> 선수에게 공개</label>` : ""}<button class="btn ${edit ? "primary" : ""} small" type="button" data-act="predit">${edit ? "완료" : "편집"}</button>` : "";
+  const head = dayHead(date, (plan && plan.title) || "훈련 계획", right, tdLabel(info));
+  if (!plan) return `${chips}<section class="sec dayv">${head}
     ${canEd ? `<div class="panel pr-empty"><p>아직 이날 훈련 계획이 없어요.</p><div class="row"><button class="btn primary" type="button" data-act="prnew" data-k="tpl">기본 틀로 시작</button>${Object.keys(state.practice).some(d => d < date) ? `<button class="btn" type="button" data-act="prnew" data-k="copy">지난 훈련 복사</button>` : ""}<button class="btn" type="button" data-act="prnew" data-k="blank">빈 계획</button></div>
       </div>` : emptyLine("아직 훈련 계획이 올라오지 않았어요.")}</section>`;
   const total = plan.blocks.reduce((a, b) => a + (Number(b.minutes) || prMin(b)), 0);
+  // 보기: 시작 시각이 붙은 흐름(18:00 → 18:20 …)
+  const m0 = (info.teamTime || "18:00").match(/(\d{1,2}):(\d{2})/) || [0, 18, 0];
+  let clock = Number(m0[1]) * 60 + Number(m0[2]);
+  const hhmm = x => `${Math.floor(x / 60) % 24}:${String(x % 60).padStart(2, "0")}`;
   const blocks = plan.blocks.map((b, bi) => {
+    const at = hhmm(clock); clock += Number(b.minutes) || prMin(b);
     const groups = b.groups || [];
     const gHtml = groups.map((g, gi) => {
       const mine = me && g.pos && g.pos.length && g.pos.includes(me.pos);
@@ -533,16 +540,19 @@ function viewPractice() {
       return `<div class="pr-grp ${mine ? "mine" : ""}">${groups.length > 1 || (g.pos && g.pos.length) ? `<div class="pr-gname">${esc(g.name || "그룹")}${mine ? ` <span class="tag-in">내 포지션</span>` : ""}</div>` : ""}
         ${edit ? `<div class="boxes">${drills}<button type="button" class="box add-box" data-act="prdrill" data-b="${bi}" data-g="${gi}">＋ 드릴 추가</button></div>` : `<ul class="pr-drills">${drills || `<li class="small muted">드릴 없음</li>`}</ul>`}</div>`;
     }).join("");
+    if (!edit) return `<li class="pr-blk tl ${groups.length > 1 ? "split-blk" : ""}"><span class="tl-t num">${at}</span><div class="tl-b">
+      <div class="pr-bh"><b>${esc(b.title)}</b><span class="small muted">${Number(b.minutes) || prMin(b)}분${groups.length > 1 ? " · 포지션별" : ""}</span></div>
+      <div class="pr-groups">${gHtml}</div></div></li>`;
     return `<section class="pr-blk ${groups.length > 1 ? "split-blk" : ""}">
       <div class="pr-bh"><span class="pr-no">${bi + 1}</span><b>${esc(b.title)}</b><span class="small muted">${Number(b.minutes) || prMin(b)}분${groups.length > 1 ? " · 포지션별 동시에" : ""}</span>
         ${edit ? `<span class="pr-ctl"><button type="button" class="btn link small" data-act="prblk" data-b="${bi}">수정</button><button type="button" class="btn link small" data-act="prmove" data-b="${bi}" data-d="-1" ${bi ? "" : "disabled"} aria-label="위로">↑</button><button type="button" class="btn link small" data-act="prmove" data-b="${bi}" data-d="1" ${bi < plan.blocks.length - 1 ? "" : "disabled"} aria-label="아래로">↓</button></span>` : ""}</div>
       <div class="pr-groups">${gHtml}</div></section>`;
   }).join("");
-  return `${chips}<section class="sec">${head}
+  return `${chips}<section class="sec dayv">${head}
     ${edit ? `<form class="f panel pr-meta" id="prMetaForm" data-d="${date}"><div class="fields"><label class="fl">제목<input id="pr-title" maxlength="60" value="${esc(plan.title)}" placeholder="예: 리시브 집중"></label><label class="fl wide">목표<input id="pr-goal" maxlength="200" value="${esc(plan.goal)}" placeholder="예: 서브 리시브 A패스 60% 이상"></label></div><div class="row"><button class="btn" type="submit">저장</button><button class="btn link small danger" type="button" data-act="prwipe">계획 지우기</button></div></form>`
-      : `${plan.title || plan.goal ? `<div class="panel pr-top">${plan.title ? `<b>${esc(plan.title)}</b>` : ""}${plan.goal ? `<span class="small">목표 · ${esc(plan.goal)}</span>` : ""}</div>` : ""}`}
-    <p class="small muted">${plan.blocks.length}개 블록 · 약 ${total}분${!plan.published ? " · 선수에게 아직 안 보임" : ""}</p>
-    <div class="pr-list">${blocks || emptyLine("블록이 없어요.")}</div>
+      : `${plan.goal ? `<p class="pr-goal"><span>목표</span>${esc(plan.goal)}</p>` : ""}`}
+    <p class="small muted pr-meta-line">${plan.blocks.length}개 블록 · 약 ${total}분${!plan.published ? " · 선수에게 아직 안 보임" : ""}</p>
+    ${edit ? `<div class="pr-list">${blocks || emptyLine("블록이 없어요.")}</div>` : blocks ? `<ol class="pr-tl">${blocks}<li class="tl-end"><span class="tl-t num">${hhmm(clock)}</span><span class="small muted">끝</span></li></ol>` : emptyLine("블록이 없어요.")}
     ${state.videos.filter(v => v.date === date).map(v => vidCard(v, state.vidOpen === v.id)).join("")}
     ${me && date <= iso(today()) ? `<button class="btn" type="button" data-act="notego" data-d="${date}">이날 훈련 노트 쓰기</button>` : ""}
     ${edit ? `<button class="btn add" type="button" data-act="prblk" data-b="new">＋ 블록 추가</button>` : ""}
@@ -1141,29 +1151,39 @@ function jpSourcesHtml() {
       <label class="fl">종류<select id="jps-role"><option value="match">경기 영상</option><option value="visit">학교 탐방·연습</option></select></label></div>
       <div class="row"><button class="btn primary" type="submit">추가</button></div></form></details>`;
 }
-/* ---------- 훈련 노트 (쓰고 싶은 사람만, 기본은 나만 봄) ---------- */
+/* ---------- 훈련 노트 (쓰고 싶은 사람만, 기본은 나만 봄) ----------
+ * 2026-11-29 개편: 지난 노트 목록 먼저, 쓰기는 '+ 오늘 노트' → 아래 창(그날 훈련 목표를 위에) */
 function viewNotes() {
   const me = playerOf(state.myPid), t = iso(today());
   const mine = state.notes.filter(n => me && n.pid === me.id), shared = can("practice") ? state.notes.filter(n => n.shared && (!me || n.pid !== me.id)) : [];
-  const d = state.noteDate || t, cur = mine.find(n => n.date === d) || {};
-  const month = mine.filter(n => n.date.slice(0, 7) === t.slice(0, 7)).length;
-  const ta = (id, l, v, ph, rows = 2, max = 500) => `<label class="fl wide">${l}<textarea id="${id}" rows="${rows}" maxlength="${max}" placeholder="${ph}">${esc(v || "")}</textarea></label>`;
-  const noteCard = n => `<article class="panel note"><div class="row between"><b>${longDate(parseD(n.date))}${n.pid !== state.myPid ? ` · ${esc((playerOf(n.pid) || {}).name || "")}` : ""}</b>${n.pid === state.myPid ? `<span class="row">${n.shared ? `<span class="chip">공유</span>` : ""}<button class="btn link small" type="button" data-act="noteedit" data-d="${n.date}">수정</button></span>` : ""}</div>
+  const month = mine.filter(n => n.date.slice(0, 7) === t.slice(0, 7)).length, has = mine.some(n => n.date === t);
+  const noteCard = n => `<article class="panel note" ${n.pid === state.myPid ? `data-act="noteedit" data-d="${n.date}" role="button" tabindex="0"` : ""}><div class="nt-h"><b>${longDate(parseD(n.date))}${n.pid !== state.myPid ? ` · ${esc((playerOf(n.pid) || {}).name || "")}` : ""}</b>${n.shared && n.pid === state.myPid ? `<span class="chip">공유</span>` : ""}</div>
     ${n.good ? `<p><span class="nk">잘된 것</span>${esc(n.good)}</p>` : ""}${n.fix ? `<p><span class="nk">고칠 것</span>${esc(n.fix)}</p>` : ""}${n.next ? `<p><span class="nk">다음 목표</span>${esc(n.next)}</p>` : ""}${n.body ? `<p class="nbody">${esc(n.body)}</p>` : ""}</article>`;
-  return `<section class="sec"><div class="sec-head"><h2>훈련 노트</h2>${me ? `<span class="small muted">이번 달 ${month}개</span>` : ""}</div>
-    
-    ${me ? `<form class="f panel note-form" id="noteForm">
+  return `<section class="sec"><div class="sec-head"><h2>훈련 노트</h2>${me ? `<button class="btn add primary" type="button" data-act="noteopen" data-d="${t}">${has ? "오늘 노트 고치기" : "+ 오늘 노트"}</button>` : ""}</div>
+    ${me ? `<p class="small muted nt-count">이번 달 ${month}개 · 전체 ${mine.length}개</p>` : ""}
+    ${mine.length ? `<div class="notes-list">${mine.slice(0, 30).map(noteCard).join("")}</div>` : me ? `<div class="panel empty"><strong>아직 쓴 노트가 없어요</strong><span>훈련이 끝나면 잘된 것 · 고칠 것을 짧게 남겨요.</span></div>` : ""}
+    ${shared.length ? `<h3 class="sub-h">공유받은 노트</h3><div class="notes-list">${shared.slice(0, 40).map(noteCard).join("")}</div>` : ""}
+  </section>`;
+}
+function openNote(d) {
+  const me = playerOf(state.myPid); if (!me) return;
+  const t = iso(today()); d = d && d <= t ? d : t;
+  const cur = state.notes.find(n => n.pid === me.id && n.date === d) || {}, pr = state.practice[d];
+  const ta = (id, l, v, ph, rows = 2, max = 500) => `<label class="fl wide">${l}<textarea id="${id}" rows="${rows}" maxlength="${max}" placeholder="${ph}">${esc(v || "")}</textarea></label>`;
+  const el = document.getElementById("sheet");
+  el.querySelector(".sheet-body").innerHTML = `<div class="row between"><h3>훈련 노트</h3><button class="btn link" type="button" data-act="sheetclose">닫기</button></div>
+    ${pr && (pr.goal || pr.title) ? `<p class="pr-goal"><span>${pr.goal ? "이날 목표" : "이날 훈련"}</span>${esc(pr.goal || pr.title)}</p>` : ""}
+    <form class="f note-form" id="noteForm" data-close="1">
       <div class="fields"><label class="fl">날짜<input type="date" id="nt-date" value="${d}" max="${t}" required></label></div>
       ${ta("nt-good", "오늘 잘된 것", cur.good, "예: 리시브 때 발이 먼저 갔다")}
       ${ta("nt-fix", "고칠 것", cur.fix, "예: 공격 어프로치 마지막 두 걸음이 느림")}
       ${ta("nt-next", "다음 훈련 목표", cur.next, "예: 오픈 스파이크 크로스 코스 5개 중 3개", 1, 300)}
       ${ta("nt-body", "자유 메모", cur.body, "코치·선배 조언, 느낀 점", 3, 2000)}
       <label class="check"><input type="checkbox" id="nt-share" ${cur.shared ? "checked" : ""}> 주장·훈련 담당에게 공유</label>
-      <div class="row"><button class="btn primary" type="submit">${cur.id ? "고치기" : "저장"}</button></div>${cur.id ? delZone(`data-act="notedel" data-d="${d}"`, "노트 삭제") : ""}
-    </form>` : ""}
-    ${mine.length ? `<h3 class="sub-h">내 노트</h3><div class="notes-list">${mine.slice(0, 30).map(noteCard).join("")}</div>` : ""}
-    ${shared.length ? `<h3 class="sub-h">공유받은 노트</h3><div class="notes-list">${shared.slice(0, 40).map(noteCard).join("")}</div>` : ""}
-  </section>`;
+      <div class="row"><button class="btn primary" type="submit">${cur.id ? "고치기" : "저장"}</button></div>
+    </form>`;
+  if (cur.id) addDelZone(`data-act="notedel" data-d="${d}"`, "노트 삭제");
+  el.hidden = false; document.body.classList.add("noscroll");
 }
 /* ---------- 메뉴 (왼쪽에서 열림) ---------- */
 function openDrawer() {
@@ -1282,16 +1302,6 @@ function todoHtml(me, line) {
   const phys = plan && plan.slot !== "rest" && !(isTeamDay(i) && plan.slot === i.slot) && plan.title !== line ? `<button type="button" class="td-row td-go" data-act="view" data-v="train"><span>피지컬 · <b>${esc(plan.title)}</b></span><span class="go" aria-hidden="true">›</span></button>` : "";
   return pr || phys ? `<div class="todo-card">${pr}${phys}</div>` : "";
 }
-// 피지컬 · 오늘
-function viewTrain() {
-  if (!state.loaded) return loaderHtml();
-  const me = playerOf(state.myPid);
-  const parts = [];
-  if (state.admin && !me) parts.push(`<section class="panel row between"><div><h3>내 선수 정보가 아직 없어요</h3></div><button class="btn primary" type="button" data-act="editself">내 정보 입력</button></section>`);
-  if (me) parts.push(todayHtml(me)); // 오늘 기록 · 내 지표 · 통증 칸은 없앰(2026-11-29, 안 쓸 것 같아서)
-  else if (!state.admin) parts.push(`<div class="panel empty"><strong>계정이 선수와 연결되지 않았어요</strong><span>관리자에게 연결을 요청해 주세요.</span></div>`);
-  return parts.join("");
-}
 // 오늘 할 것: 권장가 표시되고, 눌러서 바꿈 (권장를 다시 누르면 원래대로)
 function picksHtml(plan, pid, date) {
   if (!plan.choices) return "";
@@ -1306,23 +1316,10 @@ function runBtn(p, date, plan, inline) {
   const btn = `<button class="btn primary" type="button" data-act="${resume ? "runresume" : "runstart"}" data-pid="${esc(p.id)}" data-date="${esc(date)}">${resume ? "이어서 하기" : "운동 시작"}</button>`;
   return inline ? btn : `<div class="row runrow">${btn}</div>`;
 }
-function todayHtml(p) {
-  const t = iso(today()), mon = thisMon(), d = dowMon(today());
-  const plan = planOn(p, t);
-  const main = plan.blocks.filter(b => !["warm", "cool"].includes(b.key));
-  const items = main.flatMap(b => b.items).slice(0, 5);
-  const mine = plan.blocks.filter(b => b.scope === "me");
-  return `<section class="panel today-card">
-    <p class="eyebrow">${longDate(today())}</p>
-    <h2 class="dyn">${esc(plan.title)}</h2>
-    ${picksHtml(plan, p.id, t)}
-    ${items.length ? `<ul class="mini">${items.map(x => `<li><span>${esc(x.name)}</span><b>${esc(rxMain(x.rx))}</b></li>`).join("")}</ul>` : ""}
-    <div class="row between">
-      <span class="small muted">${mine.length ? `개인 ${mine.map(b => b.title.replace(/ \(.*\)$/, "")).join(" · ")}` : ""}</span>
-      <span class="row nowrap">${runBtn(p, t, plan, true)}<button class="btn ${canEditSelf(p) && hasRun(plan) ? "" : "primary"}" type="button" data-act="openday" data-m="${mon}" data-d="${d}">전체 프로그램 보기</button></span>
-    </div>
-  </section>`;
-}
+// 아래에 붙는 '운동 시작' (스크롤해도 보임)
+const runDock = (p, date, plan) => { const b = runBtn(p, date, plan, true); return b ? `<div class="run-dock">${b}</div>` : ""; };
+// 고른 날 머리: 작은 날짜 줄 + 큰 제목 (피지컬 · 훈련 계획 같은 모양)
+const dayHead = (date, title, right = "", sub = "") => `<div class="dv-head"><div class="dv-txt"><p class="dv-date">${longDate(parseD(date))}${date === iso(today()) ? ' <span class="dv-today">오늘</span>' : ""}${sub ? ` · ${esc(sub)}` : ""}</p><h2 class="dv-title">${esc(title)}</h2></div>${right ? `<div class="dv-act">${right}</div>` : ""}</div>`;
 function teamStatusHtml() {
   const ps = activePlayers(), t = iso(today()), mon = thisMon();
   const loggedToday = ps.filter(p => logsOf(p.id).some(e => e.date === t)).length;
@@ -1460,6 +1457,7 @@ function openBoxLib(block) {
 }
 const libList = (cat, q) => BOX_LIB.filter(x => q ? x.n.includes(q) : x.c === cat).slice(0, 80).map(x => `<button type="button" class="box lib-box" data-act="libpick" data-n="${esc(x.n)}" data-r="${esc(x.r)}"><span class="bn">${esc(x.n)}</span><span class="br">${esc(rxMain(x.r))}</span></button>`).join("") || `<p class="small muted">없어요</p>`;
 function viewPlan() {
+  if (!state.loaded) return loaderHtml();
   if (can("training") && state.pid === "__team") return viewTeamPlan();
   const pid = viewPid();
   if (!pid) return state.admin ? `<div class="panel empty"><strong>등록된 선수가 없어요</strong><button class="btn primary" data-act="view" data-v="intake">선수 등록하기</button></div>`
@@ -1467,29 +1465,32 @@ function viewPlan() {
   const p = playerOf(pid);
   const mon = selMon(), d = selDay(), date = dAdd(mon, d);
   const plan = planOn(p, date);
-  const notes = [...plan.notes];
+  const notes = [...plan.notes], tr = can("training");
   state.planCtx = canEditSelf(p) ? { pid, date } : null; // 운동 창에서 무게 기록
   editCtx.slot = plan.slot; editCtx.pid = state.editScope === "team" ? null : pid;
   return `
-  <section class="sec">
-    <div class="sec-head"><h2 class="dyn">${esc(p.name)} <span class="chip pos">${esc(p.pos)}</span></h2>${playerPicker(pid)}</div>
+  <section class="sec wk-sec">
+    ${tr ? `<div class="sec-head"><h2 class="dyn">${esc(p.name)} <span class="chip pos">${esc(p.pos)}</span></h2>${playerPicker(pid)}</div>` : ""}
     ${weeksHtml(mon)}
     ${daysHtml(mon, d, x => planOn(p, x))}
   </section>
-  <section class="sec">
-    ${runBtn(p, date, plan)}
-    <div><h3 class="day-title">${longDate(parseD(date))} · ${esc(plan.title)}</h3>
-</div>
-    ${can("training") ? (state.boxEdit ? editBar(plan, p) : `<button class="btn small cu-btn" type="button" data-act="boxedit">프로그램 편집</button>`) : ""}
+  <section class="sec dayv">
+    ${dayHead(date, plan.title, tr && !state.boxEdit ? `<button class="btn small" type="button" data-act="boxedit">편집</button>` : "")}
+    ${tr && state.boxEdit ? editBar(plan, p) : ""}
     ${notes.length ? `<ul class="notes callout">${notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
-    ${picksHtml(plan, pid, date)}${scopedBlocks(plan, false, can("training") && state.boxEdit && !!SLOT_KO[plan.slot])}
+    ${picksHtml(plan, pid, date)}${scopedBlocks(plan, false, tr && state.boxEdit && !!SLOT_KO[plan.slot])}
+    ${state.boxEdit ? "" : runDock(p, date, plan)}
   </section>`;
 }
 // 팀 세션(다 같이) / 개인(포지션 · 재활 · 예방)으로 나눠 보여 주기
 // 비시즌은 '자율', 쉬는 날·대회 날은 나누지 않음
 function scopedBlocks(plan, teamOnly, edit) {
   const bh = b => blockHtml(b, edit);
-  const team = plan.blocks.filter(b => b.scope !== "me"), me = teamOnly ? [] : plan.blocks.filter(b => b.scope === "me");
+  // 보기: '휴식 —' 줄은 빼고 쉬는 날 카드로
+  const blocks = edit ? plan.blocks : plan.blocks.map(b => ({ ...b, items: b.items.filter(x => x.name !== "휴식") })).filter(b => b.items.length || b.note);
+  const team = blocks.filter(b => b.scope !== "me"), me = teamOnly ? [] : blocks.filter(b => b.scope === "me");
+  const rest = !edit && plan.slot === "rest" ? (team.length ? `<p class="rest-line">푹 쉬는 날 · 하고 싶으면 아래만 가볍게</p>` : `<div class="rest-card">푹 쉬고 회복해요</div>`) : "";
+  if (!edit && !me.length) return rest + (team.length ? `${plan.optional && plan.slot !== "rest" ? `<h3 class="scope-h">자율</h3>` : ""}<div class="blocks">${team.map(bh).join("")}</div>` : "");
   if (["rest", "recover", "match", "prep"].includes(plan.slot) && !me.length) return `<div class="blocks">${team.map(bh).join("")}</div>`;
   const teamH = plan.optional ? "자율" : "팀 세션";
   if (teamOnly) return `<h3 class="scope-h">${teamH}</h3><div class="blocks">${team.map(bh).join("")}</div>${edit && !plan.blocks.some(b => b.key === "extra") ? `<button type="button" class="btn add" data-act="boxadd" data-b="extra">＋ 블록 추가</button>` : ""}`;
@@ -1511,47 +1512,63 @@ function viewTeamPlan() {
     ${weeksHtml(mon)}
     ${daysHtml(mon, d, teamPlanOn)}
   </section>
-  <section class="sec">
-    <div class="row between"><h3 class="day-title">${longDate(parseD(date))} · ${esc(plan.title)}</h3>
-      ${seasonDay(date, events()).slot === "team" ? `<button class="btn" type="button" data-act="teamoff" data-date="${esc(date)}">${state.teamOff[date] ? "정규 훈련 다시 있음" : "정규 훈련 없음으로"}</button>` : ""}</div>
-    ${can("training") ? (state.boxEdit ? editBar(plan, null) : `<button class="btn small cu-btn" type="button" data-act="boxedit">프로그램 편집</button>`) : ""}
+  <section class="sec dayv">
+    ${dayHead(date, plan.title, `${seasonDay(date, events()).slot === "team" ? `<button class="btn small" type="button" data-act="teamoff" data-date="${esc(date)}">${state.teamOff[date] ? "정규 훈련 다시 있음" : "정규 훈련 없음으로"}</button>` : ""}${can("training") && !state.boxEdit ? `<button class="btn small" type="button" data-act="boxedit">편집</button>` : ""}`)}
+    ${can("training") && state.boxEdit ? editBar(plan, null) : ""}
     ${scopedBlocks(plan, true, can("training") && state.boxEdit && !!SLOT_KO[plan.slot])}
     ${extra.length ? `<h3 class="scope-h me">개인 블록이 있는 선수</h3><ul class="watch">${extra.map(({ p, b }) => `<li><button type="button" class="btn link" data-act="open" data-pid="${esc(p.id)}">${esc(p.name)}</button>${chipsHtml(b.map(x => ["", x.title.replace(/ \(.*\)$/, "")]))}</li>`).join("")}</ul>` : ""}
   </section>`;
 }
-/* ---------- 기록 (세션 · 측정) ---------- */
+/* ---------- 기록 (세션 · 웨이트 · 측정 · 통증) ----------
+ * 2026-11-29 개편: 위에 요약 숫자, 칩으로 나눠 한 번에 하나, 목록 먼저 · 입력은 '+ 기록' → 아래 창 */
+const REC_TABS = [["log", "세션"], ["lift", "웨이트"], ["meas", "측정"], ["pain", "통증"]];
 function viewRec() {
   const pid = viewPid();
   if (!pid) return viewPlan();
-  const p = playerOf(pid);
-  return `<section class="sec"><div class="sec-head"><h2 class="dyn">${esc(p.name)} <span class="chip pos">${esc(p.pos)}</span></h2>${playerPicker(pid)}</div></section>
-  <div class="cols">
-    <div class="col">${logHtml(p)}<section class="sec"><h3>통증 기록 <span class="private">본인·관리자만</span></h3>${painCheckForm(p, "rec")}${painCheckList(p)}</section></div>
-    <div class="col">${liftHtml(p)}${testsHtml(p)}</div>
-  </div>
-  ${reportHtml(p)}`;
+  const p = playerOf(pid), k = REC_TABS.some(t => t[0] === state.recTab) ? state.recTab : "log";
+  const add = canEditSelf(p) && k !== "lift" && (k !== "meas" || isMe(p)) ? `<button class="btn primary small rec-add" type="button" data-act="recadd" data-k="${k}" data-pid="${esc(p.id)}">+ 기록</button>` : "";
+  const body = k === "lift" ? liftHtml(p) : k === "meas" ? testsHtml(p) + reportHtml(p) : k === "pain" ? painHtml(p) : logHtml(p);
+  return `<section class="sec rec-top">${can("training") ? `<div class="sec-head"><h2 class="dyn">${esc(p.name)} <span class="chip pos">${esc(p.pos)}</span></h2>${playerPicker(pid)}</div>` : ""}
+    ${recStats(p)}
+    <div class="rec-bar">${scSeg("rectab", REC_TABS, k)}${add}</div></section>
+  ${body}`;
 }
-function logHtml(p) {
-  const canLog = canEditSelf(p);
-  const tplan = planOn(p, iso(today())), defType = tplan.logType;
-  const entries = logsOf(p.id).slice().sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 10);
-  return `<section class="sec"><h3>세션 기록</h3>
-    ${canLog ? `<form class="f panel" id="logForm" data-pid="${esc(p.id)}">
+// 맨 위 요약: 최근 4주 세션 · 완료율 · 가장 무거운 추정 1RM · 최근 맥스 버티컬
+function recStats(p) {
+  const a = adherence(p.id), top = Object.entries(e1rmMap(p.id, iso(today()))).sort((x, y) => y[1] - x[1])[0];
+  const r = runs(p.id).filter(isMeas), mv = r.length ? maxVertOf(r.at(-1)) : null;
+  const st = (k, v, u) => `<div class="rs"><span>${esc(k)}</span><b class="num">${v == null ? "—" : v}${v == null ? "" : `<small>${u}</small>`}</b></div>`;
+  return `<div class="rec-stats">${st("4주 세션", a.logs, "회")}${st("완료율", a.done, "%")}${st(top ? ({ squat: "스쿼트", rdl: "RDL", bench: "벤치", hip: "힙", clean: "클린" }[top[0]] || "") + " 1RM" : "추정 1RM", top ? Math.round(top[1]) : null, "kg")}${st("맥스 버티컬", mv, "cm")}</div>`;
+}
+// 목록 한 줄: 왼쪽 날짜 · 가운데 이름과 설명 · 오른쪽 숫자
+const recRow = (date, name, sub, val, unit, del) => `<li><span class="rl-d num">${md(parseD(date))}</span><div class="rl-m"><b>${name}</b>${sub ? `<span>${sub}</span>` : ""}</div>${val != null ? `<div class="rl-v"><b class="num">${val}</b>${unit ? `<span>${unit}</span>` : ""}</div>` : ""}${del || ""}</li>`;
+const recDel = (act, id) => `<button class="rl-x" type="button" data-act="${act}" data-id="${esc(id)}" aria-label="삭제">✕</button>`;
+function openRecForm(k, pid) {
+  const p = playerOf(pid); if (!p) return;
+  const el = document.getElementById("sheet");
+  el.querySelector(".sheet-body").innerHTML = `<div class="row between"><h3>${{ log: "세션 기록", meas: "측정 입력", pain: "통증 기록" }[k]}</h3><button class="btn link" type="button" data-act="sheetclose">닫기</button></div>${k === "meas" ? measForm(p) : k === "pain" ? painCheckForm(p, "rec") : logForm(p)}`;
+  el.hidden = false; document.body.classList.add("noscroll");
+}
+function logForm(p) {
+  const tplan = planOn(p, iso(today()));
+  return `<form class="f" id="logForm" data-pid="${esc(p.id)}" data-close="1">
       <div class="fields">
         <label class="fl">날짜<input type="date" id="lg-date" value="${iso(today())}" required></label>
-        <label class="fl">종류<select id="lg-type">${Object.entries(LOG_TYPES).map(([k, [l]]) => `<option value="${k}" ${k === defType ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+        <label class="fl">종류<select id="lg-type">${Object.entries(LOG_TYPES).map(([k, [l]]) => `<option value="${k}" ${k === tplan.logType ? "selected" : ""}>${l}</option>`).join("")}</select></label>
         <label class="fl">시간 (분)<input type="number" id="lg-min" inputmode="numeric" min="1" max="400" value="${tplan.minutes}" required></label>
         <label class="fl">힘든 정도 (RPE)<select id="lg-rpe">${RPE.map((l, i) => `<option value="${i}" ${i === 5 ? "selected" : ""}>${l}</option>`).join("")}</select></label>
         <label class="fl">완료율${doneSelect("lg-done")}</label>
         <label class="fl wide">메모<input type="text" id="lg-note" maxlength="200" placeholder="컨디션, 손목·손가락 통증 등"></label>
       </div>
       <div class="row"><button class="btn primary" type="submit">저장</button></div>
-    </form>` : ""}
-    ${entries.length ? `<div class="tw"><table><thead><tr><th>날짜</th><th>종류</th><th>RPE×분</th><th>통증</th>${can("full") ? "<th></th>" : ""}</tr></thead><tbody>
-      ${entries.map(e => `<tr><td class="num">${md(parseD(e.date))}</td><td>${esc((LOG_TYPES[e.type] || ["기타"])[0])}${e.completion && e.completion !== "all" ? ` <span class="chip">${doneTxt(e.completion)}</span>` : ""}</td><td class="num">${Number(e.rpe) * Number(e.minutes)}</td><td>${e.painArea ? `<span class="chip ${Number(e.pain) >= 3 ? "crit" : ""}">${esc(AREA_KO[e.painArea] || "")} ${esc(e.pain)}</span>` : "—"}</td>
-      ${can("full") ? `<td><button class="btn link danger" data-act="dellog" data-id="${esc(e._id)}">삭제</button></td>` : ""}</tr>`).join("")}
-    </tbody></table></div>` : emptyLine("아직 기록이 없어요.")}
-  </section>`;
+    </form>`;
+}
+function logHtml(p) {
+  const entries = logsOf(p.id).slice().sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 20);
+  if (!entries.length) return `<section class="sec">${emptyLine("아직 세션 기록이 없어요.")}</section>`;
+  return `<section class="sec"><ul class="rlist">${entries.map(e => recRow(e.date, esc((LOG_TYPES[e.type] || ["기타"])[0]),
+    [`${esc(e.minutes)}분 · RPE ${esc(e.rpe)}`, e.completion && e.completion !== "all" ? `완료 ${doneTxt(e.completion)}` : "", e.painArea ? `<span class="chip ${Number(e.pain) >= 3 ? "crit" : ""}">${esc(AREA_KO[e.painArea] || "")} ${esc(e.pain)}</span>` : "", e.note ? esc(e.note) : ""].filter(Boolean).join(" · "),
+    Number(e.rpe) * Number(e.minutes), "부하", can("full") ? recDel("dellog", e._id) : "")).join("")}</ul></section>`;
 }
 // 측정: 선수가 직접 입력 (한 달에 한 번 측정 주에 안내), 관리자는 고치거나 지움
 const measTable = (r, opts = {}) => {
@@ -1562,21 +1579,21 @@ const measTable = (r, opts = {}) => {
     </tbody></table></div>`;
 };
 const isMeas = t => ["reach", "vert", "maxVert", "sideStep"].some(k => t[k] != null);
-function testsHtml(p) {
-  const r = runs(p.id).filter(isMeas), info = infoOn(iso(today())), week = !!info.measure;
+function measForm(p) {
   const nf = (id, label, step = "0.5", max = 400) => `<label class="fl">${label}<input type="number" id="${id}" inputmode="decimal" step="${step}" min="0" max="${max}"></label>`;
-  const nm = nextMeasure(iso(today()), events());
-  return `<section class="sec"><div class="sec-head"><h3>측정</h3>${nm ? `<span class="small muted">${nm.mon === thisMon() ? "이번 주 측정 주" : `다음 측정 ${md(parseD(nm.mon))} 주`}</span>` : ""}</div>
-    ${r.length ? measTable(r) : emptyLine("아직 측정이 없어요.")}
-    ${isMe(p) ? `<details class="panel" data-keep="measure-form" ${keepOpen("measure-form", week || !r.length)}><summary><b>측정 입력</b>${week ? ` <span class="chip warn">이번 주</span>` : ""}</summary>
-      <form class="f" id="measureForm" data-pid="${esc(p.id)}">
+  return `<form class="f" id="measureForm" data-pid="${esc(p.id)}" data-close="1">
         <div class="fields">
           <label class="fl">날짜<input type="date" id="ms-date" value="${iso(today())}" required></label>
           ${latest(p.id) && latest(p.id).reach != null ? "" : nf("ms-reach", "스탠딩 리치 (cm)")}${nf("ms-vert", "버티컬 (cm)", "0.5", 150)}${nf("ms-maxvert", "맥스 버티컬 (cm)", "0.5", 150)}${nf("ms-side", "사이드 스텝 20초 (회)", "1", 120)}
         </div>
         ${protocolHtml()}
         <div class="row"><button class="btn primary" type="submit">저장</button></div>
-      </form></details>` : ""}
+      </form>`;
+}
+function testsHtml(p) {
+  const r = runs(p.id).filter(isMeas), nm = nextMeasure(iso(today()), events());
+  return `<section class="sec">${nm ? `<p class="rec-note">${nm.mon === thisMon() ? `<span class="chip warn">이번 주 측정 주</span>` : `다음 측정 ${md(parseD(nm.mon))} 주`}</p>` : ""}
+    ${r.length ? measTable(r) : emptyLine("아직 측정이 없어요.")}
   </section>`;
 }
 // 측정 방법 (매번 같은 방법으로 재야 비교가 돼요)
@@ -1594,12 +1611,10 @@ function liftHtml(p) {
   const list = liftsOf(p.id).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.created || "").localeCompare(String(a.created || "")));
   const best = e1rmMap(p.id, iso(today()));
   const mine = l => can("full") || l.author === (state.session && state.session.user.id);
-  return `<section class="sec"><h3>웨이트 기록</h3>
-    ${Object.keys(best).length ? `<p class="small">추정 1RM ${Object.entries(best).map(([k, v]) => `<span class="chip">${esc(LIFT_KO[k])} ${Math.round(v)}kg</span>`).join(" ")}</p>` : ""}
-    ${list.length ? `<div class="tw"><table><thead><tr><th>날짜</th><th>운동</th><th>무게×회</th><th>RIR</th><th>추정 1RM</th><th></th></tr></thead><tbody>
-      ${list.slice(0, 12).map(l => `<tr><td class="num">${md(parseD(l.date))}</td><td>${esc(l.name || LIFT_KO[l.lift] || "")}</td><td class="num">${l.kg}×${l.reps}</td><td class="num">${l.rir}</td><td class="num">${Math.round(e1rmOf(l.kg, l.reps, l.rir))}</td>
-        <td>${mine(l) ? `<button class="btn link danger" type="button" data-act="dellift" data-id="${esc(l.id)}">삭제</button>` : ""}</td></tr>`).join("")}
-    </tbody></table></div>` : emptyLine("기록이 없어요.")}
+  return `<section class="sec">
+    ${Object.keys(best).length ? `<div class="chips rm-chips">${Object.entries(best).map(([k, v]) => `<span class="chip">${esc(LIFT_KO[k])} <b>${Math.round(v)}kg</b></span>`).join("")}</div>` : ""}
+    ${list.length ? `<ul class="rlist">${list.slice(0, 20).map(l => recRow(l.date, esc(l.name || LIFT_KO[l.lift] || ""), `${esc(l.kg)}kg × ${esc(l.reps)}회 · RIR ${esc(l.rir)}`, Math.round(e1rmOf(l.kg, l.reps, l.rir)), "추정 1RM", mine(l) ? recDel("dellift", l.id) : "")).join("")}</ul>`
+      : emptyLine("운동 중 무게를 적으면 여기에 쌓여요.")}
   </section>`;
 }
 
@@ -1625,13 +1640,9 @@ function adherence(pid, days = 28) {
 }
 const LOWER_BETTER = new Set(["5-10-5"]); // 기록이 줄어야 좋은 것
 function reportHtml(p) {
-  const rows = growthRows(p.id, p.weight), a = adherence(p.id);
+  const rows = growthRows(p.id, p.weight);
   const d = (x, y, n) => { const v = Math.round((y - x) * 100) / 100, bad = LOWER_BETTER.has(n) ? v > 0 : v < 0; return `<small class="${bad ? "neg" : ""}">${v > 0 ? "+" : ""}${v}</small>`; };
-  return `<section class="sec report"><h3>성장 리포트</h3>
-    <div class="stats">
-      <div class="stat"><div class="k">최근 4주 세션</div><div class="v">${a.logs}</div></div>
-      <div class="stat"><div class="k">완료율</div><div class="v">${a.done != null ? a.done + "%" : "—"}</div></div>
-    </div>
+  return `<section class="sec report"><h3>성장</h3>
     ${rows.length ? `<div class="tw"><table><thead><tr><th>항목</th><th>처음</th><th>지금</th><th>변화</th></tr></thead><tbody>
       ${rows.map(([n, x, y, u]) => `<tr><td>${esc(n)}</td><td class="num">${x}${u}</td><td class="num">${y}${u}</td><td class="num">${d(x, y, n)}</td></tr>`).join("")}
     </tbody></table></div>` : emptyLine("측정 2회부터 나와요.")}
@@ -1642,9 +1653,7 @@ const isMe = p => !!p && !!state.myPid && p.id === state.myPid && (state.role ==
 function canEditSelf(p) { return can("full") || isMe(p); }
 function painCheckForm(p, where) {
   if (!canEditSelf(p)) return "";
-  const key = "pain-" + where, open = where === "rec" || modsFor(p).length > 0;
-  return `<details class="pcheck" data-keep="${key}" ${keepOpen(key, open)}><summary><b>통증 체크</b></summary>
-    <form class="f" id="painForm" data-pid="${esc(p.id)}" data-where="${where}">
+  return `<form class="f" id="painForm" data-pid="${esc(p.id)}" data-where="${where}" data-close="1">
       <div class="fields">
         <label class="fl">날짜<input type="date" id="pc-date-${where}" value="${iso(today())}" required></label>
         <label class="fl">부위<select id="pc-area-${where}">${PAIN_AREAS.map(a => `<option value="${a}">${AREA_KO[a]}</option>`).join("")}</select></label>
@@ -1653,17 +1662,16 @@ function painCheckForm(p, where) {
       </div>
       <label class="check"><input type="checkbox" id="pc-r-${where}"> 쉴 때·밤에도 아파요</label>
       <div class="row"><button class="btn primary" type="submit">저장</button></div>
-    </form></details>`;
+    </form>`;
 }
-function painCheckList(p) {
-  const list = checksOf(p.id).slice().reverse().slice(0, 8);
-  if (!list.length) return emptyLine("아직 통증 기록이 없어요.");
+function painHtml(p) {
+  const list = checksOf(p.id).slice().reverse().slice(0, 20);
   const lv = v => v == null ? "—" : PAIN_LEVELS.find(([x]) => x === painBucket(v))[1];
-  return `<div class="tw"><table><thead><tr><th>날짜</th><th>부위</th><th>운동할 때</th><th>아침</th><th>정도</th><th></th></tr></thead><tbody>
-    ${list.map(c => { const st = painStage({ d: c.during, m: c.morning, r: c.rest }); return `<tr><td class="num">${md(parseD(c.date))}</td><td>${esc(AREA_KO[c.area])}</td><td>${lv(c.during)}</td><td>${lv(c.morning)}${c.rest ? ' <span class="chip crit">쉴 때도</span>' : ""}</td>
-      <td>${st ? `<span class="chip ${st === 1 ? "crit" : st === 2 ? "warn" : ""}">${PAIN_SEV[st - 1]}</span>` : "없음"}</td>
-      <td><button class="btn link danger" type="button" data-act="delpain" data-id="${esc(c.id)}">삭제</button></td></tr>`; }).join("")}
-  </tbody></table></div>`;
+  return `<section class="sec"><p class="rec-note"><span class="private">본인 · 관리자 · 피지컬 담당만 봐요</span></p>
+    ${list.length ? `<ul class="rlist">${list.map(c => { const st = painStage({ d: c.during, m: c.morning, r: c.rest });
+      return recRow(c.date, esc(AREA_KO[c.area]), `운동할 때 ${esc(lv(c.during))} · 아침 ${esc(lv(c.morning))}${c.rest ? ' · <span class="chip crit">쉴 때도</span>' : ""}`, null, "",
+        `<span class="rl-v">${st ? `<span class="chip ${st === 1 ? "crit" : st === 2 ? "warn" : ""}">${PAIN_SEV[st - 1]}</span>` : `<span class="small muted">없음</span>`}</span>${recDel("delpain", c.id)}`); }).join("")}</ul>` : emptyLine("아직 통증 기록이 없어요.")}
+  </section>`;
 }
 /* ---------- 로그인 · 승인 대기 · 가입 정보 ---------- */
 function viewAuth() {
@@ -3270,7 +3278,7 @@ function render(soft) {
   else {
     const v = state.view;
     document.documentElement.dataset.view = v;
-    html = v === "train" ? viewTrain() : v === "comps" ? viewComps() : v === "cup" ? viewCup("event") : v === "fr" ? viewCup("friendly") : v === "campus" ? viewCampus() : v === "money" ? viewMoney() : v === "sched" ? viewSched() : v === "report" ? viewReport() : v === "practice" ? viewPractice() : v === "notes" ? viewNotes() : v === "video" ? viewVideo() : v === "scout" ? viewScout() : v === "jp" ? viewJp() : v === "roster" ? viewRoster() : v === "plan" ? viewPlan() : v === "rec" ? viewRec() : v === "season" ? viewSeason() : v === "intake" ? viewIntake() : viewHome();
+    html = v === "train" ? viewPlan() : v === "comps" ? viewComps() : v === "cup" ? viewCup("event") : v === "fr" ? viewCup("friendly") : v === "campus" ? viewCampus() : v === "money" ? viewMoney() : v === "sched" ? viewSched() : v === "report" ? viewReport() : v === "practice" ? viewPractice() : v === "notes" ? viewNotes() : v === "video" ? viewVideo() : v === "scout" ? viewScout() : v === "jp" ? viewJp() : v === "roster" ? viewRoster() : v === "plan" ? viewPlan() : v === "rec" ? viewRec() : v === "season" ? viewSeason() : v === "intake" ? viewIntake() : viewHome();
   }
   const q = state.session ? queue().length : 0;
   const bar = state.loaded && (state.net === false || q) ? `<div class="netbar">${state.net === false ? "오프라인 · 마지막으로 불러온 내용" : "기록 올리는 중"}${q ? ` · 올라갈 기록 ${q}건` : ""}</div>` : "";
@@ -3293,6 +3301,7 @@ const loaderHtml = small => `<div class="loader ${small ? "sm" : ""}" role="stat
 function go(view) {
   const from = state.view;
   state.view = view; state.dirty = false; state.armed = null;
+  if (view === "train" && from !== "train" && from !== "plan") { state.week = null; state.day = null; } // 피지컬 '이번 주'는 들어올 때마다 오늘
   // 화면을 바꿀 때마다 기록을 쌓아 휴대폰 뒤로 가기(버튼·밀기)로 돌아올 수 있게
   try { if (from !== view) history.pushState(null, "", "#" + view); else history.replaceState(null, "", "#" + view); } catch (e) {}
   render(); window.scrollTo(0, 0);
@@ -3386,13 +3395,13 @@ document.addEventListener("click", async ev => {
   if (act === "delinj") { b.closest(".inj-row").remove(); state.dirty = true; return; }
   if (act === "ex") return openSheet(b.dataset.n, b.dataset.r, b.dataset.c);
   if (act === "gorec") {
-    const focus = b.dataset.focus;
-    if (focus === "pain") state.openKeys["pain-rec"] = true;
-    go("rec");
-    const el = document.getElementById(focus === "pain" ? "painForm" : "logForm");
-    if (el) { el.scrollIntoView({ block: "center" }); const f = el.querySelector(focus === "pain" ? "select" : "#lg-rpe"); if (f) f.focus(); }
+    const k = b.dataset.focus === "pain" ? "pain" : "log", pid = viewPid();
+    state.recTab = k; go("rec");
+    if (pid && canEditSelf(playerOf(pid))) openRecForm(k, pid);
     return;
   }
+  if (act === "rectab") { state.recTab = b.dataset.k; state.dirty = false; return render(); }
+  if (act === "recadd") return openRecForm(b.dataset.k, b.dataset.pid);
   if (act === "tadd") return timerAdd(Number(b.dataset.s));
   if (act === "pick") {
     const pid = b.dataset.pid, date = b.dataset.date;
@@ -3585,9 +3594,9 @@ document.addEventListener("click", async ev => {
     if (v && card) { const f = card.querySelector(".vid-frame iframe"); if (f) f.src = vidSrc(v) + "&autoplay=1"; card.querySelectorAll(".vid-items button").forEach(x => x.classList.toggle("on", x === b)); } return; }
   if (act === "videdit") return openVidForm(b.dataset.id);
   if (act === "viddel") { if (!await confirmDel("이 영상을 목록에서 지울까요? (유튜브 영상은 그대로)")) return; try { ok(await sb.from("videos").delete().eq("id", b.dataset.id)); toast("지웠어요"); await loadAll(); } catch (e) { toast(failMsg(e)); } return; }
-  if (act === "noteedit") { state.noteDate = b.dataset.d; state.dirty = false; render(); window.scrollTo(0, 0); return; }
-  if (act === "notedel") { if (!await confirmDel("이 노트를 지울까요?")) return; try { ok(await sb.from("training_notes").delete().eq("player_id", state.myPid).eq("date", b.dataset.d)); state.noteDate = null; toast("지웠어요"); await loadAll(); } catch (e) { toast(failMsg(e)); } return; }
-  if (act === "notego") { state.noteDate = b.dataset.d; return go("notes"); }
+  if (act === "noteedit" || act === "noteopen") return openNote(b.dataset.d);
+  if (act === "notedel") { if (!await confirmDel("이 노트를 지울까요?")) return; try { ok(await sb.from("training_notes").delete().eq("player_id", state.myPid).eq("date", b.dataset.d)); state.noteDate = null; closeSheet(); toast("지웠어요"); await loadAll(); } catch (e) { toast(failMsg(e)); } return; }
+  if (act === "notego") { go("notes"); return openNote(b.dataset.d); }
   if (act === "prgo") { state.prDate = b.dataset.d; return go("practice"); }
   if (act === "prday") { state.prDate = b.dataset.d; state.dirty = false; return render(); }
   if (act === "predit") { state.prEdit = !state.prEdit; state.dirty = false; return render(); }

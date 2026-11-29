@@ -2028,6 +2028,121 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
 :root[data-ui="soft"], :root[data-ui="soft"][data-sec] { --sec: #0f0f70; --brand: #0f0f70; --fill: #0f0f70; --blue: #0f0f70; --blue-soft: #e8e8f4; --c-team: #0f0f70; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"])[data-ui="soft"], :root:not([data-theme="light"])[data-ui="soft"][data-sec] { --sec: #a4a9ff; --brand: #3434b0; --fill: #3434b0; --blue: #a4a9ff; --blue-soft: #1b1b4a; --c-team: #a4a9ff; } }
 :root[data-theme="dark"][data-ui="soft"], :root[data-theme="dark"][data-ui="soft"][data-sec] { --sec: #a4a9ff; --brand: #3434b0; --fill: #3434b0; --blue: #a4a9ff; --blue-soft: #1b1b4a; --c-team: #a4a9ff; }
+
+/* ===== 피지컬 · 훈련 개편 (2026-11-29) ===== */
+/* 요일 띠: 종류 색 없이 파랑 하나, 고른 날은 파랑으로 채움 (훈련 계획 날짜 띠도 같은 모양) */
+:root[data-ui="soft"] .days { gap: 4px; padding-top: 10px; }
+:root[data-ui="soft"] .day, :root[data-ui="soft"] .pr-day { position: relative; padding: 8px 2px 11px; border: 0; border-radius: 14px; background: transparent; box-shadow: none; color: var(--ink); }
+:root[data-ui="soft"] .day.gym, :root[data-ui="soft"] .day.team, :root[data-ui="soft"] .day.cup { --k: var(--blue); }
+:root[data-ui="soft"] .day .kd, :root[data-ui="soft"] .day.gym .kd, :root[data-ui="soft"] .day.team .kd, :root[data-ui="soft"] .day.cup .kd { color: var(--ink); font-weight: 600; }
+:root[data-ui="soft"] .day.rest .kd, :root[data-ui="soft"] .day.rest .dw { color: var(--muted); }
+:root[data-ui="soft"] .day .dw { font-family: var(--f-body); font-size: 15px; font-weight: 700; }
+:root[data-ui="soft"] .day[aria-pressed="true"], :root[data-ui="soft"] .pr-day.on { background: var(--blue); box-shadow: none; }
+:root[data-ui="soft"] .day[aria-pressed="true"] :is(.dw, .dt, .kd), :root[data-ui="soft"] .pr-day.on :is(b, span:not(.tdy)) { color: #fff; }
+:root[data-ui="soft"] .day[aria-pressed="true"]::after, :root[data-ui="soft"] .pr-day.on.has::after { background: #fff; }
+:root[data-ui="soft"] .day .tdy, :root[data-ui="soft"] .pr-day .tdy { position: absolute; top: -7px; left: 50%; transform: translateX(-50%); font-size: 10px; font-weight: 700; line-height: 1; padding: 3px 6px; border-radius: 999px; background: var(--yellow); color: var(--on-yellow); white-space: nowrap; }
+:root[data-ui="soft"] .pr-days { gap: 4px; padding: 10px 0 6px; scroll-snap-type: x proximity; }
+:root[data-ui="soft"] .pr-day { display: grid; justify-items: center; gap: 2px; min-width: 54px; scroll-snap-align: center; }
+:root[data-ui="soft"] .pr-day span { font-size: 12px; color: var(--muted); }
+:root[data-ui="soft"] .pr-day b { font-family: var(--f-data); font-size: 15px; font-weight: 700; }
+:root[data-ui="soft"] .pr-day.has::after { content: ""; position: absolute; left: 30%; right: 30%; bottom: 4px; height: 3px; border-radius: 2px; background: var(--blue); }
+:root[data-ui="soft"] .pr-day.past:not(.on) { opacity: .5; }
+:root[data-ui="soft"] .pr-day .dot { display: none; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"])[data-ui="soft"] .day[aria-pressed="true"] :is(.dw, .dt, .kd), :root:not([data-theme="light"])[data-ui="soft"] .pr-day.on :is(b, span:not(.tdy)) { color: #0d0f16; } :root:not([data-theme="light"])[data-ui="soft"] .day[aria-pressed="true"]::after, :root:not([data-theme="light"])[data-ui="soft"] .pr-day.on.has::after { background: #0d0f16; } }
+:root[data-theme="dark"][data-ui="soft"] .day[aria-pressed="true"] :is(.dw, .dt, .kd), :root[data-theme="dark"][data-ui="soft"] .pr-day.on :is(b, span:not(.tdy)) { color: #0d0f16; }
+:root[data-theme="dark"][data-ui="soft"] .day[aria-pressed="true"]::after, :root[data-theme="dark"][data-ui="soft"] .pr-day.on.has::after { background: #0d0f16; }
+:root[data-ui="soft"] .wk-sec .sec-head { align-items: center; margin-bottom: 4px; }
+:root[data-ui="soft"] .wk-sec .wnav { margin-top: 2px; }
+/* 선수 고르기: 이름 옆 작은 알약 */
+:root[data-ui="soft"] .sec-head .fl.picker { flex-direction: row; align-items: center; gap: 0; font-size: 0; margin: 0; }
+:root[data-ui="soft"] .sec-head .fl.picker select { width: auto; max-width: 170px; min-height: 36px; padding: 6px 30px 6px 14px; border-radius: 999px; font-size: 14px; font-weight: 600; }
+/* 고른 날 머리: 작은 날짜 줄 + 큰 제목 + 오른쪽 버튼 */
+:root[data-ui="soft"] .dv-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin: 6px 0 14px; }
+:root[data-ui="soft"] .dv-txt { min-width: 0; }
+:root[data-ui="soft"] .dv-date { margin: 0 0 2px; font-size: 13px; font-weight: 600; color: var(--muted); }
+:root[data-ui="soft"] .dv-today { display: inline-block; vertical-align: 1px; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: var(--blue); color: #fff; }
+:root[data-ui="soft"] .dv-title { margin: 0; font-family: var(--f-display); font-size: 28px; font-weight: 700; letter-spacing: -.03em; line-height: 1.2; }
+:root[data-ui="soft"] .dv-act { display: flex; align-items: center; gap: 8px; flex: none; }
+:root[data-ui="soft"] .dv-act .check { font-size: 13px; }
+/* 블록 */
+:root[data-ui="soft"] .dayv .blocks { display: grid; gap: 10px; }
+:root[data-ui="soft"] .dayv .blk h4 { font-size: 13px; }
+:root[data-ui="soft"] .dayv .rows li .nm { font-size: 15px; font-weight: 500; }
+:root[data-ui="soft"] .dayv .rows li .rx { font-weight: 700; }
+@media (min-width: 900px) { :root[data-ui="soft"] .dayv .blocks { grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); align-items: start; } }
+:root[data-ui="soft"] .rest-card { padding: 28px 18px; margin-bottom: 10px; border-radius: var(--rc, 20px); background: var(--card); text-align: center; font-size: 15px; font-weight: 600; color: var(--muted); }
+:root[data-ui="soft"] .rest-line { margin: -4px 0 12px; font-size: 13.5px; color: var(--muted); }
+/* '운동 시작': 아래에 붙음 */
+:root[data-ui="soft"] .run-dock { position: sticky; z-index: 3; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); display: flex; justify-content: center; margin-top: 18px; pointer-events: none; }
+:root[data-ui="soft"] .run-dock .btn { pointer-events: auto; width: 100%; max-width: 440px; min-height: 52px; border-radius: 999px; font-size: 16px; font-weight: 700; box-shadow: 0 6px 20px rgba(15, 15, 112, .25); }
+/* 기록: 요약 숫자 · 칩 · 목록 */
+:root[data-ui="soft"] .rec-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 4px 0 16px; padding: 14px 4px; border-radius: 20px; background: var(--card); }
+:root[data-ui="soft"] .rec-stats .rs { display: grid; gap: 3px; padding: 0 12px; min-width: 0; border-left: 1px solid var(--line); }
+:root[data-ui="soft"] .rec-stats .rs:first-child { border-left: 0; }
+:root[data-ui="soft"] .rec-stats .rs span { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:root[data-ui="soft"] .rec-stats .rs b { font-family: var(--f-data); font-size: 24px; font-weight: 700; line-height: 1.1; }
+:root[data-ui="soft"] .rec-stats .rs small { font-family: var(--f-body); font-size: 12px; font-weight: 500; color: var(--muted); margin-left: 2px; }
+@media (max-width: 520px) { :root[data-ui="soft"] .rec-stats .rs { padding: 0 9px; } :root[data-ui="soft"] .rec-stats .rs b { font-size: 21px; } :root[data-ui="soft"] .rec-stats .rs small { font-size: 11px; margin-left: 1px; } }
+:root[data-ui="soft"] .rec-bar { display: flex; align-items: center; gap: 10px; }
+:root[data-ui="soft"] .rec-bar .seg { flex: 1; min-width: 0; margin: 0; }
+:root[data-ui="soft"] .rec-bar .rec-add { flex: none; min-height: 34px; padding: 6px 14px; border-radius: 999px; }
+:root[data-ui="soft"] .rec-note { margin: 0 0 8px; font-size: 13px; color: var(--muted); }
+:root[data-ui="soft"] .rlist { list-style: none; margin: 0; padding: 4px 16px; border-radius: var(--rc, 20px); background: var(--card); }
+:root[data-ui="soft"] .rlist li { display: flex; align-items: center; gap: 12px; padding: 13px 0; border-bottom: 1px solid var(--line); }
+:root[data-ui="soft"] .rlist li:last-child { border-bottom: 0; }
+:root[data-ui="soft"] .rl-d { flex: none; width: 40px; font-size: 13px; font-weight: 700; color: var(--muted); }
+:root[data-ui="soft"] .rl-m { flex: 1; min-width: 0; display: grid; gap: 1px; }
+:root[data-ui="soft"] .rl-m b { font-size: 15px; font-weight: 600; }
+:root[data-ui="soft"] .rl-m span { font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+:root[data-ui="soft"] .rl-v { flex: none; display: grid; justify-items: end; gap: 0; }
+:root[data-ui="soft"] .rl-v b { font-family: var(--f-data); font-size: 18px; font-weight: 700; line-height: 1.1; }
+:root[data-ui="soft"] .rl-v span { font-size: 11px; color: var(--muted); }
+:root[data-ui="soft"] .rl-x { flex: none; width: 28px; height: 28px; margin-right: -6px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); font-size: 13px; cursor: pointer; opacity: .6; }
+:root[data-ui="soft"] .rl-x:hover { opacity: 1; background: var(--surface-2); }
+:root[data-ui="soft"] .rm-chips { margin-bottom: 10px; }
+:root[data-ui="soft"] .rm-chips .chip b { margin-left: 3px; }
+:root[data-ui="soft"] .report > h3 { margin-top: 6px; }
+/* 훈련 계획: 시간 흐름 */
+:root[data-ui="soft"] .pr-goal { display: flex; gap: 10px; align-items: baseline; margin: 0 0 6px; padding: 12px 16px; border-radius: 16px; background: var(--blue-soft); color: var(--ink); font-size: 14.5px; font-weight: 500; }
+:root[data-ui="soft"] .pr-goal span { flex: none; font-size: 12px; font-weight: 700; color: var(--blue); }
+:root[data-ui="soft"] .pr-meta-line { margin: 0 0 12px; }
+:root[data-ui="soft"] .pr-tl { list-style: none; margin: 0; padding: 0; position: relative; }
+:root[data-ui="soft"] .pr-tl::before { content: ""; position: absolute; left: 47px; top: 10px; bottom: 14px; width: 2px; background: var(--line); }
+:root[data-ui="soft"] .pr-tl > li { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 18px; padding-bottom: 10px; border: 0; background: none; margin: 0; }
+:root[data-ui="soft"] .pr-tl > li::before { content: ""; position: absolute; left: 43px; top: 6px; width: 10px; height: 10px; border-radius: 50%; background: var(--bg); box-shadow: inset 0 0 0 2.5px var(--blue); }
+:root[data-ui="soft"] .pr-tl .tl-t { font-family: var(--f-data); font-size: 14px; font-weight: 700; color: var(--ink); text-align: right; line-height: 1.5; }
+:root[data-ui="soft"] .pr-tl .tl-b { padding: 12px 16px 6px; border-radius: 18px; background: var(--card); min-width: 0; }
+:root[data-ui="soft"] .pr-tl .pr-bh { display: flex; align-items: baseline; gap: 8px; padding: 0 0 4px; margin: 0; background: none; border: 0; }
+:root[data-ui="soft"] .pr-tl .pr-bh b { font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
+:root[data-ui="soft"] .pr-tl .pr-groups { padding: 0; background: none; }
+:root[data-ui="soft"] .pr-tl .pr-grp { padding: 4px 0; border: 0; background: none; }
+:root[data-ui="soft"] .pr-tl .pr-grp + .pr-grp { border-top: 1px solid var(--line); }
+:root[data-ui="soft"] .pr-tl .pr-grp.mine { margin: 2px -10px; padding: 4px 10px; border-radius: 12px; background: var(--blue-soft); border-top: 0; }
+:root[data-ui="soft"] .pr-tl .pr-gname { font-size: 12px; font-weight: 700; color: var(--muted); padding: 4px 0 0; }
+:root[data-ui="soft"] .pr-tl .pr-drills { list-style: none; margin: 0; padding: 0; }
+:root[data-ui="soft"] .pr-tl .pr-drills li { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border: 0; font-size: 14.5px; }
+:root[data-ui="soft"] .pr-tl .pr-drills .rx { flex: none; font-family: var(--f-data); font-weight: 600; color: var(--muted); }
+:root[data-ui="soft"] .pr-tl .tl-end { padding-bottom: 0; }
+@media (min-width: 521px) { :root[data-ui="soft"] .pr-tl .split-blk .pr-groups { display: grid; column-gap: 0; }
+  :root[data-ui="soft"] .pr-tl .split-blk .pr-grp { padding: 4px 14px; border-top: 0; border-left: 1px solid var(--line); }
+  :root[data-ui="soft"] .pr-tl .split-blk .pr-grp:first-child { padding-left: 0; border-left: 0; }
+  :root[data-ui="soft"] .pr-tl .split-blk .pr-grp.mine { margin: 0; padding: 4px 14px; border-left: 0; }
+  :root[data-ui="soft"] .pr-tl .split-blk .pr-grp.mine + .pr-grp { border-left: 0; } }
+:root[data-ui="soft"] .pr-tl .tl-end::before { background: var(--blue); }
+:root[data-ui="soft"] .pr-tl .tl-end .small { line-height: 1.5; padding-left: 0; }
+/* 훈련 계획 편집: 빼기 ✕는 빨강 대신 옅은 회색 */
+:root[data-ui="soft"] .pr-list .bx, :root[data-ui="soft"] .blk.editing .bx { color: var(--muted); background: transparent; }
+:root[data-ui="soft"] .pr-list .bx:hover, :root[data-ui="soft"] .blk.editing .bx:hover { color: var(--bad, #c0392b); }
+/* 훈련 노트: 목록 먼저 · 카드 누르면 고치기 */
+:root[data-ui="soft"] .nt-count { margin: 0 0 10px; }
+:root[data-ui="soft"] .notes-list { display: grid; gap: 10px; }
+@media (min-width: 900px) { :root[data-ui="soft"] .notes-list { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); align-items: start; } }
+:root[data-ui="soft"] .note[data-act] { cursor: pointer; }
+:root[data-ui="soft"] .note .nt-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+:root[data-ui="soft"] .note .nt-h b { font-size: 15px; font-weight: 700; }
+:root[data-ui="soft"] .note p { margin: 4px 0; font-size: 14px; }
+:root[data-ui="soft"] .note .nk { display: inline-block; min-width: 62px; margin-right: 6px; font-size: 12px; font-weight: 700; color: var(--blue); }
+:root[data-ui="soft"] .sheet .pr-goal { margin: 4px 0 12px; }
 </style>
 </head>
 <body>
@@ -2057,6 +2172,6 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
 <script src="js/live.js?v=251"></script>
 <script src="js/report.js?v=5"></script>
 <script src="js/money.js?v=3"></script>
-<script src="js/app.js?v=307"></script>
+<script src="js/app.js?v=308"></script>
 </body>
 </html>
