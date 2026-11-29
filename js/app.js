@@ -113,7 +113,7 @@ const SECTIONS = {
   cup: { label: "대회", views: [["cup", "대회"], ["fr", "교류전"], ["campus", "교내 대회"], ["money", "정산"]] },
   analysis: { label: "전력분석", views: [["scout", "전력분석"]] },
   video: { label: "영상", views: [["video", "팀 영상"], ["jp", "일본 고교"]] },
-  admin: { label: "관리", views: [["roster", "명단", "roster"], ["intake", "부원", "full"], ["report", "리포트", "training"]] },
+  admin: { label: "관리", views: [["roster", "명단", "roster"], ["intake", "부원", "full"], ["report", "리포트", ["training", "attend"]]] },
   practice: { label: "훈련", views: [["practice", "훈련 계획"], ["notes", "훈련 노트"]] },
 };
 // 위 탭 없이 다른 탭 안에 들어간 화면 (지금은 없음 — 교내 대회도 '대회' 위 탭 하나)
@@ -144,7 +144,7 @@ const can = perm => {
   if (v === "mine") return myStaff().some(t => STAFF_PERMS[t].includes(perm));
   return (STAFF_PERMS[v] || []).includes(perm);
 };
-const secViews = sec => sec.views.filter(v => !v[2] || can(v[2]));
+const secViews = sec => sec.views.filter(v => !v[2] || [].concat(v[2]).some(can));
 const ICON = {
   physical: '<path d="M6.5 7v10M17.5 7v10M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/>',
   home: '<path d="M4 11.5 12 4.5l8 7V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/>',
@@ -1393,10 +1393,61 @@ function seasonSelect() {
   return `<select id="repSy" class="sm-select" aria-label="시즌">${opts.join("")}</select>`;
 }
 function viewReport() {
-  if (!can("training")) return `<div class="panel empty"><strong>관리자 전용이에요</strong></div>`;
+  const tr = can("training");
+  if (!tr && !can("attend")) return `<div class="panel empty"><strong>관리자 전용이에요</strong></div>`;
   const ps = activePlayers();
-  return `<section class="sec"><div class="row between"><div class="row"><h2>리포트</h2>${seasonSelect()}</div><button class="btn" type="button" data-act="xlsx">엑셀 내보내기</button></div></section>
-    ${weekSummaryHtml()}${ps.length ? teamReportHtml(ps) : ""}`;
+  return `<section class="sec"><div class="row between"><div class="row"><h2>리포트</h2>${tr ? seasonSelect() : ""}</div>${tr ? `<button class="btn" type="button" data-act="xlsx">엑셀 내보내기</button>` : ""}</div></section>
+    ${attendHtml()}${tr ? weekSummaryHtml() + (ps.length ? teamReportHtml(ps) : "") : ""}`;
+}
+/* ---------- 출석률 (관리 → 리포트, 관리자 · 주장 · 부주장 · 훈련 담당 = attend) ----------
+   정규 훈련 = 불참을 안 냈으면 참 · 교류전 · 대회 = 참 · 불참 투표. 사유가 있어도 불참, 미응답도 전체에 넣음.
+   지난 날(오늘까지)만, 명단에 들어온 날(players.created_at)부터. 자율 훈련 · OB전은 안 셈 */
+const ATT_PER = [["month", "이번 달"], ["last", "지난달"], ["season", "시즌"]];
+function attRange(k) {
+  const t = iso(today()), y = Number(t.slice(0, 4)), m = Number(t.slice(5, 7));
+  if (k === "last") return { from: iso(new Date(y, m - 2, 1)), to: iso(new Date(y, m - 1, 0)) };
+  if (k === "season") return { from: seasonRange().from, to: t };
+  return { from: t.slice(0, 8) + "01", to: t };
+}
+function attSessions(from, to) {
+  const out = [];
+  for (let d = from; d <= to; d = dAdd(d, 1)) {
+    const i = infoOn(d);
+    if (i.slot === "team" && !i.teamOff) out.push({ d, k: "team", name: "정규 훈련" });
+    else if (i.slot === "friendly" && i.friendly && i.friendly.id) out.push({ d, k: "friendly", f: i.friendly, name: frName(i.friendly.opponent) });
+  }
+  for (const e of events()) if (e.id && (e.kind === "major" || e.kind === "minor") && e.start >= from && e.start <= to) out.push({ d: e.start, k: "event", id: e.id, name: e.name });
+  return out.sort((a, b) => a.d.localeCompare(b.d));
+}
+function attRows(k) {
+  const { from, to } = attRange(k), ss = attSessions(from, to);
+  const rows = activePlayers().map(p => {
+    const r = { p, go: 0, no: 0, none: 0, miss: [] };
+    for (const s of ss) {
+      if (p.joined && s.d < p.joined) continue;
+      let v, x = null;
+      if (s.k === "team") { x = absOf(p.id, s.d); v = x ? "no" : "go"; }
+      else { if (s.k === "friendly" && !frIn(s.f, p.id)) continue; x = evVotesOf(s.k, s.k === "friendly" ? s.f.id : s.id)[p.id]; v = x ? (x.going ? "go" : "no") : "none"; }
+      r[v]++;
+      if (v !== "go") r.miss.push({ d: s.d, name: s.name, v, why: x && x.reason ? ABS_REASONS[x.reason] || "" : "" });
+    }
+    r.n = r.go + r.no + r.none; r.pct = r.n ? Math.round(100 * r.go / r.n) : null;
+    return r;
+  }).sort((a, b) => (b.pct ?? -1) - (a.pct ?? -1) || a.p.name.localeCompare(b.p.name, "ko"));
+  return { rows, ss, from, to };
+}
+function attendHtml() {
+  if (!can("attend")) return "";
+  const k = ATT_PER.some(x => x[0] === state.attPer) ? state.attPer : "month", { rows, ss, from, to } = attRows(k);
+  const go = rows.reduce((a, r) => a + r.go, 0), n = rows.reduce((a, r) => a + r.n, 0), cnt = kk => ss.filter(s => s.k === kk).length;
+  const st = (l, v, u) => `<div class="rs"><span>${l}</span><b class="num">${v == null ? "—" : v}${v == null ? "" : `<small>${u}</small>`}</b></div>`;
+  const row = r => { const open = state.attOpen === r.p.id && r.miss.length;
+    return `<li class="att-r${open ? " open" : ""}" data-act="attrow" data-pid="${esc(r.p.id)}" role="button" tabindex="0"><div class="rl-m"><b>${esc(r.p.name)}</b><span>참 ${r.go}/${r.n}${r.no ? ` · 불참 ${r.no}` : ""}${r.none ? ` · 미응답 ${r.none}` : ""}</span><i class="att-bar"><i style="width:${r.pct ?? 0}%"></i></i></div><div class="rl-v"><b class="num">${r.pct == null ? "—" : r.pct + "%"}</b></div></li>
+    ${open ? `<li class="att-miss">${r.miss.map(m => `<div><span class="num">${shortDate(parseD(m.d))}</span><b>${esc(m.name)}</b><em class="${m.v}">${m.v === "no" ? "불참" : "미응답"}</em>${m.why ? `<small>${esc(m.why)}</small>` : ""}</div>`).join("")}</li>` : ""}`; };
+  return `<section class="sec att"><div class="row between"><h3>출석률</h3><span class="small muted">${md(parseD(from))} – ${md(parseD(to))}</span></div>
+    ${scSeg("attper", ATT_PER, k)}
+    <div class="rec-stats">${st("팀 평균", n ? Math.round(100 * go / n) : null, "%")}${st("정규 훈련", cnt("team"), "회")}${st("교류전", cnt("friendly"), "회")}${st("대회", cnt("event"), "회")}</div>
+    ${rows.length && ss.length ? `<ul class="rlist att-list">${rows.map(row).join("")}</ul>` : emptyLine("이 기간엔 훈련 · 경기가 없어요.")}</section>`;
 }
 // 지난주 요약 (관리 → 주간 요약): 기록 · 완료율 · 통증 변화
 function weekSummaryHtml() {
@@ -3462,6 +3513,8 @@ document.addEventListener("click", async ev => {
     return;
   }
   if (act === "rpepick") { const row = b.closest(".rpe-row"); row.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); document.getElementById(row.dataset.for).value = b.dataset.rpe; return; }
+  if (act === "attper") { state.attPer = b.dataset.k; state.attOpen = null; return render(); }
+  if (act === "attrow") { state.attOpen = state.attOpen === b.dataset.pid ? null : b.dataset.pid; return render(); }
   if (act === "rectab") { state.recTab = b.dataset.k; state.dirty = false; return render(); }
   if (act === "recadd") return openRecForm(b.dataset.k, b.dataset.pid);
   if (act === "tadd") return timerAdd(Number(b.dataset.s));
@@ -4370,7 +4423,7 @@ async function loadAll(soft) {
       sb.from("team_off").select("*"),
       sb.from("day_picks").select("*"),
       sb.from("friendlies").select("*").order("date"),
-      sb.from("absences").select("*").gte("date", iso(addDays(today(), -120))),
+      sb.from("absences").select("*").gte("date", [iso(addDays(today(), -120)), seasonRange().from].sort()[0]), // 출석률(시즌)까지
       sb.from("notices").select("*").order("created_at", { ascending: false }).limit(60),
       sb.from("entries").select("*"),
       sb.from("practice_times").select("*"),
@@ -4449,7 +4502,7 @@ function buildState(raw) {
   state.alumni = (raw.players || []).filter(r => r.alumni).map(r => ({ id: r.id, name: r.name, pos: r.pos, left: r.left_on })).sort((a, b) => String(b.left || "").localeCompare(String(a.left || "")));
   state.players = Object.fromEntries((raw.players || []).filter(r => !r.alumni).map(r => [r.id, {
     name: r.name, pos: r.pos, year: r.year, height: r.height, weight: r.weight, exp: r.exp,
-    weightExp: wexpNorm(r.weight_exp), adjust: r.adjust || {}, order: r.sort, titles: r.titles || [], number: r.number ?? null, military: !!r.military,
+    weightExp: wexpNorm(r.weight_exp), adjust: r.adjust || {}, order: r.sort, titles: r.titles || [], number: r.number ?? null, military: !!r.military, joined: r.created_at ? iso(new Date(r.created_at)) : "",
   }]));
   // 다른 팀을 보고 있는 총관리자는 그 팀에 내 선수 정보가 없음 → 관리자로만
   if (state.coach && state.myPid && !state.players[state.myPid]) state.myPid = null;

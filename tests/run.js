@@ -918,6 +918,43 @@ const SUITES = {
     clean(a); await a.ctx.close();
   },
   // 상대 분석 리포트: 리포트 탭 → + 리포트(팀 · 기간 · 종류) → 숫자 칸 자동(선수 · 서브 순서 · 로테 강약 · 서브 타깃) · 글 칸 저장 · 경기 빼기
+  // 출석률(관리 → 리포트): 정규 훈련 = 불참 안 냈으면 참 · 대회 · 교류전 = 투표(사유 있어도 불참, 미응답도 전체) · 이번 달 / 지난달 / 시즌 · 누르면 빠진 날 · attend 권한만
+  async attrate(b) {
+    const a = await openApp(b, "coach", { width: 390, height: 844 }), p = a.page;
+    await p.evaluate(async () => { const db = window.__db;
+      db.events.push({ id: "e9", name: "가을배", kind: "minor", start_date: "2026-10-18", end_date: "2026-10-18" });
+      const td = attSessions("2026-10-01", "2026-10-31").filter(s => s.k === "team").map(s => s.d);
+      db.absences = [{ id: "ab1", player_id: "p2", date: td[0], reason: "class", note: "" }, { id: "ab2", player_id: "p2", date: td[1], reason: "sick", note: "" }];
+      db.event_votes = [{ kind: "event", ref_id: "e9", player_id: "p1", going: true }, { kind: "event", ref_id: "e9", player_id: "p2", going: false, reason: "personal" }];
+      await loadAll(); });
+    await a.go("report"); await p.waitForTimeout(300);
+    assert.ok(await p.$(".att"), "출석률 칸");
+    await p.click('[data-act="attper"][data-k="last"]'); await p.waitForTimeout(200);
+    const r = await p.evaluate(() => attRows("last"));
+    const p1 = r.rows.find(x => x.p.id === "p1"), p2 = r.rows.find(x => x.p.id === "p2"), nTeam = r.ss.filter(s => s.k === "team").length;
+    assert.ok(nTeam > 5, "10월 정규 훈련 " + nTeam);
+    assert.deepStrictEqual([p1.go, p1.no, p1.none, p1.pct], [nTeam + 1, 0, 0, 100], "최수혁 전부 참");
+    assert.deepStrictEqual([p2.go, p2.no, p2.none], [nTeam - 2, 3, 0], "홍길동 불참 3(사유 상관없이)");
+    assert.strictEqual(r.rows[0].p.id, "p1", "높은 순");
+    const t = await a.text(".att"); assert.ok(/팀 평균/.test(t) && /100%/.test(t) && new RegExp(`참 ${nTeam - 2}/${nTeam + 1}`).test(t), t);
+    await p.click('[data-act="attrow"][data-pid="p2"]'); await p.waitForTimeout(200);
+    assert.strictEqual(await p.$$eval(".att-miss > div", l => l.length), 3, "빠진 날 3줄");
+    assert.ok(/가을배/.test(await a.text(".att-miss")) && /수업·시험/.test(await a.text(".att-miss")), "빠진 날 이름 · 사유");
+    if (process.env.SHOTDIR) await p.screenshot({ path: path.join(process.env.SHOTDIR, "attrate.png"), fullPage: true });
+    // 미응답: 투표 안 하면 전체에 들어감
+    await p.evaluate(async () => { window.__db.event_votes = [{ kind: "event", ref_id: "e9", player_id: "p1", going: true }]; await loadAll(); });
+    const q = await p.evaluate(() => attRows("last").rows.find(x => x.p.id === "p2"));
+    assert.deepStrictEqual([q.no, q.none], [2, 1], "미응답 1");
+    // 권한: 훈련 담당(attend) = 출석률만, 피지컬 담당 = 출석률 없음
+    await p.evaluate(() => { state.viewAs = "ops"; render(); }); await a.go("report");
+    assert.ok(await p.$(".att") && !(await p.$('[data-act="xlsx"]')), "훈련 담당: 출석률만");
+    await p.evaluate(() => { state.viewAs = "trainer"; render(); }); await a.go("report");
+    assert.ok(!(await p.$(".att")) && await p.$('[data-act="xlsx"]'), "피지컬 담당: 출석률 없음");
+    clean(a); await a.ctx.close();
+    const m = await openApp(b, "player"); await m.go("report");
+    assert.ok(!(await m.page.$(".att")) && /관리자 전용/.test(await m.text("main")), "부원은 못 봄");
+    clean(m); await m.ctx.close();
+  },
   async report(b) {
     const a = await openApp(b, "coach", { width: 1280, height: 900 }), p = a.page;
     await p.evaluate(() => { const db = window.__db, E = (i, o) => ({ id: "e" + i, match_id: "m1", set_no: 1, created_at: `2026-10-30T10:${String(i).padStart(2, "0")}:00Z`, ...o });

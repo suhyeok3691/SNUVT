@@ -2122,6 +2122,21 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
 :root[data-ui="soft"] .rm-chips { margin-bottom: 10px; }
 :root[data-ui="soft"] .rm-chips .chip b { margin-left: 3px; }
 :root[data-ui="soft"] .report > h3 { margin-top: 6px; }
+:root[data-ui="soft"] .att .seg { margin: 10px 0 12px; }
+:root[data-ui="soft"] .att .rec-stats { margin: 0 0 12px; }
+:root[data-ui="soft"] .att-r { cursor: pointer; }
+:root[data-ui="soft"] .att-list li.att-r.open { border-bottom: 0; padding-bottom: 6px; }
+:root[data-ui="soft"] .att-r .rl-m { gap: 3px; }
+:root[data-ui="soft"] .att-r .rl-v b { font-size: 20px; }
+:root[data-ui="soft"] .att-bar { display: block; height: 4px; margin-top: 5px; border-radius: 999px; background: var(--line); overflow: hidden; }
+:root[data-ui="soft"] .att-bar > i { display: block; height: 100%; border-radius: 999px; background: var(--sec); }
+:root[data-ui="soft"] .att-list li.att-miss { display: grid; gap: 7px; padding: 4px 0 14px; }
+:root[data-ui="soft"] .att-miss > div { display: flex; align-items: baseline; gap: 10px; font-size: 13px; }
+:root[data-ui="soft"] .att-miss span { flex: none; width: 64px; color: var(--muted); font-size: 12.5px; }
+:root[data-ui="soft"] .att-miss b { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root[data-ui="soft"] .att-miss em { flex: none; font-style: normal; font-size: 12px; font-weight: 600; color: var(--sec); }
+:root[data-ui="soft"] .att-miss em.none { color: var(--muted); }
+:root[data-ui="soft"] .att-miss small { color: var(--muted); font-size: 12px; }
 /* 훈련 계획: 시간 흐름 */
 :root[data-ui="soft"] .pr-goal { display: flex; gap: 10px; align-items: baseline; margin: 0 0 6px; padding: 12px 16px; border-radius: 16px; background: var(--blue-soft); color: var(--ink); font-size: 14.5px; font-weight: 500; }
 :root[data-ui="soft"] .pr-goal span { flex: none; font-size: 12px; font-weight: 700; color: var(--blue); }
@@ -2302,6 +2317,6 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
 <script src="js/live.js?v=251"></script>
 <script src="js/report.js?v=5"></script>
 <script src="js/money.js?v=3"></script>
-<script src="js/app.js?v=317"></script>
+<script src="js/app.js?v=318"></script>
 </body>
 </html>
