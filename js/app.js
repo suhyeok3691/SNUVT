@@ -443,7 +443,8 @@ function navDd(bar) {
 }
 const SC_NAV = [["match", "경기"], ["live", "실시간"], ["season", "시즌"], ["opp", "팀별"], ["report", "리포트"]];
 const navWide = () => matchMedia("(min-width: 1024px)").matches;
-function navClose() { for (const x of document.querySelectorAll(".nav-i.open")) x.classList.remove("open"); }
+// 닫기: 판은 스르륵 접힘(CSS). cut = 옆 메뉴로 옮길 때라 예전 판은 움직임 없이 바로 치움
+function navClose(cut) { for (const x of document.querySelectorAll(".nav-i.open")) { x.classList.toggle("cut", !!cut); if (!cut) x.classList.remove("sw"); x.classList.remove("open"); } }
 // 웹 위 메뉴: 마우스를 메뉴 이름에 올리면 펼치고(처음엔 살짝 늦게, 이미 열려 있으면 바로 바꿈), 메뉴 · 판 밖으로 나가면 0.3초 뒤 닫음. 판 위에 있는 동안은 계속 열림(apple.com처럼)
 let navT = 0;
 // 펼친 판을 열어 두는 곳 = 메뉴 이름(.bt) 위 또는 펼친 판(.nav-dd, 위 틈 다리 포함) 위. 머리띠의 빈 곳 · 본문 · 창 밖으로 나가면 바로(0.15초) 닫힘
@@ -460,7 +461,7 @@ function navHover(ev) {
   if (!bt.dataset.dd) { if (open) navT = setTimeout(navClose, 150); return; }
   if (open) navSwap(it); else navT = setTimeout(() => navSwap(it), 120);
 }
-function navSwap(it) { const sw = !!document.querySelector(".nav-i.open"); navClose(); it.classList.toggle("sw", sw); it.classList.add("open"); }
+function navSwap(it) { const sw = !!document.querySelector(".nav-i.open"); navClose(sw); it.classList.remove("cut"); it.classList.toggle("sw", sw); it.classList.add("open"); }
 document.addEventListener("mouseover", navHover);
 document.documentElement.addEventListener("mouseleave", () => { clearTimeout(navT); if (document.querySelector(".nav-i.open")) navT = setTimeout(navClose, 150); });
 // 새 틀 휴대폰 메뉴(iPhone 사파리의 apple.com처럼): 오른쪽 위 두 줄 버튼 → 화면 전체에 큰 글씨 메뉴, 화면이 여럿인 메뉴는 누르면 옆으로 밀려 들어가 그 화면들(‹ 뒤로)
@@ -469,8 +470,9 @@ function amItems(sk) {
   if (sk === "analysis") return SC_NAV.map(([k, l]) => `<button type="button" class="am-it ${state.view === "scout" && sc().ltab === k ? "on" : ""}" data-act="navsc" data-k="${k}">${l}</button>`);
   return secViews(SECTIONS[sk]).map(([v, l]) => `<button type="button" class="am-it ${tabOf(state.view) === v ? "on" : ""}" data-act="view" data-v="${v}">${l}</button>`);
 }
-function amRender(sk) {
+function amRender(sk, dir) {
   const el = document.getElementById("amenu"); if (!el) return;
+  if (dir) el.dataset.dir = dir; else delete el.dataset.dir; // in = 하위 메뉴로(오른쪽에서) · back = 뒤로(왼쪽에서)
   const list = sk ? `<div class="am-sub"><button type="button" class="am-back" data-act="amsec" data-s="" aria-label="뒤로">‹</button><span class="am-h">${esc(SECTIONS[sk].label)}</span><div class="am-list">${amItems(sk).join("")}</div></div>`
     : `<div class="am-list">${AM_SECS.map(([v, k, l]) => { if (!k) return `<button type="button" class="am-it ${state.view === "home" ? "on" : ""}" data-act="view" data-v="home">${l}</button>`;
         const n = k === "analysis" ? 2 : secViews(SECTIONS[k]).length; if (!n) return "";
@@ -481,10 +483,20 @@ function amRender(sk) {
 function amOpen(on) {
   let el = document.getElementById("amenu");
   if (!el) { document.body.insertAdjacentHTML("beforeend", `<div class="amenu" id="amenu" hidden role="dialog" aria-label="메뉴"><div class="am-body"></div></div>`); el = document.getElementById("amenu"); }
-  if (on) amRender(null);
-  el.hidden = !on; document.documentElement.classList.toggle("am-open", on); document.body.classList.toggle("noscroll", on);
-  const b = document.getElementById("amBtn"); if (b) b.setAttribute("aria-expanded", on);
+  const root = document.documentElement, b = document.getElementById("amBtn");
+  clearTimeout(amT); el.onanimationend = null;
+  if (on) { el.classList.remove("am-closing"); root.classList.remove("am-closing"); amRender(null); el.hidden = false; root.classList.add("am-open"); document.body.classList.add("noscroll"); }
+  else {
+    if (el.hidden || el.classList.contains("am-closing")) return;
+    // 닫기: 바로 없애지 않고 글자 → 판 순서로 스르륵 접은 뒤 숨김(움직임 줄이기면 바로)
+    const done = () => { clearTimeout(amT); el.onanimationend = null; el.hidden = true; el.classList.remove("am-closing"); root.classList.remove("am-open", "am-closing"); };
+    document.body.classList.remove("noscroll");
+    if (reduceMotion()) done();
+    else { el.classList.add("am-closing"); root.classList.add("am-closing"); el.onanimationend = e => { if (e.target === el) done(); }; amT = setTimeout(done, 500); }
+  }
+  if (b) b.setAttribute("aria-expanded", on);
 }
+let amT = 0;
 // 화면 맨 위 제목이 바로 위 탭 이름과 같으면(대회 | 대회, 영상 → "영상") 눈에는 숨김 (읽어 주기 · 옆 버튼은 그대로)
 function dupTitle(main) {
   const slot = document.getElementById("tabAct"); if (slot) slot.replaceChildren();
@@ -3412,7 +3424,7 @@ function go(view) {
   render(); window.scrollTo(0, 0);
   if (from === view || reduceMotion()) return;
   const m = document.getElementById("main");
-  try { m.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: "ease-out" }); } catch (e) { /* 지원 안 하면 그냥 바뀜 */ }
+  try { m.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 280, easing: "cubic-bezier(.32, .72, 0, 1)" }); } catch (e) { /* 지원 안 하면 그냥 바뀜 */ }
 }
 // 안쪽 화면(대회 하나 · 일본 고교 학교 · 전력분석 경기)에 들어갈 때도 기록을 하나 쌓음
 const pushInner = () => { try { history.pushState({ inner: 1 }, "", "#" + state.view); } catch (e) {} };
@@ -3488,8 +3500,8 @@ document.addEventListener("click", async ev => {
   if (ASK[act] && !await confirmDel(...ASK[act])) return;
   if (act === "teamoff" && state.teamOff[b.dataset.date] && !await confirmDel("훈련 없음을 취소할까요?\n정규 훈련 있음으로 돌아가요.", "네, 취소")) return;
   if (act === "cupedit" && cupState().edit && !await confirmDel("엔트리 선정을 취소할까요?\n바꾼 내용은 저장되지 않아요.", "네, 취소")) return;
-  if (act === "amenu") return amOpen(!document.documentElement.classList.contains("am-open"));
-  if (act === "amsec") return amRender(b.dataset.s || null);
+  if (act === "amenu") { const r = document.documentElement.classList; return amOpen(!r.contains("am-open") || r.contains("am-closing")); }
+  if (act === "amsec") return amRender(b.dataset.s || null, b.dataset.s ? "in" : "back");
   if (act === "navsc") { const S = sc(); S.ltab = b.dataset.k; state.scoutId = null; navClose(); amOpen(false); const tb = document.getElementById("tabbar"); tb.classList.add("nohover"); tb.addEventListener("mouseleave", () => tb.classList.remove("nohover"), { once: true }); if (state.view === "scout") { state.dirty = false; return render(); } return go("scout"); } // 웹 위 메뉴 → 전력분석 탭
   if (act === "view" && b.dataset.dd && navWide()) { ev.preventDefault(); const it = b.closest(".nav-i"), on = matchMedia("(hover: hover)").matches || !it.classList.contains("open"); clearTimeout(navT); b.closest(".tabbar")?.classList.remove("nohover"); if (on) navSwap(it); else navClose(); b.blur(); return; } // 웹 위 메뉴: 누르면 펼치기만
   if (act === "view") { ev.preventDefault(); closeDrawer(); navClose(); if (document.documentElement.classList.contains("am-open")) amOpen(false);

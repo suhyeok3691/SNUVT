@@ -1402,7 +1402,7 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     await p.click("#amenu .am-back"); await p.waitForTimeout(200);
     assert.strictEqual(await p.$eval("#amenu", e => e.dataset.lv), "0", "뒤로 = 첫 메뉴");
     await p.click('#amenu .am-it[data-s="practice"]'); await p.waitForTimeout(300);
-    await p.click('#amenu .am-it[data-v="notes"]'); await p.waitForTimeout(300);
+    await p.click('#amenu .am-it[data-v="notes"]'); await p.waitForTimeout(600);
     assert.deepStrictEqual(await p.evaluate(() => [state.view, document.getElementById("amenu").hidden]), ["notes", true]);
     assert.match(await a.text("#shAct"), /관리자 화면/);
     assert.ok(await p.$("#shAct .theme-btn") && await p.$("#shAct #setBtn"), "밝기 · 설정 버튼이 오른쪽 위에");
@@ -1470,6 +1470,40 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     await q.mouse.move(1000, 20, { steps: 4 }); await q.waitForTimeout(300); assert.strictEqual(await q.$(".nav-i.open"), null, "머리띠 빈 곳 = 밖");
     await w.go("home"); assert.strictEqual(await q.$$eval(".home-cols > .hc", l => l.filter(x => x.getBoundingClientRect().width > 300).length), 2, "웹 홈 두 칸");
     clean(w); await w.ctx.close();
+  },
+  // 메뉴 움직임(2026-11-29): 휴대폰 ≡ 메뉴 · 웹 위 메뉴 판 모두 닫을 때 바로 사라지지 않고 스르륵 → 끝나면 숨김 · 옆 메뉴로 옮길 땐 예전 판 바로 치움 · 움직임 줄이기면 바로
+  async menumove(b) {
+    const a = await openApp(b, "coach"), p = a.page;
+    await p.click("#amBtn"); await p.waitForTimeout(80);
+    assert.ok(await p.$eval("#amenu", e => getComputedStyle(e).animationName === "amDown"), "펼치며 열림");
+    await p.waitForTimeout(500); await p.click("#amBtn"); await p.waitForTimeout(60);
+    assert.deepStrictEqual(await p.$eval("#amenu", e => [e.hidden, e.classList.contains("am-closing")]), [false, true], "닫을 때 바로 사라지지 않음");
+    await p.waitForTimeout(600);
+    assert.deepStrictEqual(await p.evaluate(() => [document.getElementById("amenu").hidden, document.documentElement.classList.contains("am-open")]), [true, false], "다 접힌 뒤 숨김");
+    await p.click("#amBtn"); await p.waitForTimeout(400);
+    await p.click('#amenu .am-it[data-s="practice"]'); await p.waitForTimeout(50);
+    assert.strictEqual(await p.$eval("#amenu", e => e.dataset.dir), "in", "하위 메뉴는 오른쪽에서");
+    await p.click("#amenu .am-back"); await p.waitForTimeout(50);
+    assert.strictEqual(await p.$eval("#amenu", e => e.dataset.dir), "back", "뒤로는 왼쪽에서");
+    clean(a); await a.ctx.close();
+    const w = await openApp(b, "coach", { width: 1280, height: 800 }), q = w.page;
+    const vis = sel => q.$eval(sel, e => getComputedStyle(e).visibility);
+    await q.mouse.move(700, 600); await q.click('#tabbar [data-v="cup"]'); await q.waitForTimeout(600);
+    assert.strictEqual(await vis('#tabbar [data-v="cup"] + .nav-dd'), "visible");
+    await q.mouse.move(700, 700); await q.mouse.click(700, 700); await q.waitForTimeout(60);
+    assert.strictEqual(await q.$(".nav-i.open"), null);
+    assert.strictEqual(await vis('#tabbar [data-v="cup"] + .nav-dd'), "visible", "닫을 때 스르륵");
+    await q.waitForTimeout(500); assert.strictEqual(await vis('#tabbar [data-v="cup"] + .nav-dd'), "hidden", "다 접히면 숨김");
+    const vb = await (await q.$('#tabbar [data-v="video"]')).boundingBox(), cb = await (await q.$('#tabbar [data-v="cup"]')).boundingBox();
+    await q.mouse.move(vb.x + 10, vb.y + 10, { steps: 3 }); await q.waitForTimeout(600);
+    await q.mouse.move(cb.x + 10, cb.y + 10, { steps: 6 }); await q.waitForTimeout(20);
+    assert.strictEqual(await vis('#tabbar [data-v="video"] + .nav-dd'), "hidden", "옆으로 옮기면 예전 판은 바로 치움");
+    clean(w); await w.ctx.close();
+    // 움직임 줄이기: 바로 닫힘
+    const r = await openApp(b, "coach"); await r.page.emulateMedia({ reducedMotion: "reduce" });
+    await r.page.click("#amBtn"); await r.page.waitForTimeout(100); await r.page.click("#amBtn"); await r.page.waitForTimeout(30);
+    assert.strictEqual(await r.page.$eval("#amenu", e => e.hidden), true, "움직임 줄이기면 바로");
+    clean(r); await r.ctx.close();
   },
   // 피지컬 · 훈련 개편(2026-11-29): 이번 주(오늘 + 프로그램 합침) · 기록 칩 + 아래 창 · 훈련 계획 시간 흐름 · 훈련 노트 목록 먼저
   // 운동 동작 움짤(2026-11-29): 외부 링크 없이 직접 그린 막대 사람 SVG + 하는 법 + '이렇게 하지 않기'

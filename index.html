@@ -2288,6 +2288,36 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
   :root[data-ui="soft"] .mnote-x { background: var(--card); }
   :root[data-ui="soft"] body:not(.mnote-open):not(.noscroll) .mnote-btn:not([hidden]) { display: inline-flex; }
 }
+/* ===== 메뉴 움직임 (2026-11-29): 열 땐 부드럽게 펼치고, 닫을 땐 바로 사라지지 않고 스르륵 (apple.com처럼). 움직임 줄이기 설정이면(prefers-reduced-motion) 모두 바로 ===== */
+:root[data-ui="soft"] { --ease-in-out: cubic-bezier(.4, 0, .6, 1); --ease-open: cubic-bezier(.32, .72, 0, 1); }
+@media (min-width: 1024px) {
+  /* 웹 위 메뉴 판: 늘 그려 두고 위에서 아래로 커튼처럼 펼침(clip-path) · 닫으면 거꾸로 접히며 흐려짐 */
+  :root[data-ui="soft"] .nav-dd:not(:empty) { display: block; visibility: hidden; opacity: 0; pointer-events: none; clip-path: inset(0 0 100% 0); animation: none; transition: clip-path .34s var(--ease-in-out), opacity .3s var(--ease-in-out), visibility 0s linear .34s; }
+  :root[data-ui="soft"] .nav-i.open > .nav-dd:not(:empty) { visibility: visible; opacity: 1; pointer-events: auto; clip-path: inset(-20px 0 -60px 0); transition: clip-path .5s var(--ease-open), opacity .24s ease-out, visibility 0s; }
+  :root[data-ui="soft"] .nav-dd .dd-list { opacity: 0; transform: translateY(-6px); transition: opacity .16s ease-in, transform .2s var(--ease-in-out); }
+  :root[data-ui="soft"] .nav-i.open > .nav-dd .dd-list { opacity: 1; transform: none; transition: opacity .32s ease-out .08s, transform .46s var(--ease-open) .08s; }
+  /* 옆 메뉴로 옮길 땐 판은 그대로 · 예전 판은 바로 치우고(.cut) 새 판도 바로(.sw), 안의 이름만 살짝 바뀜 */
+  :root[data-ui="soft"] .nav-i.cut > .nav-dd, :root[data-ui="soft"] .nav-i.cut > .nav-dd .dd-list, :root[data-ui="soft"] .nav-i.sw > .nav-dd, :root[data-ui="soft"] .nav-i.sw > .nav-dd .dd-list { transition: none; }
+  :root[data-ui="soft"] .nav-i.sw > .nav-dd .dd-list { animation: ddSwap .28s var(--ease-open); }
+}
+@media (max-width: 1023px) {
+  /* 휴대폰 ≡ 메뉴: 위에서 아래로 펼쳐지고 글자가 차례로 내려옴 · 닫으면 글자 먼저 흐려지고 판이 위로 접힘 */
+  :root[data-ui="soft"] .amenu:not([hidden]) { animation: amDown .5s var(--ease-open) both; }
+  :root[data-ui="soft"] .am-it { animation: amIn .5s var(--ease-open) both; }
+  :root[data-ui="soft"] .am-it:nth-child(1) { animation-delay: .06s; } :root[data-ui="soft"] .am-it:nth-child(2) { animation-delay: .085s; } :root[data-ui="soft"] .am-it:nth-child(3) { animation-delay: .11s; } :root[data-ui="soft"] .am-it:nth-child(4) { animation-delay: .135s; } :root[data-ui="soft"] .am-it:nth-child(5) { animation-delay: .16s; } :root[data-ui="soft"] .am-it:nth-child(6) { animation-delay: .185s; } :root[data-ui="soft"] .am-it:nth-child(7) { animation-delay: .21s; } :root[data-ui="soft"] .am-it:nth-child(8) { animation-delay: .235s; }
+  :root[data-ui="soft"] .amenu.am-closing { animation: amUp .34s var(--ease-in-out) .06s both; pointer-events: none; }
+  :root[data-ui="soft"] .amenu.am-closing .am-body { animation: amOut .2s var(--ease-in-out) both; }
+  /* 하위 메뉴: 들어가면 오른쪽에서, ‹ 뒤로는 왼쪽에서 밀려 들어옴(글자 차례 등장 없이 판째로) */
+  :root[data-ui="soft"] .amenu[data-dir] .am-it { animation: none; }
+  :root[data-ui="soft"] .amenu[data-dir="in"] .am-sub { animation: amSlide .42s var(--ease-open) both; }
+  :root[data-ui="soft"] .amenu[data-dir="back"] .am-body > .am-list { animation: amSlideBack .42s var(--ease-open) both; }
+  :root[data-ui="soft"] .am-btn > span { transition: transform .4s var(--ease-open); }
+  :root.am-open.am-closing[data-ui="soft"] .am-btn > span:first-child, :root.am-open.am-closing[data-ui="soft"] .am-btn > span:last-child { transform: none; }
+}
+@keyframes amDown { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+@keyframes amUp { from { clip-path: inset(0); } to { clip-path: inset(0 0 100% 0); } }
+@keyframes amOut { to { opacity: 0; transform: translateY(-10px); } }
+@keyframes amSlideBack { from { opacity: 0; transform: translateX(-28px); } }
 </style>
 </head>
 <body>
@@ -2318,6 +2348,6 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
 <script src="js/live.js?v=251"></script>
 <script src="js/report.js?v=5"></script>
 <script src="js/money.js?v=3"></script>
-<script src="js/app.js?v=320"></script>
+<script src="js/app.js?v=321"></script>
 </body>
 </html>
