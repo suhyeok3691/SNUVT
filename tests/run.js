@@ -380,6 +380,16 @@ const SUITES = {
     assert.deepStrictEqual(h1, await tb(), "메모 칸 있어도 위 메뉴 높이 · 오른쪽 위 아이콘 자리 그대로");
     clean(a); await a.ctx.close();
   },
+  // 9인제 서브 타순표: 맨 아래 15번 줄도 아래 선이 닫힘(전역 tr:last-child 규칙에 안 지워짐)
+  async sstbl(b) {
+    const a = await openApp(b, "coach", { width: 1200, height: 900 }), p = a.page;
+    await a.go("cup"); await p.click('[data-act="cupopen"][data-k="event:e2"]'); await p.waitForTimeout(800);
+    const r = await p.$eval(".ss-tbl", t => { const tb = t.getBoundingClientRect(), last = t.querySelector("tr:last-child td"), cs = getComputedStyle(t), lc = getComputedStyle(last);
+      return { closed: parseFloat(cs.borderBottomWidth) > 0 || parseFloat(lc.borderBottomWidth) > 0, rows: t.querySelectorAll("tr").length }; });
+    assert.ok(r.closed, "표 아래 선"); assert.strictEqual(r.rows, 21);
+    if (process.env.SHOTDIR) { await p.$eval(".ss-tbl tr:last-child", e => e.scrollIntoView({ block: "center" })); await p.waitForTimeout(200); await p.screenshot({ path: path.join(process.env.SHOTDIR, "sstbl.png") }); }
+    clean(a); await a.ctx.close();
+  },
   // 전력분석 = 예전 프로그램: 선수 → Attack → Spike Kill → 떨어진 자리 누르기 → 점수 · x/y/구역 저장, 분석 탭에 점
   async scout(b) {
     const a = await openApp(b, "coach"), p = a.page;
@@ -1425,6 +1435,23 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     clean(w); await w.ctx.close();
   },
   // 피지컬 · 훈련 개편(2026-11-29): 이번 주(오늘 + 프로그램 합침) · 기록 칩 + 아래 창 · 훈련 계획 시간 흐름 · 훈련 노트 목록 먼저
+  // 운동 동작 움짤(2026-11-29): 외부 링크 없이 직접 그린 막대 사람 SVG + 하는 법 + '이렇게 하지 않기'
+  async motion(b) {
+    const a = await openApp(b, "coach", { now: new Date("2026-10-26T10:00:00+09:00") }), p = a.page;
+    if (process.env.DARK) await p.emulateMedia({ colorScheme: "dark" });
+    // 모든 동작이 숫자 깨짐 없이 그려지고 움직임
+    const bad = await p.evaluate(() => Object.keys(MO_LIB).filter(k => { const s = moSvg(k); return !/<animate /.test(s) || /NaN|undefined|Infinity/.test(s); }));
+    assert.deepStrictEqual(bad, []);
+    // 프로그램에 나오는 운동 이름 어디에도 바깥 링크 없음
+    assert.strictEqual(await p.evaluate(() => typeof exLink), "undefined");
+    await a.go("train");
+    const row = await p.$(`li.tap[data-act="ex"][data-n="고블릿 스쿼트"]`); assert.ok(row, "고블릿 스쿼트 줄"); await row.click(); await p.waitForTimeout(300);
+    assert.ok(await p.$("#sheet:not([hidden]) .mo-box svg.mo animate"), "움짤");
+    assert.match(await a.text("#sheet .ex-miss"), /이렇게 하지 않기.*뒤꿈치/);
+    assert.strictEqual(await p.$$eval("#sheet a[href^='http']", l => l.length), 0, "바깥 링크 없음");
+    if (process.env.SHOTDIR) { await p.waitForTimeout(900); await p.screenshot({ path: `${process.env.SHOTDIR}/motion-sheet${process.env.DARK ? "-dark" : ""}.png` }); }
+    clean(a); await a.ctx.close();
+  },
   async physrec(b) {
     const a = await openApp(b, "coach", { now: new Date("2026-10-27T10:00:00+09:00") }), p = a.page;
     await a.go("train");
@@ -1517,6 +1544,7 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     await a.go("practice"); await p.click(".pr-day:not(.past)"); await p.waitForTimeout(200);
     await p.click('[data-act="prnew"][data-k="tpl"]'); await p.waitForTimeout(300);
     assert.strictEqual(await p.evaluate(() => document.querySelectorAll(".pr-blk").length), L.PRACTICE_TEMPLATE().length);
+    assert.ok(await p.evaluate(() => DRILL_LIB.every(x => !/출처/.test(drillInfoHtml(x)))), "드릴 설명에 출처 안 보임");
     // 기본 틀은 정규 훈련 18:00–21:00 을 꽉 채움 (빈 시간 알림 없음, 보기 흐름 끝 21:00)
     assert.strictEqual(L.PRACTICE_TEMPLATE().reduce((s, x) => s + x.minutes, 0), 180, "기본 틀 180분");
     assert.ok(!(await p.$(".pr-gap")), "꽉 채우면 빈 시간 알림 없음");

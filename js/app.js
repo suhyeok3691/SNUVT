@@ -603,8 +603,8 @@ function openPrDrill(bi, gi) {
     <div class="lib" id="dlib">${drillList(cats[0], "")}</div>`;
   el.hidden = false; document.body.classList.add("noscroll");
 }
-// 드릴 설명 (방법 · 포인트 · 출처)
-const drillInfoHtml = x => `<div class="dr-info"><span class="small muted">${esc(x.jp || "")}${x.jp ? " · " : ""}${x.m}분</span>${x.how ? `<p><b>방법</b> ${esc(x.how)}</p>` : ""}${x.pt ? `<p><b>포인트</b> ${esc(x.pt)}</p>` : ""}${x.src && DRILL_SRC[x.src] ? `<p class="small muted">출처 · ${esc(DRILL_SRC[x.src])}</p>` : ""}</div>`;
+// 드릴 설명 (방법 · 포인트) — 출처는 코드(DRILL_SRC)에만, 화면엔 안 보임 (2026-11-29)
+const drillInfoHtml = x => `<div class="dr-info"><span class="small muted">${esc(x.jp || "")}${x.jp ? " · " : ""}${x.m}분</span>${x.how ? `<p><b>방법</b> ${esc(x.how)}</p>` : ""}${x.pt ? `<p><b>포인트</b> ${esc(x.pt)}</p>` : ""}</div>`;
 function openDrillInfo(n) {
   const x = drillOf(n); if (!x) return;
   const el = document.getElementById("sheet");
@@ -1441,7 +1441,7 @@ function blockHtml(b, edit) {
   return `<section class="blk b-${esc(b.key)}"><h4>${esc(b.title)}${b.min && !/분/.test(b.title) ? ` <span class="bmin">${b.min}분</span>` : ""}</h4><ul class="rows">${b.items.map(x => {
     const rec = x.name === "통증 체크" ? "pain" : x.name === "세션 RPE 기록" ? "log" : "";
     if (rec) return `<li class="tap" data-act="gorec" data-focus="${rec}" role="button" tabindex="0"><div class="nm">${esc(x.name)} <span class="mod">기록 ›</span></div><div class="rx">${esc(fmtRx(x.rx))}</div></li>`;
-    const tap = exGuide(x.name) || exSeconds(x.rx) || exLink(x.name);
+    const tap = exGuide(x.name) || exSeconds(x.rx) || moKey(x.name);
     return `<li${tap ? ` class="tap" data-act="ex" data-n="${esc(x.name)}" data-r="${esc(x.rx ?? "")}" data-c="${esc(x.cue || "")}" role="button" tabindex="0"` : ""}>
     <div class="nm">${esc(x.name)}${x.mod ? ` <span class="mod">${esc(x.mod)}</span>` : ""}</div><div class="rx">${esc(rxMain(x.rx))}</div>${rxRest(x.rx) ? `<div class="sub">${rxRest(x.rx)}</div>` : ""}</li>`; }).join("")}</ul>
     ${b.note ? `<p class="bnote">${esc(b.note).replace(/\n/g, "<br>")}</p>` : ""}</section>`;
@@ -1608,7 +1608,7 @@ function measForm(p) {
   return `<form class="f" id="measureForm" data-pid="${esc(p.id)}" data-close="1">
         <div class="fields">
           <label class="fl">날짜<input type="date" id="ms-date" value="${iso(today())}" required></label>
-          ${latest(p.id) && latest(p.id).reach != null ? "" : nf("ms-reach", "스탠딩 리치 (cm)")}${nf("ms-vert", "버티컬 (cm)", "0.5", 150)}${nf("ms-maxvert", "맥스 버티컬 (cm)", "0.5", 150)}${nf("ms-side", "사이드 스텝 20초 (회)", "1", 120)}${nf("ms-rsi", "연속 점프 RSI (매트·앱 있을 때)", "0.01", 5)}
+          ${latest(p.id) && latest(p.id).reach != null ? "" : nf("ms-reach", "스탠딩 리치 (cm)")}${nf("ms-vert", "버티컬 (cm)", "0.5", 150)}${nf("ms-maxvert", "맥스 버티컬 (cm)", "0.5", 150)}${nf("ms-side", "사이드 스텝 20초 (회)", "1", 120)}${nf("ms-rsi", "연속 점프 RSI", "0.01", 5)}
         </div>
         ${protocolHtml()}
         <div class="row"><button class="btn primary" type="submit">저장</button></div>
@@ -1626,7 +1626,7 @@ const PROTOCOL = [
   ["스탠딩 리치", "처음 한 번만. 벽 옆에 서서 발뒤꿈치 붙이고 한 손 끝까지"],
   ["버티컬", "제자리, 팔 스윙 허용, 3회 중 최고 · 손끝 도달 − 리치"],
   ["맥스 버티컬", "평소 스파이크 도움닫기, 한 손 터치, 3회 중 최고 · 도달 − 리치"],
-  ["연속 점프 RSI", "점프 매트나 휴대폰 앱(My Jump 등)이 있을 때만. 무릎을 덜 굽히고 제자리에서 5회 연속 최대로 튀기, 점프 높이(m) ÷ 접지 시간(초) 중 좋은 2회 평균. 1.5 아래면 하체 날 포고 1세트 더"],
+  ["연속 점프 RSI", "매트나 앱이 있을 때만. 제자리 5회 연속 최대로 튀기 · 점프 높이(m) ÷ 접지 시간(초)"],
   ["사이드 스텝", "가운데 선을 밟고 서서 1m 옆 선까지 옆으로 (점프 금지). 선을 넘거나 밟을 때마다 1점, 20초 × 2회 중 좋은 값"],
 ];
 const protocolHtml = () => `<details class="proto"><summary class="small">측정 방법</summary><dl>${PROTOCOL.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl></details>`;
@@ -3191,15 +3191,16 @@ function hsStageHtml(name) {
     <p class="small muted">3세트 깔끔하면 다음 단계</p></form>`;
 }
 function openSheet(name, rx, cue) {
-  const steps = exGuide(name) || [], [sec, label] = defaultSeconds(rx, cue), link = exLink(name);
+  const steps = exGuide(name) || [], [sec, label] = defaultSeconds(rx, cue), fig = moFig(name);
   timer.label = label;
   const el = document.getElementById("sheet");
   el.querySelector(".sheet-body").innerHTML = `
     <div class="row between"><h3>${esc(name)}</h3><button class="btn link" type="button" data-act="sheetclose">닫기</button></div>
     ${rx ? `<p class="sheet-rx">${esc(fmtRx(rx))}</p>` : ""}
+    ${fig}
     ${steps.length ? `<ol class="sheet-steps">${steps.map(t => `<li>${esc(t)}</li>`).join("")}</ol>` : ""}
     ${cue ? `<p class="small muted">${esc(cue)}</p>` : ""}
-    ${link ? `<p><a class="exlink" href="${esc(link.url)}" target="_blank" rel="noopener noreferrer">운동 가이드 · ${esc(link.src)} ↗</a></p>` : ""}
+    ${exMissHtml(name)}
     ${setLogHtml(name, rx)}${hsStageHtml(name)}
     <div class="timer"><div class="t-time" id="t-time">0:00</div><div class="small muted" id="t-mode"></div>
       <div class="row center"><button class="btn primary" type="button" id="t-go" data-act="tgo">시작</button><button class="btn" type="button" data-act="treset">다시</button></div>
@@ -3245,14 +3246,14 @@ function openRun() {
   state.planCtx = { pid: r.pid, date: r.date };
   const el = document.getElementById("sheet"), body = el.querySelector(".sheet-body");
   if (r.i >= r.steps.length) { body.innerHTML = runFinishHtml(); el.hidden = false; document.body.classList.add("noscroll"); return; }
-  const x = r.steps[r.i], done = r.done[r.i] || 0, steps = exGuide(x.name) || [], link = exLink(x.name), work = exSeconds(x.rx);
+  const x = r.steps[r.i], done = r.done[r.i] || 0, steps = exGuide(x.name) || [], work = exSeconds(x.rx);
   body.innerHTML = `<div class="run">
     <div class="row between"><span class="small muted">${esc(x.title)} · ${r.i + 1}/${r.steps.length}</span><button class="btn link" type="button" data-act="runclose">닫기</button></div>
     <div class="runbar"><span style="width:${Math.round(100 * r.i / r.steps.length)}%"></span></div>
     <h3>${esc(x.name)}${x.mod ? ` <span class="mod">${esc(x.mod)}</span>` : ""}</h3>
     ${x.rx ? `<p class="sheet-rx">${esc(fmtRx(x.rx))}</p>` : ""}
-    ${steps.length ? `<details class="run-how"><summary class="small">하는 법</summary><ol class="sheet-steps">${steps.map(t => `<li>${esc(t)}</li>`).join("")}</ol>${x.cue ? `<p class="small muted">${esc(x.cue)}</p>` : ""}</details>` : x.cue ? `<p class="small muted">${esc(x.cue)}</p>` : ""}
-    ${link ? `<p><a class="exlink" href="${esc(link.url)}" target="_blank" rel="noopener noreferrer">운동 가이드 · ${esc(link.src)} ↗</a></p>` : ""}
+    ${moFig(x.name)}
+    ${steps.length ? `<details class="run-how"><summary class="small">하는 법</summary><ol class="sheet-steps">${steps.map(t => `<li>${esc(t)}</li>`).join("")}</ol>${exMissHtml(x.name)}${x.cue ? `<p class="small muted">${esc(x.cue)}</p>` : ""}</details>` : x.cue ? `<p class="small muted">${esc(x.cue)}</p>` : ""}
     <div class="setdots">${Array.from({ length: x.sets }, (_, k) => `<span class="${k < done ? "on" : ""}">${k + 1}</span>`).join("")}</div>
     <div class="row center"><button class="btn primary big" type="button" data-act="runset" ${done >= x.sets ? "disabled" : ""}>${done >= x.sets ? "다 했어요" : `${done + 1}세트 완료`}</button></div>
     ${setLogHtml(x.name, x.rx)}
