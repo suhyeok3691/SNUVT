@@ -230,6 +230,7 @@ const friendlyOn = date => (state.friendlies[date] || [])[0] || null;
 // OB전: 전원 참 (투표·불참 없음)
 const obOn = date => normEvents(events()).find(e => e.kind === "ob" && evOn(e, date)) || null;
 // 일정 날짜 글: 띄엄띄엄이면 "12.13 · 12.20", 하루면 하루, 아니면 "12.13–12.15"
+const evTime = e => e && e.t1 ? e.t1 + (e.t2 ? "–" + e.t2 : "") : ""; // 대회 · 일정 시각 (예: 09:00–18:00)
 const evWhen = (e, one = d => shortDate(parseD(d)), sep = "–") => e.dates && e.dates.length > 1 ? e.dates.map(d => md(parseD(d))).join(" · ") : e.start === e.end ? one(e.start) : `${md(parseD(e.start))}${sep}${md(parseD(e.end))}`;
 const infoOn = date => {
   const i = seasonDay(date, events()), off = state.teamOff[date], f = friendlyOn(date), cp = cupOn(date);
@@ -1244,7 +1245,7 @@ function viewHome() {
 function upRailHtml() {
   const t = iso(today()), to = dAdd(t, 30), out = [];
   for (const e of normEvents(events())) if (e.end >= t && e.start <= to && ["major", "minor", "ob", "tryout"].includes(e.kind))
-    out.push({ d: e.dates ? evNext(e, t) : e.start, end: e.end, k: e.kind === "ob" ? "fr" : e.kind === "tryout" ? "try" : "match", bg: e.kind === "tryout" ? "try" : e.kind, name: e.name, sub: evWhen(e, () => EVENT_KINDS[e.kind] || ""), attrs: e.id && (e.kind === "major" || e.kind === "minor") ? `data-act="upgo" data-v="cup" data-k="event:${esc(e.id)}"` : `data-act="view" data-v="season"` });
+    out.push({ d: e.dates ? evNext(e, t) : e.start, end: e.end, k: e.kind === "ob" ? "fr" : e.kind === "tryout" ? "try" : "match", bg: e.kind === "tryout" ? "try" : e.kind, name: e.name, sub: [evWhen(e, () => evTime(e) ? "" : EVENT_KINDS[e.kind] || ""), evTime(e)].filter(Boolean).join(" · "), attrs: e.id && (e.kind === "major" || e.kind === "minor") ? `data-act="upgo" data-v="cup" data-k="event:${esc(e.id)}"` : `data-act="view" data-v="season"` });
   for (const [d, fs] of Object.entries(state.friendlies)) if (d >= t && d <= to) for (const f of fs)
     out.push({ d, end: d, k: "fr", bg: "fr", name: frName(f.opponent), sub: [frTime(f), f.place].filter(Boolean).join(" · "), attrs: `data-act="upgo" data-v="fr" data-k="friendly:${esc(f.id)}"` });
   for (const c of state.cups || []) if (c.end >= t && c.start <= to) out.push({ d: c.start, end: c.end, k: "cup", bg: "cup", name: c.name, sub: c.place || "", attrs: `data-act="view" data-v="campus"` });
@@ -1259,12 +1260,12 @@ const homeGo = (attrs, name, sub) => `<button type="button" class="mv-go" ${attr
 // 오늘 팀 일정 한 줄 (홈 맨 위)
 function heroLine(t) {
   const i = infoOn(t), k = CAL_KIND(i, t);
-  return { k, line: k === "match" ? (i.event && i.event.name) || "대회" : isTeamDay(i) ? tdLabel(i) : i.cup ? (i.cup.name || "교내 대회") : k ? CAL_LABEL[k] : "팀 일정 없는 날" };
+  return { k, tm: k === "match" ? evTime(i.event) : "", line: k === "match" ? (i.event && i.event.name) || "대회" : isTeamDay(i) ? tdLabel(i) : i.cup ? (i.cup.name || "교내 대회") : k ? CAL_LABEL[k] : "팀 일정 없는 날" };
 }
 // 홈 맨 위: 큰 날짜(등번호 숫자) + 요일 · 오늘 팀 일정, 그 아래 오늘 할 것(훈련 계획 · 불참 · 피지컬)
 function homeHero(me) {
-  const d = today(), { k, line } = heroLine(iso(d));
-  return `<section class="home-today"><div class="home-hero"><b class="hh-d" aria-label="${longDate(d)}">${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}</b><span class="hh-t"><span class="hh-w">${["일", "월", "화", "수", "목", "금", "토"][d.getDay()]}요일</span><span class="hh-k${k ? " k-" + k : ""}">${esc(line)}</span></span>${me ? todoActs(me) : ""}</div>${me ? todoHtml(me, line) : ""}</section>`;
+  const d = today(), { k, line, tm } = heroLine(iso(d));
+  return `<section class="home-today"><div class="home-hero"><b class="hh-d" aria-label="${longDate(d)}">${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}</b><span class="hh-t"><span class="hh-w">${["일", "월", "화", "수", "목", "금", "토"][d.getDay()]}요일</span><span class="hh-k${k ? " k-" + k : ""}">${esc(line)}${tm ? ` <span class="muted">${tm}</span>` : ""}</span></span>${me ? todoActs(me) : ""}</div>${me ? todoHtml(me, line) : ""}</section>`;
 }
 // 오늘 할 것 ① 팀 훈련 불참 — 큰 날짜 줄 오른쪽 빈자리에 (일정 이름은 날짜 옆에 있어서 다시 안 씀)
 function todoActs(me) {
@@ -1931,7 +1932,7 @@ function calHtml(me, home) {
   let detail = "";
   if (sel) {
     const i = infoOn(sel), k = CAL_KIND(i, sel), items = upcoming(sel, 1);
-    const line = k === "match" ? esc((i.event && i.event.name) || "대회") + (i.days > 1 ? ` · ${i.dayNo}/${i.days}일째` : "") : k === "try" ? "트라이아웃" : k === "off" ? `훈련 없음${i.teamOffNote ? " · " + esc(i.teamOffNote) : ""}` : "";
+    const line = k === "match" ? esc((i.event && i.event.name) || "대회") + (i.days > 1 ? ` · ${i.dayNo}/${i.days}일째` : "") + (evTime(i.event) ? ` · ${evTime(i.event)}` : "") : k === "try" ? "트라이아웃" : k === "off" ? `훈련 없음${i.teamOffNote ? " · " + esc(i.teamOffNote) : ""}` : "";
     detail = i.cup ? `<div class="cal-detail"><b>${longDate(parseD(sel))}</b>${cupDayHtml(i.cup, sel)}${items.length ? attendRows(items, me) : ""}</div>`
       : `<div class="cal-detail"><b>${longDate(parseD(sel))}</b>${line ? `<span class="small"><i class="dot k-${k}"></i>${line}</span>` : ""}
       ${items.length ? attendRows(items, me) : line ? "" : `<span class="small muted">일정 없음</span>`}</div>`;
@@ -1948,7 +1949,7 @@ function viewComps() {
   const frs = Object.entries(state.friendlies).filter(([d]) => d >= dAdd(t, -30)).sort().flatMap(([d, fs]) => fs.map(f => [d, f]));
   return `<div class="box-cols">
     <section class="sec"><div class="sec-head"><h3>대회·일정 <span class="small muted">${sy}.3 – ${sy + 1}.2</span></h3>${can("schedule") ? addBtn("event", "일정") : ""}</div>
-      ${list.length ? `<ul class="ev-list boxes">${list.map(e => `<li class="${e.end < t ? "past" : ""}"><span class="num">${range(e)}</span><span class="ev-main"><b>${esc(e.name)}</b> <span class="chip ${e.kind === "major" ? "warn" : ""}">${esc(EVENT_KINDS[e.kind] || e.kind)}</span>${e.kind === "ob" ? `<span class="small"><span class="chip ok">전원 참</span> <span class="muted">못 오면 개별 연락</span></span>` : ""}${e.note ? `<span class="small muted">${esc(e.note)}</span>` : ""}${e.id && (e.kind === "major" || e.kind === "minor") && e.end >= t ? voteBox("event", e.id) : ""}</span>${can("schedule") && e.id ? `<span class="ev-acts"><button class="btn link small" type="button" data-act="editevent" data-id="${esc(e.id)}">수정</button></span>` : ""}</li>`).join("")}</ul>` : emptyLine("등록된 일정이 없어요.")}
+      ${list.length ? `<ul class="ev-list boxes">${list.map(e => `<li class="${e.end < t ? "past" : ""}"><span class="num">${range(e)}</span><span class="ev-main"><b>${esc(e.name)}</b> <span class="chip ${e.kind === "major" ? "warn" : ""}">${esc(EVENT_KINDS[e.kind] || e.kind)}</span>${e.kind === "ob" ? `<span class="small"><span class="chip ok">전원 참</span> <span class="muted">못 오면 개별 연락</span></span>` : ""}${evTime(e) || e.note ? `<span class="small muted">${esc([evTime(e), e.note].filter(Boolean).join(" · "))}</span>` : ""}${e.id && (e.kind === "major" || e.kind === "minor") && e.end >= t ? voteBox("event", e.id) : ""}</span>${can("schedule") && e.id ? `<span class="ev-acts"><button class="btn link small" type="button" data-act="editevent" data-id="${esc(e.id)}">수정</button></span>` : ""}</li>`).join("")}</ul>` : emptyLine("등록된 일정이 없어요.")}
     </section>
     <div class="col-stack"><section class="sec"><div class="sec-head"><h3>교류전</h3>${can("schedule") ? addBtn("friendly", "교류전") : ""}</div>
       ${frs.length ? `<ul class="ev-list boxes">${frs.map(([d, f]) => `<li class="${d < t ? "past" : ""}"><span class="num">${md(parseD(d))} (${DOW_KO[parseD(d).getDay()]})</span><span class="ev-main"><b>${esc(frName(f.opponent))}</b> <span class="chip">${fmtKo(f)}</span>${f.to ? ` <span class="chip">지정 ${f.to.length}명</span>` : ""}<span class="small muted">${esc([f.start && f.start + (f.end ? "–" + f.end : ""), f.place, f.note].filter(Boolean).join(" · "))}</span>${d >= t ? voteBox("friendly", f.id) : ""}</span>${can("schedule") ? `<span class="ev-acts"><button class="btn link small" type="button" data-act="editfriendly" data-id="${esc(f.id)}">수정</button></span>` : ""}</li>`).join("")}</ul>` : emptyLine("잡힌 교류전이 없어요.")}
@@ -2012,6 +2013,7 @@ const FORMS = {
       <label class="fl">방식<select id="ev-fmt"><option value="6">6인제</option><option value="9">9인제</option></select></label>
       <div class="pair"><label class="fl">시작<input type="date" id="ev-start" required></label><label class="fl">끝<input type="date" id="ev-end"></label></div>
       <div class="fl wide ev-days"><label class="check"><input type="checkbox" id="ev-pick"> 경기 있는 날만 고르기</label><div id="ev-days" class="jp-chips" hidden></div></div>
+      <div class="pair"><label class="fl">시작 시간<input type="time" id="ev-t1"></label><label class="fl">끝 시간<input type="time" id="ev-t2"></label></div>
       <label class="fl wide">메모<input id="ev-note" maxlength="100" placeholder="예: 본선 진출 시에만"></label>
     </div><div class="row"><button class="btn primary" type="submit">추가</button></div></form>`],
   friendly: ["교류전 추가", `<form class="f" id="friendlyForm" data-close="1"><div class="fields">
@@ -2049,7 +2051,7 @@ const FORMS = {
 function openEditForm(k, id) {
   openForm(k);
   const el = document.getElementById("sheet"), f = el.querySelector("form"), set = (i, v) => { const x = document.getElementById(i); if (x && v != null) x.value = v; };
-  if (k === "event") { const e = (state.events || []).find(x => x.id === id); if (!e) return; set("ev-name", e.name); set("ev-kind", e.kind); set("ev-fmt", e.format || "6"); set("ev-start", e.start); set("ev-end", e.end); set("ev-note", e.note || ""); if (e.dates) { document.getElementById("ev-pick").checked = true; evDaysSync(e.dates); } }
+  if (k === "event") { const e = (state.events || []).find(x => x.id === id); if (!e) return; set("ev-name", e.name); set("ev-kind", e.kind); set("ev-fmt", e.format || "6"); set("ev-start", e.start); set("ev-end", e.end); set("ev-note", e.note || ""); set("ev-t1", e.t1); set("ev-t2", e.t2); if (e.dates) { document.getElementById("ev-pick").checked = true; evDaysSync(e.dates); } }
   else { let fr = null; for (const [d, fs] of Object.entries(state.friendlies)) { const x = fs.find(y => y.id === id); if (x) fr = { ...x, date: d }; } if (!fr) return;
     set("fr-date", fr.date); set("fr-opp", fr.opponent); set("fr-fmt", fr.format === "9" ? "9" : "6"); set("fr-start", fr.start); set("fr-end", fr.end); set("fr-place", fr.place); set("fr-note", fr.note); frToInit(fr.to, fr.id); }
   f.dataset.id = id; el.querySelector("h3").textContent = k === "event" ? "일정 수정" : "교류전 수정"; f.querySelector('button[type="submit"]').textContent = "저장";
@@ -2162,7 +2164,7 @@ function upcomingAll(from, n, me) {
   const row = (d, k, label, sub, side) => `<li><div class="at-when"><b>${longDate(parseD(d))}</b><span class="small"><i class="dot k-${k}"></i>${esc(label)}${sub ? ` <span class="muted">${esc(sub)}</span>` : ""}</span></div><div class="at-side">${side || ""}</div></li>`;
   for (const e of normEvents(events())) if (e.id && ["major", "minor", "tryout"].includes(e.kind) && e.end >= from && e.start <= to) {
     const d = e.dates ? evNext(e, from) : e.start >= from ? e.start : from, v = me && evVotesOf("event", e.id)[me.id], vote = e.kind !== "tryout" && me && !me.military;
-    out.push({ d, o: 0, html: row(d, e.kind === "tryout" ? "try" : "match", e.name, evWhen(e, () => ""), vote ? voteBtn("event", e.id, v ? (v.going ? "go" : "no") : "") : "") });
+    out.push({ d, o: 0, html: row(d, e.kind === "tryout" ? "try" : "match", e.name, [evWhen(e, () => ""), evTime(e)].filter(Boolean).join(" · "), vote ? voteBtn("event", e.id, v ? (v.going ? "go" : "no") : "") : "") });
   }
   for (const c of state.cups || []) for (const d of cupDays(c)) if (d >= from && d <= to) {
     const ms = c.matches.filter(m => m.date === d), r = myRefs(c).find(x => x.m.date === d);
@@ -3955,13 +3957,14 @@ document.addEventListener("submit", async ev => {
     } else if (f.id === "eventForm") {
       let start = txt("ev-start"), end = txt("ev-end") || start, dates = null;
       if (end < start) { toast("끝 날짜가 시작보다 앞이에요."); return; }
+      if (txt("ev-t1") && txt("ev-t2") && txt("ev-t2") <= txt("ev-t1")) { toast("끝 시간이 시작보다 앞이에요."); return; }
       if (document.getElementById("ev-pick").checked) {
         dates = [...document.querySelectorAll("#ev-days input:checked")].map(x => x.value).sort();
         if (!dates.length) { toast("경기 있는 날을 하나 이상 골라 주세요."); return; }
         start = dates[0]; end = dates.at(-1);
         if (dates.length === dDiff(end, start) + 1) dates = null; // 다 고르면 그냥 기간
       }
-      const row = { name: txt("ev-name"), kind: document.getElementById("ev-kind").value, format: document.getElementById("ev-fmt").value, start_date: start, end_date: end, dates, note: txt("ev-note") || null };
+      const row = { name: txt("ev-name"), kind: document.getElementById("ev-kind").value, format: document.getElementById("ev-fmt").value, start_date: start, end_date: end, dates, start_time: txt("ev-t1") || null, end_time: txt("ev-t1") && txt("ev-t2") || null, note: txt("ev-note") || null };
       ok(f.dataset.id ? await sb.from("events").update(row).eq("id", f.dataset.id) : await sb.from("events").insert(row));
       toast(f.dataset.id ? "저장했어요. 프로그램이 맞춰졌어요." : "일정을 추가했어요. 프로그램이 맞춰졌어요.");
     } else if (f.id === "logForm") {
@@ -4371,7 +4374,7 @@ function buildState(raw) {
   const pk = {};
   for (const r of raw.day_picks || []) (pk[r.player_id] = pk[r.player_id] || {})[r.date] = r.pick;
   state.picks = pk;
-  state.events = raw.events ? raw.events.map(r => ({ id: r.id, name: r.name, kind: r.kind, start: r.start_date, end: r.end_date, dates: r.dates && r.dates.length ? r.dates : null, note: r.note, format: r.format || null })) : null;
+  state.events = raw.events ? raw.events.map(r => ({ id: r.id, name: r.name, kind: r.kind, start: r.start_date, end: r.end_date, dates: r.dates && r.dates.length ? r.dates : null, t1: r.start_time ? String(r.start_time).slice(0, 5) : "", t2: r.end_time ? String(r.end_time).slice(0, 5) : "", note: r.note, format: r.format || null })) : null;
   // 졸업생은 팀 명단에서 빼고 따로 둔다 (기록만 남음)
   state.alumni = (raw.players || []).filter(r => r.alumni).map(r => ({ id: r.id, name: r.name, pos: r.pos, left: r.left_on })).sort((a, b) => String(b.left || "").localeCompare(String(a.left || "")));
   state.players = Object.fromEntries((raw.players || []).filter(r => !r.alumni).map(r => [r.id, {

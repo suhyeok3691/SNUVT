@@ -60,7 +60,7 @@ const SUITES = {
       clean(a); await a.ctx.close();
     }
   },
-  // 띄엄띄엄 대회(삼육대배: 2주간 일요일만 12/13 · 12/20): 일정 창에서 날짜 고르기 → dates 저장, 그 날만 대회 · 사이 날은 평소
+  // 띄엄띄엄 대회(삼육대배: 2주간 일요일만 12/13 · 12/20): 일정 창에서 날짜 고르기 → dates 저장, 그 날만 대회 · 사이 날은 평소 · 시작 · 끝 시간
   async evdays(b) {
     const a = await openApp(b, "coach"), p = a.page;
     await a.go("comps"); await p.click('[data-act="addform"][data-f="event"]'); await p.waitForTimeout(200);
@@ -71,8 +71,10 @@ const SUITES = {
     assert.strictEqual(await p.$$eval("#ev-days input", l => l.length), 8, "12/13~12/20 여덟 날");
     assert.deepStrictEqual(await p.$$eval("#ev-days input:checked", l => l.map(x => x.value)), ["2026-12-13", "2026-12-20"], "처음엔 시작과 같은 요일(일)만");
     if (process.env.SHOTDIR) await p.screenshot({ path: path.join(process.env.SHOTDIR, "evdays.png") });
+    await p.evaluate(() => { document.getElementById("ev-t1").value = "09:00"; document.getElementById("ev-t2").value = "18:00"; });
     await p.click('#eventForm button[type="submit"]'); await p.waitForTimeout(600);
     const w = (await a.writes("events")).find(x => x[1] === "insert");
+    assert.deepStrictEqual([w[2].start_time, w[2].end_time], ["09:00", "18:00"], "시간 저장");
     assert.ok(w, "일정 저장"); assert.deepStrictEqual([w[2].start_date, w[2].end_date, w[2].dates], ["2026-12-13", "2026-12-20", ["2026-12-13", "2026-12-20"]]);
     const r = await p.evaluate(() => { const ev = events(), sd = d => seasonDay(d, ev); const e = normEvents(ev).find(x => x.name === "삼육대배");
       return { on: ["2026-12-13", "2026-12-16", "2026-12-20"].map(d => sd(d).slot === "match"), no: [sd("2026-12-20").dayNo, sd("2026-12-20").days], when: evWhen(e), next: evNext(e, "2026-12-14") }; });
@@ -80,10 +82,13 @@ const SUITES = {
     assert.deepStrictEqual(r.no, [2, 2], "2/2일째"); assert.strictEqual(r.when, "12/13 · 12/20"); assert.strictEqual(r.next, "2026-12-20");
     await a.go("home"); await a.go("comps"); await p.waitForTimeout(200);
     assert.match(await a.text("main"), /12\/13 · 12\/20 삼육대배/, "전체 일정에 두 날");
+    assert.match(await a.text("main"), /삼육대배.*09:00–18:00/, "전체 일정에 시간");
+    assert.strictEqual(await p.evaluate(() => { state.calDay = "2026-12-13"; return evTime(state.events.find(e => e.name === "삼육대배")); }), "09:00–18:00");
     // 다시 열면 고른 날 그대로, 다 고르면 그냥 기간(dates 없음)
     const id = await p.evaluate(() => state.events.find(e => e.name === "삼육대배").id);
     await p.evaluate(id => openEditForm("event", id), id); await p.waitForTimeout(100);
     assert.ok(await p.$eval("#ev-pick", x => x.checked));
+    assert.deepStrictEqual([await p.inputValue("#ev-t1"), await p.inputValue("#ev-t2")], ["09:00", "18:00"], "수정 창에 시간");
     assert.deepStrictEqual(await p.$$eval("#ev-days input:checked", l => l.map(x => x.value)), ["2026-12-13", "2026-12-20"]);
     await p.$$eval("#ev-days input", l => l.forEach(x => { x.checked = true; }));
     await p.click('#eventForm button[type="submit"]'); await p.waitForTimeout(400);

@@ -2931,3 +2931,7 @@ revoke all on function public.guest_cal() from public, anon;
 grant execute on function public.guest_cal() to authenticated;
 -- 삼육대배(남자부): 12/13 · 12/20만
 -- update public.events set dates = '{2026-12-13,2026-12-20}' where id = '92dd8c4c-207f-41f8-a87c-fce2ebe260d3';
+
+-- 2026-11-29 대회 · 일정 시간(시작 · 끝 시각, 비워도 됨). 띄엄띄엄 대회는 모든 경기 날 같은 시간
+alter table public.events add column if not exists start_time time, add column if not exists end_time time;
+alter table public.events add constraint events_time_check check (end_time is null or (start_time is not null and end_time > start_time));
