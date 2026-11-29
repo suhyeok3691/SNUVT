@@ -1339,6 +1339,12 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     for (let y = vb.y + 10; y < db - 4; y += 4) { await q.mouse.move(vx, y); await q.waitForTimeout(30); }
     await q.waitForTimeout(500); assert.ok(await q.$(".nav-i.open"), "판 위에선 계속 열림");
     await q.mouse.move(vx, 700, { steps: 3 }); await q.waitForTimeout(450); assert.strictEqual(await q.$(".nav-i.open"), null, "밖으로 나가면 닫힘");
+    // 옆 메뉴로 옮기면 판은 그대로(등장 움직임 없이) 안의 이름만 바뀜 · 머리띠 빈 곳으로 나가도 닫힘
+    const cb = await (await q.$('#tabbar [data-v="cup"]')).boundingBox();
+    await q.mouse.move(vx, vb.y + 10, { steps: 3 }); await q.waitForTimeout(300);
+    await q.mouse.move(cb.x + 10, cb.y + 10, { steps: 6 }); await q.waitForTimeout(20);
+    assert.deepStrictEqual(await q.$eval(".nav-i.open", e => [e.querySelector(".bt").dataset.v, getComputedStyle(e.querySelector(".nav-dd")).animationName]), ["cup", "none"], "판 깜빡임 없음");
+    await q.mouse.move(1000, 20, { steps: 4 }); await q.waitForTimeout(300); assert.strictEqual(await q.$(".nav-i.open"), null, "머리띠 빈 곳 = 밖");
     await w.go("home"); assert.strictEqual(await q.$$eval(".home-cols > .hc", l => l.filter(x => x.getBoundingClientRect().width > 300).length), 2, "웹 홈 두 칸");
     clean(w); await w.ctx.close();
   },

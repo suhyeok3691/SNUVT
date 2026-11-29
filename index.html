@@ -2006,6 +2006,12 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
 @media (min-width: 1100px) {
   :root[data-ui="soft"] body.has-note .wrap { margin-left: max(16px, calc((100vw - 1080px - 316px) / 2)); max-width: min(1080px, calc(100vw - 348px)); }
 }
+/* 웹 위 메뉴: 다른 메뉴로 옮기면 판은 그대로(등장 움직임 없음) · 안의 화면 이름만 살짝 바뀜 */
+@media (min-width: 1024px) {
+  :root[data-ui="soft"] .nav-i.sw > .nav-dd { animation: none; }
+  :root[data-ui="soft"] .nav-i.sw > .nav-dd .dd-list { animation: ddSwap .2s ease-out; }
+}
+@keyframes ddSwap { from { opacity: 0; transform: translateX(-6px); } }
 </style>
 </head>
 <body>
@@ -2035,6 +2041,6 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
 <script src="js/live.js?v=250"></script>
 <script src="js/report.js?v=5"></script>
 <script src="js/money.js?v=3"></script>
-<script src="js/app.js?v=304"></script>
+<script src="js/app.js?v=305"></script>
 </body>
 </html>

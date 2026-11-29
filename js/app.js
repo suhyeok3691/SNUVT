@@ -439,20 +439,23 @@ const navWide = () => matchMedia("(min-width: 1024px)").matches;
 function navClose() { for (const x of document.querySelectorAll(".nav-i.open")) x.classList.remove("open"); }
 // 웹 위 메뉴: 마우스를 메뉴 이름에 올리면 펼치고(처음엔 살짝 늦게, 이미 열려 있으면 바로 바꿈), 메뉴 · 판 밖으로 나가면 0.3초 뒤 닫음. 판 위에 있는 동안은 계속 열림(apple.com처럼)
 let navT = 0;
+// 펼친 판을 열어 두는 곳 = 메뉴 이름(.bt) 위 또는 펼친 판(.nav-dd, 위 틈 다리 포함) 위. 머리띠의 빈 곳 · 본문 · 창 밖으로 나가면 바로(0.15초) 닫힘
+// 메뉴끼리 옮길 땐 판을 닫았다 다시 여는 게 아니라 판은 그대로 두고 안의 글자만 바뀜(.sw: 판 등장 움직임 없음)
 function navHover(ev) {
   if (!navWide() || !matchMedia("(hover: hover)").matches) return;
   const tb = document.getElementById("tabbar"), open = document.querySelector(".nav-i.open");
   if (!tb) return;
-  if (!tb.contains(ev.target)) { if (open) { clearTimeout(navT); navT = setTimeout(navClose, 300); } return; }
+  const bt = tb.contains(ev.target) ? ev.target.closest(".nav-i > .bt") : null;
+  if (!bt && !(open && ev.target.closest(".nav-i.open > .nav-dd"))) { clearTimeout(navT); if (open) navT = setTimeout(navClose, 150); return; }
   clearTimeout(navT);
-  const bt = ev.target.closest(".nav-i > .bt"); if (!bt || tb.classList.contains("nohover")) return;
+  if (!bt || tb.classList.contains("nohover")) return;
   const it = bt.parentElement; if (it.classList.contains("open")) return;
   if (!bt.dataset.dd) { if (open) navT = setTimeout(navClose, 150); return; }
-  const show = () => { navClose(); it.classList.add("open"); };
-  if (open) show(); else navT = setTimeout(show, 120);
+  if (open) navSwap(it); else navT = setTimeout(() => navSwap(it), 120);
 }
+function navSwap(it) { const sw = !!document.querySelector(".nav-i.open"); navClose(); it.classList.toggle("sw", sw); it.classList.add("open"); }
 document.addEventListener("mouseover", navHover);
-document.documentElement.addEventListener("mouseleave", () => { if (document.querySelector(".nav-i.open")) { clearTimeout(navT); navT = setTimeout(navClose, 300); } });
+document.documentElement.addEventListener("mouseleave", () => { clearTimeout(navT); if (document.querySelector(".nav-i.open")) navT = setTimeout(navClose, 150); });
 // 새 틀 휴대폰 메뉴(iPhone 사파리의 apple.com처럼): 오른쪽 위 두 줄 버튼 → 화면 전체에 큰 글씨 메뉴, 화면이 여럿인 메뉴는 누르면 옆으로 밀려 들어가 그 화면들(‹ 뒤로)
 const AM_SECS = [["home", null, "홈"], ["season", "schedule"], ["practice", "practice"], ["train", "physical"], ["video", "video"], ["cup", "cup"], ["scout", "analysis"], ["roster", "admin"]];
 function amItems(sk) {
@@ -3359,7 +3362,7 @@ document.addEventListener("click", async ev => {
   if (act === "amenu") return amOpen(!document.documentElement.classList.contains("am-open"));
   if (act === "amsec") return amRender(b.dataset.s || null);
   if (act === "navsc") { const S = sc(); S.ltab = b.dataset.k; state.scoutId = null; navClose(); amOpen(false); const tb = document.getElementById("tabbar"); tb.classList.add("nohover"); tb.addEventListener("mouseleave", () => tb.classList.remove("nohover"), { once: true }); if (state.view === "scout") { state.dirty = false; return render(); } return go("scout"); } // 웹 위 메뉴 → 전력분석 탭
-  if (act === "view" && b.dataset.dd && navWide()) { ev.preventDefault(); const it = b.closest(".nav-i"), on = matchMedia("(hover: hover)").matches || !it.classList.contains("open"); clearTimeout(navT); b.closest(".tabbar")?.classList.remove("nohover"); navClose(); it.classList.toggle("open", on); b.blur(); return; } // 웹 위 메뉴: 누르면 펼치기만
+  if (act === "view" && b.dataset.dd && navWide()) { ev.preventDefault(); const it = b.closest(".nav-i"), on = matchMedia("(hover: hover)").matches || !it.classList.contains("open"); clearTimeout(navT); b.closest(".tabbar")?.classList.remove("nohover"); if (on) navSwap(it); else navClose(); b.blur(); return; } // 웹 위 메뉴: 누르면 펼치기만
   if (act === "view") { ev.preventDefault(); closeDrawer(); navClose(); if (document.documentElement.classList.contains("am-open")) amOpen(false);
     if (navWide() && b.closest(".nav-i")) { const tb = document.getElementById("tabbar"); tb.classList.add("nohover"); tb.addEventListener("mouseleave", () => tb.classList.remove("nohover"), { once: true }); document.activeElement.blur(); } // 고른 뒤엔 펼친 메뉴 닫기
     return go(b.dataset.v); }
