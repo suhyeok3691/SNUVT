@@ -95,12 +95,11 @@ const THU = [
   { key: "mb", name: "메디신볼 슬램 · 옆 던지기", rx: "3×5", cue: "근력 운동 전에, 매번 최대 속도", weeks: [0, 1, 2, 3, 4] },
   { key: "clap", name: "박수 푸시업", rx: "3×5", cue: "바닥을 세게 밀어 손 떼기 · 어렵다면 무릎 대고", weeks: [3, 4] },
   { key: "hip", name: "바벨 힙 쓰러스트", rx: "3×8 · RIR 2", rx2: "3×6 · 무게 ↑", cue: "엉덩이로 끝까지 펴기 · 세트 간 2분" },
-  { key: "slrdl", name: "덤벨 한 발 루마니안 데드리프트", rx: "3×8 (다리당)", cue: "골반 수평 유지" },
+  { key: "slrdl", name: "덤벨 한 발 루마니안 데드리프트", rx: "3×8 (다리당)", cue: "골반 수평 유지", weeks: [0, 1, 2, 5] }, // 근력·파워 · 피크 주엔 힙 쓰러스트만 (월요일 RDL과 겹침, 2026-11-29)
   { key: "pull", name: "턱걸이", rx: "4×3–6", rx2: "4세트 (최대보다 1회 적게)", cue: "못 하면 뛰어 올라가서 3–5초 동안 내려오기" },
   { key: "bench", name: "덤벨 벤치프레스", rx: "3×8 · RIR 2", rx2: "3×6 · 무게 ↑", cue: "올릴 땐 빠르게" },
   { key: "row", name: "한 팔 덤벨 로우", rx: "3×8", cue: "견갑을 뒤로 모으며" },
-  { key: "er", name: "옆으로 누워 덤벨 외회전", rx: "2×15", cue: "팔꿈치 옆구리에 고정 · 스파이크 감속 근육" },
-  { key: "ytw", name: "엎드려 Y·T·W 들기", rx: "각 2×8", cue: "맨손 → 0.5–1kg" },
+  { key: "er", name: "덤벨 외회전 · 엎드려 Y·T·W", rx: "2×12 · 각 1×8", cue: "번갈아 · 팔꿈치 옆구리에 고정, Y·T·W는 맨손 → 0.5–1kg · 스파이크 감속 근육" },
   { key: "hs", name: "핸드스탠드", rx: "10분", cue: "" },
   { key: "cph", name: "코펜하겐 플랭크", rx: "2×20초 (좌우)", rx2: "3×25초 (좌우)", cue: "무릎 대고 → 발목 대고 · 사타구니 부상 예방" },
   { key: "core", name: "할로우 홀드 · 데드버그 · 덤벨 들고 걷기", rx: "각 2–3세트", cue: "몸통이 버티는 운동" },
@@ -622,6 +621,7 @@ function slotPlan(ctx, slot, w, o = {}) {
     const items = [];
     for (const m of [...mods].sort((a, b) => a.stage - b.stage)) {
       if (filter && !filter(m)) continue;
+      if ((slot === "gymA" || slot === "bwL") && UPPER_AREAS.includes(m.area) && m.stage > 1) continue; // 하체 날엔 상체 재활 안 함 (상체 · 맨몸 상체 · 활성화 날에), 가장 심한 단계만 예외
       const def = REHAB[m.area], s = def.stages[m.stage - 1];
       const room = Math.min(cap.per, cap.total - items.length);
       if (room <= 0) break;
@@ -647,8 +647,23 @@ function slotPlan(ctx, slot, w, o = {}) {
   if (o.optional && out.title && !/^(자율|자유|회복|휴식)/.test(out.title)) out.title = "자율 · " + out.title;
   dedupe(out);
   if (!c.team && ADDON_MAX[slot]) capAddons(out, slot);
+  if (TIMED.includes(slot)) { for (const b of out.blocks) b.min = blockMin(b); const t = out.blocks.reduce((a, b) => a + b.min, 0); if (t) out.minutes = Math.max(15, Math.round(t / 5) * 5); }
   return out;
 }
+// 블록마다 걸리는 시간(분) 어림: '3분'은 그대로, 세트 수 × (본운동 2.5분 · 점프 1분 · 나머지 1.2분), 좌우 · 다리당은 1.5배 (2026-11-29)
+const TIMED = ["gymA", "gymB", "bwU", "bwL", "act", "recover"];
+const MAIN_LIFT = /백스쿼트|데드리프트|힙 쓰러스트|벤치프레스|파워 클린|고블릿 스쿼트/;
+function itemMin(x, key) {
+  if (x.min) return x.min;
+  const r = String(x.rx ?? "");
+  const m = r.match(/(\d+)\s*분/); if (m && !/×|세트/.test(r)) return Number(m[1]);
+  let sets = 0; for (const k of r.matchAll(/(\d+)\s*(?:×|세트)/g)) sets += Number(k[1]);
+  if (!sets) sets = 1;
+  const per = MAIN_LIFT.test(x.name) && !/워밍업/.test(x.name) ? 2.5 : ["plyo", "pos", "thu"].includes(key) ? 1 : 1.2;
+  return sets * per * (/다리당|좌우|팔당/.test(r) ? 1.5 : 1);
+}
+const blockMin = b => Math.max(1, Math.round(b.items.reduce((a, x) => a + itemMin(x, b.key), 0)));
+const UPPER_AREAS = ["shoulder", "wrist", "finger", "elbow"];
 // 재활: 부위마다 그 단계의 중요한 것부터 3개까지 (대회 앞뒤는 1개)
 const REHAB_CAP = { per: 3, total: 6 }, REHAB_CAP_LIGHT = { per: 1, total: 2 };
 const ADDON_KEYS = ["prev", "meas"]; // 재활은 따로 (부위마다 3개), 예방·측정 보완만 상한
@@ -716,6 +731,7 @@ const SLOT_FN = {
     if (c.mods.some(m => m.area === "ankle" && m.stage === 3)) plyo = plyo.filter(x => !["bssj", "lat", "lath", "skate"].includes(x.key));
     if (fx.noJumps) { plyo = []; out.notes.push("통증 · 점프 쉼"); }
     if (o.second) plyo = [];
+    if (plyo.some(x => x.key === "posj")) plyo = plyo.filter(x => x.key !== "drop"); // 고강도(3단계) 점프는 하루 한 가지 (2026-11-29)
     plyo.sort((a, b) => PLYO_ORDER.indexOf(a.key) - PLYO_ORDER.indexOf(b.key));
     out.landings = plyo.reduce((s, x) => s + (typeof x.reps === "number" ? x.sets * x.reps * (x.sides || 1) : 0), 0);
     // 포지션별 점프(리베로는 방향 전환)·드롭은 개인, 나머지는 팀 공통 점프
@@ -730,6 +746,7 @@ const SLOT_FN = {
       if (x.key === "rdl" && (novice || (machineOnly && w === PH.INTRO))) name = "덤벨 루마니안 데드리프트";
       if ((x.key === "squat" || x.key === "rdl") && (machineOnly || novice)) rx = rx.replace("RIR 2", "RIR 3");
       if (x.key === "rdl" && fx.rdlLight) { rx += " · 가볍게, 통증 없는 범위"; mod = mod || "허리 통증"; }
+      if (x.key === "jsq" && teamPlyo.length >= 3) return null; // 플라이오메트릭이 3가지 이상이면 덤벨 점프 스쿼트는 겹침 (2026-11-29)
       if (x.key === "jsq" && (o.second || novice || fx.noJumps || tierMax < 2 || fx.knee === 2 || fx.ankle === 2 || (rel != null && rel < 0.8))) return null;
       // 무릎 심함: 무릎 쓰는 근력은 빼고 재활 블록(등척성)으로 · 중간: 통증 5 이하 무게로
       if (fx.knee === 1 && ["squat", "bss", "stepup", "jsq"].includes(x.key)) return null;
@@ -765,7 +782,7 @@ const SLOT_FN = {
       if (x.key === "mb" && (fx.noOverhead || fx.goblet)) return null;
       if (x.key === "pull" && fx.noOverhead) return { name: "인버티드 로우 (통증 없는 범위)", rx: LIGHT(w) ? "2×8" : "3×8", cue: "견갑부터 당기기", mod: "어깨" };
       if (x.key === "cph" && fx.noCph) return { name: "사이드 플랭크", rx: LIGHT(w) ? "2×20초 (좌우)" : "3×25초 (좌우)", mod: "사타구니 재활" };
-      if (x.key === "clap" && (fx.noOverhead || fx.handstandMax < 4 || novice || c.shoulderRecent)) return null;
+      if (x.key === "clap" && (fx.noOverhead || fx.lightMedball || fx.handstandMax < 4 || novice || c.shoulderRecent)) return null; // 어깨가 조금이라도 아프면 빼기
       if (x.key === "mb" && fx.lightMedball) { rx = "3×5 · 2kg"; mod = "어깨 통증"; }
       if (x.key === "bench" && fx.noOverhead) { rx = "3×8 · RIR 3"; cue = "통증 없는 범위"; mod = "어깨 통증"; }
       if (x.key === "hs") return hsItem(c, "10분");
@@ -922,6 +939,11 @@ function bwPlan(c, w, o, out, h, upper) {
   }).filter(Boolean);
   h.add({ key: "warm", title: "워밍업 5분", items: [{ name: "가볍게 조깅 · 동적 스트레칭", rx: "3분" }, ...(upper ? [] : [{ ...CORE_WARM }]), upper ? { name: "어깨 밴드 · Y·T · 오픈북", rx: "2분" } : fx.ankle === 1 ? { name: "발목 알파벳 그리기", rx: "2분", mod: "발목 통증" } : { name: "한 발 서기 (좌우)", rx: "2분" }] });
   h.add({ key: "bw", title: upper ? "맨몸 상체·코어·핸드스탠드" : "맨몸 하체·발목·균형", items });
+  // 컨디셔닝(2026-11-29): 대회 4~6주 전(근력·파워 · 피크)에 주 1회, 맨몸 상체 날 끝에 점프 없는 배구식 짧은 인터벌
+  const legPain = (fx.knee && fx.knee <= 2) || (fx.ankle && fx.ankle <= 2) || fx.noJumps;
+  if (upper && HEAVY(w) && !o.offSeason && !legPain) h.add({ key: "cond", title: "컨디셔닝", items: [
+    { name: c.p.pos === "Li" ? "수비 셔플 인터벌 (3m 좌우 · 낮은 자세)" : "코트 셔틀 인터벌 (9m 왕복)", rx: "10초 전력 · 20초 쉼 × 8회, 2세트", min: 10, cue: "랠리처럼 짧고 세게 · 세트 사이 2분 걷기 · 점프 없음" },
+  ] });
   if (!upper && w !== PH.TAPER) h.add(posBlock(c, "bwL"));
   h.add(prevBlock(c, upper ? "bwU" : "bwL"));
   h.add(measBlock(c, upper ? "bwU" : "bwL"));
@@ -1146,7 +1168,7 @@ function weekFlow(days) {
     const flex = TR(d.slot) || (d.slot === "team" && d.off);
     if (!flex) { eff[i] = d.slot; out[i] = null; return; }
     const prev = eff[i - 1], nx = days[i + 1], next = nx ? (nx.off ? "pick" : nx.slot) : null;
-    const clash = x => prev === x || next === x || (x === "gymA" && (next === "team" || next === "friendly" || prev === "friendly" || prev === "gymA" || next === "gymA"));
+    const clash = x => prev === x || next === x || (x === "gymA" && (next === "team" || next === "friendly" || prev === "friendly" || prev === "gymA" || next === "gymA" || eff[i - 2] === "gymA" || (days[i + 2] && days[i + 2].slot === "gymA"))); // 하체 웨이트는 48시간 안에 두 번 안 함
     const nearFriendly = d.slot === "gymA" && (next === "friendly" || prev === "friendly"); // 교류전 앞뒤 날 하체 웨이트는 옮김
     let rec = null, why = "";
     if (d.event) rec = TR(d.slot) ? d.slot : "recover";

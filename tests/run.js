@@ -1399,6 +1399,9 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     // 관리자 바꾸기(백스쿼트 → 고블릿 스쿼트): 워밍업 줄은 '고블릿 스쿼트 워밍업', 한 블록에 같은 이름 두 줄 없음
     const nm = await p.evaluate(() => planOn(playerOf("p1"), "2026-10-26").blocks.map(b => b.items.map(x => x.name)));
     assert.ok(nm.every(l => new Set(l).size === l.length), JSON.stringify(nm)); assert.ok(nm.flat().includes("고블릿 스쿼트 워밍업"));
+    // 처방 손보기(2026-11-29): 정규 훈련 없는 수요일(10/28)에 하체 웨이트 또 안 함(월요일과 48시간 안) · 블록마다 분 · 하체 날 75분 안 · 근력·파워 주 맨몸 상체 날 컨디셔닝
+    const wk = await p.evaluate(() => { const pl = playerOf("p1"), f = d => planOn(pl, d); return { wed: f("2026-10-28").slot, mon: f("2026-10-26").minutes, mins: f("2026-10-26").blocks.every(b => b.min > 0), cond: f("2026-10-27").blocks.some(b => b.key === "cond"), drop: f("2026-10-26").blocks.flatMap(b => b.items).some(x => /드롭 점프/.test(x.name)) }; });
+    assert.notStrictEqual(wk.wed, "gymA"); assert.ok(wk.mon <= 75 && wk.mins, JSON.stringify(wk)); assert.ok(wk.cond, "컨디셔닝"); assert.ok(!wk.drop, "포지션 점프 있는 날 드롭 점프 없음");
     // 기록 한 번 탭: 1~10 중 하나 → 그날 처방 종류 · 시간으로 세션 기록, 기록하면 '기록함'
     await p.click('[data-act="rpetap"][data-rpe="6"]'); await p.waitForTimeout(500);
     const lw = (await a.writes("logs")).at(-1); assert.deepStrictEqual([lw[2].date, lw[2].rpe, lw[2].completion], ["2026-10-27", 6, "all"]);
@@ -1443,6 +1446,8 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     const L = require("../js/library.js"), names = new Set(L.DRILL_LIB.map(x => x.n));
     for (const blk of L.PRACTICE_TEMPLATE()) for (const g of blk.groups) for (const d of g.drills) assert.ok(names.has(d.n), `기본 틀에 없는 드릴: ${d.n}`);
     assert.strictEqual(names.size, L.DRILL_LIB.length, "드릴 이름 중복");
+    for (const c of ["기초", "9인제"]) assert.ok(L.DRILL_LIB.filter(x => x.c === c).length >= 5, c + " 드릴");
+    assert.ok(L.PRACTICE_TEMPLATE()[2].groups.find(g => g.name === "미들").drills.some(d => /속공/.test(d.n)), "미들 레셉션 시간에 속공 타이밍");
     for (const x of L.DRILL_LIB) assert.ok(L.DRILL_SRC[x.src], `출처 없음: ${x.n}`);
     const a = await openApp(b, "coach"), p = a.page;
     await a.go("practice"); await p.click(".pr-day:not(.past)"); await p.waitForTimeout(200);
