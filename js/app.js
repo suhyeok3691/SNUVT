@@ -603,8 +603,8 @@ function openPrDrill(bi, gi) {
     <div class="lib" id="dlib">${drillList(cats[0], "")}</div>`;
   el.hidden = false; document.body.classList.add("noscroll");
 }
-// 드릴 설명 (방법 · 포인트 · 출처)
-const drillInfoHtml = x => `<div class="dr-info"><span class="small muted">${esc(x.jp || "")}${x.jp ? " · " : ""}${x.m}분</span>${x.how ? `<p><b>방법</b> ${esc(x.how)}</p>` : ""}${x.pt ? `<p><b>포인트</b> ${esc(x.pt)}</p>` : ""}${x.src && DRILL_SRC[x.src] ? `<p class="small muted">출처 · ${esc(DRILL_SRC[x.src])}</p>` : ""}</div>`;
+// 드릴 설명 (방법 · 포인트) — 출처는 코드(DRILL_SRC)에만, 화면엔 안 보임 (2026-11-29)
+const drillInfoHtml = x => `<div class="dr-info"><span class="small muted">${esc(x.jp || "")}${x.jp ? " · " : ""}${x.m}분</span>${x.how ? `<p><b>방법</b> ${esc(x.how)}</p>` : ""}${x.pt ? `<p><b>포인트</b> ${esc(x.pt)}</p>` : ""}</div>`;
 function openDrillInfo(n) {
   const x = drillOf(n); if (!x) return;
   const el = document.getElementById("sheet");
@@ -1608,7 +1608,7 @@ function measForm(p) {
   return `<form class="f" id="measureForm" data-pid="${esc(p.id)}" data-close="1">
         <div class="fields">
           <label class="fl">날짜<input type="date" id="ms-date" value="${iso(today())}" required></label>
-          ${latest(p.id) && latest(p.id).reach != null ? "" : nf("ms-reach", "스탠딩 리치 (cm)")}${nf("ms-vert", "버티컬 (cm)", "0.5", 150)}${nf("ms-maxvert", "맥스 버티컬 (cm)", "0.5", 150)}${nf("ms-side", "사이드 스텝 20초 (회)", "1", 120)}${nf("ms-rsi", "연속 점프 RSI (매트·앱 있을 때)", "0.01", 5)}
+          ${latest(p.id) && latest(p.id).reach != null ? "" : nf("ms-reach", "스탠딩 리치 (cm)")}${nf("ms-vert", "버티컬 (cm)", "0.5", 150)}${nf("ms-maxvert", "맥스 버티컬 (cm)", "0.5", 150)}${nf("ms-side", "사이드 스텝 20초 (회)", "1", 120)}${nf("ms-rsi", "연속 점프 RSI", "0.01", 5)}
         </div>
         ${protocolHtml()}
         <div class="row"><button class="btn primary" type="submit">저장</button></div>
@@ -1626,7 +1626,7 @@ const PROTOCOL = [
   ["스탠딩 리치", "처음 한 번만. 벽 옆에 서서 발뒤꿈치 붙이고 한 손 끝까지"],
   ["버티컬", "제자리, 팔 스윙 허용, 3회 중 최고 · 손끝 도달 − 리치"],
   ["맥스 버티컬", "평소 스파이크 도움닫기, 한 손 터치, 3회 중 최고 · 도달 − 리치"],
-  ["연속 점프 RSI", "점프 매트나 휴대폰 앱(My Jump 등)이 있을 때만. 무릎을 덜 굽히고 제자리에서 5회 연속 최대로 튀기, 점프 높이(m) ÷ 접지 시간(초) 중 좋은 2회 평균. 1.5 아래면 하체 날 포고 1세트 더"],
+  ["연속 점프 RSI", "매트나 앱이 있을 때만. 제자리 5회 연속 최대로 튀기 · 점프 높이(m) ÷ 접지 시간(초)"],
   ["사이드 스텝", "가운데 선을 밟고 서서 1m 옆 선까지 옆으로 (점프 금지). 선을 넘거나 밟을 때마다 1점, 20초 × 2회 중 좋은 값"],
 ];
 const protocolHtml = () => `<details class="proto"><summary class="small">측정 방법</summary><dl>${PROTOCOL.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl></details>`;

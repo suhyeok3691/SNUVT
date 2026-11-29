@@ -1529,6 +1529,7 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     await a.go("practice"); await p.click(".pr-day:not(.past)"); await p.waitForTimeout(200);
     await p.click('[data-act="prnew"][data-k="tpl"]'); await p.waitForTimeout(300);
     assert.strictEqual(await p.evaluate(() => document.querySelectorAll(".pr-blk").length), L.PRACTICE_TEMPLATE().length);
+    assert.ok(await p.evaluate(() => DRILL_LIB.every(x => !/출처/.test(drillInfoHtml(x)))), "드릴 설명에 출처 안 보임");
     // 기본 틀은 정규 훈련 18:00–21:00 을 꽉 채움 (빈 시간 알림 없음, 보기 흐름 끝 21:00)
     assert.strictEqual(L.PRACTICE_TEMPLATE().reduce((s, x) => s + x.minutes, 0), 180, "기본 틀 180분");
     assert.ok(!(await p.$(".pr-gap")), "꽉 채우면 빈 시간 알림 없음");
