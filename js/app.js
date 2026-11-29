@@ -1439,7 +1439,7 @@ function blockHtml(b, edit) {
   return `<section class="blk b-${esc(b.key)}"><h4>${esc(b.title)}${b.min && !/분/.test(b.title) ? ` <span class="bmin">${b.min}분</span>` : ""}</h4><ul class="rows">${b.items.map(x => {
     const rec = x.name === "통증 체크" ? "pain" : x.name === "세션 RPE 기록" ? "log" : "";
     if (rec) return `<li class="tap" data-act="gorec" data-focus="${rec}" role="button" tabindex="0"><div class="nm">${esc(x.name)} <span class="mod">기록 ›</span></div><div class="rx">${esc(fmtRx(x.rx))}</div></li>`;
-    const tap = exGuide(x.name) || exSeconds(x.rx) || exLink(x.name);
+    const tap = exGuide(x.name) || exSeconds(x.rx) || moKey(x.name);
     return `<li${tap ? ` class="tap" data-act="ex" data-n="${esc(x.name)}" data-r="${esc(x.rx ?? "")}" data-c="${esc(x.cue || "")}" role="button" tabindex="0"` : ""}>
     <div class="nm">${esc(x.name)}${x.mod ? ` <span class="mod">${esc(x.mod)}</span>` : ""}</div><div class="rx">${esc(rxMain(x.rx))}</div>${rxRest(x.rx) ? `<div class="sub">${rxRest(x.rx)}</div>` : ""}</li>`; }).join("")}</ul>
     ${b.note ? `<p class="bnote">${esc(b.note).replace(/\n/g, "<br>")}</p>` : ""}</section>`;
@@ -3188,15 +3188,16 @@ function hsStageHtml(name) {
     <p class="small muted">3세트 깔끔하면 다음 단계</p></form>`;
 }
 function openSheet(name, rx, cue) {
-  const steps = exGuide(name) || [], [sec, label] = defaultSeconds(rx, cue), link = exLink(name);
+  const steps = exGuide(name) || [], [sec, label] = defaultSeconds(rx, cue), fig = moFig(name);
   timer.label = label;
   const el = document.getElementById("sheet");
   el.querySelector(".sheet-body").innerHTML = `
     <div class="row between"><h3>${esc(name)}</h3><button class="btn link" type="button" data-act="sheetclose">닫기</button></div>
     ${rx ? `<p class="sheet-rx">${esc(fmtRx(rx))}</p>` : ""}
+    ${fig}
     ${steps.length ? `<ol class="sheet-steps">${steps.map(t => `<li>${esc(t)}</li>`).join("")}</ol>` : ""}
     ${cue ? `<p class="small muted">${esc(cue)}</p>` : ""}
-    ${link ? `<p><a class="exlink" href="${esc(link.url)}" target="_blank" rel="noopener noreferrer">운동 가이드 · ${esc(link.src)} ↗</a></p>` : ""}
+    ${exMissHtml(name)}
     ${setLogHtml(name, rx)}${hsStageHtml(name)}
     <div class="timer"><div class="t-time" id="t-time">0:00</div><div class="small muted" id="t-mode"></div>
       <div class="row center"><button class="btn primary" type="button" id="t-go" data-act="tgo">시작</button><button class="btn" type="button" data-act="treset">다시</button></div>
@@ -3242,14 +3243,14 @@ function openRun() {
   state.planCtx = { pid: r.pid, date: r.date };
   const el = document.getElementById("sheet"), body = el.querySelector(".sheet-body");
   if (r.i >= r.steps.length) { body.innerHTML = runFinishHtml(); el.hidden = false; document.body.classList.add("noscroll"); return; }
-  const x = r.steps[r.i], done = r.done[r.i] || 0, steps = exGuide(x.name) || [], link = exLink(x.name), work = exSeconds(x.rx);
+  const x = r.steps[r.i], done = r.done[r.i] || 0, steps = exGuide(x.name) || [], work = exSeconds(x.rx);
   body.innerHTML = `<div class="run">
     <div class="row between"><span class="small muted">${esc(x.title)} · ${r.i + 1}/${r.steps.length}</span><button class="btn link" type="button" data-act="runclose">닫기</button></div>
     <div class="runbar"><span style="width:${Math.round(100 * r.i / r.steps.length)}%"></span></div>
     <h3>${esc(x.name)}${x.mod ? ` <span class="mod">${esc(x.mod)}</span>` : ""}</h3>
     ${x.rx ? `<p class="sheet-rx">${esc(fmtRx(x.rx))}</p>` : ""}
-    ${steps.length ? `<details class="run-how"><summary class="small">하는 법</summary><ol class="sheet-steps">${steps.map(t => `<li>${esc(t)}</li>`).join("")}</ol>${x.cue ? `<p class="small muted">${esc(x.cue)}</p>` : ""}</details>` : x.cue ? `<p class="small muted">${esc(x.cue)}</p>` : ""}
-    ${link ? `<p><a class="exlink" href="${esc(link.url)}" target="_blank" rel="noopener noreferrer">운동 가이드 · ${esc(link.src)} ↗</a></p>` : ""}
+    ${moFig(x.name)}
+    ${steps.length ? `<details class="run-how"><summary class="small">하는 법</summary><ol class="sheet-steps">${steps.map(t => `<li>${esc(t)}</li>`).join("")}</ol>${exMissHtml(x.name)}${x.cue ? `<p class="small muted">${esc(x.cue)}</p>` : ""}</details>` : x.cue ? `<p class="small muted">${esc(x.cue)}</p>` : ""}
     <div class="setdots">${Array.from({ length: x.sets }, (_, k) => `<span class="${k < done ? "on" : ""}">${k + 1}</span>`).join("")}</div>
     <div class="row center"><button class="btn primary big" type="button" data-act="runset" ${done >= x.sets ? "disabled" : ""}>${done >= x.sets ? "다 했어요" : `${done + 1}세트 완료`}</button></div>
     ${setLogHtml(x.name, x.rx)}

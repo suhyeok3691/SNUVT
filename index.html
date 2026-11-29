@@ -194,8 +194,6 @@ tr.past td { opacity: 0.55; }
 .picks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 4px 0 2px; }
 .pick[aria-pressed="true"] { background: var(--fill); border-color: var(--fill); color: #fff; }
 .pick:disabled { cursor: default; }
-.exlink { color: var(--blue); font-weight: 700; text-decoration: none; }
-.exlink:hover, .exlink:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
 .eyebrow { font-size: 12.5px; font-weight: 600; color: var(--muted); }
 .today-card .sub { font-size: 12.5px; font-weight: 700; color: var(--muted); margin-top: 4px; }
 .mini { list-style: none; margin: 0; padding: 0; display: grid; border-top: 1px solid var(--line); }
@@ -483,6 +481,21 @@ table.roster td a { color: var(--blue); text-decoration: none; }
 .sheet-body { display: grid; gap: 10px; }
 .sheet-rx { font-weight: 700; font-size: 16px; color: var(--blue); }
 .sheet-steps { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 15px; }
+/* 운동 동작 움짤 (motion.js, 직접 그린 막대 사람) */
+.mo-box { background: var(--card, var(--surface-2)); border-radius: var(--r-in, 12px); padding: 6px 8px 2px; margin: 4px 0 2px; }
+.mo { display: block; width: 100%; max-width: 320px; margin: 0 auto; height: auto; }
+.mo path, .mo circle { fill: none; stroke: var(--sec, var(--blue)); stroke-width: 4.6; stroke-linecap: round; stroke-linejoin: round; }
+.mo .mo-head { fill: var(--sec, var(--blue)); stroke: none; }
+.mo .mo-far { opacity: .3; }
+.mo .mo-floor { stroke: var(--line); stroke-width: 2; }
+.mo .mo-env { fill: var(--surface); stroke: var(--muted); stroke-width: 1.6; opacity: .7; }
+.mo .mo-prop { fill: var(--muted); stroke: none; } .mo .mo-prop.far { opacity: .4; }
+.mo .mo-band { stroke: var(--muted); stroke-width: 1.6; stroke-dasharray: 3 3; }
+.mo .mo-lm { stroke: var(--muted); stroke-width: 2.4; opacity: .7; }
+.mo .mo-env.net, .mo .mo-env.bar { stroke-width: 3; }
+.ex-miss { margin-top: 10px; padding-left: 12px; border-left: 3px solid var(--line); font-size: 14px; }
+.ex-miss b { font-size: 13px; color: var(--muted); }
+.ex-miss ul { margin: 2px 0 0; padding-left: 18px; }
 .timer { display: grid; gap: 8px; justify-items: center; padding: 12px; border-radius: 12px; background: var(--surface-2); }
 .t-time { font-family: var(--f-data); font-size: 48px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1; }
 .chips-t { gap: 4px; }
@@ -2247,13 +2260,14 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
 <script src="js/config.js"></script>
 <script src="js/picker.js?v=2"></script>
 <script src="js/program.js?v=216"></script>
-<script src="js/guide.js?v=194"></script>
+<script src="js/guide.js?v=195"></script>
+<script src="js/motion.js?v=1"></script>
 <script src="js/library.js?v=198"></script>
 <script src="js/campus.js?v=200"></script>
 <script src="js/court.js?v=255"></script>
 <script src="js/live.js?v=251"></script>
 <script src="js/report.js?v=5"></script>
 <script src="js/money.js?v=3"></script>
-<script src="js/app.js?v=314"></script>
+<script src="js/app.js?v=315"></script>
 </body>
 </html>
