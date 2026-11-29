@@ -1737,6 +1737,7 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
 :root[data-ui="soft"]:not([data-view="home"]) header.top .home-link { display: none; }
 :root[data-ui="soft"]:not([data-view="home"]) header.top .when { display: none; }
 :root[data-ui="soft"] .set-btn .av { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--fill); color: #fff; font-weight: 700; font-size: 14px; }
+:root[data-ui="soft"] .set-btn .av.no { font-family: var(--f-data); font-size: 17px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 :root[data-ui="soft"] header.top .set-btn { width: 40px; height: 40px; }
 /* 화면 안 탭(위): 알약 칩 줄, 옆으로 넘김 */
 :root[data-ui="soft"] header.top nav.tabs { padding: 0 0 10px; }
@@ -2221,6 +2222,9 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
 /* 피지컬 프로그램 편집 블록 */
 :root[data-ui="soft"] .blk.editing { padding-bottom: 4px; }
 :root[data-ui="soft"] .blk.editing .boxes { padding: 0 16px; }
+/* 훈련 계획: 정규 훈련 시간보다 짧으면 빈 시간 알림(편집 권한만) */
+:root[data-ui="soft"] .pr-gap { margin: 0 0 8px; padding: 10px 14px; border-radius: var(--r-in); background: var(--blue-soft); color: var(--blue); font-size: 13.5px; font-weight: 700; }
+:root[data-ui="soft"] .pr-gap { display: flex; align-items: center; gap: 8px; } :root[data-ui="soft"] .pr-gap .btn { margin-left: auto; min-height: 30px; color: var(--blue); }
 </style>
 </head>
 <body>
@@ -2244,12 +2248,12 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
 <script src="js/picker.js?v=2"></script>
 <script src="js/program.js?v=216"></script>
 <script src="js/guide.js?v=194"></script>
-<script src="js/library.js?v=197"></script>
+<script src="js/library.js?v=198"></script>
 <script src="js/campus.js?v=200"></script>
 <script src="js/court.js?v=254"></script>
 <script src="js/live.js?v=251"></script>
 <script src="js/report.js?v=5"></script>
 <script src="js/money.js?v=3"></script>
-<script src="js/app.js?v=312"></script>
+<script src="js/app.js?v=314"></script>
 </body>
 </html>

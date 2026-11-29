@@ -407,7 +407,7 @@ function header() {
   }
 }
 
-// 새 틀: 머리띠 큰 제목(섹션 이름, 스크롤하면 작아짐) · 설정 대신 내 이름 첫 글자 동그라미
+// 새 틀: 머리띠 큰 제목(섹션 이름, 스크롤하면 작아짐) · 설정 대신 내 등번호(없으면 이름 첫 글자) 동그라미
 function softHead(sec) {
   const brand = document.querySelector("header.top .brand"); if (!brand) return;
   let t = document.getElementById("ltitle");
@@ -415,8 +415,10 @@ function softHead(sec) {
     addEventListener("scroll", () => document.documentElement.classList.toggle("scrolled", scrollY > 8), { passive: true }); }
   t.textContent = state.view === "home" ? "" : sec ? sec.label : "";
   document.documentElement.dataset.sec = SECTION_OF[state.view] || "home"; // 메뉴마다 색 포인트(--sec)
-  const sb = document.getElementById("setBtn"), ch = (myName() || "?").slice(0, 1);
-  if (sb && sb.dataset.av !== ch) { sb.dataset.av = ch; sb.innerHTML = `<span class="av">${esc(ch)}</span>`; }
+  // 동그라미: 등번호가 있으면 등번호(등번호 글꼴), 없으면(매니저 등) 이름 첫 글자
+  const sb = document.getElementById("setBtn"), mp = (state.myPid && state.players[state.myPid]) || state.selfPlayer,
+    no = mp && mp.number != null && mp.number !== "" ? String(mp.number) : "", ch = no || (myName() || "?").slice(0, 1);
+  if (sb && sb.dataset.av !== ch) { sb.dataset.av = ch; sb.innerHTML = `<span class="av${no ? " no" : ""}">${esc(ch)}</span>`; sb.title = no ? `${myName()} · ${no}번` : myName(); }
   // 오른쪽 위: 화면 보기 · 밝기 · 이름 동그라미 한 줄
   let act = document.getElementById("shAct");
   if (!act && sb) { act = document.createElement("div"); act.id = "shAct"; act.className = "sh-act"; act.innerHTML = `<span id="shView"></span>`;
@@ -506,6 +508,10 @@ function placeThumb(nav, animate) {
   });
 }
 /* ---------- 훈련 계획 (주장·훈련 담당이 설계, 모두 봄) ---------- */
+// 그날 정규 훈련 길이(분, 18:00–21:00 = 180)
+const prSpan = date => { const t = teamTimeOn(date), m = x => { const r = String(x || "").match(/(\d{1,2}):(\d{2})/); return r ? Number(r[1]) * 60 + Number(r[2]) : null; }; const a = m(t.start), b = m(t.end); return a != null && b != null && b > a ? b - a : 180; };
+// 기본 틀을 그날 훈련 시간에 꽉 맞춤: 모자라거나 넘치는 분은 게임형 블록(마지막 드릴)에서 늘리고 줄임
+const prFit = (blocks, date) => { const span = prSpan(date), tot = blocks.reduce((a, b) => a + (Number(b.minutes) || 0), 0), g = blocks.find(b => b.title === "게임형") || blocks.at(blocks.length > 1 && /마무리/.test(blocks.at(-1).title) ? -2 : -1); if (!g || span === tot) return blocks; const add = Math.max(10 - (Number(g.minutes) || prMin(g)), span - tot); g.minutes = (Number(g.minutes) || prMin(g)) + add; const gg = (g.groups || [])[0], dr = gg && (gg.drills || []).at(-1); if (dr) dr.m = Math.max(5, (Number(dr.m) || 0) + add); return blocks; };
 const prMin = b => (b.groups || []).reduce((mx, g) => Math.max(mx, (g.drills || []).reduce((a, d) => a + (Number(d.m) || 0), 0)), 0);
 function practiceDays() { const t = iso(today()); return teamDays(dAdd(t, -7), 35).filter(x => x.i.slot === "team"); }
 function prDateNow() {
@@ -553,6 +559,7 @@ function viewPractice() {
     ${edit ? `<form class="f panel pr-meta" id="prMetaForm" data-d="${date}"><div class="fields"><label class="fl">제목<input id="pr-title" maxlength="60" value="${esc(plan.title)}" placeholder="예: 리시브 집중"></label><label class="fl wide">목표<input id="pr-goal" maxlength="200" value="${esc(plan.goal)}" placeholder="예: 서브 리시브 A패스 60% 이상"></label></div><div class="row"><button class="btn" type="submit">저장</button><button class="btn link small danger" type="button" data-act="prwipe">계획 지우기</button></div></form>`
       : `${plan.goal ? `<p class="pr-goal"><span>목표</span>${esc(plan.goal)}</p>` : ""}`}
     <p class="small muted pr-meta-line">${plan.blocks.length}개 블록 · 약 ${total}분${!plan.published ? " · 선수에게 아직 안 보임" : ""}</p>
+    ${canEd && info.slot === "team" && total !== prSpan(date) ? `<p class="pr-gap">${hhmm(clock)}에 끝나요 · ${hhmm(clock + prSpan(date) - total)}까지 ${total < prSpan(date) ? `${prSpan(date) - total}분 비어요` : `${total - prSpan(date)}분 넘쳐요`}${total < prSpan(date) && edit ? `<button type="button" class="btn link small" data-act="prfit">게임으로 채우기</button>` : ""}</p>` : ""}
     ${edit ? `<div class="pr-list">${blocks || emptyLine("블록이 없어요.")}</div>` : blocks ? `<ol class="pr-tl">${blocks}<li class="tl-end"><span class="tl-t num">${hhmm(clock)}</span><span class="small muted">끝</span></li></ol>` : emptyLine("블록이 없어요.")}
     ${state.videos.filter(v => v.date === date).map(v => vidCard(v, state.vidOpen === v.id)).join("")}
     ${me && date <= iso(today()) ? `<button class="btn" type="button" data-act="notego" data-d="${date}">이날 훈련 노트 쓰기</button>` : ""}
@@ -3655,8 +3662,9 @@ document.addEventListener("click", async ev => {
   if (act === "prnew") {
     const d = prDateNow(), k = b.dataset.k, prev = Object.keys(state.practice).filter(x => x < d).sort().at(-1);
     state.prEdit = true;
-    return prSave(d, p => { p.blocks = k === "tpl" ? PRACTICE_TEMPLATE() : k === "copy" && prev ? JSON.parse(JSON.stringify(state.practice[prev].blocks)) : []; if (k === "copy" && prev) { p.title = state.practice[prev].title; p.goal = state.practice[prev].goal; } });
+    return prSave(d, p => { p.blocks = k === "tpl" ? prFit(PRACTICE_TEMPLATE(), d) : k === "copy" && prev ? JSON.parse(JSON.stringify(state.practice[prev].blocks)) : []; if (k === "copy" && prev) { p.title = state.practice[prev].title; p.goal = state.practice[prev].goal; } });
   }
+  if (act === "prfit") return prSave(prDateNow(), p => { prFit(p.blocks, prDateNow()); });
   if (act === "prwipe") { if (!await confirmDel("이날 훈련 계획을 지울까요?")) return; const d = prDateNow(); try { ok(await sb.from("practice_plans").delete().eq("date", d)); delete state.practice[d]; state.prEdit = false; render(); toast("지웠어요"); } catch (e) { toast(failMsg(e)); } return; }
   if (act === "prmove") { const i = Number(b.dataset.b), j = i + Number(b.dataset.d); return prSave(prDateNow(), p => { if (j < 0 || j >= p.blocks.length) return; [p.blocks[i], p.blocks[j]] = [p.blocks[j], p.blocks[i]]; }); }
   if (act === "prbdel") { if (!await confirmDel("이 블록을 지울까요?")) return; const i = Number(b.dataset.b); return prSave(prDateNow(), p => { p.blocks.splice(i, 1); }); }
