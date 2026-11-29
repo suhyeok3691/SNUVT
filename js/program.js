@@ -1233,8 +1233,10 @@ function planForDay(ctx, info) {
         const s = swap.find(v => x.name.includes(v.from));
         if (!s) return x;
         const rx = s.rx || String(x.rx ?? "").replace(/ · 약 [\d.]+kg( \(한 손\))?/, "");
-        return { ...x, name: s.to, rx: rx + loadFor({ e1rm: null, e1rmName: ctx.e1rmName }, s.to, rx, i.w), mod: "관리자 조정", cue: s.cue || "" };
+        const name = x.name.replace(s.from, s.to); // '백스쿼트 워밍업' → '고블릿 스쿼트 워밍업' (본세트와 같은 이름 두 줄이 되지 않게)
+        return { ...x, name, rx: rx + loadFor({ e1rm: null, e1rmName: ctx.e1rmName }, name, rx, i.w), mod: "관리자 조정", cue: name === s.to ? s.cue || "" : x.cue || "" };
       });
+      const seen = new Set(); b.items = b.items.filter(x => !seen.has(x.name) && seen.add(x.name)); // 바꾼 운동이 이미 있던 운동과 같으면 한 줄만
     }
     out.blocks = out.blocks.filter(b => b.items.length);
   }

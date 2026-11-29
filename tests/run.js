@@ -1396,6 +1396,9 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.strictEqual(await a.text(".dv-title"), "맨몸 상체"); assert.match(await a.text(".dv-date"), /10월 27일 \(화\) 오늘/);
     assert.ok(await p.$(".run-dock [data-act='runstart']"), "운동 시작은 아래 붙음");
     assert.ok(await p.$eval(".dv-title", e => getComputedStyle(e).fontWeight === "700"), "날짜 머리 굵기");
+    // 관리자 바꾸기(백스쿼트 → 고블릿 스쿼트): 워밍업 줄은 '고블릿 스쿼트 워밍업', 한 블록에 같은 이름 두 줄 없음
+    const nm = await p.evaluate(() => planOn(playerOf("p1"), "2026-10-26").blocks.map(b => b.items.map(x => x.name)));
+    assert.ok(nm.every(l => new Set(l).size === l.length), JSON.stringify(nm)); assert.ok(nm.flat().includes("고블릿 스쿼트 워밍업"));
     // 기록 한 번 탭: 1~10 중 하나 → 그날 처방 종류 · 시간으로 세션 기록, 기록하면 '기록함'
     await p.click('[data-act="rpetap"][data-rpe="6"]'); await p.waitForTimeout(500);
     const lw = (await a.writes("logs")).at(-1); assert.deepStrictEqual([lw[2].date, lw[2].rpe, lw[2].completion], ["2026-10-27", 6, "all"]);
