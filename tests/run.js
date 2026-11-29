@@ -1454,7 +1454,7 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     await q.click('[data-act="prnew"][data-k="tpl"]'); await q.waitForTimeout(300);
     assert.ok(await q.$(".pr-list .bx"), "편집 화면"); await q.click('[data-act="predit"]'); await q.waitForTimeout(200);
     const times = await q.$$eval(".pr-tl .tl-t", l => l.map(x => x.textContent));
-    assert.strictEqual(times[0], "18:00"); assert.strictEqual(times[1], "18:25"); assert.strictEqual(await q.$(".pr-tl .bx"), null, "보기엔 ✕ 없음");
+    assert.strictEqual(times[0], "18:00"); assert.strictEqual(times[1], "18:20"); assert.strictEqual(await q.$(".pr-tl .bx"), null, "보기엔 ✕ 없음");
     await c.go("notes"); assert.strictEqual(await q.$("main #noteForm"), null);
     await q.click('[data-act="noteopen"]'); await q.waitForTimeout(200);
     await q.fill("#nt-good", "리시브 발 먼저"); await q.click('#noteForm button[type="submit"]'); await q.waitForTimeout(500);
@@ -1462,6 +1462,34 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     clean(c); await c.ctx.close();
   },
   // 훈련 계획: 기본 틀이 드릴 목록 이름과 맞고, 드릴 설명이 뜸
+  // 일본 고교식 피지컬 (2026-11-29): 정규 훈련 날 補強 · 발목 보호대 · 매일 유연성 · 맨몸 하체 민첩성 · 볼 많은 주 점프 줄임 · 연속 점프 RSI
+  async jpphys(b) {
+    const a = await openApp(b, "coach"), p = a.page;
+    const r = await p.evaluate(() => {
+      const pl = playerOf("p1"), d = iso(today()), c = ctxFor(pl, d);
+      const team = slotPlan(c, "team", 1, {}), li = slotPlan(ctxFor({ ...pl, pos: "Li" }, d), "team", 1, {}), taper = slotPlan(c, "team", 5, {});
+      const keys = s => slotPlan(c, s, 1, {}).blocks.map(x => x.key);
+      const bwL = slotPlan(c, "bwL", 1, {}).blocks.flatMap(x => x.items.map(i => i.name));
+      const busy = slotPlan(c, "gymA", 1, { ballDays: 3 }), calm = slotPlan(c, "gymA", 1, { ballDays: 2 });
+      const sets = pl => pl.blocks.filter(x => x.key === "plyo").flatMap(x => x.items).map(i => i.rx).join("|");
+      const rsiLow = slotPlan({ ...c, test: { ...(c.test || {}), rsi: 1.2 } }, "gymA", 1, {}).blocks.flatMap(x => x.items).find(i => i.name === "포고 점프");
+      return { hok: (team.blocks.find(x => x.key === "hokyo") || {}).title, hokT: (taper.blocks.find(x => x.key === "hokyo") || {}).title, order: team.blocks.map(x => x.key).join(","),
+        brace: team.notes.join("|"), liBrace: li.notes.join("|"), flex: ["gymA", "gymB", "bwU", "bwL"].map(s => keys(s).includes("flex")), agil: bwL.some(n => /민첩성/.test(n)),
+        busy: busy.notes.join("|"), calm: calm.notes.join("|"), bs: sets(busy), cs: sets(calm), rsi: rsiLow && rsiLow.mod, warm: WARMUP.map(x => x.name).join("|") };
+    });
+    assert.match(r.hok, /補強 · 훈련 끝나고 10분/); assert.match(r.hokT, /5분/, "대회 주 補強 5분");
+    assert.ok(r.order.indexOf("team") < r.order.indexOf("hokyo") && r.order.indexOf("hokyo") < r.order.indexOf("after"), "정규 훈련 → 補強 → 훈련 후");
+    assert.ok(/발목 (보호대|테이핑)/.test(r.brace), "발목 보호대 권장"); assert.ok(!/보호대/.test(r.liBrace), "리베로는 보호대 안내 없음");
+    assert.deepStrictEqual(r.flex, [true, true, true, true], "피지컬 날마다 유연성 5분");
+    assert.ok(r.agil, "맨몸 하체 민첩성");
+    assert.match(r.busy, /볼 연습 많은 주/); assert.ok(!/볼 연습 많은 주/.test(r.calm)); assert.notStrictEqual(r.bs, r.cs, "볼 많은 주 점프 세트 줄임");
+    assert.strictEqual(r.rsi, "탄성 보완");
+    assert.match(r.warm, /고관절 스윙/); assert.match(r.warm, /견갑 · 몸통/);
+    // 측정 창에 연속 점프 RSI 칸
+    await p.evaluate(() => openRecForm("meas", "p1")); await p.waitForTimeout(300);
+    assert.ok(await p.$("#ms-rsi"), "RSI 입력 칸");
+    clean(a); await a.ctx.close();
+  },
   async practice(b) {
     const L = require("../js/library.js"), names = new Set(L.DRILL_LIB.map(x => x.n));
     for (const blk of L.PRACTICE_TEMPLATE()) for (const g of blk.groups) for (const d of g.drills) assert.ok(names.has(d.n), `기본 틀에 없는 드릴: ${d.n}`);
@@ -1484,9 +1512,9 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.match(await p.innerText(".pr-gap"), /20:50에 끝나요 · 21:00까지 10분 비어요/);
     await p.click('[data-act="prfit"]'); await p.waitForTimeout(300);
     assert.ok(!(await p.$(".pr-gap")), "채우면 알림 사라짐");
-    assert.match(await p.innerText(".pr-list .pr-blk:last-child"), /게임형[\s\S]*50분/);
+    assert.match(await p.innerText(".pr-list .pr-blk:last-child"), /게임형[\s\S]*55분/);
     // 그날 시간이 2시간이면 기본 틀이 그 길이에 맞춰짐
-    assert.strictEqual(await p.evaluate(() => { const d = prDateNow(); state.ptimes[d] = { start: "19:00", end: "21:00" }; return prFit(PRACTICE_TEMPLATE(), d).reduce((s, x) => s + x.minutes, 0); }), 150, "게임형은 10분 아래로 안 줄임 (넘치면 알림)");
+    assert.strictEqual(await p.evaluate(() => { const d = prDateNow(); state.ptimes[d] = { start: "19:00", end: "21:00" }; return prFit(PRACTICE_TEMPLATE(), d).reduce((s, x) => s + x.minutes, 0); }), 145, "게임형은 10분 아래로 안 줄임 (넘치면 알림)");
     assert.strictEqual(await p.evaluate(() => { const d = prDateNow(); state.ptimes[d] = { start: "18:00", end: "21:30" }; return prFit(PRACTICE_TEMPLATE(), d).reduce((s, x) => s + x.minutes, 0); }), 210);
     clean(a); await a.ctx.close();
   },

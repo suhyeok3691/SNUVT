@@ -323,7 +323,9 @@ function flowFor(pid, date) {
   }
   return flowCache.get(k)[dDiff(date, mon)];
 }
-const planOn = (p, date) => planForDay(ctxFor(p, date), { ...infoFor(p.id, date), hardTeam: hardTeamOf(p.id, date), flow: flowFor(p.id, date) });
+// 그 주 볼 연습 날 수(정규 훈련 · 교류전) → 3번 이상이면 하체 날 점프 줄임 (2026-11-29)
+const ballDaysOf = (pid, date) => { const mon = mondayOf(date); return DAYS.filter((_, d) => { const i = infoFor(pid, dAdd(mon, d)); return (i.slot === "team" && !i.teamOff) || i.slot === "friendly"; }).length; };
+const planOn = (p, date) => planForDay(ctxFor(p, date), { ...infoFor(p.id, date), hardTeam: hardTeamOf(p.id, date), flow: flowFor(p.id, date), ballDays: ballDaysOf(p.id, date) });
 const teamPlanOn = date => planForDay({ player: {}, edits: state.edits.filter(e => !e.pid) }, infoOn(date));
 const modsFor = p => { const h = state.health[p.id] || {}; return effectiveModules(p.adjust, [], state.health[p.id] ? (h.pain || {}) : null, recentChecks(p.id)); };
 const playerOf = pid => pid && state.players[pid] ? { id: pid, ...state.players[pid] } : null;
@@ -1600,13 +1602,13 @@ const measTable = (r, opts = {}) => {
       <td class="acts">${can("training") ? `<button class="btn link small" type="button" data-act="edtest" data-id="${esc(t.id)}">수정</button>` : ""}${mine(t) && !can("training") ? `<button class="btn link danger small" type="button" data-act="deltest" data-id="${esc(t.id)}">삭제</button>` : ""}</td></tr>`).join("")}
     </tbody></table></div>`;
 };
-const isMeas = t => ["reach", "vert", "maxVert", "sideStep"].some(k => t[k] != null);
+const isMeas = t => ["reach", "vert", "maxVert", "sideStep", "rsi"].some(k => t[k] != null);
 function measForm(p) {
   const nf = (id, label, step = "0.5", max = 400) => `<label class="fl">${label}<input type="number" id="${id}" inputmode="decimal" step="${step}" min="0" max="${max}"></label>`;
   return `<form class="f" id="measureForm" data-pid="${esc(p.id)}" data-close="1">
         <div class="fields">
           <label class="fl">날짜<input type="date" id="ms-date" value="${iso(today())}" required></label>
-          ${latest(p.id) && latest(p.id).reach != null ? "" : nf("ms-reach", "스탠딩 리치 (cm)")}${nf("ms-vert", "버티컬 (cm)", "0.5", 150)}${nf("ms-maxvert", "맥스 버티컬 (cm)", "0.5", 150)}${nf("ms-side", "사이드 스텝 20초 (회)", "1", 120)}
+          ${latest(p.id) && latest(p.id).reach != null ? "" : nf("ms-reach", "스탠딩 리치 (cm)")}${nf("ms-vert", "버티컬 (cm)", "0.5", 150)}${nf("ms-maxvert", "맥스 버티컬 (cm)", "0.5", 150)}${nf("ms-side", "사이드 스텝 20초 (회)", "1", 120)}${nf("ms-rsi", "연속 점프 RSI (매트·앱 있을 때)", "0.01", 5)}
         </div>
         ${protocolHtml()}
         <div class="row"><button class="btn primary" type="submit">저장</button></div>
@@ -1624,6 +1626,7 @@ const PROTOCOL = [
   ["스탠딩 리치", "처음 한 번만. 벽 옆에 서서 발뒤꿈치 붙이고 한 손 끝까지"],
   ["버티컬", "제자리, 팔 스윙 허용, 3회 중 최고 · 손끝 도달 − 리치"],
   ["맥스 버티컬", "평소 스파이크 도움닫기, 한 손 터치, 3회 중 최고 · 도달 − 리치"],
+  ["연속 점프 RSI", "점프 매트나 휴대폰 앱(My Jump 등)이 있을 때만. 무릎을 덜 굽히고 제자리에서 5회 연속 최대로 튀기, 점프 높이(m) ÷ 접지 시간(초) 중 좋은 2회 평균. 1.5 아래면 하체 날 포고 1세트 더"],
   ["사이드 스텝", "가운데 선을 밟고 서서 1m 옆 선까지 옆으로 (점프 금지). 선을 넘거나 밟을 때마다 1점, 20초 × 2회 중 좋은 값"],
 ];
 const protocolHtml = () => `<details class="proto"><summary class="small">측정 방법</summary><dl>${PROTOCOL.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl></details>`;
@@ -1889,7 +1892,7 @@ function openTestEdit(id) {
   el.querySelector(".sheet-body").innerHTML = `<div class="row between"><h3>측정 고치기 · ${esc((playerOf(pid) || {}).name || "")}</h3><button class="btn link" type="button" data-act="sheetclose">닫기</button></div>
     <form class="f" id="testEditForm" data-id="${esc(id)}" data-close="1"><div class="fields">
       <label class="fl">날짜<input type="date" id="et-date" value="${esc(t.date)}" required></label>
-      ${f("reach", "스탠딩 리치 (cm)", t.reach, "0.5", 400)}${f("vert", "버티컬 (cm)", t.vert, "0.5", 150)}${f("maxvert", "맥스 버티컬 (cm)", t.maxVert, "0.5", 150)}${f("side", "사이드 스텝 (회)", t.sideStep, "1", 120)}
+      ${f("reach", "스탠딩 리치 (cm)", t.reach, "0.5", 400)}${f("vert", "버티컬 (cm)", t.vert, "0.5", 150)}${f("maxvert", "맥스 버티컬 (cm)", t.maxVert, "0.5", 150)}${f("side", "사이드 스텝 (회)", t.sideStep, "1", 120)}${f("rsi", "연속 점프 RSI", t.rsi, "0.01", 5)}
     </div><div class="row"><button class="btn primary" type="submit">저장</button></div></form>`;
   addDelZone(`data-act="deltest" data-id="${esc(id)}"`, "측정 삭제");
   el.hidden = false; document.body.classList.add("noscroll");
@@ -3997,7 +4000,7 @@ document.addEventListener("submit", async ev => {
       toast((await dbWrite("tests", "insert", { player_id: f.dataset.pid, date: iso(today()), hs_stage: st })).queued ? "연결되면 저장돼요" : `핸드스탠드 ${st}단계로 바꿨어요`);
     } else if (f.id === "testEditForm") {
       const g = id => { const v = document.getElementById(id).value; return v === "" ? null : Number(v); };
-      ok(await sb.from("tests").update({ date: txt("et-date"), reach: g("et-reach"), vert: g("et-vert"), max_vert: g("et-maxvert"), side_step: g("et-side") }).eq("id", f.dataset.id));
+      ok(await sb.from("tests").update({ date: txt("et-date"), reach: g("et-reach"), vert: g("et-vert"), max_vert: g("et-maxvert"), side_step: g("et-side"), rsi: g("et-rsi") }).eq("id", f.dataset.id));
       toast("측정값을 고쳤어요");
     } else if (f.id === "painForm") {
       const w = f.dataset.where;
@@ -4017,7 +4020,7 @@ document.addEventListener("submit", async ev => {
       toast((await dbWrite("tests", "insert", row)).queued ? "연결되면 저장돼요" : "저장했어요");
     } else if (f.id === "measureForm") {
       const g = id => document.getElementById(id) ? num(id) : null;
-      const row = { player_id: f.dataset.pid, date: txt("ms-date"), reach: g("ms-reach"), vert: g("ms-vert"), max_vert: g("ms-maxvert"), side_step: g("ms-side") };
+      const row = { player_id: f.dataset.pid, date: txt("ms-date"), reach: g("ms-reach"), vert: g("ms-vert"), max_vert: g("ms-maxvert"), side_step: g("ms-side"), rsi: g("ms-rsi") };
       if (!Object.entries(row).some(([k, v]) => !["player_id", "date"].includes(k) && v != null)) { toast("값을 하나 이상 입력해 주세요."); return; }
       toast((await dbWrite("tests", "insert", row)).queued ? "연결되면 저장돼요" : "측정을 저장했어요");
     } else if (f.id === "eventForm") {
