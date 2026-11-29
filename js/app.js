@@ -121,7 +121,6 @@ const TAB_OF = {};
 const tabOf = v => TAB_OF[v] || v;
 const SECTION_OF = { scout: "analysis", practice: "practice", notes: "practice", video: "video", jp: "video", train: "physical", plan: "physical", rec: "physical", season: "schedule", comps: "schedule", cup: "cup", fr: "cup", campus: "cup", money: "cup", sched: "schedule", report: "admin", roster: "admin", intake: "admin" };
 // 새 틀(?ui=soft): 앱 · 웹 모두 예전 메뉴 순서 그대로(묶지 않음). 앱 = 아래 탭, 웹(1024px~) = 위 메뉴 한 줄
-const uiSoft = () => document.documentElement.dataset.ui === "soft";
 // 직책: 관리자·주장 = 전체 / 부주장·훈련 담당·총무·피지컬 담당 = 맡은 일만 (서버 규칙 private.can 과 같게)
 const TITLES = { admin: "관리자", captain: "주장", vice: "부주장", treasurer: "총무", ops: "훈련 담당", trainer: "피지컬 담당", analyst: "전력분석 담당", media: "영상 담당" };
 // 한 사람이 직책을 여러 개 맡을 수 있음 (players.titles)
@@ -380,21 +379,18 @@ function header() {
   // 아래 탭 (휴대폰): 훈련 · 피지컬 · 홈(가운데) · 일정 · 대회. 한 번 만들고, 그다음엔 고른 칸 표시만 바꿈 (깜빡임 없음)
   const onOf = v => (SECTION_OF[state.view] || "home") === (SECTION_OF[v] || "home");
   const bt = (v, k, label, cls = "") => `<button type="button" class="bt ${cls} ${onOf(v) ? "on" : ""}" data-act="view" data-v="${v}" ${onOf(v) ? 'aria-current="page"' : ""}><span class="bi">${svg(k)}</span><span>${label}</span></button>`;
-  if (uiSoft()) softHead(sec);
+  softHead(sec);
   if (bar._built) {
     for (const b of bar.querySelectorAll(".bt")) { const on = onOf(b.dataset.v); b.classList.toggle("on", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); }
   } else {
-    // 7칸: 훈련 · 피지컬 · 영상 | 홈 | 일정 · 대회 · 전력분석
-    // 휴대폰은 가운데 홈 버튼만 보이고, 길게 누르면 다이얼 메뉴(dialBind)
-    bar.innerHTML = bt("practice", "ball", "훈련") + bt("train", "physical", "피지컬") + bt("video", "video", "영상") + bt("home", "home", "홈", "center") + bt("season", "schedule", "일정") + bt("cup", "trophy", "대회") + bt("scout", "chart", "전력분석") + (dialHintOn() ? `<span class="dial-hint" aria-hidden="true">길게 눌러 메뉴</span>` : "");
     const adm = secViews(SECTIONS.admin);
-    if (uiSoft()) bar.innerHTML = (bt("home", "home", "홈") + bt("season", "schedule", "일정") + bt("practice", "ball", "훈련") + bt("train", "physical", "피지컬") + bt("video", "video", "영상") + bt("cup", "trophy", "대회") + bt("scout", "chart", "전력분석") + (adm.length ? bt(adm[0][0], "admin", "관리") : "")).replace(/(<button type="button" class="bt [^]*?<\/button>)/g, `<div class="nav-i">$1<div class="nav-dd" role="menu"></div></div>`); // 새 틀: 앱 아래 탭 · 웹 위 메뉴(마우스를 올리면 아래로 펼침), 순서는 예전 그대로
-    bar._built = true; if (!uiSoft()) dialBind(bar);
+    bar.innerHTML = (bt("home", "home", "홈") + bt("season", "schedule", "일정") + bt("practice", "ball", "훈련") + bt("train", "physical", "피지컬") + bt("video", "video", "영상") + bt("cup", "trophy", "대회") + bt("scout", "chart", "전력분석") + (adm.length ? bt(adm[0][0], "admin", "관리") : "")).replace(/(<button type="button" class="bt [^]*?<\/button>)/g, `<div class="nav-i">$1<div class="nav-dd" role="menu"></div></div>`); // 새 틀: 앱 아래 탭 · 웹 위 메뉴(마우스를 올리면 아래로 펼침), 순서는 예전 그대로
+    bar._built = true;
   }
-  if (uiSoft()) navDd(bar);
+  navDd(bar);
   bar.hidden = false; document.body.classList.add("has-bar");
   const vs = sec ? secViews(sec) : [];
-  if (!sec || vs.length < 2) { const h = sec && sec.views.length > 1 ? secTitle(sec) : ""; /* 화면이 하나뿐인 섹션(전력분석)은 제목 줄 없이 */ setHtml(nav, h); nav._key = ""; nav.hidden = !h; return; }
+  if (!sec || vs.length < 2) { setHtml(nav, ""); nav._key = ""; nav.hidden = true; return; }
   nav.hidden = false;
   const key = secKey + "|" + vs.map(v => v[0] + v[1]).join(",");
   if (nav._key === key) {
@@ -402,7 +398,7 @@ function header() {
     for (const b of nav.querySelectorAll(".seg-tab")) { const on = b.dataset.v === tabOf(state.view); b.classList.toggle("on", on); b.setAttribute("aria-selected", on); }
     placeThumb(nav, true);
   } else {
-    nav.innerHTML = `${secTitle(sec)}<div class="seg" role="tablist"><span class="seg-thumb"></span>${vs.map(([k, l]) => `<button type="button" class="seg-tab ${tabOf(state.view) === k ? "on" : ""}" role="tab" aria-selected="${tabOf(state.view) === k}" data-act="view" data-v="${k}">${l}</button>`).join("")}</div>`;
+    nav.innerHTML = `<div class="seg" role="tablist"><span class="seg-thumb"></span>${vs.map(([k, l]) => `<button type="button" class="seg-tab ${tabOf(state.view) === k ? "on" : ""}" role="tab" aria-selected="${tabOf(state.view) === k}" data-act="view" data-v="${k}">${l}</button>`).join("")}</div>`;
     nav._key = key; nav._h = null;
     placeThumb(nav, false);
   }
@@ -439,7 +435,7 @@ function navDd(bar) {
   }
 }
 const SC_NAV = [["match", "경기"], ["live", "실시간"], ["season", "시즌"], ["opp", "팀별"], ["report", "리포트"]];
-const navWide = () => uiSoft() && matchMedia("(min-width: 1024px)").matches;
+const navWide = () => matchMedia("(min-width: 1024px)").matches;
 function navClose() { for (const x of document.querySelectorAll(".nav-i.open")) x.classList.remove("open"); }
 // 웹 위 메뉴: 마우스를 메뉴 이름에 올리면 펼치고(처음엔 살짝 늦게, 이미 열려 있으면 바로 바꿈), 메뉴 · 판 밖으로 나가면 0.3초 뒤 닫음. 판 위에 있는 동안은 계속 열림(apple.com처럼)
 let navT = 0;
@@ -487,13 +483,12 @@ function dupTitle(main) {
   const t = h && h.textContent.trim(); if (!(t && (t === lab || t === sec.label))) return;
   h.classList.add("vh");
   // 새 틀 웹: 제목이 숨으면 그 줄의 '+ 영상 추가' 같은 버튼은 위 칩 줄 오른쪽으로 (빈 줄을 만들지 않음). 휴대폰은 오른쪽 아래 둥근 버튼(CSS)
-  const hd = h.parentElement; if (!uiSoft() || !hd.classList.contains("sec-head")) return;
+  const hd = h.parentElement; if (!hd.classList.contains("sec-head")) return;
   if (hd.children.length === 1) return hd.classList.add("to-head"); // 숨은 제목뿐인 줄은 통째로 숨김
   if (!slot || !matchMedia("(min-width: 1024px)").matches) return;
   slot.append(...[...hd.children].filter(x => x !== h)); hd.classList.add("to-head");
 }
 // 위 탭 줄 왼쪽 섹션 이름: 누르면 다른 섹션으로 (휴대폰 = 다이얼, 넓은 화면 = 전체 메뉴)
-const secTitle = sec => `<button type="button" class="tab-title" data-act="secmenu" aria-label="${sec.label} · 다른 메뉴로">${sec.label}<span class="tt-caret" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span></button>`;
 // 하위 탭 밑의 흰 칸: 위치는 다음 프레임에 한 번만 잼 (그리는 도중에 강제로 레이아웃을 계산하지 않음)
 function placeThumb(nav, animate) {
   requestAnimationFrame(() => {
@@ -1234,29 +1229,14 @@ const wPrivOn = id => { const c = document.getElementById(id + "-priv"); return 
 function viewHome() {
   if (!state.loaded) return loaderHtml();
   const me = playerOf(state.myPid);
-  const pending = can("full") ? state.profiles.filter(m => m.role === "pending" && m.id !== state.session.user.id).length : 0;
-  const tile = (act, v, k, label, sub, badge) => `<button type="button" class="tile-btn" data-act="${act}" ${v ? `data-v="${v}"` : ""}><span class="ic">${svg(k)}${badge ? `<span class="badge">${badge}</span>` : ""}</span><span class="tl">${label}</span>${sub ? `<span class="ts">${sub}</span>` : ""}</button>`;
-  const adm = secViews(SECTIONS.admin);
-  const tiles = [
-    tile("view", "practice", "ball", "훈련"),
-    tile("view", "train", "physical", "피지컬"),
-    tile("view", "season", "schedule", "일정"),
-    tile("view", "cup", "trophy", "대회"),
-    adm.length ? tile("view", adm[0][0], "admin", "관리", "", pending).replace('class="tile-btn"', 'class="tile-btn wide"') : "",
-  ].join("");
   const tm = can("schedule") ? termsMissing() : [];
   // 큰 날짜 + 오늘 할 것 → 할 일(승인 대기 · 학사일정 · 미응답 투표 한 구역) → 공지 → 달력
   const jobs = [pendingHtml(), tm.length ? homeGo(`data-act="termedit" data-id="${tm[0]}"`, "학사일정", `${termLab(tm[0])} 개강·종강 넣기`) : ""].filter(Boolean);
-  const mv = myVotesHtml(jobs), mvTop = mv.includes("home-todo"); // 할 일이 없으면(다 응답) 공지 아래로
   // 새 틀: 공지가 맨 위(관리자는 가입 승인 · 학사일정 '할 일' 다음), 투표는 공지 안에 같이
-  if (uiSoft()) return `${homeHero(me)}<div class="home-cols"><div class="hc">${jobs.length ? `<section class="panel my-votes home-todo"><div class="mv-head"><h3>할 일</h3><span class="chip warn">${jobs.length}</span></div><ul class="mv-list">${jobs.map(h => `<li class="mv-row">${h}</li>`).join("")}</ul></section>` : ""}${noticesHtml(myVoteRows())}${upRailHtml()}<div id="pushNudge"></div></div><div class="hc"><section class="panel home-cal">${calHtml(me, true)}</section>${todayAbsHtml()}${can("full") || can("training") ? teamStatusHtml() : ""}</div></div>`; // 새 틀: 남녀부 똑같이 — 선수로 등록 안 된 팀(관리자만)이어도 아래 기능 타일 없음(메뉴가 있음)
-  // 새 틀 웹(넓은 화면): 왼쪽 할 일 · 다가오는 일정 · 공지 | 오른쪽 달력 · 출석 · 팀 현황 (휴대폰은 칸 없이 한 줄로)
-  return `${homeHero(me)}<div class="home-cols"><div class="hc">${mvTop ? mv : ""}${upRailHtml()}${noticesHtml()}${mvTop ? "" : mv}<div id="pushNudge"></div></div><div class="hc"><section class="panel home-cal">${calHtml(me, true)}</section>${todayAbsHtml()}${can("full") || can("training") ? teamStatusHtml() : ""}</div></div>
-    ${!me && state.admin ? `<nav class="tiles-grid" aria-label="기능">${tiles}</nav>` : ""}`;
+  return `${homeHero(me)}<div class="home-cols"><div class="hc">${jobs.length ? `<section class="panel my-votes home-todo"><div class="mv-head"><h3>할 일</h3><span class="chip warn">${jobs.length}</span></div><ul class="mv-list">${jobs.map(h => `<li class="mv-row">${h}</li>`).join("")}</ul></section>` : ""}${noticesHtml(myVoteRows())}${upRailHtml()}<div id="pushNudge"></div></div><div class="hc"><section class="panel home-cal">${calHtml(me, true)}</section>${todayAbsHtml()}${can("full") || can("training") ? teamStatusHtml() : ""}</div></div>`; // 새 틀: 남녀부 똑같이 — 선수로 등록 안 된 팀(관리자만)이어도 아래 기능 타일 없음(메뉴가 있음)
 }
 // 다가오는 일정 카드 (가로로 넘김, 새 스타일 ?ui=soft 시안에서만): 30일 안 대회 · 교류전 · 교내 대회 · OB전 · 트라이아웃
 function upRailHtml() {
-  if (document.documentElement.dataset.ui !== "soft") return "";
   const t = iso(today()), to = dAdd(t, 30), out = [];
   for (const e of normEvents(events())) if (e.end >= t && e.start <= to && ["major", "minor", "ob", "tryout"].includes(e.kind))
     out.push({ d: e.start, end: e.end, k: e.kind === "ob" ? "fr" : e.kind === "tryout" ? "try" : "match", name: e.name, sub: e.start === e.end ? (EVENT_KINDS[e.kind] || "") : `${md(parseD(e.start))}–${md(parseD(e.end))}`, attrs: e.id && (e.kind === "major" || e.kind === "minor") ? `data-act="upgo" data-v="cup" data-k="event:${esc(e.id)}"` : `data-act="view" data-v="season"` });
@@ -1921,10 +1901,10 @@ const seasonRange = () => { const t = iso(today()), y = Number(t.slice(0, 4)), m
 const addBtn = (form, label) => `<button class="btn add" type="button" data-act="addform" data-f="${form}">+ ${label}</button>`;
 function viewSeason() {
   // 새 틀: 달력을 크게 먼저, 다가오는 일정은 1주만 짧게 (2주 목록이 화면을 너무 차지해서)
-  const soft = uiSoft(), n = soft ? 7 : 14, wk = soft ? "1주" : "2주";
+  const n = 7, wk = "1주";
   const { t } = seasonRange(), me = playerOf(state.myPid), l = upcomingAll(t, n, me);
   const list = `<section class="sec sched-list"><h3>다가오는 일정 <span class="small muted">${wk}</span></h3>${l ? `<ul class="attend">${l}</ul>` : emptyLine(`${wk} 안에 일정이 없어요.`)}</section>`, cal = `<section class="sec sched-cal">${calHtml(me)}</section>`;
-  return `<div class="sched-cols">${soft ? cal + list : list + cal}</div>`;
+  return `<div class="sched-cols">${cal + list}</div>`;
 }
 // 달력: 정규 훈련 · 자율 훈련 · 교류전 · 대회 색을 나눠서 한 달을 한눈에
 const CAL_KIND = (i, d) => i.cup ? "cup" : i.ob ? "ob" : i.slot === "match" ? "match" : i.slot === "friendly" ? "fr" : i.slot === "tryout" ? "try" : i.slot === "team" && !i.teamOff ? "team" : state.guestMine && state.guestMine.has(d) && guestOn(d) ? "guest" : opensOn(d).length ? "open" : i.slot === "team" ? "off" : "";
@@ -3219,7 +3199,6 @@ function runFinishHtml() {
 }
 function closeSheet() { clearInterval(timer.h); timer.running = false; document.getElementById("sheet").hidden = true; document.body.classList.remove("noscroll"); }
 document.addEventListener("keydown", ev => {
-  if (ev.key === "Escape" && DIAL.open) { dialClose(); return; }
   if (ev.key === "Escape") closeSheet();
   if ((ev.key === "Enter" || ev.key === " ") && ev.target.closest && ev.target.closest('li.tap')) { ev.preventDefault(); ev.target.closest("li.tap").click(); }
 });
@@ -3293,151 +3272,6 @@ const reduceMotion = () => { try { return matchMedia("(prefers-reduced-motion: r
 // 불러오는 중: 가운데서 도는 배구공
 const BALL_SVG = '<svg class="ball-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M11.1 7.1a16.55 16.55 0 0 1 10.9 4M12 12a12.6 12.6 0 0 1-8.7 5M16.8 13.6a16.55 16.55 0 0 1-9 7.5M20.7 17a12.8 12.8 0 0 0-8.7-5 13.3 13.3 0 0 1 0-10M6.3 3.8a16.55 16.55 0 0 0 1.9 11.5"/></svg>';
 const loaderHtml = small => `<div class="loader ${small ? "sm" : ""}" role="status" aria-label="불러오는 중">${BALL_SVG}</div>`;
-/* ---------- 다이얼 메뉴 (휴대폰): 돌림판 ----------
-   홈 버튼을 길게 누르면(또는 위로 밀면) 원판이 떠오름: 가운데 = 홈, 둘레에 칸이 한 바퀴. 손가락으로 끝없이 돌리고(칸이 위 ▼를 지날 때 '틱')
-   천천히 돌리다 떼면 ▼ 칸으로 바로 이동. 휙 튕기면 돌림판처럼 관성으로 돌다 멈추고(열린 채, 돌던 원판을 잡아 다시 돌리기도 됨) → ▼ 칸 · 위 이름 · 아무 칸이나 눌러 이동.
-   안 돌리고 떼면 열린 채로. 홈 화면에서 홈 버튼을 눌러도 열림. 움직임은 transform(--rot 하나)만 바꿔 끊기지 않게 */
-const DIAL_MQ = "(max-width: 759px)";
-const dialHintOn = () => { try { return !localStorage.getItem("snuvt-dial"); } catch (e) { return false; } };
-function dialItems() {
-  const l = [["practice", "ball", "훈련"], ["train", "physical", "피지컬"], ["video", "video", "영상"], ["season", "schedule", "일정"], ["cup", "trophy", "대회"], ["scout", "chart", "전력분석"]];
-  const ad = secViews(SECTIONS.admin); if (ad.length) l.push([ad[0][0], "admin", "관리"]);
-  return l;
-}
-const DIAL = { el: null, wheel: null, open: false, mode: "", cx: 0, cy: 0, R: 84, step: 60, items: [], rot: 0, rest: 0, sel: -1, cur: -1, last: null, busy: false, raf: 0, hist: [], grab: null };
-const dialBuzz = ms => { if (navigator.vibrate) try { navigator.vibrate(ms); } catch (e) {} };
-const dialMod = (a, n) => ((a % n) + n) % n;
-function dialOpen(btn, mode) {
-  const D = DIAL, r = btn.querySelector(".bi").getBoundingClientRect(), W = D.R + 32;
-  const bx = r.left + r.width / 2, by = r.top + r.height / 2;
-  D.items = dialItems(); D.step = 360 / D.items.length; D.mode = mode; D.open = true; D.last = null; D.busy = false; D.sel = -1; D.hist = []; D.grab = null; dialStop();
-  // 원판이 다 보이게 홈 버튼 위로 띄움 (가운데 = 홈)
-  D.cx = bx; D.cy = Math.min(by, innerHeight - W - 20);
-  const cur = SECTION_OF[state.view] || "home"; D.cur = D.items.findIndex(x => SECTION_OF[x[0]] === cur);
-  D.rest = D.rot = Math.max(0, D.cur) * D.step;
-  if (!D.el) {
-    D.el = document.createElement("div"); D.el.id = "dial"; D.el.className = "dial"; D.el.hidden = true; document.body.appendChild(D.el);
-    D.el.addEventListener("click", ev => {
-      ev.stopPropagation(); if (DIAL.busy) return;
-      if (DIAL.grab && DIAL.grab.moved) { DIAL.grab = null; return; } // 원판을 잡고 돌린 뒤의 click
-      const it = ev.target.closest(".dial-it"); if (it) return dialPick(+it.dataset.i);
-      if (ev.target.closest(".dial-label")) return dialPick(DIAL.sel);
-      if (ev.target.closest(".dial-knob")) { dialClose(); return go("home"); }
-      dialClose();
-    });
-    D.el.addEventListener("contextmenu", ev => ev.preventDefault());
-    // 열린 원판을 직접 잡고 돌리기 (돌고 있으면 잡는 순간 멈춤)
-    D.el.addEventListener("pointerdown", ev => {
-      if (!DIAL.open || DIAL.mode !== "tap" || !ev.target.closest(".dial-disc")) return;
-      dialStop(); DIAL.busy = false; DIAL.grab = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, moved: false }; DIAL.last = null; DIAL.hist = [];
-    });
-    D.el.addEventListener("pointermove", ev => {
-      const g = DIAL.grab; if (!g || g.id !== ev.pointerId) return;
-      if (!g.moved && Math.hypot(ev.clientX - g.x, ev.clientY - g.y) < 6) return;
-      if (!g.moved) { g.moved = true; try { DIAL.el.setPointerCapture(ev.pointerId); } catch (e) {} } // 돌리기 시작할 때만 잡음 (그냥 누르면 칸 click 그대로)
-      dialMove(ev.clientX, ev.clientY);
-    });
-    const up = ev => { const g = DIAL.grab; if (!g || g.id !== ev.pointerId) return; if (!g.moved) { DIAL.grab = null; return; } dialRelease(); };
-    D.el.addEventListener("pointerup", up); D.el.addEventListener("pointercancel", up);
-  }
-  D.el.innerHTML = `<div class="dial-disc" style="left:${D.cx - W}px;top:${D.cy - W}px;width:${2 * W}px;height:${2 * W}px;transform-origin:50% ${by - D.cy + W}px;--R:${D.R}px">
-      <div class="dial-wheel"><span class="dial-ticks"></span>
-      ${D.items.map((x, i) => `<button type="button" class="dial-it" data-i="${i}" style="--a:${-i * D.step}deg"><span class="bi">${svg(x[1])}</span><span>${x[2]}</span></button>`).join("")}</div>
-      <button type="button" class="dial-knob" aria-label="홈">${svg("home")}</button></div>
-    <span class="dial-stop" style="left:${D.cx}px;top:${D.cy - W - 2}px"></span>
-    <button type="button" class="dial-label" style="left:${D.cx}px;top:${D.cy - W - 12}px"></button>`;
-  D.wheel = D.el.querySelector(".dial-wheel");
-  D.el.hidden = false; document.body.classList.add("dial-on");
-  dialSet(D.rot, true);
-  try { localStorage.setItem("snuvt-dial", "1"); } catch (e) {}
-  const h = document.querySelector(".dial-hint"); if (h) h.remove();
-  dialBuzz(10);
-}
-// 원판 각도(시계 방향 +, 끝없이) → ▼에 온 칸
-function dialSet(rot, quiet) {
-  const D = DIAL; D.rot = rot;
-  D.wheel.style.setProperty("--rot", rot + "deg");
-  const sel = dialMod(Math.round(rot / D.step), D.items.length);
-  if (sel !== D.sel) {
-    const els = D.wheel.children; // [ticks, ...items]
-    if (D.sel >= 0) els[D.sel + 1].classList.remove("sel");
-    els[sel + 1].classList.add("sel");
-    D.sel = sel; D.el.querySelector(".dial-label").textContent = D.items[sel][2];
-    if (!quiet) dialBuzz(5);
-  }
-}
-// 손가락이 원판을 돌림: 원판 중심 기준 각도 변화만큼 그대로 (시계 방향 = 다음 칸). 속도는 최근 0.1초로
-function dialMove(x, y) {
-  const D = DIAL, dx = x - D.cx, dy = y - D.cy;
-  if (Math.hypot(dx, dy) < 14) return; // 가운데 바로 위에선 각도가 튐 → 이전 각도 유지
-  const a = Math.atan2(dx, -dy) * 180 / Math.PI, t = performance.now();
-  if (D.last == null) { D.last = a; D.hist = [[t, D.rot]]; return; }
-  let d = a - D.last; if (d > 180) d -= 360; if (d < -180) d += 360; D.last = a;
-  if (!d) return;
-  dialSet(D.rot + d);
-  D.hist.push([t, D.rot]); while (D.hist.length > 2 && t - D.hist[0][0] > 100) D.hist.shift();
-}
-const dialVel = () => { const h = DIAL.hist; if (h.length < 2) return 0; const [t0, r0] = h[0], [t1, r1] = h[h.length - 1]; return performance.now() - t1 > 80 || t1 === t0 ? 0 : (r1 - r0) / (t1 - t0); }; // 도/ms
-function dialStop() { cancelAnimationFrame(DIAL.raf); DIAL.raf = 0; }
-function dialAnim(to, ms, done) {
-  const D = DIAL, from = D.rot, t0 = performance.now(); dialStop(); D.busy = true;
-  const step = t => { if (!D.open) return; const k = Math.min(1, (t - t0) / ms), e = 1 - Math.pow(1 - k, 3); dialSet(from + (to - from) * e); if (k < 1) D.raf = requestAnimationFrame(step); else { D.raf = 0; D.busy = false; if (done) done(); } };
-  D.raf = requestAnimationFrame(step);
-}
-const dialSnapTo = i => { const D = DIAL, n = D.items.length, k = Math.round(D.rot / D.step), off = dialMod(i - k + Math.floor(n / 2), n) - Math.floor(n / 2); return (k + off) * D.step; };
-// 칸으로 이동: ▼에 맞춰 돌린 뒤 바로 그 화면으로 (제자리로 돌아가지 않음)
-function dialPick(i) {
-  const D = DIAL, it = D.items[i]; if (!it) return dialClose();
-  const to = dialSnapTo(i), fin = () => { dialClose(); go(it[0]); };
-  if (Math.abs(D.rot - to) > 0.5) dialAnim(to, Math.min(320, 120 + 2 * Math.abs(D.rot - to)), fin); else fin();
-}
-// 돌림판: 튕긴 속도로 계속 돌다가 마찰로 느려져 칸에 맞춰 멈춤 (열린 채)
-function dialSpin(v) {
-  const D = DIAL; let t0 = performance.now(); dialStop(); D.mode = "tap";
-  const step = t => {
-    if (!D.open) return; const dt = Math.min(40, t - t0); t0 = t;
-    dialSet(D.rot + v * dt); v *= Math.pow(0.9965, dt);
-    if (Math.abs(v) > 0.04) D.raf = requestAnimationFrame(step); else dialAnim(dialSnapTo(D.sel), 180, () => { D.busy = false; });
-  };
-  D.raf = requestAnimationFrame(step);
-}
-function dialRelease() {
-  const D = DIAL, v = dialVel(); D.last = null;
-  if (Math.abs(v) > 0.45) return dialSpin(v); // 휙 → 돌림판
-  if (Math.abs(D.rot - D.rest) > D.step / 2 || (D.grab && D.grab.moved)) return dialPick(D.sel); // 천천히 돌려 놓고 뗌 → 이동
-  dialAnim(D.rest, 140, () => { D.busy = false; });
-  D.mode = "tap"; // 안 돌리고 뗌 → 열린 채로
-}
-function dialClose() { const D = DIAL; if (!D.open) return; dialStop(); D.open = false; D.busy = false; D.grab = null; if (D.el) D.el.hidden = true; document.body.classList.remove("dial-on"); }
-function dialBind(bar) {
-  const btn = bar.querySelector(".bt.center"); if (!btn) return;
-  let t = 0, sx = 0, sy = 0, pid = null, skip = false;
-  const mob = () => matchMedia(DIAL_MQ).matches;
-  btn.addEventListener("contextmenu", ev => { if (mob()) ev.preventDefault(); });
-  btn.addEventListener("pointerdown", ev => {
-    if (!mob() || (ev.pointerType === "mouse" && ev.button !== 0)) return;
-    sx = ev.clientX; sy = ev.clientY; pid = ev.pointerId; skip = false;
-    try { btn.setPointerCapture(pid); } catch (e) {}
-    clearTimeout(t); t = setTimeout(() => { skip = true; dialOpen(btn, "drag"); }, 320);
-  });
-  btn.addEventListener("pointermove", ev => {
-    if (ev.pointerId !== pid) return;
-    if (DIAL.open && DIAL.mode === "drag") return dialMove(ev.clientX, ev.clientY);
-    if (!DIAL.open && sy - ev.clientY > 22) { clearTimeout(t); skip = true; dialOpen(btn, "drag"); return; } // 위로 밀어 올리기
-    if (Math.hypot(ev.clientX - sx, ev.clientY - sy) > 12) clearTimeout(t);
-  });
-  const up = ev => {
-    if (ev.pointerId !== pid) return; pid = null; clearTimeout(t);
-    if (!DIAL.open || DIAL.mode !== "drag") return;
-    dialRelease();
-  };
-  btn.addEventListener("pointerup", up); btn.addEventListener("pointercancel", up);
-  // 길게 누른 뒤의 click은 무시, 홈 화면에서 홈 버튼을 누르면 다이얼
-  btn.addEventListener("click", ev => {
-    if (skip) { skip = false; ev.preventDefault(); ev.stopPropagation(); return; }
-    if (mob() && state.view === "home") { ev.preventDefault(); ev.stopPropagation(); dialOpen(btn, "tap"); }
-  }, true);
-}
 function go(view) {
   const from = state.view;
   state.view = view; state.dirty = false; state.armed = null;
@@ -3469,7 +3303,7 @@ window.addEventListener("popstate", () => {
   popAt = now; popN++;
   const cf = document.getElementById("confirmBox");
   if (cf && !cf.hidden) { const x = cf.querySelector('[data-cf="0"]'); if (x) x.click(); else cf.hidden = true; try { history.pushState(null, "", "#" + state.view); } catch (e) {} return; }
-  const ov = [["dial", () => dialClose()], ["sheet", () => closeSheet()], ["setpanel", () => closeSettings()], ["drawer", () => closeDrawer()]].find(([id]) => { const el = document.getElementById(id); return el && !el.hidden; });
+  const ov = [["sheet", () => closeSheet()], ["setpanel", () => closeSettings()], ["drawer", () => closeDrawer()]].find(([id]) => { const el = document.getElementById(id); return el && !el.hidden; });
   if (ov) { ov[1](); try { history.pushState(null, "", "#" + state.view); } catch (e) {} return; }
   if (innerBack()) { state.dirty = false; render(); window.scrollTo(0, 0); return; }
   const h = (location.hash || "").replace("#", ""), v = VIEWS.includes(h) ? h : "home";
@@ -3628,7 +3462,6 @@ document.addEventListener("click", async ev => {
     state.dirty = false; return loadAll();
   }
   if (act === "logout") { closeSettings(); lsDel(snapKey()); jpCacheDel(); await pushOff(true); await sb.auth.signOut(); return; }
-  if (act === "secmenu") { const hb = document.querySelector("#tabbar .bt.center"); return hb && matchMedia(DIAL_MQ).matches ? dialOpen(hb, "tap") : openDrawer(); }
   if (act === "drawer") return openDrawer();
   if (act === "settings") { closeDrawer(); return openSettings(); }
   if (act === "setclose") return closeSettings();

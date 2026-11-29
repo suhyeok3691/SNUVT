@@ -7,15 +7,15 @@
 <link rel="icon" type="image/png" href="img/favicon.png?v=5">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png?v=2">
-<meta name="theme-color" content="#0f1a3a" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#060a18" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0f16" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SNUVT">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Saira+Condensed:wght@600;700&display=swap">
 <script>try { const t = localStorage.getItem("snuvt-theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}</script>
-<script>/* 디자인: 기본은 새 스타일(soft) · ?ui=court 로 예전 화면 — 이 기기에 저장 */try { const u = new URLSearchParams(location.search).get("ui"); if (u === "soft" || u === "court") localStorage.setItem("snuvt-ui", u); if (localStorage.getItem("snuvt-ui") !== "court") { document.documentElement.dataset.ui = "soft"; document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.content = /dark/.test(m.media) ? "#0d0f16" : "#ffffff"); } } catch (e) {}</script>
+<script>/* 화면은 새 스타일(soft) 하나 — 예전 화면(court) 고르기는 2026-11-29에 없앰. 예전에 저장한 고르기 값은 지움 */document.documentElement.dataset.ui = "soft"; try { localStorage.removeItem("snuvt-ui"); } catch (e) {}</script>
 <style>
 /* 레이아웃: 위에는 오늘·요일, 아래는 프로그램 블록을 빈칸 없이 쌓는다 (다단 배치) */
 :root {
@@ -92,16 +92,12 @@ nav.tabs { display: flex; align-items: center; gap: 10px; padding: 2px 0 10px; }
 .bt svg { width: 18px; height: 18px; }
 .bt.on { background: var(--blue-soft); color: var(--blue); }
 .bt .dot { position: absolute; top: -2px; right: -4px; width: 7px; height: 7px; border-radius: 50%; background: var(--crit); }
-.dial-hint { display: none; }
 @media (max-width: 759px) {
   /* 휴대폰: 아래에는 가운데 홈 버튼 하나만 — 길게 누르면 다이얼 메뉴 */
   .tabbar { position: fixed; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 25; display: block; padding: 0; background: none; border: 0; }
   .tabbar .bt:not(.center) { display: none; }
   .tabbar .bt.center { padding: 0; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: none; }
   .tabbar .bt.center > span:last-child { display: none; }
-  .dial-hint { display: block; position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 12px; font-weight: 700; color: #fff; background: var(--fill); padding: 5px 10px; border-radius: 999px; pointer-events: none; animation: dialHint 2.4s ease-in-out infinite; }
-  .dial-hint::after { content: ""; position: absolute; left: 50%; top: 100%; margin-left: -5px; border: 5px solid transparent; border-top-color: var(--fill); }
-  @keyframes dialHint { 0%, 100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, -4px); } }
   .bt { flex-direction: column; gap: 2px; padding: 4px 0; font-size: 10px; letter-spacing: -.02em; white-space: nowrap; border-radius: 10px; min-width: 0; }
   .bt.on { background: none; }
   .bt svg { width: 22px; height: 22px; opacity: .6; }
@@ -118,23 +114,6 @@ nav.tabs { display: flex; align-items: center; gap: 10px; padding: 2px 0 10px; }
 .sheet-bg:not([hidden]) { animation: fade-in .18s ease-out; }
 .sheet-bg:not([hidden]) .sheet { animation: moreUp .26s cubic-bezier(.2, .8, .2, 1); }
 .btn, .tile-btn, .menu-item, .chip.entry { transition: background-color .18s, color .18s, border-color .18s, transform .12s; }
-/* 다이얼 메뉴 (휴대폰 홈 버튼 길게) */
-.dial { position: fixed; inset: 0; z-index: 70; background: rgba(8, 14, 28, .38); touch-action: none; -webkit-user-select: none; user-select: none; animation: dialBg .14s ease-out; }
-.dial[hidden] { display: none; }
-/* 원판: 가운데 = 홈, 둘레 칸은 --rot 하나로 같이 돌고 글자는 똑바로 */
-.dial-disc { position: fixed; border-radius: 50%; background: radial-gradient(circle, var(--surface) 0 56%, var(--bg) 57% 100%); box-shadow: 0 6px 26px rgba(0, 0, 0, .28), inset 0 0 0 1px var(--line); animation: dialIn .22s cubic-bezier(.2, .9, .3, 1.2); }
-.dial-wheel { position: absolute; inset: 0; border-radius: 50%; transform: rotate(var(--rot, 0deg)); will-change: transform; }
-.dial-ticks { position: absolute; inset: 6px; border-radius: 50%; background: repeating-conic-gradient(var(--line) 0 1.2deg, transparent 1.2deg 9deg); -webkit-mask: radial-gradient(circle, transparent 0 calc(100% - 7px), #000 calc(100% - 6px)); mask: radial-gradient(circle, transparent 0 calc(100% - 7px), #000 calc(100% - 6px)); }
-.dial-it { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; border: 0; border-radius: 50%; background: var(--surface); box-shadow: inset 0 1px 3px rgba(0, 0, 0, .18); color: var(--muted); font: inherit; font-size: 9.5px; font-weight: 700; letter-spacing: -.04em; white-space: nowrap; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; transform: rotate(var(--a)) translateY(calc(-1 * var(--R))) rotate(calc(-1 * (var(--a) + var(--rot, 0deg)))); transition: background-color .1s, color .1s; }
-.dial-it svg { width: 17px; height: 17px; }
-.dial-it.sel { background: var(--fill); color: #fff; box-shadow: 0 2px 8px rgba(23, 63, 143, .4); }
-.dial-stop { position: fixed; width: 0; height: 0; margin-left: -7px; border: 7px solid transparent; border-top: 9px solid #fff; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .4)); pointer-events: none; }
-.dial-label { position: fixed; transform: translate(-50%, -100%); color: #fff; background: rgba(8, 14, 28, .72); border: 0; padding: 3px 12px; border-radius: 999px; font: inherit; font-size: 15px; font-weight: 800; white-space: nowrap; }
-.dial-knob { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; padding: 0; border: 0; border-radius: 50%; background: var(--brand); color: #fff; display: grid; place-items: center; box-shadow: 0 0 0 4px var(--surface), 0 2px 8px rgba(0, 0, 0, .25); }
-.dial-knob svg { width: 22px; height: 22px; }
-@keyframes dialIn { from { transform: scale(.25); opacity: 0; } to { transform: scale(1); opacity: 1; } }
-@keyframes dialBg { from { opacity: 0; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .dial, .dial-disc, .dial-hint { animation: none; } }
 .btn:active, .tile-btn:active, .bt:active, .seg-tab:active, .menu-item:active { transform: scale(.97); }
 :root[data-theme-transition] *, :root[data-theme-transition] *::before, :root[data-theme-transition] *::after { transition: background-color .25s, border-color .25s, color .25s !important; }
 .menu { display: grid; }
@@ -1396,7 +1375,7 @@ label.rp-ck { display: inline-flex !important; align-items: center; gap: 6px; fo
 .rp-sign { text-align: right; }
 @media (max-width: 600px) { .rp-rots, .rp-cards { grid-template-columns: minmax(0, 1fr); } .rp-rotb { grid-template-columns: 120px minmax(0, 1fr); } .rp-cb { grid-template-columns: 90px minmax(0, 1fr); } }
 @media print {
-  header.top, .tabbar, #dock, .mnote, .mnote-btn, .dial, .rp-page .sc-top, .rp .del-zone, .rp-range, .toast { display: none !important; }
+  header.top, .tabbar, #dock, .mnote, .mnote-btn, .rp-page .sc-top, .rp .del-zone, .rp-range, .toast { display: none !important; }
   body { background: #fff; } .wrap { max-width: none !important; margin: 0 !important; } main { padding: 0 !important; }
   .rp-in, .rp-in1 { border: 0; padding: 0; resize: none; } .rp-in:placeholder-shown { display: none; } .rp-sec { break-inside: auto; } .rp-ms li.off { display: none; }
 }
@@ -1428,7 +1407,7 @@ h2.dyn { font-family: var(--f-body); font-weight: 700; }
 /* 카드 없애기: 구역은 위쪽 코트 라인, 목록은 가는 선으로 나눈 줄 */
 main { gap: 22px; padding-top: 18px; }
 main .panel { background: transparent; border: 0; border-top: 2px solid var(--rule); border-radius: 0; padding: 12px 0 2px; }
-main .panel .panel, .sheet .panel, .dial .panel { border-top-width: 1px; border-color: var(--line); }
+main .panel .panel, .sheet .panel { border-top-width: 1px; border-color: var(--line); }
 .boxes { gap: 0; padding: 0; }
 .boxes > .panel, ul.boxes > li { background: transparent; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 11px 2px; }
 ul.ev-list.boxes li, ul.ev-list.boxes li:first-child { border-top: 0; }
@@ -1471,7 +1450,6 @@ i.dot.k-team { background: var(--c-team); } i.dot.k-open { background: var(--c-o
 .cw { font-family: var(--f-data); font-size: 12px; letter-spacing: .04em; }
 /* 아래 홈 버튼(휴대폰): 남색 공 + 노란 테 */
 @media (max-width: 759px) { .bt.center .bi { background: var(--brand); box-shadow: 0 0 0 3px var(--yellow), 0 6px 16px rgba(15, 26, 58, .28); } }
-.dial-knob { box-shadow: 0 0 0 3px var(--yellow); }
 /* 창(시트)은 위만 살짝 둥글게, 위에 굵은 선 */
 .sheet { border-radius: 10px 10px 0 0; border-top: 3px solid var(--rule); }
 @media (min-width: 700px) { .sheet { border-radius: 10px; } } /* 가운데 뜨는 창은 네 모서리 모두 둥글게 */
@@ -1741,7 +1719,7 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
 :root[data-ui="soft"] .up-sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 :root[data-ui="soft"] .up-rail .sec-head { display: flex; align-items: center; justify-content: space-between; }
 /* ===== 새 틀: 아래 탭 바(예전 메뉴 순서 그대로) · 큰 제목 머리 · 칩 탭 ===== */
-:root[data-ui="soft"] .menu-btn, :root[data-ui="soft"] header.top .tab-title, :root[data-ui="soft"] .dial-hint, :root[data-ui="soft"] #dial { display: none !important; }
+:root[data-ui="soft"] .menu-btn, :root[data-ui="soft"] header.top .tab-title { display: none !important; }
 :root[data-ui="soft"] #ltitle { margin: 0; font-family: var(--f-display); font-weight: 700; font-size: 26px; letter-spacing: -.03em; line-height: 1.15; color: var(--band-ink); transition: font-size .18s; }
 :root[data-ui="soft"] #ltitle:empty { display: none; }
 :root[data-ui="soft"] .scrolled #ltitle { font-size: 19px; }
@@ -2024,6 +2002,10 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
   :root[data-ui="soft"] .dd-it:hover b, :root[data-ui="soft"] .dd-it:focus-visible b { color: var(--ink); }
   :root[data-ui="soft"] .dd-it.on b { color: var(--sec); font-weight: 700; }
 }
+/* 넓은 화면 경기 기록 중 메모 칸: 새 스타일의 넓은 본문(1440px)이 오른쪽 메모 칸과 겹치지 않게 본문을 줄임 */
+@media (min-width: 1100px) {
+  :root[data-ui="soft"] body.has-note .wrap { margin-left: max(16px, calc((100vw - 1080px - 316px) / 2)); max-width: min(1080px, calc(100vw - 348px)); }
+}
 </style>
 </head>
 <body>
@@ -2053,6 +2035,6 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
 <script src="js/live.js?v=250"></script>
 <script src="js/report.js?v=5"></script>
 <script src="js/money.js?v=3"></script>
-<script src="js/app.js?v=303"></script>
+<script src="js/app.js?v=304"></script>
 </body>
 </html>

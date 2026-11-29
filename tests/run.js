@@ -11,10 +11,8 @@ const NOW = new Date("2026-11-01T10:00:00+09:00");
 const VIEWS = ["home", "practice", "notes", "video", "jp", "scout", "train", "plan", "rec", "season", "comps", "cup", "fr", "campus", "money", "sched", "report", "roster", "intake"];
 const TYPES = { js: "text/javascript", html: "text/html", css: "text/css", png: "image/png", webmanifest: "application/manifest+json", json: "application/json" };
 
-async function openApp(browser, role, { width = 390, height = 844, now = NOW, fonts = false, ui = "court" } = {}) {
+async function openApp(browser, role, { width = 390, height = 844, now = NOW, fonts = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, serviceWorkers: "block", timezoneId: "Asia/Seoul", locale: "ko-KR" });
-  // 기본 화면은 새 스타일(soft). 예전 테스트들은 예전 화면(court)에서 돌고, 새 스타일은 soft · smoke 에서 따로 봄
-  await ctx.addInitScript(ui => { try { if (!localStorage.getItem("snuvt-ui")) localStorage.setItem("snuvt-ui", ui); } catch (e) {} }, ui);
   const page = await ctx.newPage(), errs = [], missing = [];
   await page.clock.setFixedTime(now);
   await page.route("**/*", r => {
@@ -53,9 +51,9 @@ const SUITES = {
   },
   // 모든 화면을 코치·부원으로 열어 보고, 새로고침(저장본으로 먼저 그리기)까지
   async smoke(b) {
-    for (const [role, ui] of [["coach", "court"], ["player", "court"], ["coach", "soft"], ["player", "soft"]]) {
-      const a = await openApp(b, role, { ui });
-      assert.strictEqual(await a.page.evaluate(() => document.documentElement.dataset.ui || "court"), ui);
+    for (const role of ["coach", "player"]) {
+      const a = await openApp(b, role);
+      assert.strictEqual(await a.page.evaluate(() => document.documentElement.dataset.ui), "soft");
       for (const v of VIEWS) { await a.go(v); assert.ok((await a.text("main")).length > 0, `${role} ${v} 빈 화면`); }
       await a.go("home"); await a.page.reload({ waitUntil: "domcontentloaded" }); await a.page.waitForTimeout(1500);
       assert.ok((await a.text("main")).length > 20, `${role} 새로고침 뒤 빈 화면`);
@@ -225,9 +223,8 @@ const SUITES = {
     const a = await openApp(b, "player"), p = a.page;
     await a.go("season");
     const rows = await p.evaluate(() => [...document.querySelectorAll("li.guest")].map(l => l.innerText.replace(/\s+/g, " ")));
-    assert.strictEqual(rows.length, 2, rows.join(" / "));
+    assert.strictEqual(rows.length, 1, rows.join(" / ")); // 다가오는 일정은 1주만(11/12 여자부 훈련은 달력에)
     assert.match(rows[0], /11월 2일 \(월\) 여자부 정규 훈련 · 18:00–21:00/);
-    assert.match(rows[1], /11월 12일 \(목\) 여자부 정규 훈련 · 19:00–21:00/);
     await p.click("li.guest button[data-act=guestgo]");
     await p.evaluate(() => { document.getElementById("gs-s").value = "19:00"; });
     await p.click("#guestForm button[type=submit]"); await p.waitForTimeout(300);
@@ -243,14 +240,14 @@ const SUITES = {
   },
   // 교류전 투표 대상: 지정(p1만)이면 p2 는 대상 아님 · 내 투표에 없음, 저장 값 vote_to
   async friendly(b) {
-    const a = await openApp(b, "player"), p = a.page;
+    const a = await openApp(b, "player", { now: new Date("2026-11-04T10:00:00+09:00") }), p = a.page; // 다가오는 일정은 1주만 → 11/8 교류전이 들어오게
     await a.go("season");
     assert.match(await a.text(".sched-list"), /연세대와 교류전 · 14:00–17:00 지정 1명 대상 아님/);
     await a.go("home");
-    assert.doesNotMatch(await a.text(".my-votes"), /연세대/);
+    assert.doesNotMatch(await a.text(".notices .nt-vote"), /연세대/);
     clean(a); await a.ctx.close();
     const c = await openApp(b, "coach"), q = c.page;
-    await c.go("home"); assert.match(await c.text(".my-votes"), /연세대/);
+    await c.go("home"); assert.match(await c.text(".notices .nt-vote"), /연세대/);
     await q.evaluate(() => openForm("friendly")); await q.waitForTimeout(300);
     await q.check('input[name="fr-to"][value="pick"]');
     assert.ok(await q.isVisible("#fr-to-list"));
@@ -593,76 +590,6 @@ const SUITES = {
     });
     assert.deepStrictEqual(r, { orot: 3, rot: 2, serve: "opp", z1: 13 }, "상대 3번째 선수가 1번 자리에서 서브");
     clean(a); await a.ctx.close();
-  },
-  // 메뉴 7칸: 훈련 · 피지컬 · 영상 | 홈 | 일정 · 대회 · 전력분석 (전력분석 · 영상은 따로)
-  async menu7(b) {
-    const a = await openApp(b, "coach", { width: 390 }), p = a.page;
-    assert.deepStrictEqual(await p.$$eval("#tabbar .bt", x => x.map(e => e.textContent.trim())), ["훈련", "피지컬", "영상", "홈", "일정", "대회", "전력분석"]);
-    await a.go("cup"); assert.deepStrictEqual(await p.$$eval("#tabs .seg-tab", x => x.map(e => e.textContent.trim())), ["대회", "교류전", "교내 대회", "정산"]);
-    await a.go("practice"); assert.deepStrictEqual(await p.$$eval("#tabs .seg-tab", x => x.map(e => e.textContent.trim())), ["훈련 계획", "훈련 노트"]);
-    await a.go("jp"); assert.deepStrictEqual(await p.$$eval("#tabs .seg-tab", x => x.map(e => e.textContent.trim())), ["팀 영상", "일본 고교"]);
-    // 휴대폰: 아래엔 홈 버튼 하나만 (+ 처음 한 번 안내)
-    assert.deepStrictEqual(await p.$$eval("#tabbar .bt", x => x.map(e => e.offsetParent !== null)), [false, false, false, true, false, false, false]);
-    assert.ok(await p.$(".dial-hint"), "처음엔 길게 눌러 메뉴 안내");
-    const home = await (await p.$("#tabbar .bt.center .bi")).boundingBox(), cx = home.x + home.width / 2, cy = home.y + home.height / 2;
-    // 길게 누르기 → 전화기 다이얼: 가운데 홈, 둘레 칸 한 바퀴, 지금 화면(영상)이 위 ▼에
-    await p.mouse.move(cx, cy); await p.mouse.down(); await p.waitForTimeout(450);
-    assert.ok(await p.$("#dial:not([hidden])"), "길게 누르면 다이얼");
-    assert.deepStrictEqual(await p.$$eval(".dial-it", x => x.map(e => e.textContent.trim())), ["훈련", "피지컬", "영상", "일정", "대회", "전력분석", "관리"]);
-    assert.ok(await p.$(".dial-knob"), "가운데 홈");
-    assert.strictEqual(await a.text(".dial-it.sel"), "영상", "처음엔 지금 화면");
-    const dw = await p.$eval(".dial-disc", e => e.offsetWidth); assert.ok(dw <= 240, "작은 원판 " + dw);
-    const kb = await (await p.$(".dial-knob")).boundingBox(), kx = kb.x + kb.width / 2, ky = kb.y + kb.height / 2;
-    const at = deg => [kx + 95 * Math.sin(deg * Math.PI / 180), ky - 95 * Math.cos(deg * Math.PI / 180)];
-    // 손가락(원판 아래쪽)에서 시계 방향으로 한 칸(360/7°)쯤 → 일정
-    for (let d = 180; d <= 180 + 56; d += 4) await p.mouse.move(...at(d));
-    assert.strictEqual(await a.text(".dial-it.sel"), "일정");
-    // 계속 돌리면 한 바퀴 넘어 끝없이: 다섯 칸 더 → 관리 → 훈련 (끝에서 멈추지 않음)
-    for (let d = 236; d <= 236 + 360 / 7 * 4; d += 4) await p.mouse.move(...at(d));
-    assert.strictEqual(await a.text(".dial-it.sel"), "훈련", "관리 다음은 다시 훈련");
-    // 반대로 세 칸 → 대회
-    for (let d = 236 + 360 / 7 * 4; d >= 236 + 360 / 7 * 1 - 2; d -= 4) await p.mouse.move(...at(d));
-    assert.strictEqual(await a.text(".dial-it.sel"), "대회"); assert.strictEqual(await a.text(".dial-label"), "대회");
-    if (process.env.SHOT2) await p.screenshot({ path: process.env.SHOT2 });
-    // 천천히 돌려 놓고 떼면 ▼ 칸으로 바로 (제자리로 돌아가지 않음)
-    await p.waitForTimeout(150); await p.mouse.up(); await p.waitForTimeout(400);
-    assert.strictEqual(await p.evaluate(() => state.view), "cup");
-    assert.ok(await p.$("#dial[hidden]")); assert.strictEqual(await p.$(".dial-hint"), null, "한 번 쓰면 안내 없음");
-    // 휙 튕기면 돌림판처럼 관성으로 돌다가 칸에 맞춰 멈추고 열린 채 → 위 이름을 누르면 그 칸으로
-    await p.mouse.move(cx, cy); await p.mouse.down(); await p.waitForTimeout(450);
-    { const kb2 = await (await p.$(".dial-knob")).boundingBox(), qx = kb2.x + kb2.width / 2, qy = kb2.y + kb2.height / 2;
-      const at2 = deg => [qx + 95 * Math.sin(deg * Math.PI / 180), qy - 95 * Math.cos(deg * Math.PI / 180)];
-      for (let d = 180; d <= 300; d += 20) await p.mouse.move(...at2(d)); }
-    const r0 = await p.evaluate(() => DIAL.rot); await p.mouse.up(); await p.waitForTimeout(120);
-    assert.ok(await p.evaluate(r => Math.abs(DIAL.rot - r) > 20, r0), "손을 떼도 계속 돎");
-    await p.waitForTimeout(2500);
-    assert.ok(await p.$("#dial:not([hidden])"), "돌림판은 멈춘 뒤 열린 채"); assert.strictEqual(await p.evaluate(() => state.view), "cup");
-    assert.ok(await p.evaluate(() => Math.abs(DIAL.rot / DIAL.step - Math.round(DIAL.rot / DIAL.step)) < 0.01), "칸에 맞춰 멈춤");
-    const pick = await a.text(".dial-label"), want = { 훈련: "practice", 피지컬: "train", 영상: "video", 일정: "season", 대회: "cup", 전력분석: "scout", 관리: "roster" }[pick];
-    await p.click(".dial-label"); await p.waitForTimeout(300);
-    assert.strictEqual(await p.evaluate(() => state.view), want, "▼ 칸 " + pick);
-    // 짧게 누르면 홈
-    await p.mouse.click(cx, cy); await p.waitForTimeout(200);
-    assert.strictEqual(await p.evaluate(() => state.view), "home"); assert.ok(await p.$("#dial[hidden]"));
-    // 홈에서 홈 버튼 → 다이얼, 칸을 누르면 그 칸까지 돌아간 뒤 이동
-    await p.mouse.click(cx, cy); await p.waitForTimeout(300);
-    if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT });
-    await p.click('.dial-it:has-text("피지컬")'); await p.waitForTimeout(800);
-    assert.strictEqual(await p.evaluate(() => state.view), "train");
-    // 길게 누르고 안 돌리고 떼면 열린 채로 → 가운데 홈 누르면 홈
-    await p.mouse.move(cx, cy); await p.mouse.down(); await p.waitForTimeout(450); await p.mouse.up(); await p.waitForTimeout(250);
-    assert.ok(await p.$("#dial:not([hidden])"), "그냥 떼면 열린 채로"); assert.strictEqual(await p.evaluate(() => state.view), "train");
-    await p.click(".dial-knob"); await p.waitForTimeout(150);
-    assert.ok(await p.$("#dial[hidden]")); assert.strictEqual(await p.evaluate(() => state.view), "home");
-    // 바깥 누르면 닫힘
-    await p.mouse.click(cx, cy); await p.waitForTimeout(300); await p.mouse.click(20, 80); await p.waitForTimeout(100);
-    assert.ok(await p.$("#dial[hidden]")); assert.strictEqual(await p.evaluate(() => state.view), "home");
-    clean(a); await a.ctx.close();
-    // 넓은 화면은 예전처럼 7칸이 위에
-    const d = await openApp(b, "coach", { width: 1100 }), q = d.page;
-    assert.ok((await q.$$eval("#tabbar .bt", x => x.map(e => e.offsetParent !== null))).every(Boolean));
-    await d.go("scout"); assert.strictEqual(await d.text("#tabbar .bt.on"), "전력분석");
-    clean(d); await d.ctx.close();
   },
   // 일본 고교 대회 탭: 하루코 현 예선은 현을 골라서 (칩 → 그 현 결과 · 영상 · 유튜브 찾기)
   async jpyosen(b) {
@@ -1302,20 +1229,14 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
   async design(b) {
     const a = await openApp(b, "coach"), p = a.page;
     await a.go("cup");
-    assert.match(await a.text("button.tab-title"), /대회/);
+    assert.strictEqual(await a.text("#ltitle"), "대회");
     assert.ok(await p.$eval("main .sec-head h3", h => h.classList.contains("vh")), "대회 | 대회 제목 숨김");
-    await p.click("button.tab-title"); await p.waitForTimeout(300);
-    assert.ok(await p.evaluate(() => !document.getElementById("dial").hidden), "섹션 이름 → 다이얼");
-    await p.evaluate(() => dialClose());
     await a.go("season"); await p.mouse.wheel(0, 300); await p.waitForTimeout(300);
-    assert.ok(await p.$eval("#tabbar .bt.center", e => e.getBoundingClientRect().bottom <= innerHeight && getComputedStyle(e).visibility !== "hidden"), "스크롤해도 홈 버튼 그대로");
+    assert.ok(await p.$eval("#amBtn", e => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && getComputedStyle(e).visibility !== "hidden"; }), "스크롤해도 메뉴 버튼 그대로");
     await a.go("home");
-    const order = await p.evaluate(() => [".my-votes", ".notices"].map(s => { const e = document.querySelector("main " + s); return e ? [...document.querySelectorAll("main *")].indexOf(e) : -1; }));
-    assert.ok(order[0] >= 0, "내 투표 있음");
-    assert.ok(order[1] < 0 || order[0] < order[1], "미응답 투표가 공지 위 " + order);
+    assert.ok(await p.$eval("main .notices", e => e.firstElementChild && e.querySelector(".nt-vote") && e.querySelector(".nt-vote").getBoundingClientRect().top <= (e.querySelector(".nt-item, .notice, li") || e.querySelector(".nt-vote")).getBoundingClientRect().top), "미응답 투표가 공지 맨 위");
     await a.go("scout"); await p.click('[data-act="scopen"][data-id="m1"]'); await p.waitForTimeout(400);
     assert.deepStrictEqual(await p.$$eval(".ct-btns .btn", l => l.map(x => x.textContent.trim())), ["Undo", "Settings", "Change Court", "Edit Lineup", "Export Excel"]);
-    assert.ok(await p.$eval("#tabbar", e => getComputedStyle(e).display === "none"), "경기 기록 중 홈 버튼 숨김");
     await p.click('[data-act="ctcfg"]'); await p.waitForTimeout(300);
     assert.match(await a.text("#sheet .ct-reset"), /RESET · 1세트 기록 모두 지우기/);
     clean(a); await a.ctx.close();
@@ -1333,21 +1254,20 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     clean(a); await a.ctx.close();
     const c = await openApp(b, "coach"), q = c.page;
     await c.go("home");
-    assert.match(await c.text(".home-todo"), /^할 일 5 가입 승인 1명 기다려요 › 학사일정 2026 2학기 개강·종강 넣기 › 9인제 OO배/);
+    assert.match(await c.text(".home-todo"), /^할 일 2 가입 승인 1명 기다려요 › 학사일정 2026 2학기 개강·종강 넣기 ›$/);
+    assert.match(await c.text(".notices .nt-vote"), /9인제 OO배/, "투표는 공지 안 맨 위");
     assert.strictEqual(await q.$(".pending-pill"), null, "회색 칸 없음");
     await q.click('.home-todo [data-act="view"][data-v="intake"]'); await q.waitForTimeout(300);
     assert.strictEqual(await q.evaluate(() => state.view), "intake");
     clean(c); await c.ctx.close();
   },
-  // 새 스타일 시안(?ui=soft): 이 기기에 저장 · 홈 '다가오는 일정' 가로 카드 → 누르면 그 대회, ?ui=court 로 되돌리면 카드 없음
+  // 새 스타일(하나뿐): 예전 화면 고르기 없음 · 홈 '다가오는 일정' 가로 카드 → 누르면 그 대회
   async soft(b) {
-    // 처음 여는 기기(설정 없음)는 새 스타일이 기본
-    const f = await openApp(b, "player", { ui: "" });
-    assert.strictEqual(await f.page.evaluate(() => document.documentElement.dataset.ui), "soft", "기본 = 새 스타일"); clean(f); await f.ctx.close();
+    // 예전 화면 고르기(?ui=court)는 없앰: 예전에 court를 저장한 기기도 새 화면, 저장 값은 지움
     const a = await openApp(b, "coach", { now: new Date("2026-11-04T10:00:00+09:00") }), p = a.page;
-    assert.strictEqual(await p.$(".up-rail"), null, "지금 스타일엔 카드 없음");
-    await p.goto("http://local.test/?ui=soft#home", { waitUntil: "domcontentloaded" }); await p.waitForTimeout(1500);
-    assert.strictEqual(await p.evaluate(() => document.documentElement.dataset.ui), "soft");
+    await p.evaluate(() => localStorage.setItem("snuvt-ui", "court"));
+    await p.goto("http://local.test/?ui=court#home", { waitUntil: "domcontentloaded" }); await p.waitForTimeout(1500);
+    assert.deepStrictEqual(await p.evaluate(() => [document.documentElement.dataset.ui, localStorage.getItem("snuvt-ui")]), ["soft", null]);
     assert.deepStrictEqual(await p.$$eval(".up-card .up-name", l => l.map(x => x.textContent)).then(l => l.slice(0, 2)), ["9인제 OO배", "연세대와 교류전"]);
     assert.match(await a.text(".up-card .up-dd"), /D-3/);
     // 새 틀 홈: 안 한 투표는 공지 안 맨 위 카드로 (따로 '할 일'에 섞지 않음)
@@ -1386,12 +1306,10 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     await p.evaluate(() => { try { popAt = 0; } catch (e) {} }); await p.click(".up-card"); await p.waitForTimeout(400);
     assert.strictEqual(await p.evaluate(() => state.view), "cup");
     assert.match(await a.text("main"), /9인제 OO배/);
-    await p.goto("http://local.test/?ui=court#home", { waitUntil: "domcontentloaded" }); await p.waitForTimeout(1500);
-    assert.strictEqual(await p.$(".up-rail"), null);
     clean(a); await a.ctx.close();
     // 웹(넓은 화면): 위 메뉴 한 줄 · 예전 배치 그대로(피지컬 · 전력분석 따로)
     const w = await openApp(b, "coach", { width: 1280, height: 800 }), q = w.page;
-    await q.goto("http://local.test/?ui=soft#home", { waitUntil: "domcontentloaded" }); await q.waitForTimeout(1500);
+    await w.go("home");
     assert.deepStrictEqual(await q.$$eval("#tabbar .bt", l => l.map(x => x.textContent.trim())), ["홈", "일정", "훈련", "피지컬", "영상", "대회", "전력분석", "관리"]);
     await w.go("plan");
     assert.match(await w.text("#tabs"), /오늘 프로그램 기록/);
