@@ -294,6 +294,21 @@ const SUITES = {
     assert.deepStrictEqual((await c.writes("friendlies"))[0][2].vote_to, ["p2"]);
     clean(c); await c.ctx.close();
   },
+  // 투표한 뒤 내 버튼(참 · 불참) 글자가 보이는지: 예전엔 흰 글자 + 투명 바탕이라 빈 상자로 보였음. 교류전 상세 '수정'이 따로 한 줄 차지하지 않게
+  async votebtn(b) {
+    const a = await openApp(b, "coach", { width: 1200, height: 800 }), p = a.page;
+    for (const [going, label] of [[true, "참"], [false, "불참"]]) {
+      await a.go("fr"); await p.evaluate(g => { state.evVotes = { "friendly:f1": { p1: { going: g } } }; state.dirty = false; render(); }, going); await p.waitForTimeout(200);
+      if (!(await p.$(".jp-head"))) { await p.click('[data-act="cupopen"]'); await p.waitForTimeout(400); }
+      const s = await p.$eval(".ev-vote .vote-btn", x => { const c = getComputedStyle(x); return [x.textContent, c.color, c.backgroundColor]; });
+      assert.strictEqual(s[0], label);
+      assert.notStrictEqual(s[1], "rgb(255, 255, 255)", label + " 글자색");
+      assert.notStrictEqual(s[1], s[2], label + " 글자 = 바탕");
+    }
+    const [t, e] = await p.evaluate(() => [".jp-head h2", ".jp-head .ev-acts"].map(s => document.querySelector(s).getBoundingClientRect().top));
+    assert.ok(e - t < 20, "수정 버튼은 제목 옆에");
+    clean(a); await a.ctx.close();
+  },
   // 실시간 라인업 (전력분석 Edit Lineup 처럼): 두 팀 한 창, SNU 는 명단 포지션으로 자동 배치된 채로 열림, 교류전 상대는 이름표 → 번호로 바꿔 저장
   async rotation(b) {
     const a = await openApp(b, "coach"), p = a.page;

@@ -1605,8 +1605,8 @@ header.top nav.tabs .seg-tab { padding-block: 10px 11px; }
 /* 투표 버튼: 아직 안 했으면 연파랑, 하면 결과 색 */
 .vote-btn.primary, .vote-btn { background: var(--blue-soft); border-color: transparent; color: var(--blue); }
 .vote-btn.primary:hover { background: color-mix(in srgb, var(--blue) 16%, var(--surface)); }
-.vote-btn.voted.go { background: transparent; border: 1px solid var(--blue); }
-.vote-btn.voted.no { background: transparent; border: 1px solid var(--crit); }
+.vote-btn.voted.go { background: transparent; border: 1px solid var(--blue); color: var(--blue); }
+.vote-btn.voted.no { background: transparent; border: 1px solid var(--crit); color: var(--crit); }
 /* 입력칸: 회색 바탕 · 테 없음, 고르면 파란 테 */
 main input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), main select, main textarea, .sheet input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), .sheet select, .sheet textarea { background: var(--surface-2); border-color: transparent; }
 main input:focus, main select:focus, main textarea:focus, .sheet input:focus, .sheet select:focus, .sheet textarea:focus { border-color: var(--blue); outline: none; background: var(--surface); }
@@ -1880,6 +1880,10 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
 :root[data-ui="soft"] .home-todo .mv-list { padding: 6px 18px; }
 :root[data-ui="soft"] .home-cal { padding: 18px 14px 14px; }
 :root[data-ui="soft"] .jp-head { margin-top: 10px; margin-bottom: 10px; }
+/* 제목 옆 수정 버튼: 따로 한 줄 차지하지 않고 제목 오른쪽에 */
+.jp-head:has(> .ev-acts) { grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; }
+.jp-head:has(> .ev-acts) > :not(.ev-acts) { grid-column: 1; }
+.jp-head > .ev-acts { grid-column: 2; grid-row: 1 / span 2; align-self: center; margin-left: 0; }
 /* 글자: 제목 · 이름 · 설명 크기를 나눔 (다 같은 크기라 보고서처럼 보이던 것) */
 :root[data-ui="soft"] .jp-head h3, :root[data-ui="soft"] .sched-list > h3, :root[data-ui="soft"] .sec > h3 { font-family: var(--f-display); font-size: 20px; font-weight: 700; letter-spacing: -.02em; }
 :root[data-ui="soft"] .jp-st > b, :root[data-ui="soft"] .sc-card > b, :root[data-ui="soft"] .ev-main > b, :root[data-ui="soft"] .nt-head b, :root[data-ui="soft"] .attend .at-when > b, :root[data-ui="soft"] .jp-box > b { font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
