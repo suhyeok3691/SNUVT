@@ -45,7 +45,8 @@ const SUITES = {
       const a = await openApp(b, "coach", { width: w, height: w === 390 ? 844 : 900, fonts: true });
       if (process.env.DARK) await a.page.emulateMedia({ colorScheme: "dark" });
       for (const v of (process.env.SHOTV || "home,season,cup,scout,train,practice,jp").split(",")) { await a.go(v); await a.page.waitForTimeout(500); await a.page.screenshot({ path: `${dir}/${tag}-${v}.png`, fullPage: !!process.env.FULL }); }
-      { await a.go("scout"); await a.page.click('[data-act="scopen"][data-id="m1"]').catch(() => {}); await a.page.waitForTimeout(600); await a.page.screenshot({ path: `${dir}/${tag}-court.png` }); }
+      { await a.go("scout"); await a.page.click('[data-act="scopen"][data-id="m1"]').catch(() => {}); await a.page.waitForTimeout(600); await a.page.screenshot({ path: `${dir}/${tag}-court.png` });
+        if (tag === "m") { await a.page.click("#mnoteBtn").catch(() => {}); await a.page.fill("#mnoteTa", "상대 4번 오른쪽 공격 많음\n2세트부터 서브 6번 자리로").catch(() => {}); await a.page.waitForTimeout(300); await a.page.screenshot({ path: `${dir}/${tag}-memo.png` }); } }
       await a.ctx.close();
     }
   },
