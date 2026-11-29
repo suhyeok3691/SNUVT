@@ -44,7 +44,7 @@ const moMix = (a, b, f) => Array.isArray(a) ? a.map((v, i) => moMix(v, b ? b[i] 
 const MO_DEF = { hd: 0, to: [90, 90], fs: [1, 1], fu: [1, 1], bf: 1 };
 function moLerp(a, b, f) {
   const o = {};
-  for (const k of ["hip", "t", "hd", "lg", "ft", "to", "ar", "hn", "fs", "fu", "b", "bf"]) {
+  for (const k of ["hip", "t", "hd", "lg", "ft", "to", "ar", "hn", "fs", "fu", "b", "bf", "u", "f"]) {
     const x = a[k] ?? MO_DEF[k], y = b[k] ?? MO_DEF[k];
     if (x !== undefined) o[k] = moMix(x, y ?? x, f);
   }
@@ -75,11 +75,32 @@ function moPropAt(kind, J) {
   if (kind === "db" || kind === "db1") return { c: w, r: 3.4 };
   if (kind === "ball") { const h = [mid[0] + 1, mid[1] + 5.5], bf = J.bf ?? 1, b = J.b || h; return { c: [b[0] + (h[0] - b[0]) * bf, b[1] + (h[1] - b[1]) * bf], r: 5.5 }; }
   if (kind === "kb") return { c: [mid[0] + 2, mid[1] - 4], r: 4.5 };
+  if (kind === "plate") return { c: w, r: 6 };
   if (kind === "kneeball") return { c: [J.leg[0][1][0] + 1, J.leg[0][1][1] - 1], r: 4 };
   return null;
 }
+// 확대 그림 (손목 · 손가락 · 발 · 등): draw(자세) → 모양 목록 [{ l: 점들, c: 클래스 } | { o: 가운데, r, c }]
+function moCloseSvg(m, opt) {
+  const { frames, dur } = moFrames(m), S = frames.map(p => m.draw(p));
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  const see = (p, r = 0) => { x0 = Math.min(x0, p[0] - r); x1 = Math.max(x1, p[0] + r); y0 = Math.min(y0, p[1] - r); y1 = Math.max(y1, p[1] + r); };
+  S.forEach(sh => sh.forEach(q => q.l ? q.l.forEach(p => see(p, 2)) : see(q.o, q.r)));
+  const W = 170, H = 120, pad = 10, sc = Math.min(2.4, (W - pad * 2) / (x1 - x0), (H - pad * 2) / (y1 - y0));
+  const ox = W / 2 - (x0 + x1) / 2 * sc, oy = H / 2 + (y0 + y1) / 2 * sc;
+  const X = x => moR(ox + x * sc), Y = y => moR(oy - y * sc), P = pts => "M" + pts.map(q => X(q[0]) + " " + Y(q[1])).join("L");
+  const still = opt.still != null || (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const at = still ? [S[typeof opt.still === "number" ? Math.min(S.length - 1, opt.still) : Math.round((S.length - 1) * (m.stillAt ?? 0.3))]] : S;
+  const an = (attr, vals) => still || vals.every(v => v === vals[0]) ? "" : `<animate attributeName="${attr}" dur="${moR(dur)}s" repeatCount="indefinite" values="${vals.join(";")}"/>`;
+  const g = at[0].map((q, i) => {
+    if (q.l) { const v = at.map(sh => P(sh[i].l)); return `<path class="${q.c}" d="${v[0]}">${an("d", v)}</path>`; }
+    const cx = at.map(sh => X(sh[i].o[0])), cy = at.map(sh => Y(sh[i].o[1]));
+    return `<circle class="${q.c}" r="${moR(q.r * sc)}" cx="${cx[0]}" cy="${cy[0]}">${an("cx", cx)}${an("cy", cy)}</circle>`;
+  }).join("");
+  return `<svg class="mo mo-close" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(m.label || "동작")} 움직임">${g}</svg>`;
+}
 function moSvg(key, opt = {}) {
   const m = MO_LIB[key]; if (!m) return "";
+  if (m.draw) return moCloseSvg(m, opt);
   const { frames, dur } = moFrames(m), Js = frames.map(p => moJoints(p, m)), env = m.env || {};
   // 화면 범위 (사람 크기는 동작마다 같게, 넘치면 줄임)
   let x0 = 1e9, x1 = -1e9, y1 = -1e9;
@@ -117,7 +138,7 @@ function moSvg(key, opt = {}) {
   const far = m.front ? "mo-body" : "mo-far";
   g += path(J => J.leg[1], far) + path(J => J.arm[1], far);
   const pk = m.prop;
-  if (pk === "db") g += circ(J => J.arm[1][2], 3.4, "mo-prop far");
+  if (pk === "db" || pk === "plate") g += circ(J => J.arm[1][2], pk === "db" ? 3.4 : 6, "mo-prop far");
   g += path(J => [J.hip, J.sh], "mo-body") + circ(J => J.hc, MO_L.head, "mo-head");
   g += path(J => J.leg[0], "mo-body") + path(J => J.arm[0], "mo-body");
   if (pk) { const p0 = moPropAt(pk, at[0]); if (p0) g += circ(J => moPropAt(pk, J).c, p0.r, "mo-prop" + (pk === "ball" || pk === "kneeball" ? " ball" : "")); }
@@ -577,6 +598,81 @@ const MO_LIB = {
     { hip: [2, 50], t: 18, ft: [[8, 3], [-12, 3]], ar: [[150, 170], [190, 170]], s: 0.3, w: 0.3 },
     { hip: [0, 51], t: -5, ft: [[8, 3], [-12, 3]], ar: [[-40, -170], [20, 20]], s: 1.1, w: 0 },
   ] },
+  pinch: { label: "플레이트 핀치 홀드", prop: "plate", k: [
+    moS({ w: 1.2 }), moS({ hip: [0, 51.6], ar: [[181, 180], [181, 180]], s: 1, w: 0.4 }),
+  ] },
+  neckiso: { label: "목 등척성", k: [
+    moS({ hn: [[8, 92], null], ar: [null, [180, 180]], w: 1.4 }),
+    moS({ hn: [[8.4, 92], null], ar: [null, [180, 180]], s: 0.3, w: 0.3 }),
+    moS({ hn: [[-8, 92], null], ar: [null, [180, 180]], s: 0.7, w: 1.4 }),
+  ], eps: [[0, -1], [1, -1]] },
+  reach: { label: "스탠딩 리치", k: [
+    moS({ w: 0.4 }), moS({ hip: [0, 51], ar: [[3, 0], [180, 180]], s: 0.8, w: 1.2 }),
+  ] },
+  catcow: { label: "캣앤도그", kp: [0, -1], k: [
+    { hip: [0, 26], t: 84, hd: 50, ft: [[-24, 3], [-24, 3]], to: [-110, -110], hn: [[29.7, 0], [29.7, 0]], w: 0.6 },
+    { hip: [0, 30], t: 76, hd: -55, ft: [[-24, 3], [-24, 3]], to: [-110, -110], hn: [[29.7, 0], [29.7, 0]], s: 1, w: 0.6 },
+  ] },
+  erside: { label: "옆으로 누워 외회전", front: true, prop: "db1", k: [
+    { hip: [0, 9], t: -90, ft: [[50, 8], [50, 9]], to: [90, 90], ar: [[90, 170], [-90, -90]], fs: [0.5, 1], w: 0.3 },
+    { hip: [0, 9], t: -90, ft: [[50, 8], [50, 9]], to: [90, 90], ar: [[90, 90], [-90, -90]], fs: [0.15, 1], s: 0.5, w: 0 },
+    { hip: [0, 9], t: -90, ft: [[50, 8], [50, 9]], to: [90, 90], ar: [[90, 0], [-90, -90]], fs: [1, 1], s: 0.5, w: 0.4 },
+    { hip: [0, 9], t: -90, ft: [[50, 8], [50, 9]], to: [90, 90], ar: [[90, 90], [-90, -90]], fs: [0.15, 1], s: 0.8, w: 0 },
+  ] },
+  eriso: { label: "벽 밀기 외회전", front: true, env: { wall: [-17, 100] }, k: [
+    { ...MO_ST, ft: [[-5, 3], [5, 3]], ar: [[180, -90], [170, 180]], w: 1.2 },
+    { ...MO_ST, ft: [[-5, 3], [5, 3]], ar: [[181, -91], [170, 180]], s: 0.4, w: 1.2 },
+  ] },
+  // ---- 확대 그림 (작게 움직이는 운동)
+  wristcurl: { label: "손목 굽히기·펴기", k: [{ u: 0, w: 0.3 }, { u: 1, s: 0.8, w: 0.3 }, { u: 0, s: 1.6, w: 0 }], draw: p => {
+    const wr = [6, 23], a = 140 - 100 * p.u, h = moAdd(wr, a, 13);
+    return [{ l: [[-44, 0], [-44, 19], [12, 19], [12, 0]], c: "mo-env" }, { l: [[-40, 23], wr], c: "mo-body" }, { l: [wr, h], c: "mo-body" }, { o: moAdd(wr, a, 17), r: 5, c: "mo-prop" }];
+  } },
+  radial: { label: "엄지·새끼 방향 들기", k: [{ u: 0, w: 0.3 }, { u: 1, s: 0.8, w: 0.3 }, { u: 0, s: 1.4, w: 0 }], draw: p => {
+    const wr = [6, 23], a = 115 - 45 * p.u, h = moAdd(wr, a, 8), top = moAdd(h, a - 80, 22);
+    return [{ l: [[-44, 0], [-44, 19], [12, 19], [12, 0]], c: "mo-env" }, { l: [[-40, 23], wr, h], c: "mo-body" }, { l: [moAdd(h, a + 100, 4), top], c: "mo-prop-l" }, { o: top, r: 5, c: "mo-prop" }];
+  } },
+  supin: { label: "덤벨 돌리기", k: [{ u: 0, w: 0.4 }, { u: 1, s: 1.2, w: 0.4 }], draw: p => {
+    const c = [0, 26], th = -75 + 150 * p.u, e1 = moAdd(c, th, 18), e2 = moAdd(c, th + 180, 18);
+    return [{ l: [[-36, 0], [-36, 19], [36, 19], [36, 0]], c: "mo-env" }, { l: [e1, e2], c: "mo-prop-l" }, { o: e1, r: 5, c: "mo-prop" }, { o: e2, r: 5, c: "mo-prop" }, { o: c, r: 6.5, c: "mo-head" }];
+  } },
+  roller: { label: "리스트 롤러", k: [{ u: 0, w: 0.3 }, { u: 1, s: 3, w: 0.3 }, { u: 0, s: 3, w: 0 }], draw: p => {
+    const wr = [0, 60], a = 90 + 35 * Math.sin(p.u * Math.PI * 8), h = moAdd(wr, a, 7), y = 8 + 36 * p.u;
+    return [{ l: [[-44, 64], [-22, 61], wr], c: "mo-body" }, { l: [wr, h], c: "mo-body" }, { o: [3, 60], r: 4, c: "mo-prop" }, { l: [[3, 56], [3, y + 6]], c: "mo-band solid" }, { o: [3, y], r: 6, c: "mo-prop" }, { l: [[-50, -2], [24, -2]], c: "mo-floor" }];
+  } },
+  grip: { label: "쥐기", f: [0, 0, 0], k: [{ f: [0, 0, 0], w: 0.3 }, { f: [80, 80, 60], s: 0.6, w: 0.8 }, { f: [0, 0, 0], s: 0.6, w: 0 }], draw: p => {
+    const k = [14, 22], f1 = moAdd(k, 90 + p.f[0], 9), f2 = moAdd(f1, 90 + p.f[0] + p.f[1], 7), f3 = moAdd(f2, 90 + p.f[0] + p.f[1] + p.f[2], 5);
+    const th = moAdd([4, 18], 150 - p.f[0] * 0.5, 10);
+    return [{ o: [17, 11 + p.f[0] * 0.02], r: 7 - p.f[1] * 0.015, c: "mo-prop ball" }, { l: [[-36, 22], [0, 22], k], c: "mo-body" }, { l: [k, f1, f2, f3], c: "mo-body" }, { l: [[3, 19], th], c: "mo-body" }];
+  } },
+  glide: { label: "손가락 힘줄 글라이딩", k: [
+    { f: [0, 0, 0], w: 0.6 }, { f: [0, 90, 80], s: 0.6, w: 0.6 }, { f: [85, 95, 80], s: 0.6, w: 0.6 }, { f: [85, 0, 0], s: 0.6, w: 0.6 }, { f: [85, 95, 0], s: 0.6, w: 0.6 },
+  ], draw: p => {
+    const k = [14, 22], f1 = moAdd(k, 90 + p.f[0], 10), f2 = moAdd(f1, 90 + p.f[0] + p.f[1], 7), f3 = moAdd(f2, 90 + p.f[0] + p.f[1] + p.f[2], 5);
+    return [{ l: [[-30, 22], [0, 22], k], c: "mo-body" }, { l: [k, f1, f2, f3], c: "mo-body" }, { l: [[3, 25], [12, 31]], c: "mo-far" }];
+  } },
+  ankle: { label: "발목 알파벳", k: [{ u: 0, w: 0 }, { u: 1, s: 3.2, w: 0 }], draw: p => {
+    const an = [0, 20], t = p.u * Math.PI * 2, a = 70 + 30 * Math.sin(t), L = 16 * (0.75 + 0.25 * Math.cos(t)), toe = moAdd(an, a, L);
+    const trail = Array.from({ length: 25 }, (_, i) => { const q = i / 24 * Math.PI * 2; return moAdd(an, 70 + 30 * Math.sin(q), 16 * (0.75 + 0.25 * Math.cos(q))); });
+    return [{ l: trail, c: "mo-band" }, { l: [[-16, 62], [-4, 40], an], c: "mo-body" }, { l: [an, toe], c: "mo-body" }];
+  } },
+  evert: { label: "밴드 바깥쪽 밀기", k: [{ u: 0, w: 0.3 }, { u: 1, s: 0.7, w: 0.5 }, { u: 0, s: 1.2, w: 0 }], draw: p => {
+    const hl = [0, 0], a = -8 + 34 * p.u, toe = moAdd(hl, a, 30), mid = moAdd(hl, a, 22);
+    return [{ l: [mid, [-34, 26]], c: "mo-band" }, { o: [-34, 26], r: 2.5, c: "mo-prop" }, { o: hl, r: 6, c: "mo-head" }, { l: [hl, toe], c: "mo-body" }, { l: [moAdd(hl, a - 90, 5), moAdd(toe, a - 90, 4)], c: "mo-far" }, { l: [moAdd(hl, a + 90, 5), moAdd(toe, a + 90, 4)], c: "mo-far" }];
+  } },
+  plantar: { label: "족저근막 스트레칭", k: [{ u: 0, w: 0.4 }, { u: 1, s: 0.9, w: 1.4 }, { u: 0, s: 0.8, w: 0 }], draw: p => {
+    const an = [0, 14], ball = [22, 3], tip = moAdd(ball, 90 - 55 * p.u, 8), hand = moAdd(tip, 40, 2);
+    return [{ l: [[-14, 50], an, [-4, 3], ball], c: "mo-body" }, { l: [ball, tip], c: "mo-body" }, { l: [[40, 44], [32, 24], hand], c: "mo-far" }, { l: [[-24, 0], [40, 0]], c: "mo-floor" }];
+  } },
+  wristcircle: { label: "손목 원 그리기", k: [{ u: 0, w: 0 }, { u: 1, s: 1.8, w: 0 }], draw: p => {
+    const wr = [0, 30], t = p.u * Math.PI * 2, a = 90 + 40 * Math.sin(t), h = moAdd(wr, a, 13 * (0.7 + 0.3 * Math.cos(t)));
+    const trail = Array.from({ length: 25 }, (_, i) => { const q = i / 24 * Math.PI * 2; return moAdd(wr, 90 + 40 * Math.sin(q), 13 * (0.7 + 0.3 * Math.cos(q))); });
+    return [{ l: trail, c: "mo-band" }, { l: [[-36, 30], wr], c: "mo-body" }, { l: [wr, h], c: "mo-body" }];
+  } },
+  scapset: { label: "견갑 모으고 내리기", k: [{ u: 0, w: 0.4 }, { u: 1, s: 0.7, w: 1.4 }, { u: 0, s: 0.8, w: 0 }], draw: p => {
+    const dx = 7 * p.u, dy = -4 * p.u, tri = sx => { const cx = sx * (20 - dx); return [[cx - sx * 8, 52 + dy], [cx + sx * 7, 52 + dy], [cx + sx * 4, 26 + dy], [cx - sx * 8, 52 + dy]]; };
+    return [{ l: [[0, 6], [0, 64]], c: "mo-far" }, { l: [[-32, 58 + dy * 0.5], [-14, 62], [0, 64], [14, 62], [32, 58 + dy * 0.5]], c: "mo-body" }, { l: tri(-1), c: "mo-body" }, { l: tri(1), c: "mo-body" }, { o: [0, 76], r: 9, c: "mo-head" }];
+  } },
   // ---- 스트레칭 · 가동성
   calfstretch: { label: "벽 종아리 스트레칭", env: { wall: [36, 100] }, kps: [[1, 0], [1, 0]], eps: [[-1, -1], [-1, -1]], k: [
     { hip: [0, 45], t: 28, ft: [[14, 3], [-28, 3]], hn: [[36, 72], [36, 72]], w: 1.4 },
@@ -614,14 +710,14 @@ const MO_LIB = {
 /* 운동 이름 → 동작 (위에서부터 처음 맞는 것, 손목·손가락·목·발목처럼 작게 움직이는 건 글만) */
 const MO_MAP = [
   // 측정 · 점프
-  [/^스탠딩 리치/, null],
   [/^CMJ|^버티컬|^맥스 버티컬|^포지션별 점프|^스쿼트 점프|^덤벨 점프 스쿼트/, "cmj"],
   [/^어프로치 점프|^공격 어프로치/, "approach"],
+  [/^슬라이드 스텝/, "blockstep"],
   [/블록 점프|블록 스텝/, "blockjump"],
   [/블로킹 풋워크/, "blockstep"],
   [/^점프 토스/, "jumpset"],
   [/^세터 풋워크/, "setfoot"],
-  [/^토스·디그|^견갑 모으고/, null],
+  [/^토스·디그/, null],
   [/^벽 오버 토스/, "walltoss"],
   [/^리시브 풋워크/, "recv"],
   [/^셔플 → 앞 다이빙/, "divprep"],
@@ -691,7 +787,9 @@ const MO_MAP = [
   [/^밴드 로우/, "bandrow"],
   [/90\/90/, "er90"],
   [/^엎드려 Y·T·W/, "ytw"],
-  [/^어깨 밴드/, "bandrow"],
+  [/^어깨 밴드/, "pullapart"],
+  [/^옆으로 누워 덤벨 외회전|^덤벨 외회전/, "erside"],
+  [/^벽 밀기 외회전/, "eriso"],
   [/외회전/, "er"],
   [/Y·T·W/, "ytw"],
   [/^메디신볼 슬램/, "slam"],
@@ -699,8 +797,8 @@ const MO_MAP = [
   [/^메디신볼 회전/, "scoop"],
   // 코어 · 핸드스탠드
   [/^휠배로/, "wheel"],
-  [/^파이크 핸드스탠드 홀드|^핸드스탠드 대신/, "pikehold"],
-  [/^백 투 월|^힐 풀/, "backwall"],
+  [/파이크 핸드스탠드 홀드/, "pikehold"],
+  [/백 투 월|힐 풀/, "backwall"],
   [/핸드스탠드 워크/, "hswalk"],
   [/핸드스탠드/, "kickup"],
   [/^코어: 데드버그|^데드버그/, "deadbug"],
@@ -719,6 +817,22 @@ const MO_MAP = [
   [/^폼롤러/, "foamroll"],
   [/^무릎 벽 대기/, "kneewall"],
   [/^고관절 스윙/, "legswing"],
+  [/손목 굽히기·펴기|^덤벨 손목 펴기/, "wristcurl"],
+  [/^엄지·새끼 방향/, "radial"],
+  [/^덤벨 돌리기/, "supin"],
+  [/^리스트 롤러/, "roller"],
+  [/핸드 그리퍼|테라퍼티/, "grip"],
+  [/^손가락 힘줄/, "glide"],
+  [/^발목 알파벳/, "ankle"],
+  [/^밴드 바깥쪽 밀기/, "evert"],
+  [/^족저근막/, "plantar"],
+  [/^손목 원 그리기/, "wristcircle"],
+  [/^견갑 모으고/, "scapset"],
+  [/^플레이트 핀치|^원판 꼬집어/, "pinch"],
+  [/^목 등척성/, "neckiso"],
+  [/^스탠딩 리치/, "reach"],
+  [/^수비 셔플 인터벌/, "shuffle"],
+  [/^코트 셔틀 인터벌|^다음 경기 10분 전/, "run"],
   [/^밴드 풀어파트/, "pullapart"],
   [/^하이로우 풀/, "highlow"],
   [/^풀캔 레이즈/, "fullcan"],
@@ -726,7 +840,7 @@ const MO_MAP = [
   [/^히팅 액셀러레이터/, "accel"],
   [/^스케이터 바운드/, "latbound"],
   [/^사이드 스텝$/, "shuffle"],
-  [/^견갑 · 몸통/, "quadshift"],
+  [/^견갑 · 몸통/, "catcow"],
   [/^민첩성/, "run"],
   [/^유연성/, "wgs"],
   [/^슈퍼맨/, "superman"],

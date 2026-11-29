@@ -1479,6 +1479,16 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     // 모든 동작이 숫자 깨짐 없이 그려지고 움직임
     const bad = await p.evaluate(() => Object.keys(MO_LIB).filter(k => { const s = moSvg(k); return !/<animate /.test(s) || /NaN|undefined|Infinity/.test(s); }));
     assert.deepStrictEqual(bad, []);
+    // 검수(2026-11-29): 1년 동안 포지션 · 웨이트 경험마다 나오는 운동 + program.js 의 모든 운동 이름에 움짤과 하는 법이 다 있음
+    const src = require("fs").readFileSync(ROOT + "js/program.js", "utf8"), stat = [...src.matchAll(/name:\s*"([^"]+)"/g)].map(x => x[1]);
+    const miss = await p.evaluate(stat => { const out = new Set(stat), d0 = new Date("2026-02-23T12:00:00"), ps = [];
+      for (const pos of ["OH", "MB", "OP", "S", "Li"]) for (const w of ["oly", "none", "basic"]) ps.push({ ...playerOf("p1"), pos, weight_exp: w });
+      ps.push(playerOf("p2"));
+      for (let i = 0; i < 371; i++) { const d = new Date(d0); d.setDate(d.getDate() + i); const ds = d.toISOString().slice(0, 10);
+        [teamPlanOn(ds), ...ps.map(x => planOn(x, ds))].forEach(pl => pl.blocks.forEach(b => b.items.forEach(x => out.add(x.name)))); }
+      const NOT = /^(통증 체크|세션 RPE|물·탄수화물|경기 사이 체온|세트 사이 체온|정규 훈련|팀 워밍업|교류전|대회|휴식|진료 먼저|서브·공격 정상|플라이오메트릭은|토스·디그|겨울 방학|서울대배|하체 · 가볍게)/;
+      return [...out].filter(n => !NOT.test(n) && !(moKey(n) && exGuide(n))); }, stat);
+    assert.deepStrictEqual(miss, [], "움짤 · 하는 법 없는 운동");
     // 프로그램에 나오는 운동 이름 어디에도 바깥 링크 없음
     assert.strictEqual(await p.evaluate(() => typeof exLink), "undefined");
     await a.go("train");
