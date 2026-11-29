@@ -34,17 +34,17 @@ function moJoints(p, m) {
   const arm = i => {
     let el, wr;
     if (p.hn && p.hn[i]) [el, wr] = moIK(sh, p.hn[i], L.up, L.fore, (m.eps || [])[i] || ep);
-    else { const a = p.ar[i]; el = moAdd(sh, a[0], L.up); wr = moAdd(el, a[1], L.fore * (p.fs ? p.fs[i] : 1)); }
+    else { const a = p.ar[i]; el = moAdd(sh, a[0], L.up * (p.fu ? p.fu[i] : 1)); wr = moAdd(el, a[1], L.fore * (p.fs ? p.fs[i] : 1)); }
     return [sh, el, wr];
   };
   return { hip, sh, hc, leg: [leg(0), leg(1)], arm: [arm(0), arm(1)], b: p.b, bf: p.bf };
 }
 const moEase = x => x < 0.5 ? 2 * x * x : 1 - (-2 * x + 2) ** 2 / 2;
 const moMix = (a, b, f) => Array.isArray(a) ? a.map((v, i) => moMix(v, b ? b[i] : v, f)) : typeof a === "number" && typeof b === "number" ? a + (b - a) * f : a;
-const MO_DEF = { hd: 0, to: [90, 90], fs: [1, 1], bf: 1 };
+const MO_DEF = { hd: 0, to: [90, 90], fs: [1, 1], fu: [1, 1], bf: 1 };
 function moLerp(a, b, f) {
   const o = {};
-  for (const k of ["hip", "t", "hd", "lg", "ft", "to", "ar", "hn", "fs", "b", "bf"]) {
+  for (const k of ["hip", "t", "hd", "lg", "ft", "to", "ar", "hn", "fs", "fu", "b", "bf"]) {
     const x = a[k] ?? MO_DEF[k], y = b[k] ?? MO_DEF[k];
     if (x !== undefined) o[k] = moMix(x, y ?? x, f);
   }
@@ -90,6 +90,7 @@ function moSvg(key, opt = {}) {
   if (wall) see([wall[0], wall[1] || 62]);
   if (env.bar) see([env.bar[0], env.bar[1] + 2]);
   if (env.net) see([env.net[0], env.net[2]]);
+  [env.band, env.band2].forEach(q => q && see([q[0], q[1] + 2]));
   const pad = 7, W = 170, H = 120, fy = H - 9;
   const sc = Math.min(1, (W - pad * 2) / (x1 - x0), (fy - pad) / y1), ox = W / 2 - (x0 + x1) / 2 * sc;
   const X = x => moR(ox + x * sc), Y = y => moR(fy - y * sc);
@@ -109,6 +110,8 @@ function moSvg(key, opt = {}) {
   if (env.mark != null) g += `<path class="mo-env" d="M${X(env.mark)} ${Y(0)}v-${moR(1.5 * sc)}"/>`;
   if (env.band) g += path(J => [env.band, J.arm[0][2]], "mo-band");
   if (env.lm) g += path(J => [env.lm, J.arm[0][2]], "mo-lm");
+  if (env.band2) g += path(J => [env.band2, J.arm[0][2], J.arm[1][2]], "mo-band");
+  if (env.hband) g += path(J => [J.arm[0][2], J.arm[1][2]], "mo-band");
   g += `<path class="mo-floor" d="M6 ${fy}H${W - 6}"/>`;
   // 먼 쪽 팔다리 → 몸통 · 머리 → 가까운 쪽 (앞에서 본 동작은 둘 다 진하게)
   const far = m.front ? "mo-body" : "mo-far";
@@ -550,6 +553,30 @@ const MO_LIB = {
     { hip: [2, 26], t: 76, ft: [[-44, 34], [-44, 34]], to: [-90, -90], hn: [[34, 1], [22, 1]], s: 0.35, w: 0.05 },
     { hip: [0, 26], t: 76, ft: [[-46, 34], [-46, 34]], to: [-90, -90], hn: [[22, 1], [22, 1]], s: 0.35, w: 0.05 },
   ] },
+  pullapart: { label: "밴드 풀어파트", front: true, env: { hband: 1 }, k: [
+    { ...MO_ST, ft: [[-5, 3], [5, 3]], ar: [[-90, -90], [90, 90]], fu: [0.15, 0.15], fs: [0.15, 0.15], w: 0.3 },
+    { ...MO_ST, ft: [[-5, 3], [5, 3]], ar: [[-90, -90], [90, 90]], fu: [1, 1], fs: [1, 1], s: 0.8, w: 0.6 },
+  ] },
+  highlow: { label: "하이로우 풀", env: { band2: [40, 118] }, kps: [[1, 0], [1, 0]], k: [
+    { hip: [0, 51], t: 2, ft: [[8, 3], [-10, 3]], ar: [[30, 30], [30, 30]], w: 0.3 },
+    { hip: [-1, 49], t: 15, ft: [[8, 3], [-10, 3]], ar: [[205, 200], [205, 200]], s: 0.8, w: 0.4 },
+  ] },
+  fullcan: { label: "풀캔 레이즈", prop: "db", k: [
+    moS({ ar: [[175, 175], [175, 175]], w: 0.3 }),
+    moS({ ar: [[95, 95], [95, 95]], s: 0.9, w: 0.3 }),
+    moS({ ar: [[175, 175], [175, 175]], s: 2, w: 0 }),
+  ] },
+  pullback: { label: "히팅 풀백", k: [
+    { hip: [2, 50], t: 15, ft: [[8, 3], [-12, 3]], ar: [[150, 170], [190, 170]], w: 0.4 },
+    { hip: [1, 51], t: 5, ft: [[8, 3], [-12, 3]], ar: [[15, 20], [170, 160]], s: 1.3, w: 0.2 },
+    { hip: [0, 51], t: -5, ft: [[8, 3], [-12, 3]], ar: [[-40, -170], [20, 20]], s: 1.3, w: 0.5 },
+  ] },
+  accel: { label: "히팅 액셀러레이터", env: { band: [-46, 100] }, k: [
+    { hip: [0, 51], t: -5, ft: [[8, 3], [-12, 3]], ar: [[-40, -170], [20, 20]], w: 0.5 },
+    { hip: [1, 51], t: 8, ft: [[8, 3], [-12, 3]], ar: [[15, 20], [160, 150]], s: 0.25, w: 0.05 },
+    { hip: [2, 50], t: 18, ft: [[8, 3], [-12, 3]], ar: [[150, 170], [190, 170]], s: 0.3, w: 0.3 },
+    { hip: [0, 51], t: -5, ft: [[8, 3], [-12, 3]], ar: [[-40, -170], [20, 20]], s: 1.1, w: 0 },
+  ] },
   // ---- 스트레칭 · 가동성
   calfstretch: { label: "벽 종아리 스트레칭", env: { wall: [36, 100] }, kps: [[1, 0], [1, 0]], eps: [[-1, -1], [-1, -1]], k: [
     { hip: [0, 45], t: 28, ft: [[14, 3], [-28, 3]], hn: [[36, 72], [36, 72]], w: 1.4 },
@@ -692,6 +719,13 @@ const MO_MAP = [
   [/^폼롤러/, "foamroll"],
   [/^무릎 벽 대기/, "kneewall"],
   [/^고관절 스윙/, "legswing"],
+  [/^밴드 풀어파트/, "pullapart"],
+  [/^하이로우 풀/, "highlow"],
+  [/^풀캔 레이즈/, "fullcan"],
+  [/^히팅 풀백/, "pullback"],
+  [/^히팅 액셀러레이터/, "accel"],
+  [/^스케이터 바운드/, "latbound"],
+  [/^사이드 스텝$/, "shuffle"],
   [/^견갑 · 몸통/, "quadshift"],
   [/^민첩성/, "run"],
   [/^유연성/, "wgs"],
