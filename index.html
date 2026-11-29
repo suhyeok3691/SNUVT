@@ -2173,6 +2173,52 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
 :root[data-ui="soft"] .lc-sub b { color: var(--blue); } :root[data-ui="soft"] .lc-sub b.neg { color: var(--muted); }
 :root[data-ui="soft"] .lc-next { margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--line); font-size: 13.5px; }
 :root[data-ui="soft"] .lc-next span { margin-right: 6px; font-size: 12px; font-weight: 700; color: var(--blue); }
+
+/* ===== 모서리 · 테두리 · 간격 통일 (2026-11-29) =====
+ * 둥글기 세 가지만: 바깥 칸 --r-card 20px · 안쪽 작은 것(입력 · 버튼 · 날짜 칸 · 줄 칸) --r-in 12px · 알약(칩 · 탭) 999px.
+ * 칸 안의 칸은 또 상자로 감싸지 않고 줄(선)로 나눔 — 둥근 칸 안 둥근 칸 · 붙은 테두리가 겹쳐 보이는 것 막기 */
+:root[data-ui="soft"] { --r-card: 20px; --r-in: 12px; --gap: 10px; }
+:root[data-ui="soft"] :is(.td-row, .cmp-cards > li:not(.cmp-dh), .setlog, .jp-v, .ss-k, .role-opt, .seg-pick, fieldset, .cp-prev, .lv-cmp, .tile-btn) { border-radius: var(--r-in); }
+:root[data-ui="soft"] :is(.btn:not(.rec-add):not(.add), input, select, textarea) { border-radius: var(--r-in); }
+:root[data-ui="soft"] :is(.panel, .tw, .rlist, .lc, .rest-card, .rpe-tap, .note, .blk) { border-radius: var(--r-card); }
+/* 편집 칸(피지컬 프로그램 편집 · 훈련 계획 편집 · 운동/드릴 추가 목록): 상자 대신 줄 */
+:root[data-ui="soft"] :is(.pr-list, .blk.editing, .lib) .boxes, :root[data-ui="soft"] .blk.editing .boxes, :root[data-ui="soft"] .lib { display: block; padding: 0; margin: 0; border: 0; border-radius: 0; background: none; }
+:root[data-ui="soft"] :is(.pr-list, .blk.editing, .lib) .box { display: flex; width: 100%; max-width: none; min-height: 44px; padding: 10px 0; gap: 10px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; box-shadow: none; text-align: left; font-size: 14.5px; }
+:root[data-ui="soft"] :is(.pr-list, .blk.editing, .lib) .box .bn { flex: 1 1 50%; min-width: 0; font-weight: 500; }
+:root[data-ui="soft"] :is(.pr-list, .blk.editing, .lib) .box .br { flex: 0 1 auto; max-width: 50%; white-space: normal; text-align: right; line-height: 1.35; }
+:root[data-ui="soft"] :is(.pr-list, .blk.editing) .box .bx { width: 30px; height: 30px; margin-right: -6px; background: none; color: var(--muted); font-size: 13px; }
+:root[data-ui="soft"] :is(.pr-list, .blk.editing) .box .bx:hover { background: var(--surface-2); color: var(--ink); }
+:root[data-ui="soft"] :is(.pr-list, .blk.editing) .box.added { background: none; }
+:root[data-ui="soft"] :is(.pr-list, .blk.editing) .box.added .bn::after { content: "추가"; margin-left: 6px; font-size: 11px; font-weight: 700; color: var(--blue); }
+:root[data-ui="soft"] :is(.pr-list, .blk.editing) .add-box { justify-content: flex-start; border-bottom: 0; color: var(--blue); font-size: 14px; font-weight: 700; cursor: pointer; }
+:root[data-ui="soft"] :is(.pr-list, .blk.editing) .add-box:hover { background: none; text-decoration: underline; }
+:root[data-ui="soft"] .lib .lib-box:hover { background: none; color: var(--blue); }
+/* 훈련 계획 편집: 블록 하나 = 둥근 칸 하나(머리도 칸 안), 포지션 칸은 칸 안에서 선으로 나눔 */
+:root[data-ui="soft"] .pr-list { display: grid; gap: var(--gap); }
+:root[data-ui="soft"] .pr-list .pr-blk { overflow: hidden; margin: 0; padding: 6px 16px 4px; border: 0; border-radius: var(--r-card); background: var(--card); }
+:root[data-ui="soft"] .pr-list .pr-bh { display: flex; align-items: center; gap: 8px; padding: 8px 0 6px; margin: 0; border: 0; background: none; }
+:root[data-ui="soft"] .pr-list .pr-bh b { font-size: 16px; font-weight: 700; }
+:root[data-ui="soft"] .pr-list .pr-ctl { margin-left: auto; display: flex; gap: 2px; }
+:root[data-ui="soft"] .pr-list .pr-ctl .btn { min-height: 32px; padding: 4px 8px; }
+:root[data-ui="soft"] .pr-list .pr-no { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--blue); color: #fff; font-size: 12px; font-weight: 700; }
+:root[data-ui="soft"] .pr-list .pr-groups { display: grid; padding: 0; background: none; border: 0; }
+:root[data-ui="soft"] .pr-list .pr-grp { margin: 0; padding: 2px 0; border: 0; border-radius: 0; background: none; }
+:root[data-ui="soft"] .pr-list .pr-grp + .pr-grp { border-top: 1px solid var(--line); }
+:root[data-ui="soft"] .pr-list .pr-gname { padding: 10px 0 0; font-size: 12px; font-weight: 700; color: var(--muted); }
+:root[data-ui="soft"] .pr-list .pr-grp.mine .pr-gname { color: var(--blue); }
+@media (min-width: 721px) {
+  :root[data-ui="soft"] .pr-list .split-blk .pr-groups { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+  :root[data-ui="soft"] .pr-list .split-blk .pr-grp { padding: 0 16px; border-top: 0; border-left: 1px solid var(--line); }
+  :root[data-ui="soft"] .pr-list .split-blk .pr-grp:first-child { padding-left: 0; border-left: 0; }
+  :root[data-ui="soft"] .pr-list .split-blk .pr-grp:last-child { padding-right: 0; } }
+@media (max-width: 720px) { :root[data-ui="soft"] .pr-tl .split-blk .pr-groups { grid-template-columns: 1fr; } :root[data-ui="soft"] .pr-tl .split-blk .pr-grp { padding: 4px 0; border-left: 0; } :root[data-ui="soft"] .pr-tl .split-blk .pr-grp + .pr-grp { border-top: 1px solid var(--line); } }
+/* '내 포지션' 표시는 배경을 칸 밖으로 넓히지 않고 이름 옆 표만 (보기 · 편집 같게) */
+:root[data-ui="soft"] .pr-tl .pr-grp.mine, :root[data-ui="soft"] .pr-tl .split-blk .pr-grp.mine { margin: 0; background: none; border-radius: 0; }
+:root[data-ui="soft"] .pr-tl .pr-grp.mine .pr-gname { color: var(--blue); }
+:root[data-ui="soft"] .tag-in { display: inline-block; margin-left: 4px; padding: 1px 7px; border-radius: 999px; background: var(--blue); color: #fff; font-size: 10.5px; font-weight: 700; vertical-align: 1px; }
+/* 피지컬 프로그램 편집 블록 */
+:root[data-ui="soft"] .blk.editing { padding-bottom: 4px; }
+:root[data-ui="soft"] .blk.editing .boxes { padding: 0 16px; }
 </style>
 </head>
 <body>
@@ -2202,6 +2248,6 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
 <script src="js/live.js?v=251"></script>
 <script src="js/report.js?v=5"></script>
 <script src="js/money.js?v=3"></script>
-<script src="js/app.js?v=311"></script>
+<script src="js/app.js?v=312"></script>
 </body>
 </html>
