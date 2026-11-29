@@ -365,6 +365,16 @@ const SUITES = {
     assert.deepStrictEqual(h1, await tb(), "메모 칸 있어도 위 메뉴 높이 · 오른쪽 위 아이콘 자리 그대로");
     clean(a); await a.ctx.close();
   },
+  // 9인제 서브 타순표: 맨 아래 15번 줄도 아래 선이 닫힘(전역 tr:last-child 규칙에 안 지워짐)
+  async sstbl(b) {
+    const a = await openApp(b, "coach", { width: 1200, height: 900 }), p = a.page;
+    await a.go("cup"); await p.click('[data-act="cupopen"][data-k="event:e2"]'); await p.waitForTimeout(800);
+    const r = await p.$eval(".ss-tbl", t => { const tb = t.getBoundingClientRect(), last = t.querySelector("tr:last-child td"), cs = getComputedStyle(t), lc = getComputedStyle(last);
+      return { closed: parseFloat(cs.borderBottomWidth) > 0 || parseFloat(lc.borderBottomWidth) > 0, rows: t.querySelectorAll("tr").length }; });
+    assert.ok(r.closed, "표 아래 선"); assert.strictEqual(r.rows, 21);
+    if (process.env.SHOTDIR) { await p.$eval(".ss-tbl tr:last-child", e => e.scrollIntoView({ block: "center" })); await p.waitForTimeout(200); await p.screenshot({ path: path.join(process.env.SHOTDIR, "sstbl.png") }); }
+    clean(a); await a.ctx.close();
+  },
   // 전력분석 = 예전 프로그램: 선수 → Attack → Spike Kill → 떨어진 자리 누르기 → 점수 · x/y/구역 저장, 분석 탭에 점
   async scout(b) {
     const a = await openApp(b, "coach"), p = a.page;
