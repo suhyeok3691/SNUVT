@@ -1609,6 +1609,22 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.strictEqual(await p.evaluate(() => { const d = prDateNow(); state.ptimes[d] = { start: "18:00", end: "21:30" }; return prFit(PRACTICE_TEMPLATE(), d).reduce((s, x) => s + x.minutes, 0); }), 210);
     clean(a); await a.ctx.close();
   },
+  // 년차: 명단에 년차 칸, 설정에서 년차 저장 (club_year 숫자)
+  async nyear(b) {
+    const a = await openApp(b, "coach"), p = a.page;
+    await a.go("roster");
+    const head = await p.$$eval("table.roster thead th", l => l.map(x => x.textContent));
+    assert.ok(head.includes("년차") && !head.includes("학년"), "명단 머리 년차");
+    assert.match(await p.innerText("table.roster tbody"), /최수혁[\s\S]*\t4\t/, "최수혁 4년차");
+    await p.evaluate(() => { window.__rpc = []; const o = sb.rpc.bind(sb); sb.rpc = (n, x) => { window.__rpc.push([n, x]); return o(n, x); }; openSettings(); });
+    await p.waitForTimeout(200);
+    assert.strictEqual(await p.inputValue("#pr-ny"), "4");
+    await p.fill("#pr-ny", "5"); await p.click('#profileForm button[type="submit"]'); await p.waitForTimeout(500);
+    const r = (await p.evaluate(() => window.__rpc)).find(x => x[0] === "update_my_profile");
+    assert.ok(r, "저장"); assert.strictEqual(r[1].info.club_year, 5); assert.ok(!("year" in r[1].info), "학년 안 보냄");
+    assert.strictEqual(await p.evaluate(() => [normNy("3년차"), normNy(""), normNy("12")].join()), "3,,");
+    clean(a); await a.ctx.close();
+  },
 };
 
 (async () => {

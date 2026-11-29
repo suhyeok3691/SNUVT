@@ -2935,3 +2935,125 @@ grant execute on function public.guest_cal() to authenticated;
 -- 2026-11-29 대회 · 일정 시간(시작 · 끝 시각, 비워도 됨). 띄엄띄엄 대회는 모든 경기 날 같은 시간
 alter table public.events add column if not exists start_time time, add column if not exists end_time time;
 alter table public.events add constraint events_time_check check (end_time is null or (start_time is not null and end_time > start_time));
+
+-- 2026-11-29 부원 학년 → 년차(배구부 몇 년차): players.club_year 1–10 추가, 자기 정보 RPC 가 info.club_year 를 받음. 학년(players.year)은 지움(사용자 승인, 년차는 비워 두고 각자 입력)
+alter table public.players add column if not exists club_year smallint check (club_year between 1 and 10);
+comment on column public.players.club_year is '배구부 년차';
+
+CREATE OR REPLACE FUNCTION public.submit_my_info(info jsonb)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  me        public.profiles%rowtype;
+  pid       uuid;
+  v_name    text := btrim(coalesce(info->>'name', ''));
+  v_pos     text := info->>'pos';
+  v_wexp    text := info->>'weight_exp';
+  v_height  numeric := nullif(info->>'height', '')::numeric;
+  v_weight  numeric := nullif(info->>'weight', '')::numeric;
+  v_exp     numeric := nullif(info->>'exp', '')::numeric;
+  v_number  int := nullif(info->>'number', '')::int;
+  v_ny      smallint := nullif(info->>'club_year', '')::smallint;
+  a_l int := coalesce(nullif(info->>'ankle_l', '')::int, 0);
+  a_r int := coalesce(nullif(info->>'ankle_r', '')::int, 0);
+  v_inj jsonb := coalesce(info->'injuries', '[]'::jsonb);
+  v_pain jsonb := '{}'::jsonb;
+  mx jsonb := '{}'::jsonb;
+  a text; v jsonb; d int; m int; r boolean; any_flag boolean := false;
+  v_adjust jsonb;
+begin
+  select * into me from public.profiles where id = auth.uid();
+  if not found then raise exception '로그인이 필요해요' using errcode = '42501'; end if;
+  if not (me.role = 'pending' or me.player_id is null) then
+    raise exception '승인된 계정의 정보는 관리자가 수정해요' using errcode = '42501';
+  end if;
+  if coalesce((info->>'consent')::boolean, false) is not true then raise exception '정보 사용 동의가 필요해요' using errcode = '23514'; end if;
+  if v_name = '' or length(v_name) > 20 then raise exception '이름을 1–20자로 입력해 주세요' using errcode = '23514'; end if;
+  if v_pos is null or v_pos not in ('OH','MB','OP','S','Li') then raise exception '포지션을 골라 주세요' using errcode = '23514'; end if;
+  if v_wexp is not null and v_wexp not in ('none','machine','free','oly') then raise exception '웨이트 경험을 골라 주세요' using errcode = '23514'; end if;
+  if v_height is not null and (v_height < 140 or v_height > 220) then raise exception '키를 확인해 주세요' using errcode = '23514'; end if;
+  if v_weight is not null and (v_weight < 40 or v_weight > 150) then raise exception '몸무게를 확인해 주세요' using errcode = '23514'; end if;
+  if v_exp is not null and (v_exp < 0 or v_exp > 20) then raise exception '배구 경력을 확인해 주세요' using errcode = '23514'; end if;
+  if v_ny is not null and (v_ny < 1 or v_ny > 10) then raise exception '년차는 1–10으로 입력해 주세요' using errcode = '23514'; end if;
+  if v_number is not null and (v_number < 0 or v_number > 99) then raise exception '등번호는 0–99로 입력해 주세요' using errcode = '23514'; end if;
+  if least(a_l, a_r) < 0 or greatest(a_l, a_r) > 30 then raise exception '발목 다친 횟수를 확인해 주세요' using errcode = '23514'; end if;
+  if jsonb_typeof(v_inj) <> 'array' or jsonb_array_length(v_inj) > 20 or length(v_inj::text) > 6000 then
+    raise exception '부상 이력을 확인해 주세요' using errcode = '23514';
+  end if;
+
+  foreach a in array array['knee','shoulder','ankle','back','wrist','finger'] loop
+    v := info->'pain'->a;
+    if v is null or jsonb_typeof(v) = 'null' then d := 0; m := 0; r := false;
+    elsif jsonb_typeof(v) = 'object' then
+      d := coalesce(nullif(v->>'d', '')::int, 0); m := coalesce(nullif(v->>'m', '')::int, 0); r := coalesce((v->>'r')::boolean, false);
+    else d := coalesce(nullif(v#>>'{}', '')::int, 0); m := 0; r := false;
+    end if;
+    if least(d, m) < 0 or greatest(d, m) > 10 then raise exception '통증은 0–10으로 입력해 주세요' using errcode = '23514'; end if;
+    v_pain := v_pain || jsonb_build_object(a, jsonb_build_object('d', d, 'm', m, 'r', r));
+    mx := mx || jsonb_build_object(a, case when r then 10 else greatest(d, m) end);
+    if r or greatest(d, m) >= 3 then any_flag := true; end if;
+  end loop;
+
+  v_adjust := jsonb_strip_nulls(jsonb_build_object(
+    'plyo',     case when (mx->>'ankle')::int >= 3 then 'hold' when (mx->>'knee')::int >= 3 then 'iso' end,
+    'overhead', case when (mx->>'shoulder')::int >= 3 then true end,
+    'back',     case when (mx->>'back')::int >= 3 then true end,
+    'ankleBal', case when a_l + a_r > 0 or exists (select 1 from jsonb_array_elements(v_inj) e where e->>'part' = 'ankle') then true end,
+    'refer',    case when any_flag then true end
+  ));
+
+  if me.player_id is null then
+    insert into public.players (name, pos, club_year, height, weight, exp, weight_exp, adjust, number, sort)
+    values (v_name, v_pos, v_ny, v_height, v_weight, v_exp, v_wexp, v_adjust, v_number,
+            (select coalesce(max(sort), 0) + 1 from public.players))
+    returning id into pid;
+    update public.profiles set player_id = pid where id = me.id;
+  else
+    pid := me.player_id;
+    update public.players
+       set name = v_name, pos = v_pos, club_year = v_ny,
+           height = v_height, weight = v_weight, exp = v_exp, weight_exp = v_wexp, adjust = v_adjust, number = v_number
+     where id = pid;
+  end if;
+
+  insert into public.health (player_id, ankle_l, ankle_r, ankle_last, knee_injury, pain, injuries, note, consent, updated_at)
+  values (pid, a_l, a_r, nullif(btrim(coalesce(info->>'ankle_last', '')), ''),
+          exists (select 1 from jsonb_array_elements(v_inj) e where e->>'part' = 'knee'),
+          v_pain, v_inj, nullif(btrim(coalesce(info->>'note', '')), ''), true, now())
+  on conflict (player_id) do update
+    set ankle_l = excluded.ankle_l, ankle_r = excluded.ankle_r, ankle_last = excluded.ankle_last,
+        knee_injury = excluded.knee_injury, pain = excluded.pain, injuries = excluded.injuries, note = excluded.note,
+        consent = true, updated_at = now();
+  return pid;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.update_my_profile(info jsonb)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  pid uuid := private.my_player_id();
+  v_height numeric := nullif(info->>'height', '')::numeric;
+  v_weight numeric := nullif(info->>'weight', '')::numeric;
+  v_exp numeric := nullif(info->>'exp', '')::numeric;
+  v_wexp text := nullif(info->>'weight_exp', '');
+  v_ny smallint := nullif(info->>'club_year', '')::smallint;
+begin
+  if pid is null or private.my_role() not in ('player', 'coach') then raise exception '권한이 없어요' using errcode = '42501'; end if;
+  if v_height is not null and (v_height < 140 or v_height > 220) then raise exception '키를 확인해 주세요' using errcode = '23514'; end if;
+  if v_weight is not null and (v_weight < 40 or v_weight > 150) then raise exception '몸무게를 확인해 주세요' using errcode = '23514'; end if;
+  if v_exp is not null and (v_exp < 0 or v_exp > 20) then raise exception '배구 경력을 확인해 주세요' using errcode = '23514'; end if;
+  if v_wexp is not null and v_wexp not in ('none', 'machine', 'free', 'oly') then raise exception '웨이트 경험을 골라 주세요' using errcode = '23514'; end if;
+  if v_ny is not null and (v_ny < 1 or v_ny > 10) then raise exception '년차는 1–10으로 입력해 주세요' using errcode = '23514'; end if;
+  update public.players set club_year = v_ny, exp = v_exp, weight_exp = coalesce(v_wexp, weight_exp), height = null, weight = null where id = pid;
+  insert into public.player_private (player_id, height, weight, updated_at) values (pid, v_height, v_weight, now())
+    on conflict (player_id) do update set height = excluded.height, weight = excluded.weight, updated_at = now();
+end $function$;
+
+alter table public.players drop column if exists year;

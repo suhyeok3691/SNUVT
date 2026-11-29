@@ -83,8 +83,8 @@ const readInjuries = prefix => [...document.querySelectorAll(`#${prefix}-inj .in
   finger: r.querySelector(".inj-part").value === "finger" ? (r.querySelector(".inj-finger").value || null) : null,
   rtp: (() => { try { const v = JSON.parse(r.dataset.rtp || "{}"); return v && typeof v === "object" ? v : {}; } catch (e) { return {}; } })(),
 }));
-// 학년: 숫자만 적으면 '학년'을 붙여 저장 (3 → 3학년)
-const normYear = v => { const t = String(v || "").trim(); return /^[1-9]$/.test(t) ? t + "학년" : /^[1-9]\s*학년$/.test(t) ? t.replace(/\s+/g, "") : t; };
+// 년차(배구부 몇 년차): 1–10 숫자만, 비우면 null
+const normNy = v => { const n = parseInt(String(v || "").replace(/\D/g, ""), 10); return n >= 1 && n <= 10 ? n : null; };
 // 지우기 버튼은 수정 창 맨 아래 따로 (수정·저장 버튼과 떨어지게)
 const delZone = (attrs, label) => `<div class="del-zone"><button class="btn danger" type="button" ${attrs}>${label}</button></div>`;
 const addDelZone = (attrs, label) => { const b = document.querySelector("#sheet .sheet-body"); if (b) b.insertAdjacentHTML("beforeend", delZone(attrs, label)); };
@@ -1219,7 +1219,7 @@ function viewSettings() {
       <div class="kv"><span>등번호</span><b>${me.number ?? "—"}</b></div>${me.titles.length ? `<div class="kv"><span>직책</span><b>${esc(titlesOf(me).map(k => TITLES[k]).join(" · "))}</b></div>` : ""}
       <form class="f" id="profileForm"><div class="fields">
         <label class="fl">전화번호<input id="pr-phone" type="tel" inputmode="tel" maxlength="20" placeholder="010-0000-0000" value="${esc((state.contacts || {})[me.id] || "")}"></label>
-        <label class="fl">학년<input id="pr-year" maxlength="10" placeholder="예: 3" value="${esc(me.year || "")}"></label>
+        <label class="fl">년차<input id="pr-ny" type="number" inputmode="numeric" min="1" max="10" value="${esc(me.ny ?? "")}"></label>
         <label class="fl">키 (cm)<input id="pr-h" type="number" inputmode="decimal" min="140" max="220" step="0.1" value="${esc(me.height ?? "")}"></label>
         ${weightField("pr-w", me.weight, me.weightPrivate)}
         <label class="fl">배구 경력 (년)<input id="pr-exp" type="number" inputmode="decimal" min="0" max="20" step="0.5" value="${esc(me.exp ?? "")}"></label>
@@ -1371,15 +1371,15 @@ function teamStatusHtml() {
     ${watch.length ? `<ul class="watch">${watch.map(({ p, why }) => `<li><button type="button" class="btn link" data-act="open" data-pid="${esc(p.id)}">${esc(p.name)}</button>${chipsHtml(why)}</li>`).join("")}</ul>` : ""}
   </section>`;
 }
-// 명단: 등번호 · 이름 · 포지션 · 학년 · 직책 · 연락처 (관리자 · 부주장 · 총무)
+// 명단: 등번호 · 이름 · 포지션 · 년차 · 직책 · 연락처 (관리자 · 부주장 · 총무)
 function viewRoster() {
   if (!can("roster")) return `<div class="panel empty"><strong>명단 담당만 볼 수 있어요</strong></div>`;
   const ps = sortedPlayers().slice().sort((a, b) => (a.number ?? 999) - (b.number ?? 999) || a.name.localeCompare(b.name, "ko"));
   const staff = ps.filter(p => p.titles.length);
   return `<section class="sec"><div class="sec-head"><h3>명단 <span class="small muted">${ps.length}명</span></h3>${can("full") ? `<button class="btn link small" type="button" data-act="view" data-v="intake">직책·정보 바꾸기 ›</button>` : ""}</div>
     ${(() => { const hasT = ps.some(p => p.titles.length || p.military); const tel = p => state.contacts[p.id] ? `<a class="r-tel" href="tel:${esc(state.contacts[p.id].replace(/[^0-9+]/g, ""))}">${esc(state.contacts[p.id])}</a>` : `<span class="muted">—</span>`;
-      return `<div class="tw"><table class="roster"><thead><tr><th class="num">번호</th><th>이름</th><th>포지션</th><th>학년</th>${hasT ? `<th class="c-title">직책</th>` : ""}<th>전화</th></tr></thead><tbody>
-      ${ps.map(p => `<tr><td class="num">${p.number ?? ""}</td><td><b>${esc(p.name)}</b>${titleChips(p, " t-inline")}${p.military ? `<span class="chip mil t-inline">군</span>` : ""}</td><td><span class="chip pos">${esc(p.pos)}</span></td><td>${esc(String(p.year || "").replace(/학년$/, ""))}</td>${hasT ? `<td class="c-title">${titleChips(p)}${p.military ? `<span class="chip mil">군 복무</span>` : ""}</td>` : ""}<td>${tel(p)}</td></tr>`).join("")}
+      return `<div class="tw"><table class="roster"><thead><tr><th class="num">번호</th><th>이름</th><th>포지션</th><th>년차</th>${hasT ? `<th class="c-title">직책</th>` : ""}<th>전화</th></tr></thead><tbody>
+      ${ps.map(p => `<tr><td class="num">${p.number ?? ""}</td><td><b>${esc(p.name)}</b>${titleChips(p, " t-inline")}${p.military ? `<span class="chip mil t-inline">군</span>` : ""}</td><td><span class="chip pos">${esc(p.pos)}</span></td><td>${p.ny ?? ""}</td>${hasT ? `<td class="c-title">${titleChips(p)}${p.military ? `<span class="chip mil">군 복무</span>` : ""}</td>` : ""}<td>${tel(p)}</td></tr>`).join("")}
       </tbody></table></div>`; })()}</section>
     <section class="sec"><h3>운영진</h3>${staff.length ? `<ul class="watch">${staff.map(p => `<li><b>${esc(p.name)}</b>${titleChips(p)}</li>`).join("")}</ul>` : emptyLine("아직 정해진 직책이 없어요.")}</section>`;
 }
@@ -1832,7 +1832,7 @@ function viewSelfReg() {
         <div class="fields">
           <label class="fl">이름<input id="sf-name" required maxlength="20" value="${esc(p.name || "")}"></label>
           <label class="fl">포지션<select id="sf-pos" required><option value="">고르기</option>${POS_ORDER.map(k => opt(k, p.pos, `${POS[k]} (${k})`)).join("")}</select></label>
-          <label class="fl">학년<input id="sf-year" maxlength="10" placeholder="예: 3" value="${esc(p.year || "")}"></label>
+          <label class="fl">년차<input id="sf-ny" type="number" inputmode="numeric" min="1" max="10" value="${esc(p.ny ?? "")}"></label>
           <label class="fl">등번호<input id="sf-num" type="number" inputmode="numeric" min="0" max="99" value="${esc(p.number ?? "")}"></label>
           <label class="fl">전화번호<input id="sf-phone" type="tel" inputmode="tel" maxlength="20" placeholder="010-0000-0000" value="${esc(state.myPhone || "")}"></label>
           <label class="fl">키 (cm)<input id="sf-height" type="number" inputmode="decimal" min="140" max="220" step="0.1" value="${esc(p.height ?? "")}"></label>
@@ -1903,7 +1903,7 @@ function viewIntake() {
             <label class="fl">등번호<input id="pf-num" type="number" inputmode="numeric" min="0" max="99" value="${esc(p.number ?? "")}"></label>
             <div class="fl pf-tfl"><span>직책</span><details class="pf-tsel"><summary id="pf-tsum">${esc(titlesKo(titlesOf(p)) || "부원")}</summary><div class="pf-tpop">${Object.entries(TITLES).map(([k, l]) => `<label class="check"><input type="checkbox" name="pf-t" value="${k}" ${(p.titles || []).includes(k) ? "checked" : ""}> ${l}</label>`).join("")}</div></details></div>
             <label class="fl">전화번호<input id="pf-phone" type="tel" inputmode="tel" maxlength="20" placeholder="010-0000-0000" value="${esc((state.contacts || {})[pid] || "")}"></label>
-            <label class="fl">학년<input id="pf-year" maxlength="10" placeholder="예: 3학년" value="${esc(p.year || "")}"></label>
+            <label class="fl">년차<input id="pf-ny" type="number" inputmode="numeric" min="1" max="10" value="${esc(p.ny ?? "")}"></label>
             <label class="fl">키 (cm)<input id="pf-height" type="number" inputmode="decimal" min="140" max="220" step="0.1" value="${esc(p.height ?? "")}"></label>
             <label class="fl">몸무게 (kg)<input id="pf-weight" type="number" inputmode="decimal" min="40" max="150" step="0.1" value="${p.weightPrivate ? "" : esc(p.weight ?? "")}" ${p.weightPrivate ? `disabled placeholder="비공개"` : ""}></label>
             <label class="fl">배구 경력 (년)<input id="pf-exp" type="number" inputmode="decimal" min="0" max="20" step="0.5" value="${esc(p.exp ?? "")}"></label>
@@ -1971,11 +1971,11 @@ async function exportXlsx(sy) {
   try {
     if (!window.XLSX) await loadScript("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js");
     const t = iso(today()), from = `${sy}-03-01`, to = `${sy + 1}-03-01`;
-    const pr = await sb.from("players").select("id,name,pos,year,height,weight,exp");
+    const pr = await sb.from("players").select("id,name,pos,club_year,height,weight,exp");
     if (pr.error) throw pr.error;
     const name = Object.fromEntries((pr.data || []).map(p => [p.id, p.name])), pos = Object.fromEntries((pr.data || []).map(p => [p.id, p.pos]));
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sortedPlayers().map(p => ({ 이름: p.name, 포지션: p.pos, 학년: p.year || "", "키(cm)": p.height ?? "", "체중(kg)": p.weightPrivate ? "비공개" : p.weight ?? "", "배구 경력(년)": p.exp ?? "" }))), "선수");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sortedPlayers().map(p => ({ 이름: p.name, 포지션: p.pos, 년차: p.ny ?? "", "키(cm)": p.height ?? "", "체중(kg)": p.weightPrivate ? "비공개" : p.weight ?? "", "배구 경력(년)": p.exp ?? "" }))), "선수");
     const fq = await sb.from("friendlies").select("*").gte("date", from).lt("date", to).order("date");
     if (!fq.error) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet((fq.data || []).length ? fq.data.map(f => ({ 날짜: f.date, 상대: f.opponent, 방식: f.format === "9" ? "9인제" : "6인제", 시작: (f.start_time || "").slice(0, 5), 끝: (f.end_time || "").slice(0, 5), 장소: f.place || "", 메모: f.note || "" })) : [{ 날짜: "기록 없음" }]), "교류전");
     for (const [tb, label] of XL_SHEETS) {
@@ -3892,7 +3892,7 @@ document.addEventListener("submit", async ev => {
 
   if (f.id === "selfForm") {
     const info = {
-      name: txt("sf-name"), pos: document.getElementById("sf-pos").value, year: normYear(txt("sf-year")),
+      name: txt("sf-name"), pos: document.getElementById("sf-pos").value, club_year: normNy(txt("sf-ny")),
       height: txt("sf-height"), weight: wPrivOn("sf-weight") ? "" : txt("sf-weight"), exp: txt("sf-exp"),
       weight_exp: document.getElementById("sf-wexp").value || null,
       ankle_l: txt("sf-al"), ankle_r: txt("sf-ar"), injuries: readInjuries("sf"),
@@ -3974,7 +3974,7 @@ document.addEventListener("submit", async ev => {
       };
       const prevPid = f.dataset.pid || null;
       const row = {
-        name, pos: document.getElementById("pf-pos").value, year: normYear(txt("pf-year")) || null,
+        name, pos: document.getElementById("pf-pos").value, club_year: normNy(txt("pf-ny")),
         height: num("pf-height"), weight: num("pf-weight"), exp: num("pf-exp"),
         weight_exp: document.getElementById("pf-wexp").value, adjust, number: num("pf-num"),
         sort: prevPid ? ((state.players[prevPid] || {}).order ?? 99) : Object.keys(state.players).length + 1,
@@ -4045,7 +4045,7 @@ document.addEventListener("submit", async ev => {
     } else if (f.id === "profileForm") {
       const phone = fmtPhone(txt("pr-phone"));
       if (phone && !/^[0-9+ -]{7,20}$/.test(phone)) { toast("전화번호를 확인해 주세요."); return; }
-      ok(await sb.rpc("update_my_profile", { info: { year: normYear(txt("pr-year")), height: txt("pr-h"), weight: wPrivOn("pr-w") ? "" : txt("pr-w"), exp: txt("pr-exp"), weight_exp: document.getElementById("pr-wexp").value } }));
+      ok(await sb.rpc("update_my_profile", { info: { club_year: normNy(txt("pr-ny")), height: txt("pr-h"), weight: wPrivOn("pr-w") ? "" : txt("pr-w"), exp: txt("pr-exp"), weight_exp: document.getElementById("pr-wexp").value } }));
       if (wPrivOn("pr-w") != null) ok(await sb.rpc("set_weight_private", { on_: wPrivOn("pr-w") }));
       if (phone !== ((state.contacts || {})[state.myPid] || "")) ok(await sb.from("player_contacts").upsert({ player_id: state.myPid, phone: phone || null, updated_at: new Date().toISOString() }));
       toast("내 정보를 저장했어요");
@@ -4288,7 +4288,7 @@ async function loadSelf() {
     sb.from("player_private").select("*").eq("player_id", state.myPid).maybeSingle(),
   ]);
   const r = pl.data, h = hl.data, q = (pp && pp.data) || {};
-  state.selfPlayer = r ? { name: r.name, pos: r.pos, year: r.year, height: r.height ?? q.height ?? null, weight: r.weight ?? q.weight ?? null, weightPrivate: !!q.weight_private, exp: r.exp, weightExp: wexpNorm(r.weight_exp), number: r.number } : null;
+  state.selfPlayer = r ? { name: r.name, pos: r.pos, ny: r.club_year ?? null, height: r.height ?? q.height ?? null, weight: r.weight ?? q.weight ?? null, weightPrivate: !!q.weight_private, exp: r.exp, weightExp: wexpNorm(r.weight_exp), number: r.number } : null;
   state.selfHealth = h ? { ankleL: h.ankle_l, ankleR: h.ankle_r, injuries: h.injuries || [], pain: h.pain || {}, note: h.note, consent: h.consent } : null;
 }
 /* ---------- 오프라인 ----------
@@ -4383,7 +4383,7 @@ async function qpSave() {
   if (number != null && sortedPlayers().some(p => p.number === number)) { if (!await confirmDel(`${number}번은 이미 있어요. 그래도 넣을까요?`, "네, 넣을게요")) return; }
   const r = await sb.from("players").insert({ name, pos, number, sort: Object.keys(state.players).length + 1 }).select("*").single();
   if (r.error) return toast(failMsg(r.error));
-  const x = r.data; state.players[x.id] = { name, pos, year: null, height: null, weight: null, exp: null, weightExp: wexpNorm(x.weight_exp), adjust: {}, order: x.sort ?? Object.keys(state.players).length + 1, titles: [], number, military: false };
+  const x = r.data; state.players[x.id] = { name, pos, ny: null, height: null, weight: null, exp: null, weightExp: wexpNorm(x.weight_exp), adjust: {}, order: x.sort ?? Object.keys(state.players).length + 1, titles: [], number, military: false };
   toast(`${name} 선수를 넣었어요`); qpReturn(x.id);
 }
 // 남자부·여자부 오가기: 총관리자 · 관리자 · 주장만 (서버 switch_team 도 같은 규칙). 서버에서 내 팀을 바꾸고 처음부터 다시 불러옴
@@ -4501,7 +4501,7 @@ function buildState(raw) {
   // 졸업생은 팀 명단에서 빼고 따로 둔다 (기록만 남음)
   state.alumni = (raw.players || []).filter(r => r.alumni).map(r => ({ id: r.id, name: r.name, pos: r.pos, left: r.left_on })).sort((a, b) => String(b.left || "").localeCompare(String(a.left || "")));
   state.players = Object.fromEntries((raw.players || []).filter(r => !r.alumni).map(r => [r.id, {
-    name: r.name, pos: r.pos, year: r.year, height: r.height, weight: r.weight, exp: r.exp,
+    name: r.name, pos: r.pos, ny: r.club_year ?? null, height: r.height, weight: r.weight, exp: r.exp,
     weightExp: wexpNorm(r.weight_exp), adjust: r.adjust || {}, order: r.sort, titles: r.titles || [], number: r.number ?? null, military: !!r.military, joined: r.created_at ? iso(new Date(r.created_at)) : "",
   }]));
   // 다른 팀을 보고 있는 총관리자는 그 팀에 내 선수 정보가 없음 → 관리자로만
