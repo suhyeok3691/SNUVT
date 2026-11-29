@@ -407,7 +407,7 @@ function header() {
   }
 }
 
-// 새 틀: 머리띠 큰 제목(섹션 이름, 스크롤하면 작아짐) · 설정 대신 내 이름 첫 글자 동그라미
+// 새 틀: 머리띠 큰 제목(섹션 이름, 스크롤하면 작아짐) · 설정 대신 내 등번호(없으면 이름 첫 글자) 동그라미
 function softHead(sec) {
   const brand = document.querySelector("header.top .brand"); if (!brand) return;
   let t = document.getElementById("ltitle");
@@ -415,8 +415,10 @@ function softHead(sec) {
     addEventListener("scroll", () => document.documentElement.classList.toggle("scrolled", scrollY > 8), { passive: true }); }
   t.textContent = state.view === "home" ? "" : sec ? sec.label : "";
   document.documentElement.dataset.sec = SECTION_OF[state.view] || "home"; // 메뉴마다 색 포인트(--sec)
-  const sb = document.getElementById("setBtn"), ch = (myName() || "?").slice(0, 1);
-  if (sb && sb.dataset.av !== ch) { sb.dataset.av = ch; sb.innerHTML = `<span class="av">${esc(ch)}</span>`; }
+  // 동그라미: 등번호가 있으면 등번호(등번호 글꼴), 없으면(매니저 등) 이름 첫 글자
+  const sb = document.getElementById("setBtn"), mp = (state.myPid && state.players[state.myPid]) || state.selfPlayer,
+    no = mp && mp.number != null && mp.number !== "" ? String(mp.number) : "", ch = no || (myName() || "?").slice(0, 1);
+  if (sb && sb.dataset.av !== ch) { sb.dataset.av = ch; sb.innerHTML = `<span class="av${no ? " no" : ""}">${esc(ch)}</span>`; sb.title = no ? `${myName()} · ${no}번` : myName(); }
   // 오른쪽 위: 화면 보기 · 밝기 · 이름 동그라미 한 줄
   let act = document.getElementById("shAct");
   if (!act && sb) { act = document.createElement("div"); act.id = "shAct"; act.className = "sh-act"; act.innerHTML = `<span id="shView"></span>`;

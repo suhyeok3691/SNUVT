@@ -1327,6 +1327,10 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.deepStrictEqual(await p.evaluate(() => [state.view, document.getElementById("amenu").hidden]), ["notes", true]);
     assert.match(await a.text("#shAct"), /관리자 화면/);
     assert.ok(await p.$("#shAct .theme-btn") && await p.$("#shAct #setBtn"), "밝기 · 설정 버튼이 오른쪽 위에");
+    // 계정 동그라미: 등번호 없으면 이름 첫 글자, 있으면 등번호
+    assert.strictEqual(await p.$eval("#setBtn .av", e => e.textContent), "최", "등번호 없으면 성");
+    assert.deepStrictEqual(await p.evaluate(() => { state.players.p1.number = 7; softHead(SECTIONS[SECTION_OF[state.view]]); const e = document.querySelector("#setBtn .av"); return [e.textContent, e.classList.contains("no")]; }), ["7", true], "등번호 있으면 등번호");
+    await p.evaluate(() => { state.players.p1.number = null; softHead(SECTIONS[SECTION_OF[state.view]]); });
     const th0 = await p.evaluate(() => document.documentElement.dataset.theme || "");
     await p.click("#shAct .theme-btn"); await p.waitForTimeout(200);
     assert.notStrictEqual(await p.evaluate(() => document.documentElement.dataset.theme), th0, "밝기 바뀜");
