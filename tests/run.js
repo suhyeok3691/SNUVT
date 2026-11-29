@@ -11,8 +11,10 @@ const NOW = new Date("2026-11-01T10:00:00+09:00");
 const VIEWS = ["home", "practice", "notes", "video", "jp", "scout", "train", "plan", "rec", "season", "comps", "cup", "fr", "campus", "money", "sched", "report", "roster", "intake"];
 const TYPES = { js: "text/javascript", html: "text/html", css: "text/css", png: "image/png", webmanifest: "application/manifest+json", json: "application/json" };
 
-async function openApp(browser, role, { width = 390, height = 844, now = NOW, fonts = false } = {}) {
+async function openApp(browser, role, { width = 390, height = 844, now = NOW, fonts = false, ui = "court" } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, serviceWorkers: "block", timezoneId: "Asia/Seoul", locale: "ko-KR" });
+  // 기본 화면은 새 스타일(soft). 예전 테스트들은 예전 화면(court)에서 돌고, 새 스타일은 soft · smoke 에서 따로 봄
+  await ctx.addInitScript(ui => { try { if (!localStorage.getItem("snuvt-ui")) localStorage.setItem("snuvt-ui", ui); } catch (e) {} }, ui);
   const page = await ctx.newPage(), errs = [], missing = [];
   await page.clock.setFixedTime(now);
   await page.route("**/*", r => {
@@ -51,8 +53,9 @@ const SUITES = {
   },
   // 모든 화면을 코치·부원으로 열어 보고, 새로고침(저장본으로 먼저 그리기)까지
   async smoke(b) {
-    for (const role of ["coach", "player"]) {
-      const a = await openApp(b, role);
+    for (const [role, ui] of [["coach", "court"], ["player", "court"], ["coach", "soft"], ["player", "soft"]]) {
+      const a = await openApp(b, role, { ui });
+      assert.strictEqual(await a.page.evaluate(() => document.documentElement.dataset.ui || "court"), ui);
       for (const v of VIEWS) { await a.go(v); assert.ok((await a.text("main")).length > 0, `${role} ${v} 빈 화면`); }
       await a.go("home"); await a.page.reload({ waitUntil: "domcontentloaded" }); await a.page.waitForTimeout(1500);
       assert.ok((await a.text("main")).length > 20, `${role} 새로고침 뒤 빈 화면`);
@@ -1335,6 +1338,91 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     await q.click('.home-todo [data-act="view"][data-v="intake"]'); await q.waitForTimeout(300);
     assert.strictEqual(await q.evaluate(() => state.view), "intake");
     clean(c); await c.ctx.close();
+  },
+  // 새 스타일 시안(?ui=soft): 이 기기에 저장 · 홈 '다가오는 일정' 가로 카드 → 누르면 그 대회, ?ui=court 로 되돌리면 카드 없음
+  async soft(b) {
+    // 처음 여는 기기(설정 없음)는 새 스타일이 기본
+    const f = await openApp(b, "player", { ui: "" });
+    assert.strictEqual(await f.page.evaluate(() => document.documentElement.dataset.ui), "soft", "기본 = 새 스타일"); clean(f); await f.ctx.close();
+    const a = await openApp(b, "coach", { now: new Date("2026-11-04T10:00:00+09:00") }), p = a.page;
+    assert.strictEqual(await p.$(".up-rail"), null, "지금 스타일엔 카드 없음");
+    await p.goto("http://local.test/?ui=soft#home", { waitUntil: "domcontentloaded" }); await p.waitForTimeout(1500);
+    assert.strictEqual(await p.evaluate(() => document.documentElement.dataset.ui), "soft");
+    assert.deepStrictEqual(await p.$$eval(".up-card .up-name", l => l.map(x => x.textContent)).then(l => l.slice(0, 2)), ["9인제 OO배", "연세대와 교류전"]);
+    assert.match(await a.text(".up-card .up-dd"), /D-3/);
+    // 새 틀 홈: 안 한 투표는 공지 안 맨 위 카드로 (따로 '할 일'에 섞지 않음)
+    assert.match(await a.text(".notices .nt-vote"), /9인제 OO배/);
+    assert.doesNotMatch(await a.text(".home-todo").catch(() => ""), /9인제 OO배/);
+    // 휴대폰 = apple.com처럼: 아래 탭 바 없음 · 오른쪽 위 두 줄 버튼 → 전체 화면 큰 글씨 메뉴(예전 메뉴 순서 그대로)
+    assert.ok(await p.$eval("#tabbar", e => getComputedStyle(e).display === "none"), "아래 탭 바 없음");
+    await p.click("#amBtn"); await p.waitForTimeout(300);
+    assert.deepStrictEqual(await p.$$eval("#amenu .am-it", l => l.map(x => x.firstChild.textContent.trim())), ["홈", "일정", "훈련", "피지컬", "영상", "대회", "전력분석", "관리"]);
+    // 화면이 여럿인 메뉴는 옆으로 하위 메뉴(‹ 뒤로) → 고르면 이동하고 닫힘
+    await p.click('#amenu .am-it[data-s="practice"]'); await p.waitForTimeout(300);
+    assert.deepStrictEqual(await p.$$eval("#amenu .am-sub .am-it", l => l.map(x => x.textContent.trim())), ["훈련 계획", "훈련 노트"]);
+    await p.click("#amenu .am-back"); await p.waitForTimeout(200);
+    assert.strictEqual(await p.$eval("#amenu", e => e.dataset.lv), "0", "뒤로 = 첫 메뉴");
+    await p.click('#amenu .am-it[data-s="practice"]'); await p.waitForTimeout(300);
+    await p.click('#amenu .am-it[data-v="notes"]'); await p.waitForTimeout(300);
+    assert.deepStrictEqual(await p.evaluate(() => [state.view, document.getElementById("amenu").hidden]), ["notes", true]);
+    assert.match(await a.text("#shAct"), /관리자 화면/);
+    assert.ok(await p.$("#shAct .theme-btn") && await p.$("#shAct #setBtn"), "밝기 · 설정 버튼이 오른쪽 위에");
+    const th0 = await p.evaluate(() => document.documentElement.dataset.theme || "");
+    await p.click("#shAct .theme-btn"); await p.waitForTimeout(200);
+    assert.notStrictEqual(await p.evaluate(() => document.documentElement.dataset.theme), th0, "밝기 바뀜");
+    await p.click("#shAct .sh-view"); await p.waitForTimeout(300);
+    assert.match(await a.text("#sheet .role-list"), /부원/, "화면 보기 고르는 창");
+    await p.click('#sheet [data-act="sheetclose"]'); await a.go("video");
+    await p.click("#amBtn"); await p.waitForTimeout(200);
+    assert.ok(await p.$eval('#amenu .am-it[data-s="video"]', e => e.classList.contains("on")), "메뉴에 지금 칸 표시");
+    await p.click("#amBtn"); await p.waitForTimeout(200);
+    await a.go("plan");
+    assert.match(await a.text("#tabs"), /오늘 프로그램 기록/);
+    assert.strictEqual(await a.text("#ltitle"), "피지컬");
+    // 휴대폰 목록 화면: '+ 일정'은 빈 줄 없이 오른쪽 아래 둥근 버튼
+    await a.go("cup");
+    assert.strictEqual(await p.$eval("main .sec-head > .btn.add", e => getComputedStyle(e).position), "fixed");
+    await a.go("home");
+    await p.evaluate(() => { try { popAt = 0; } catch (e) {} }); await p.click(".up-card"); await p.waitForTimeout(400);
+    assert.strictEqual(await p.evaluate(() => state.view), "cup");
+    assert.match(await a.text("main"), /9인제 OO배/);
+    await p.goto("http://local.test/?ui=court#home", { waitUntil: "domcontentloaded" }); await p.waitForTimeout(1500);
+    assert.strictEqual(await p.$(".up-rail"), null);
+    clean(a); await a.ctx.close();
+    // 웹(넓은 화면): 위 메뉴 한 줄 · 예전 배치 그대로(피지컬 · 전력분석 따로)
+    const w = await openApp(b, "coach", { width: 1280, height: 800 }), q = w.page;
+    await q.goto("http://local.test/?ui=soft#home", { waitUntil: "domcontentloaded" }); await q.waitForTimeout(1500);
+    assert.deepStrictEqual(await q.$$eval("#tabbar .bt", l => l.map(x => x.textContent.trim())), ["홈", "일정", "훈련", "피지컬", "영상", "대회", "전력분석", "관리"]);
+    await w.go("plan");
+    assert.match(await w.text("#tabs"), /오늘 프로그램 기록/);
+    assert.ok(await q.$eval("#tabbar", e => e.getBoundingClientRect().top < 80), "메뉴는 위");
+    // 웹: 숨은 제목 줄의 추가 버튼은 위 칩 줄 오른쪽으로 · 홈은 두 칸 · 피지컬 오늘엔 내 지표 · 통증 칸 없음
+    await w.go("video"); assert.match(await w.text("#tabAct"), /영상 추가/);
+    assert.ok(await q.$eval("#tabs .seg", e => { const t = [...e.querySelectorAll(".seg-tab")], l = t[0].getBoundingClientRect().left, r = t.at(-1).getBoundingClientRect().right; return Math.abs((l + r) / 2 - innerWidth / 2) < 30; }), "웹 미니 메뉴는 가운데");
+    assert.ok(await q.$eval("main .sec-head.to-head", e => getComputedStyle(e).display === "none"), "빈 줄 없음");
+    await w.go("train"); assert.doesNotMatch(await w.text("main"), /내 지표|지금 아픈 곳/);
+    // 웹 위 메뉴: '대회'를 누르면 바로 넘어가지 않고 아래로 펼침 → 고르면 이동 · 닫힘. 홈은 바로 이동
+    await w.go("season"); assert.ok(await q.$eval("main .sched-cols > .sec:first-child", e => e.classList.contains("sched-cal")), "일정: 달력 먼저");
+    await q.mouse.move(700, 600); await q.click('#tabbar [data-v="cup"]'); await q.waitForTimeout(150);
+    assert.strictEqual(await q.evaluate(() => state.view), "season");
+    assert.match(await w.text('#tabbar [data-v="cup"] + .nav-dd'), /대회 교류전 교내 대회 정산/);
+    await q.click('.nav-i.open .dd-it[data-v="fr"]'); await q.waitForTimeout(300);
+    assert.strictEqual(await q.evaluate(() => state.view), "fr"); assert.strictEqual(await q.$(".nav-i.open"), null);
+    // 전력분석도 펼침(경기 · 실시간 · 시즌 · 팀별 · 리포트) · 웹 메뉴엔 '홈' 없음(로고가 홈)
+    await q.mouse.move(700, 700); await q.click('#tabbar [data-v="scout"]'); await q.waitForTimeout(150);
+    await q.click('.nav-i.open .dd-it[data-k="live"]'); await q.waitForTimeout(300);
+    assert.deepStrictEqual(await q.evaluate(() => [state.view, sc().ltab]), ["scout", "live"]);
+    assert.ok(!(await q.$eval('#tabbar [data-v="home"]', e => e.offsetParent)), "웹 메뉴에 홈 없음");
+    // 마우스를 올리면 펼침 → 판으로 천천히 내려가도(사이 틈 포함) 닫히지 않음 → 메뉴 · 판 밖으로 나가면 닫힘
+    const vb = await (await q.$('#tabbar [data-v="video"]')).boundingBox(), vx = vb.x + vb.width / 2;
+    await q.mouse.move(vx, 500); await q.mouse.move(vx, vb.y + 10, { steps: 4 }); await q.waitForTimeout(250);
+    assert.ok(await q.$('.nav-i.open [data-v="jp"]'), "올리면 펼침");
+    const db = await q.$eval(".nav-i.open .nav-dd", e => e.getBoundingClientRect().bottom);
+    for (let y = vb.y + 10; y < db - 4; y += 4) { await q.mouse.move(vx, y); await q.waitForTimeout(30); }
+    await q.waitForTimeout(500); assert.ok(await q.$(".nav-i.open"), "판 위에선 계속 열림");
+    await q.mouse.move(vx, 700, { steps: 3 }); await q.waitForTimeout(450); assert.strictEqual(await q.$(".nav-i.open"), null, "밖으로 나가면 닫힘");
+    await w.go("home"); assert.strictEqual(await q.$$eval(".home-cols > .hc", l => l.filter(x => x.getBoundingClientRect().width > 300).length), 2, "웹 홈 두 칸");
+    clean(w); await w.ctx.close();
   },
   // 훈련 계획: 기본 틀이 드릴 목록 이름과 맞고, 드릴 설명이 뜸
   async practice(b) {
