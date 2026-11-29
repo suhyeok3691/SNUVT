@@ -2012,6 +2012,10 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
   :root[data-ui="soft"] .nav-i.sw > .nav-dd .dd-list { animation: ddSwap .2s ease-out; }
 }
 @keyframes ddSwap { from { opacity: 0; transform: translateX(-6px); } }
+/* 색 하나: 메뉴마다 다른 색(--sec) 없이 모두 서울대 파랑(SNU Blue #0F0F70)으로 통일. 어두운 화면은 밝힌 같은 파랑 */
+:root[data-ui="soft"], :root[data-ui="soft"][data-sec] { --sec: #0f0f70; --brand: #0f0f70; --fill: #0f0f70; --blue: #0f0f70; --blue-soft: #e8e8f4; --c-team: #0f0f70; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"])[data-ui="soft"], :root:not([data-theme="light"])[data-ui="soft"][data-sec] { --sec: #a4a9ff; --brand: #3434b0; --fill: #3434b0; --blue: #a4a9ff; --blue-soft: #1b1b4a; --c-team: #a4a9ff; } }
+:root[data-theme="dark"][data-ui="soft"], :root[data-theme="dark"][data-ui="soft"][data-sec] { --sec: #a4a9ff; --brand: #3434b0; --fill: #3434b0; --blue: #a4a9ff; --blue-soft: #1b1b4a; --c-team: #a4a9ff; }
 </style>
 </head>
 <body>
