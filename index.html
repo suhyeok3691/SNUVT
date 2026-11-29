@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Saira+Condensed:wght@600;700&display=swap">
 <script>try { const t = localStorage.getItem("snuvt-theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}</script>
-<script>/* 디자인 시안 고르기: ?ui=soft (새 스타일) · ?ui=court (지금) — 이 기기에 저장 */try { const u = new URLSearchParams(location.search).get("ui"); if (u === "soft" || u === "court") localStorage.setItem("snuvt-ui", u); if (localStorage.getItem("snuvt-ui") === "soft") { document.documentElement.dataset.ui = "soft"; document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.content = /dark/.test(m.media) ? "#0d0f16" : "#ffffff"); } } catch (e) {}</script>
+<script>/* 디자인: 기본은 새 스타일(soft) · ?ui=court 로 예전 화면 — 이 기기에 저장 */try { const u = new URLSearchParams(location.search).get("ui"); if (u === "soft" || u === "court") localStorage.setItem("snuvt-ui", u); if (localStorage.getItem("snuvt-ui") !== "court") { document.documentElement.dataset.ui = "soft"; document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.content = /dark/.test(m.media) ? "#0d0f16" : "#ffffff"); } } catch (e) {}</script>
 <style>
 /* 레이아웃: 위에는 오늘·요일, 아래는 프로그램 블록을 빈칸 없이 쌓는다 (다단 배치) */
 :root {

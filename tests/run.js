@@ -11,8 +11,10 @@ const NOW = new Date("2026-11-01T10:00:00+09:00");
 const VIEWS = ["home", "practice", "notes", "video", "jp", "scout", "train", "plan", "rec", "season", "comps", "cup", "fr", "campus", "money", "sched", "report", "roster", "intake"];
 const TYPES = { js: "text/javascript", html: "text/html", css: "text/css", png: "image/png", webmanifest: "application/manifest+json", json: "application/json" };
 
-async function openApp(browser, role, { width = 390, height = 844, now = NOW, fonts = false } = {}) {
+async function openApp(browser, role, { width = 390, height = 844, now = NOW, fonts = false, ui = "court" } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, serviceWorkers: "block", timezoneId: "Asia/Seoul", locale: "ko-KR" });
+  // 기본 화면은 새 스타일(soft). 예전 테스트들은 예전 화면(court)에서 돌고, 새 스타일은 soft · smoke 에서 따로 봄
+  await ctx.addInitScript(ui => { try { if (!localStorage.getItem("snuvt-ui")) localStorage.setItem("snuvt-ui", ui); } catch (e) {} }, ui);
   const page = await ctx.newPage(), errs = [], missing = [];
   await page.clock.setFixedTime(now);
   await page.route("**/*", r => {
@@ -51,8 +53,9 @@ const SUITES = {
   },
   // 모든 화면을 코치·부원으로 열어 보고, 새로고침(저장본으로 먼저 그리기)까지
   async smoke(b) {
-    for (const role of ["coach", "player"]) {
-      const a = await openApp(b, role);
+    for (const [role, ui] of [["coach", "court"], ["player", "court"], ["coach", "soft"], ["player", "soft"]]) {
+      const a = await openApp(b, role, { ui });
+      assert.strictEqual(await a.page.evaluate(() => document.documentElement.dataset.ui || "court"), ui);
       for (const v of VIEWS) { await a.go(v); assert.ok((await a.text("main")).length > 0, `${role} ${v} 빈 화면`); }
       await a.go("home"); await a.page.reload({ waitUntil: "domcontentloaded" }); await a.page.waitForTimeout(1500);
       assert.ok((await a.text("main")).length > 20, `${role} 새로고침 뒤 빈 화면`);
@@ -1338,6 +1341,9 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
   },
   // 새 스타일 시안(?ui=soft): 이 기기에 저장 · 홈 '다가오는 일정' 가로 카드 → 누르면 그 대회, ?ui=court 로 되돌리면 카드 없음
   async soft(b) {
+    // 처음 여는 기기(설정 없음)는 새 스타일이 기본
+    const f = await openApp(b, "player", { ui: "" });
+    assert.strictEqual(await f.page.evaluate(() => document.documentElement.dataset.ui), "soft", "기본 = 새 스타일"); clean(f); await f.ctx.close();
     const a = await openApp(b, "coach", { now: new Date("2026-11-04T10:00:00+09:00") }), p = a.page;
     assert.strictEqual(await p.$(".up-rail"), null, "지금 스타일엔 카드 없음");
     await p.goto("http://local.test/?ui=soft#home", { waitUntil: "domcontentloaded" }); await p.waitForTimeout(1500);
