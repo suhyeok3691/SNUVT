@@ -359,7 +359,7 @@ const doneTxt = c => (DONE_OPTS.find(x => x[0] === c) || [0, ""])[1];
 const doneSelect = (id, cur = "all") => `<select id="${id}">${DONE_OPTS.map(([v, l]) => `<option value="${v}" ${v === cur ? "selected" : ""}>${l}</option>`).join("")}</select>`;
 function playerPicker(pid) {
   if (!can("training")) return "";
-  return `<label class="fl picker">선수<select id="pp-select">${["plan", "train"].includes(state.view) ? `<option value="__team" ${pid === "__team" ? "selected" : ""}>팀 세션만 보기</option>` : ""}${sortedPlayers().map(x => `<option value="${esc(x.id)}" ${x.id === pid ? "selected" : ""}>${esc(x.name)} · ${esc(x.pos)}</option>`).join("")}</select></label>`;
+  return `<label class="fl picker">선수<select id="pp-select">${["plan", "train"].includes(state.view) ? `<option value="__team" ${pid === "__team" ? "selected" : ""}>공통 운동만 보기</option>` : ""}${sortedPlayers().map(x => `<option value="${esc(x.id)}" ${x.id === pid ? "selected" : ""}>${esc(x.name)} · ${esc(x.pos)}</option>`).join("")}</select></label>`;
 }
 function myName() {
   const p = (state.myPid && state.players[state.myPid]) || state.selfPlayer;
@@ -1506,7 +1506,7 @@ function viewPlan() {
     ${state.boxEdit ? "" : rpeTap(p, date, plan) + runDock(p, date, plan)}
   </section>`;
 }
-// 팀 세션(다 같이) / 개인(포지션 · 재활 · 예방)으로 나눠 보여 주기
+// 공통(모두 같은 처방, 각자 해도 됨) / 개인(포지션 · 재활 · 예방)으로 나눠 보여 주기
 // 비시즌은 '자율', 쉬는 날·대회 날은 나누지 않음
 function scopedBlocks(plan, teamOnly, edit) {
   const bh = b => blockHtml(b, edit);
@@ -1516,10 +1516,10 @@ function scopedBlocks(plan, teamOnly, edit) {
   const rest = !edit && plan.slot === "rest" ? (team.length ? `<p class="rest-line">푹 쉬는 날 · 하고 싶으면 아래만 가볍게</p>` : `<div class="rest-card">푹 쉬고 회복해요</div>`) : "";
   if (!edit && !me.length) return rest + (team.length ? `${plan.optional && plan.slot !== "rest" ? `<h3 class="scope-h">자율</h3>` : ""}<div class="blocks">${team.map(bh).join("")}</div>` : "");
   if (["rest", "recover", "match", "prep"].includes(plan.slot) && !me.length) return `<div class="blocks">${team.map(bh).join("")}</div>`;
-  const teamH = plan.optional ? "자율" : "팀 세션";
+  const teamH = plan.optional ? "자율" : "공통";
   if (teamOnly) return `<h3 class="scope-h">${teamH}</h3><div class="blocks">${team.map(bh).join("")}</div>${edit && !plan.blocks.some(b => b.key === "extra") ? `<button type="button" class="btn add" data-act="boxadd" data-b="extra">＋ 블록 추가</button>` : ""}`;
   const more = (key, label) => edit && !plan.blocks.some(b => b.key === key) ? `<button type="button" class="btn add" data-act="boxadd" data-b="${key}">+ ${label}</button>` : "";
-  return `<div class="split"><div class="sp-col"><h3 class="scope-h">${teamH}</h3>${team.map(bh).join("")}${more("extra", "블록 추가 (팀)")}</div>
+  return `<div class="split"><div class="sp-col"><h3 class="scope-h">${teamH}</h3>${team.map(bh).join("")}${more("extra", "블록 추가 (공통)")}</div>
     <div class="sp-col"><h3 class="scope-h me">개인</h3>${me.length ? me.map(bh).join("") : edit ? "" : `<p class="small muted">오늘은 개인 운동이 없어요.</p>`}${more("extra-me", "블록 추가 (개인)")}</div></div>`;
 }
 function viewTeamPlan() {
@@ -1532,7 +1532,7 @@ function viewTeamPlan() {
   const extra = ps.map(p => ({ p, b: planOn(p, date).blocks.filter(b => b.scope === "me") })).filter(x => x.b.length);
   return `
   <section class="sec">
-    <div class="sec-head"><h2>팀 세션</h2>${playerPicker("__team")}</div>
+    <div class="sec-head"><h2>공통 운동</h2>${playerPicker("__team")}</div>
     ${weeksHtml(mon)}
     ${daysHtml(mon, d, teamPlanOn)}
   </section>
