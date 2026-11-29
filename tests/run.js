@@ -60,6 +60,37 @@ const SUITES = {
       clean(a); await a.ctx.close();
     }
   },
+  // 띄엄띄엄 대회(삼육대배: 2주간 일요일만 12/13 · 12/20): 일정 창에서 날짜 고르기 → dates 저장, 그 날만 대회 · 사이 날은 평소
+  async evdays(b) {
+    const a = await openApp(b, "coach"), p = a.page;
+    await a.go("comps"); await p.click('[data-act="addform"][data-f="event"]'); await p.waitForTimeout(200);
+    await p.fill("#ev-name", "삼육대배");
+    await p.evaluate(() => { for (const [i, v] of [["ev-start", "2026-12-13"], ["ev-end", "2026-12-20"]]) { const x = document.getElementById(i); x.value = v; x.dispatchEvent(new Event("change", { bubbles: true })); } });
+    assert.ok(await p.$eval("#ev-days", x => x.hidden), "처음엔 접혀 있음");
+    await p.check("#ev-pick"); await p.waitForTimeout(100);
+    assert.strictEqual(await p.$$eval("#ev-days input", l => l.length), 8, "12/13~12/20 여덟 날");
+    assert.deepStrictEqual(await p.$$eval("#ev-days input:checked", l => l.map(x => x.value)), ["2026-12-13", "2026-12-20"], "처음엔 시작과 같은 요일(일)만");
+    if (process.env.SHOTDIR) await p.screenshot({ path: path.join(process.env.SHOTDIR, "evdays.png") });
+    await p.click('#eventForm button[type="submit"]'); await p.waitForTimeout(600);
+    const w = (await a.writes("events")).find(x => x[1] === "insert");
+    assert.ok(w, "일정 저장"); assert.deepStrictEqual([w[2].start_date, w[2].end_date, w[2].dates], ["2026-12-13", "2026-12-20", ["2026-12-13", "2026-12-20"]]);
+    const r = await p.evaluate(() => { const ev = events(), sd = d => seasonDay(d, ev); const e = normEvents(ev).find(x => x.name === "삼육대배");
+      return { on: ["2026-12-13", "2026-12-16", "2026-12-20"].map(d => sd(d).slot === "match"), no: [sd("2026-12-20").dayNo, sd("2026-12-20").days], when: evWhen(e), next: evNext(e, "2026-12-14") }; });
+    assert.deepStrictEqual(r.on, [true, false, true], "사이 날(12/16)은 대회 아님");
+    assert.deepStrictEqual(r.no, [2, 2], "2/2일째"); assert.strictEqual(r.when, "12/13 · 12/20"); assert.strictEqual(r.next, "2026-12-20");
+    await a.go("home"); await a.go("comps"); await p.waitForTimeout(200);
+    assert.match(await a.text("main"), /12\/13 · 12\/20 삼육대배/, "전체 일정에 두 날");
+    // 다시 열면 고른 날 그대로, 다 고르면 그냥 기간(dates 없음)
+    const id = await p.evaluate(() => state.events.find(e => e.name === "삼육대배").id);
+    await p.evaluate(id => openEditForm("event", id), id); await p.waitForTimeout(100);
+    assert.ok(await p.$eval("#ev-pick", x => x.checked));
+    assert.deepStrictEqual(await p.$$eval("#ev-days input:checked", l => l.map(x => x.value)), ["2026-12-13", "2026-12-20"]);
+    await p.$$eval("#ev-days input", l => l.forEach(x => { x.checked = true; }));
+    await p.click('#eventForm button[type="submit"]'); await p.waitForTimeout(400);
+    const u = (await a.writes("events")).filter(x => x[1] === "update").at(-1);
+    assert.deepStrictEqual([u[2].start_date, u[2].end_date, u[2].dates], ["2026-12-13", "2026-12-20", null]);
+    clean(a); await a.ctx.close();
+  },
   // 팀 이름 통일: 국민대 → 국민대 VAT, 서울대 · SNU → 서울대배구부 (교류전 상대 저장도)
   async teamname(b) {
     const a = await openApp(b, "coach"), p = a.page;

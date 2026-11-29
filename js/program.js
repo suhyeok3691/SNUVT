@@ -975,9 +975,20 @@ function autoOffs(evs) {
 }
 const normEvents = events => {
   const evs = (events || []).filter(e => e && e.start && e.kind)
-    .map(e => ({ ...e, end: !e.end || e.end < e.start ? e.start : e.end }));
+    .map(e => { const end = !e.end || e.end < e.start ? e.start : e.end, ds = Array.isArray(e.dates) ? [...new Set(e.dates)].filter(d => d >= e.start && d <= end).sort() : [];
+      return { ...e, end, dates: ds.length ? ds : null }; });
   return (evs.some(e => e.auto) ? evs : evs.concat(autoOffs(evs))).sort((a, b) => a.start.localeCompare(b.start));
 };
+// 띄엄띄엄 대회(dates: 경기 있는 날만, 예: 2주간 일요일만): 그날 경기가 있는지 · 경기 날 목록 · t 뒤 첫 경기 날
+const evOn = (e, d) => e.start <= d && d <= e.end && (!e.dates || e.dates.includes(d));
+const evDays = e => { if (e.dates) return e.dates; const out = []; for (let d = e.start; d <= e.end; d = dAdd(d, 1)) out.push(d); return out; };
+const evNext = (e, t) => (e.dates ? e.dates.find(d => d >= t) : t >= e.start && t <= e.end ? t : null) || e.start;
+// 프로그램 계산용: 띄엄띄엄 대회는 이어진 날끼리 한 덩어리로 쪼갬(경기 없는 날은 평소 주 흐름)
+const evSplit = evs => evs.flatMap(e => {
+  if (!e.dates) return [e];
+  const runs = []; for (const d of e.dates) { const r = runs.at(-1); if (r && dAdd(r.end, 1) === d) r.end = d; else runs.push({ ...e, start: d, end: d }); }
+  return runs;
+}).sort((a, b) => a.start.localeCompare(b.start));
 // 다음(또는 진행 중인) 주요 대회
 const nextMajor = (events, date) => normEvents(events).find(e => e.kind === "major" && e.end >= date) || null;
 
@@ -1012,7 +1023,7 @@ const _measureCache = new Map();
 function measureWeeks(mon, evs) {
   // 한 시즌(3월 → 다음 해 2월) 전체를 한 번에 계산해 두고 재사용 (앞 달의 선택은 뒤 달에 영향받지 않음)
   const y = Number(mon.slice(0, 4)), sy = Number(mon.slice(5, 7)) >= 3 ? y : y - 1, ys = mondayOf(`${sy}-03-01`);
-  const key = sy + "|" + evs.map(e => e.kind + e.start + e.end).join(",");
+  const key = sy + "|" + evs.map(e => e.kind + e.start + e.end).join(","); // evs는 이미 쪼갠 것
   if (_measureCache.has(key)) return _measureCache.get(key);
   const out = new Map();
   const monthOf = m => dAdd(m, 3).slice(0, 7), lastOfMonth = `${sy + 1}-02`;
@@ -1037,7 +1048,7 @@ function measureWeeks(mon, evs) {
 }
 // 다음 측정 주 (오늘 주 포함, 최대 30주 앞까지) → { mon, type }
 function nextMeasure(date, events) {
-  const evs = normEvents(events);
+  const evs = evSplit(normEvents(events));
   for (let i = 0, m = mondayOf(date); i < 30; i++, m = dAdd(m, 7)) { const t = measureWeeks(m, evs).get(m); if (t) return { mon: m, type: t }; }
   return null;
 }
@@ -1054,7 +1065,7 @@ function seasonDay(date, events) {
   return seasonDayRaw(date, events);
 }
 function seasonDayRaw(date, events) {
-  const evs = normEvents(events);
+  const evs = evSplit(normEvents(events));
   const mon = mondayOf(date), sun = dAdd(mon, 6), d = dDiff(date, mon);
   const on = k => evs.find(e => e.kind === k && e.start <= date && date <= e.end);
   const comps = evs.filter(e => (e.kind === "major" || e.kind === "minor") && e.start <= sun && e.end >= mon);
@@ -1070,7 +1081,7 @@ function seasonDayRaw(date, events) {
   const comp = evs.find(e => (e.kind === "major" || e.kind === "minor") && e.start <= date && date <= e.end);
   const off = on("off"), tryout = on("tryout");
   if (comp) {
-    return { ...info, slot: "match", event: comp, dayNo: dDiff(date, comp.start) + 1, days: dDiff(comp.end, comp.start) + 1 };
+    return { ...info, slot: "match", event: comp, dayNo: comp.dates ? comp.dates.indexOf(date) + 1 : dDiff(date, comp.start) + 1, days: comp.dates ? comp.dates.length : dDiff(comp.end, comp.start) + 1 };
   }
   if (tryout) return { ...info, slot: "tryout", event: tryout, w: PH.INTRO, measure: false, label: "트라이아웃 주" };
   if (off) {

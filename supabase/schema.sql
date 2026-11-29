@@ -2914,3 +2914,20 @@ begin
   if new.from_club then new.paid_by := null; end if;
   return new;
 end $$;
+
+-- 2026-11-29 띄엄띄엄 대회(예: 삼육대배 2주간 일요일만): events.dates = 경기 있는 날만(없으면 시작~끝 매일). 상대 팀 달력(guest_cal)도 같이 넘김
+alter table public.events add column if not exists dates date[];
+alter table public.events add constraint events_dates_check check (dates is null or (cardinality(dates) between 1 and 63 and start_date <= all(dates) and end_date >= all(dates)));
+create or replace function public.guest_cal() returns jsonb language sql stable security definer set search_path = '' as $$
+  select case when private.is_member() then jsonb_build_object(
+    'team', (select jsonb_build_object('id', t.id, 'label', t.label, 'swap_days', t.swap_days) from public.teams t where t.id <> private.my_team() order by t.id limit 1),
+    'events', (select coalesce(jsonb_agg(jsonb_build_object('id', e.id, 'name', e.name, 'kind', e.kind, 'start', e.start_date, 'end', e.end_date, 'dates', e.dates)), '[]') from public.events e where e.team_id <> private.my_team()),
+    'off', (select coalesce(jsonb_agg(o.date), '[]') from public.team_off o where o.team_id <> private.my_team()),
+    'times', (select coalesce(jsonb_agg(jsonb_build_object('key', p.key, 'start', to_char(p.start_time, 'HH24:MI'), 'end', to_char(p.end_time, 'HH24:MI'))), '[]') from public.practice_times p where p.team_id <> private.my_team()),
+    'fr', (select coalesce(jsonb_agg(distinct f.date), '[]') from public.friendlies f where f.team_id <> private.my_team())
+  ) end
+$$;
+revoke all on function public.guest_cal() from public, anon;
+grant execute on function public.guest_cal() to authenticated;
+-- 삼육대배(남자부): 12/13 · 12/20만
+-- update public.events set dates = '{2026-12-13,2026-12-20}' where id = '92dd8c4c-207f-41f8-a87c-fce2ebe260d3';

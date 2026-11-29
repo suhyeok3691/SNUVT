@@ -522,7 +522,7 @@ function lvSection(x) {
 // 경기 날짜: 저장한 날(live_games.date) → 고른 일정의 날(교류전 날 · 대회 기간이면 오늘, 아니면 첫날) → 만든 날
 function lvRefDate(kind, id) {
   if (kind === "friendly") { for (const [d, fs] of Object.entries(state.friendlies || {})) if ((fs || []).some(f => String(f.id) === String(id))) return d; return ""; }
-  if (kind === "event") { const e = normEvents(events()).find(x => String(x.id) === String(id)); if (!e) return ""; const t = iso(today()); return e.start <= t && t <= e.end ? t : e.start; }
+  if (kind === "event") { const e = normEvents(events()).find(x => String(x.id) === String(id)); if (!e) return ""; const t = iso(today()); return evOn(e, t) ? t : e.dates ? evNext(e, t) : e.start; }
   return "";
 }
 const lvDate = g => (g && (g.date || lvRefDate(g.ref_kind, g.ref_id) || (g.created_at ? iso(new Date(g.created_at)) : ""))) || "";
