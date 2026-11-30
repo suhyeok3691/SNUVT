@@ -2320,6 +2320,29 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
 @keyframes amUp { from { clip-path: inset(0); } to { clip-path: inset(0 0 100% 0); } }
 @keyframes amOut { to { opacity: 0; transform: translateY(-10px); } }
 @keyframes amSlideBack { from { opacity: 0; transform: translateX(-28px); } }
+/* 휴대폰 · 설치한 앱 글자 한 단계 작게 (2026-11-30): 큰 제목 · 본문 · 작은 글자 차이는 그대로 두고 전체를 줄임 */
+@media (max-width: 759px) {
+  :root[data-ui="soft"] body { font-size: 14px; }
+  :root[data-ui="soft"] #ltitle { font-size: 22px; }
+  :root[data-ui="soft"] .scrolled #ltitle { font-size: 17px; }
+  :root[data-ui="soft"] .notices h3, :root[data-ui="soft"] .today-abs h3, :root[data-ui="soft"] .sec-head h3, :root[data-ui="soft"] .panel > h3:first-child, :root[data-ui="soft"] h3.sh, :root[data-ui="soft"] .mv-head h3, :root[data-ui="soft"] .jp-head h3, :root[data-ui="soft"] .sched-list > h3, :root[data-ui="soft"] .sec > h3 { font-size: 17.5px; }
+  :root[data-ui="soft"] .cal-head h3 { font-size: 18px; }
+  :root[data-ui="soft"] .hh-d { font-size: 68px; }
+  :root[data-ui="soft"] .hh-w { font-size: 15px; }
+  :root[data-ui="soft"] .hh-k { font-size: 13.5px; }
+  :root[data-ui="soft"] .up-date { font-size: 27px; }
+  :root[data-ui="soft"] .up-name { font-size: 13px; }
+  :root[data-ui="soft"] .dv-title { font-size: 23px; }
+  :root[data-ui="soft"] h2.dyn { font-size: 18px; }
+  :root[data-ui="soft"] .jp-st > b, :root[data-ui="soft"] .sc-card > b, :root[data-ui="soft"] .ev-main > b, :root[data-ui="soft"] .nt-head b, :root[data-ui="soft"] .attend .at-when > b, :root[data-ui="soft"] .jp-box > b, :root[data-ui="soft"] .pr-tl .pr-bh b, :root[data-ui="soft"] .pr-list .pr-bh b, :root[data-ui="soft"] .mnote-h b { font-size: 15px; }
+  :root[data-ui="soft"] .mv-n > b, :root[data-ui="soft"] .day .dw, :root[data-ui="soft"] .pr-day b, :root[data-ui="soft"] .dayv .rows li .nm, :root[data-ui="soft"] .rl-m b, :root[data-ui="soft"] .note .nt-h b, :root[data-ui="soft"] .rpe-q b, :root[data-ui="soft"] .lc-h b, :root[data-ui="soft"] .rest-card, :root[data-ui="soft"] .role-opt, :root[data-ui="soft"] .ev-list .num { font-size: 14px; }
+  :root[data-ui="soft"] .lc-h .num { font-size: 22px; }
+  :root[data-ui="soft"] .rl-v b { font-size: 16px; }
+  :root[data-ui="soft"] .jp-rk { font-size: 19px; }
+  :root[data-ui="soft"] header.top .seg-tab { font-size: 13px; }
+  :root[data-ui="soft"] .am-it { font-size: 24px; }
+  :root[data-ui="soft"] .am-go { font-size: 20px; }
+}
 </style>
 </head>
 <body>

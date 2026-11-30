@@ -1657,6 +1657,15 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     clean(a); await a.ctx.close();
   },
   // 년차: 명단에 년차 칸, 설정에서 년차 저장 (club_year 숫자)
+  // 휴대폰 · 설치한 앱 글자 한 단계 작게(큰 날짜 · 구역 제목 · 이름 · 설명 차이는 그대로), 웹은 그대로
+  async phonefont(b) {
+    const fs = async a => a.page.evaluate(() => { const g = s => { const e = document.querySelector(s); return e ? parseFloat(getComputedStyle(e).fontSize) : 0; }; return { body: g("body"), d: g(".hh-d"), h3: g(".notices h3"), b: g(".mv-n > b") }; });
+    const m = await openApp(b, "coach"), mf = await fs(m);
+    assert.deepStrictEqual(mf, { body: 14, d: 68, h3: 17.5, b: 14 }, JSON.stringify(mf));
+    assert.ok(mf.d > mf.h3 && mf.h3 > mf.b, "크기 차이"); clean(m); await m.ctx.close();
+    const d = await openApp(b, "coach", { width: 1200, height: 900 }), df = await fs(d);
+    assert.strictEqual(df.d, 96); assert.strictEqual(df.h3, 20); await d.ctx.close();
+  },
   async nyear(b) {
     const a = await openApp(b, "coach"), p = a.page;
     await a.go("roster");
