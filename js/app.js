@@ -3406,6 +3406,7 @@ function render(soft) {
   main.innerHTML = lastMain = out;
   if (!main.querySelector(".loader:not(.sm)")) {
     if (bigLd) revealTop(main);
+    else if (performance.now() - revealAt < REVEAL_MS + 8 * REVEAL_STEP) revealTop(main, revealAt);
     else smLd.forEach(p => { const e = lvAt(main, p); if (e && !e.querySelector(".loader")) reveal([e]); });
   }
   dupTitle(main);
@@ -3423,22 +3424,28 @@ const loaderHtml = small => small
   ? `<div class="loader sm" role="status" aria-label="불러오는 중"><i class="sk w60"></i><i class="sk w85"></i></div>`
   : `<div class="loader" role="status" aria-label="불러오는 중"><i class="sk sk-h"></i>${[3, 2, 3].map(n => `<div class="sk-card">${["w40", "w85", "w60"].slice(0, n).map(w => `<i class="sk ${w}"></i>`).join("")}</div>`).join("")}</div>`;
 // 내용이 들어오면 위에서부터 차례로 살짝 떠오름. 움직임 줄이기 설정이면 바로
-function reveal(els) {
+// 떠오르는 중에 새 자료가 와서 화면을 다시 그리면, 처음부터 다시 하거나 툭 튀지 않고 하던 지점부터 이어 감(revealAt)
+let revealAt = 0;
+const REVEAL_MS = 420, REVEAL_STEP = 55;
+function reveal(els, from) {
   if (reduceMotion()) return;
+  const gone = from ? performance.now() - from : 0;
   els.filter(e => e && e.animate && e.getClientRects().length).slice(0, 8).forEach((e, i) => {
+    if (i * REVEAL_STEP + REVEAL_MS <= gone) return; // 이미 다 떠오른 칸
     // 안에 화면에 붙박인 것(가로 코트 · 메모 · '+' 둥근 버튼)이 있으면 위치가 흔들리지 않게 투명도만
     const pin = e.querySelector(".ct-wrap, .mnote, .mnote-btn, .btn.add");
-    try { e.animate(pin ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], { duration: 420, delay: i * 55, easing: "cubic-bezier(.22, .61, .36, 1)", fill: "backwards" }); } catch (x) {}
+    try { e.animate(pin ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], { duration: REVEAL_MS, delay: i * REVEAL_STEP - gone, easing: "cubic-bezier(.25, .1, .25, 1)", fill: "backwards" }); } catch (x) {}
   });
 }
 // 화면 맨 위 칸들(감싼 칸 하나뿐이면 그 안쪽 칸들)
-function revealTop(m) {
+function revealTop(m, from) {
+  if (!from) revealAt = performance.now(); // 처음 떠오르기 시작한 때
   let box = m;
   while (box.children.length === 1 && box.firstElementChild.children.length > 1) box = box.firstElementChild;
   // 칸 없이 묶기만 하는 것(display: contents)은 안쪽 칸들로, 화면 위에서부터 순서대로
   const flat = l => l.flatMap(e => getComputedStyle(e).display === "contents" ? flat([...e.children]) : [e]);
   const top = e => { const r = e.getBoundingClientRect(); return r.top * 4 + r.left / 1000; };
-  reveal(flat([...box.children]).filter(e => !e.classList.contains("netbar") && e.getClientRects().length).sort((x, y) => top(x) - top(y)));
+  reveal(flat([...box.children]).filter(e => !e.classList.contains("netbar") && e.getClientRects().length).sort((x, y) => top(x) - top(y)), from);
 }
 // 작은 회색 칸이 있던 자리(main 기준 자식 번호 길)
 const lvPath = (m, e) => { const p = []; while (e && e !== m) { p.unshift([...e.parentNode.children].indexOf(e)); e = e.parentNode; } return p; };
@@ -4294,8 +4301,14 @@ async function loadProfile() {
   }
   // 이 기기에 저장해 둔 화면 자료가 있으면 먼저 그걸로 보여 주고, 아래에서 새로 받아 조용히 바꿈
   if (!state.loaded) { const s0 = lsGet(snapKey()); if (s0 && s0.me && (s0.me.role === "coach" || s0.me.role === "player")) { try { applyMe(s0.me); buildState(withQueued(s0)); state.loaded = true; state.booting = false; render(); } catch (e) { state.loaded = false; } } }
+  // 서버 왕복을 겹쳐서: 내 프로필 · 팀 설정을 한꺼번에, 저장본이 있으면 팀 자료도 바로 같이 받기 시작
+  const early = state.loaded && !state.booting && state.canWrite ? loadAll(true) : null;
   let r;
-  try { r = await sb.from("profiles").select("*").eq("id", session.user.id).maybeSingle(); } catch (e) { r = { error: e }; }
+  const [pr0, tm0] = await Promise.all([
+    sb.from("profiles").select("*").eq("id", session.user.id).maybeSingle().then(x => x, e => ({ error: e })),
+    sb.from("teams").select("*").then(x => x, () => null),
+  ]);
+  r = pr0; teamRows = tm0 && Array.isArray(tm0.data) ? tm0.data : null;
   if (r.error) {
     // 연결이 없으면 이 기기에 저장해 둔 것으로
     const snap = isNetErr(r.error) ? lsGet(snapKey()) : null;
@@ -4307,7 +4320,7 @@ async function loadProfile() {
   // 저장본으로 먼저 보여 줬는데 이제 권한이 없으면(승인 취소 등) 저장본을 지우고 처음부터
   if (!state.canWrite && state.loaded) { lsDel(snapKey()); location.reload(); return; }
   const again = !!state.loaded && !state.booting; // 로그인 상태 새로 고침(앱으로 돌아올 때 등): 화면이 같으면 그대로 둠
-  if (state.canWrite) await loadAll(again);
+  if (state.canWrite) await (early || loadAll(again));
   else if (state.role === "pending" && state.myPid) await loadSelf();
   state.booting = false; render(again);
 }
@@ -4442,9 +4455,10 @@ async function switchTeam(t) {
 }
 // 팀 (남자부·여자부): 이름·네트 높이·정규 훈련 요일
 const TEAMS_FALLBACK = { men: { id: "men", label: "남자부", net_cm: 243, swap_days: false }, women: { id: "women", label: "여자부", net_cm: 224, swap_days: true } };
+let teamRows = null; // loadProfile 이 프로필과 같이 받아 둔 팀 목록(왕복 한 번 줄임)
 async function loadTeam(id) {
-  let t = null;
-  try { const q = await sb.from("teams").select("*").eq("id", id || "men").maybeSingle(); if (q.data) t = q.data; } catch (e) { /* 연결 없으면 기본값 */ }
+  let t = teamRows ? teamRows.find(x => x.id === (id || "men")) || null : null; teamRows = null;
+  if (!t) try { const q = await sb.from("teams").select("*").eq("id", id || "men").maybeSingle(); if (q.data) t = q.data; } catch (e) { /* 연결 없으면 기본값 */ }
   // 연결이 없으면: 저장본으로 이미 같은 팀을 맞춰 뒀으면 그대로, 아니면 기본값
   if (!t && TEAM.id !== (id || "men")) t = TEAMS_FALLBACK[id] || TEAMS_FALLBACK.men;
   if (t) setTeam(t); document.documentElement.dataset.team = TEAM.id; const tg = document.getElementById("teamTag"); if (tg) tg.textContent = TEAM.label;

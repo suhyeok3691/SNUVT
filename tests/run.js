@@ -149,6 +149,9 @@ const SUITES = {
     });
     assert.ok(delays.length >= 2, "떠오르는 칸 " + delays.length);
     assert.deepStrictEqual(delays.slice(0, 3), [0, 55, 110]);
+    // 떠오르는 중에 새 자료가 와서 다시 그려도 처음부터 다시 하지 않고 이어 감(턱 걸림 없음)
+    const cont = await p.evaluate(() => { revealAt = performance.now() - 200; lastMain = ""; render(true); return [...document.querySelectorAll("#main *")].flatMap(e => e.getAnimations().map(x => x.effect.getTiming().delay)); });
+    assert.ok(cont.length >= 1 && cont.every(d => d <= 0 - 200 + 7 * 55 + 1) && cont[0] < 0, "이어 감 " + JSON.stringify(cont));
     // 다른 메뉴로 넘어갈 때도 위에서부터
     const n = await p.evaluate(() => { go("sched"); return [...document.querySelectorAll("#main *")].filter(e => e.getAnimations().length).length; });
     assert.ok(n >= 1, "화면 넘김 떠오름");
