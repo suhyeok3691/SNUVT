@@ -3401,7 +3401,13 @@ function render(soft) {
   const bar = state.loaded && (state.net === false || q) ? `<div class="netbar">${state.net === false ? "오프라인 · 마지막으로 불러온 내용" : "기록 올리는 중"}${q ? ` · 올라갈 기록 ${q}건` : ""}</div>` : "";
   const main = document.getElementById("main"), out = bar + html;
   if (soft === true && out === lastMain && main.childElementCount) return;
+  const bigLd = !!main.querySelector(":scope > .loader, :scope > * > .loader:not(.sm)");
+  const smLd = [...main.querySelectorAll(".loader.sm")].map(e => lvPath(main, e.closest("section, .panel") || e.parentNode));
   main.innerHTML = lastMain = out;
+  if (!main.querySelector(".loader:not(.sm)")) {
+    if (bigLd) revealTop(main);
+    else smLd.forEach(p => { const e = lvAt(main, p); if (e && !e.querySelector(".loader")) reveal([e]); });
+  }
   dupTitle(main);
   navSave();
   refreshSettings();
@@ -3412,9 +3418,31 @@ function render(soft) {
 }
 // 화면 넘김: 새 화면만 짧게 서서히 나타남 (투명도만 바꿔서 휴대폰에서도 가볍게)
 const reduceMotion = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; } };
-// 불러오는 중: 가운데서 도는 배구공
-const BALL_SVG = '<svg class="ball-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M11.1 7.1a16.55 16.55 0 0 1 10.9 4M12 12a12.6 12.6 0 0 1-8.7 5M16.8 13.6a16.55 16.55 0 0 1-9 7.5M20.7 17a12.8 12.8 0 0 0-8.7-5 13.3 13.3 0 0 1 0-10M6.3 3.8a16.55 16.55 0 0 0 1.9 11.5"/></svg>';
-const loaderHtml = small => `<div class="loader ${small ? "sm" : ""}" role="status" aria-label="불러오는 중">${BALL_SVG}</div>`;
+// 불러오는 중: 돌아가는 공 대신 내용 자리에 옅은 회색 칸(스켈레톤). 0.2초 안에 오면 아예 안 보임(apple.com처럼)
+const loaderHtml = small => small
+  ? `<div class="loader sm" role="status" aria-label="불러오는 중"><i class="sk w60"></i><i class="sk w85"></i></div>`
+  : `<div class="loader" role="status" aria-label="불러오는 중"><i class="sk sk-h"></i>${[3, 2, 3].map(n => `<div class="sk-card">${["w40", "w85", "w60"].slice(0, n).map(w => `<i class="sk ${w}"></i>`).join("")}</div>`).join("")}</div>`;
+// 내용이 들어오면 위에서부터 차례로 살짝 떠오름. 움직임 줄이기 설정이면 바로
+function reveal(els) {
+  if (reduceMotion()) return;
+  els.filter(e => e && e.animate && e.getClientRects().length).slice(0, 8).forEach((e, i) => {
+    // 안에 화면에 붙박인 것(가로 코트 · 메모 · '+' 둥근 버튼)이 있으면 위치가 흔들리지 않게 투명도만
+    const pin = e.querySelector(".ct-wrap, .mnote, .mnote-btn, .btn.add");
+    try { e.animate(pin ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], { duration: 420, delay: i * 55, easing: "cubic-bezier(.22, .61, .36, 1)", fill: "backwards" }); } catch (x) {}
+  });
+}
+// 화면 맨 위 칸들(감싼 칸 하나뿐이면 그 안쪽 칸들)
+function revealTop(m) {
+  let box = m;
+  while (box.children.length === 1 && box.firstElementChild.children.length > 1) box = box.firstElementChild;
+  // 칸 없이 묶기만 하는 것(display: contents)은 안쪽 칸들로, 화면 위에서부터 순서대로
+  const flat = l => l.flatMap(e => getComputedStyle(e).display === "contents" ? flat([...e.children]) : [e]);
+  const top = e => { const r = e.getBoundingClientRect(); return r.top * 4 + r.left / 1000; };
+  reveal(flat([...box.children]).filter(e => !e.classList.contains("netbar") && e.getClientRects().length).sort((x, y) => top(x) - top(y)));
+}
+// 작은 회색 칸이 있던 자리(main 기준 자식 번호 길)
+const lvPath = (m, e) => { const p = []; while (e && e !== m) { p.unshift([...e.parentNode.children].indexOf(e)); e = e.parentNode; } return p; };
+const lvAt = (m, p) => p.reduce((e, i) => e && e.children[i], m);
 function go(view) {
   const from = state.view;
   state.view = view; state.dirty = false; state.armed = null;
@@ -3424,7 +3452,7 @@ function go(view) {
   render(); window.scrollTo(0, 0);
   if (from === view || reduceMotion()) return;
   const m = document.getElementById("main");
-  try { m.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 280, easing: "cubic-bezier(.32, .72, 0, 1)" }); } catch (e) { /* 지원 안 하면 그냥 바뀜 */ }
+  if (!m.querySelector(".loader:not(.sm)")) revealTop(m);
 }
 // 안쪽 화면(대회 하나 · 일본 고교 학교 · 전력분석 경기)에 들어갈 때도 기록을 하나 쌓음
 const pushInner = () => { try { history.pushState({ inner: 1 }, "", "#" + state.view); } catch (e) {} };

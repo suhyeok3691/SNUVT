@@ -132,16 +132,29 @@ const SUITES = {
     assert.match(await p.$eval(".vid-frame iframe", f => f.src), /embed\/bbbbbbbbbb2\?/);
     clean(a); await a.ctx.close();
   },
-  // 불러오는 중 배구공: 72px, 가운데를 축으로만 돎(돌아도 중심이 안 움직임)
+  // 불러오는 중: 도는 공 없이 회색 칸(스켈레톤) · 0.2초 뒤에 나타남 · 내용이 오면 위에서부터 차례로 떠오름 · 움직임 줄이기면 바로
   async loader(b) {
     const a = await openApp(b, "coach"), p = a.page;
-    await p.evaluate(() => { const d = document.createElement("div"); d.id = "ldtest"; d.innerHTML = loaderHtml(); document.body.prepend(d); });
-    const box = await p.$eval("#ldtest .ball-spin", e => { const r = e.getBoundingClientRect(); return { w: e.clientWidth || r.width }; });
-    assert.ok(Math.abs(box.w - 72) < 1, "공 크기 72px " + box.w);
-    const cs = [];
-    for (let i = 0; i < 6; i++) { cs.push(await p.$eval("#ldtest .ball-spin", e => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })); await p.waitForTimeout(170); }
-    for (const c of cs) assert.ok(Math.abs(c[0] - cs[0][0]) < 0.6 && Math.abs(c[1] - cs[0][1]) < 0.6, "돌아도 중심 그대로 " + JSON.stringify(cs));
-    if (process.env.SHOTDIR) await p.screenshot({ path: path.join(process.env.SHOTDIR, "loader.png"), clip: { x: 0, y: 0, width: 390, height: 300 } });
+    await p.evaluate(() => { const d = document.createElement("div"); d.id = "ldtest"; d.innerHTML = loaderHtml() + loaderHtml(true); document.body.prepend(d); });
+    assert.strictEqual(await p.$$eval("#ldtest .ball-spin, #ldtest svg", l => l.length), 0, "도는 공 없음");
+    assert.ok(await p.$$eval("#ldtest .loader:not(.sm) .sk-card", l => l.length) >= 2, "큰 회색 칸");
+    assert.strictEqual(await p.$$eval("#ldtest .loader.sm .sk", l => l.length), 2, "작은 회색 줄");
+    assert.strictEqual(await p.$eval("#ldtest .loader", e => e.getAttribute("role")), "status");
+    if (process.env.SHOTDIR) { await p.waitForTimeout(600); await p.screenshot({ path: path.join(process.env.SHOTDIR, "loader.png"), clip: { x: 0, y: 0, width: 390, height: 520 } }); }
+    await p.evaluate(() => document.getElementById("ldtest").remove());
+    // 불러오는 중 → 내용: 맨 위 칸들이 차례로(늦게 시작할수록 아래 칸) 떠오름
+    const delays = await p.evaluate(() => {
+      state.booting = true; render(); state.booting = false; render();
+      return [...document.querySelectorAll("#main *")].flatMap(e => e.getAnimations().map(x => x.effect.getTiming().delay));
+    });
+    assert.ok(delays.length >= 2, "떠오르는 칸 " + delays.length);
+    assert.deepStrictEqual(delays.slice(0, 3), [0, 55, 110]);
+    // 다른 메뉴로 넘어갈 때도 위에서부터
+    const n = await p.evaluate(() => { go("sched"); return [...document.querySelectorAll("#main *")].filter(e => e.getAnimations().length).length; });
+    assert.ok(n >= 1, "화면 넘김 떠오름");
+    await p.emulateMedia({ reducedMotion: "reduce" });
+    const n2 = await p.evaluate(() => { state.booting = true; render(); state.booting = false; render(); go("home"); return [...document.querySelectorAll("#main *")].filter(e => e.getAnimations().length).length; });
+    assert.strictEqual(n2, 0, "움직임 줄이기면 바로");
     clean(a); await a.ctx.close();
   },
   // 정산(총무): 박계조배 손 정산 그대로 — 운전자 4명(전부 면제 · 유류비 6만 원씩 직접 적음) · 늦참 · 매니저 정액 1만 원 · 나머지 11명 4만 원씩.

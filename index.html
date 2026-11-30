@@ -724,13 +724,15 @@ table.roster td.num, table.roster th.num { text-align: center; width: 44px; padd
 .vid-items button { display: flex; gap: 10px; align-items: baseline; width: 100%; padding: 9px 2px; font: inherit; font-size: 14px; color: inherit; text-align: left; background: none; border: 0; cursor: pointer; }
 .vid-items button.on { font-weight: 600; color: var(--blue); }
 .vid-items .vid-n { flex: none; min-width: 1.6em; color: var(--muted); font-variant-numeric: tabular-nums; }
-/* 불러오는 중: 가운데서 도는 배구공 */
-.loader { display: grid; place-items: center; min-height: 42vh; color: var(--blue); }
-.loader.sm { min-height: 44px; place-items: start; }
-/* 공 한가운데를 축으로 일정한 속도로만 돎(예전엔 돌면서 위로 튀어서 중심이 흔들려 보였음) */
-.ball-spin { width: 72px; height: 72px; transform-origin: 50% 50%; transform-box: fill-box; animation: ball-spin 1.2s linear infinite; will-change: transform; }
-.loader.sm .ball-spin { width: 28px; height: 28px; }
-@keyframes ball-spin { to { transform: rotate(360deg); } }
+/* 불러오는 중: 내용 자리에 옅은 회색 칸(스켈레톤). 0.2초 뒤에야 나타나서 빨리 오면 깜빡임 없음 */
+.loader { display: grid; gap: 12px; animation: sk-show .3s ease .2s backwards; }
+.loader.sm { gap: 8px; padding: 6px 0; }
+.sk { display: block; height: 12px; width: 100%; border-radius: 999px; background: var(--line); animation: sk-pulse 1.6s ease-in-out infinite; }
+.sk.sk-h { height: 26px; width: 38%; margin: 4px 0 2px; }
+.sk.w40 { width: 40%; height: 16px; } .sk.w60 { width: 60%; } .sk.w85 { width: 85%; }
+.sk-card { display: grid; gap: 12px; padding: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card, 20px); }
+@keyframes sk-show { from { opacity: 0; } }
+@keyframes sk-pulse { 50% { opacity: .45; } }
 /* 눌렀을 때 남는 네모 잔상 없애기 */
 html { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 @media (display-mode: standalone) { html, body { overscroll-behavior-y: none; } }
@@ -2348,6 +2350,6 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
 <script src="js/live.js?v=251"></script>
 <script src="js/report.js?v=5"></script>
 <script src="js/money.js?v=3"></script>
-<script src="js/app.js?v=321"></script>
+<script src="js/app.js?v=322"></script>
 </body>
 </html>
