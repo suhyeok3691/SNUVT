@@ -1569,6 +1569,20 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     await m.go("train"); assert.ok(await m.page.$eval(".run-head", e => getComputedStyle(e).display === "none"), "휴대폰은 아래 버튼만");
     clean(m); await m.ctx.close();
   },
+  // 여러 운동 묶은 줄(견갑 · 몸통 (V자 · 캣앤도그 · 밴드 Y·T)): 운동마다 움짤 칩, 누르면 바뀜
+  async moparts(b) {
+    const a = await openApp(b, "coach"), p = a.page;
+    await a.go("train");
+    await p.evaluate(() => openSheet("견갑 · 몸통 (V자 가슴 열기 · 캣앤도그 · 밴드 Y·T)", "2분", "")); await p.waitForTimeout(200);
+    assert.deepStrictEqual(await p.$$eval("#sheet .mo-parts .chip", l => l.map(x => x.textContent)), ["1 V자 가슴 열기", "2 캣앤도그", "3 밴드 Y·T"]);
+    const svg = () => p.$eval("#sheet .mo-box", e => e.innerHTML);
+    const s0 = await svg(); await p.click('#sheet .mo-parts [data-k="catcow"]'); await p.waitForTimeout(100);
+    assert.notStrictEqual(await svg(), s0, "움짤 바뀜"); assert.ok(await p.$('#sheet .mo-parts [data-k="catcow"].on'));
+    if (process.env.SHOTDIR) await p.screenshot({ path: `${process.env.SHOTDIR}/moparts.png` });
+    assert.strictEqual(await p.evaluate(() => moParts("조깅 · 짧은 대시 (10m × 4)", exGuide("조깅 · 짧은 대시"))), null, "같은 움짤이면 하나");
+    assert.strictEqual(await p.evaluate(() => moParts("견갑 · 몸통 (캣앤도그 · 밴드 Y·T, 통증 없는 범위)", exGuide("견갑 · 몸통")).length), 2, "이름에 있는 운동만");
+    clean(a); await a.ctx.close();
+  },
   async physrec(b) {
     const a = await openApp(b, "coach", { now: new Date("2026-10-27T10:00:00+09:00") }), p = a.page;
     await a.go("train");

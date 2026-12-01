@@ -846,6 +846,25 @@ const MO_MAP = [
   [/^슈퍼맨/, "superman"],
   [/^힙 리프트/, "bridge"],
 ];
+// 여러 운동을 묶은 줄(견갑 · 몸통 (V자 가슴 열기 · 캣앤도그 · 밴드 Y·T))은 운동마다 움짤 — 하는 법의 'V자 가슴 열기: …' 머리말, 없으면 이름의 ' · '로 나눔
+const MO_PART = [
+  [/^V자 가슴 열기/, "reach"], [/^캣앤도그/, "catcow"], [/^밴드 Y·T$/, "pullapart"], [/^엎드려 Y·T/, "ytw"], [/^고관절$/, "hipflex"], [/^흉추$/, "openbook"],
+  [/^옆 던지기/, "scoop"], [/^스쿼트/, "bwsquat"], [/^짧은 대시|^반응 대시|^래더/, "run"], [/^동적 스트레칭|^엉덩이 돌리기/, "legswing"],
+];
+function moParts(name, steps) {
+  const st = steps || [], heads = st.map(t => (String(t).match(/^([^:]{1,14}):\s/) || [])[1]).filter(Boolean);
+  const inName = heads.filter(h => String(name || "").includes(h)), hs = inName.length >= 2 ? inName : heads;
+  const names = heads.length >= 2 && heads.length === st.length ? hs
+    : String(name || "").replace(/^[^:·]{1,8}:\s*/, "").replace(/\s*\([^)]*\)\s*$/, "").split(" · ").map(x => x.trim()).filter(Boolean);
+  if (names.length < 2) return null;
+  const out = [];
+  for (const n of names) { const h = MO_PART.find(([re]) => re.test(n)), k = h && MO_LIB[h[1]] ? h[1] : moKey(n); if (k && !out.some(x => x.k === k)) out.push({ n, k }); }
+  return out.length >= 2 ? out : null;
+}
+// 묶인 줄: 운동 이름 칩을 누르면 그 움짤로 바뀜
+function moPartsFig(parts) {
+  return `<div class="mo-parts" role="tablist">${parts.map((x, i) => `<button type="button" class="chip${i ? "" : " on"}" role="tab" aria-selected="${!i}" data-act="mopart" data-k="${x.k}">${i + 1} ${esc(x.n)}</button>`).join("")}</div><div class="mo-box">${moSvg(parts[0].k)}</div>`;
+}
 function moFig(name) { const k = moKey(name); return k ? `<div class="mo-box">${moSvg(k)}</div>` : ""; }
 function moKey(name) { const n = String(name || ""); const h = MO_MAP.find(([re]) => re.test(n)); return h && h[1] && MO_LIB[h[1]] ? h[1] : null; }
-if (typeof module !== "undefined") module.exports = { MO_LIB, MO_MAP, moKey, moFig, moSvg, moFrames, moJoints };
+if (typeof module !== "undefined") module.exports = { MO_LIB, MO_MAP, moKey, moFig, moParts, moSvg, moFrames, moJoints };

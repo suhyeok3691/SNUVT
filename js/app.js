@@ -3266,7 +3266,7 @@ function hsStageHtml(name) {
     <p class="small muted">3세트 깔끔하면 다음 단계</p></form>`;
 }
 function openSheet(name, rx, cue) {
-  const steps = exGuide(name) || [], [sec, label] = defaultSeconds(rx, cue), fig = moFig(name);
+  const steps = exGuide(name) || [], [sec, label] = defaultSeconds(rx, cue), parts = moParts(name, steps), fig = parts ? moPartsFig(parts) : moFig(name);
   timer.label = label;
   const el = document.getElementById("sheet");
   el.querySelector(".sheet-body").innerHTML = `
@@ -3327,7 +3327,7 @@ function openRun() {
     <div class="runbar"><span style="width:${Math.round(100 * r.i / r.steps.length)}%"></span></div>
     <h3>${esc(x.name)}${x.mod ? ` <span class="mod">${esc(x.mod)}</span>` : ""}</h3>
     ${x.rx ? `<p class="sheet-rx">${esc(fmtRx(x.rx))}</p>` : ""}
-    ${moFig(x.name)}
+    ${(pp => pp ? moPartsFig(pp) : moFig(x.name))(moParts(x.name, steps))}
     ${steps.length ? `<details class="run-how"><summary class="small">하는 법</summary><ol class="sheet-steps">${steps.map(t => `<li>${esc(t)}</li>`).join("")}</ol>${exMissHtml(x.name)}${x.cue ? `<p class="small muted">${esc(x.cue)}</p>` : ""}</details>` : x.cue ? `<p class="small muted">${esc(x.cue)}</p>` : ""}
     <div class="setdots">${Array.from({ length: x.sets }, (_, k) => `<span class="${k < done ? "on" : ""}">${k + 1}</span>`).join("")}</div>
     <div class="row center"><button class="btn primary big" type="button" data-act="runset" ${done >= x.sets ? "disabled" : ""}>${done >= x.sets ? "다 했어요" : `${done + 1}세트 완료`}</button></div>
@@ -3558,6 +3558,7 @@ document.addEventListener("click", async ev => {
   if (act === "addinj") { document.getElementById(b.dataset.prefix + "-inj").insertAdjacentHTML("beforeend", injRowHtml()); state.dirty = true; return; }
   if (act === "delinj") { b.closest(".inj-row").remove(); state.dirty = true; return; }
   if (act === "ex") return openSheet(b.dataset.n, b.dataset.r, b.dataset.c);
+  if (act === "mopart") { const box = b.parentElement.nextElementSibling; for (const c of b.parentElement.children) { c.classList.toggle("on", c === b); c.setAttribute("aria-selected", c === b); } if (box) box.innerHTML = moSvg(b.dataset.k); return; }
   if (act === "gorec") {
     const k = b.dataset.focus === "pain" ? "pain" : "log", pid = viewPid();
     state.recTab = k; go("rec");
