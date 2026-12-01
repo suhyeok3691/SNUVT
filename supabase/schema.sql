@@ -3057,3 +3057,29 @@ begin
 end $function$;
 
 alter table public.players drop column if exists year;
+
+-- ============ 2026-12-01 보안 점검: 남녀부 바꾸기는 총관리자만 · super 칸 보호 ============
+create or replace function public.switch_team(t text)
+ returns void language plpgsql security definer set search_path to ''
+as $function$
+begin
+  if not coalesce((select super from public.profiles where id = auth.uid()), false) then raise exception '총관리자만 남녀부를 바꿀 수 있어요' using errcode = '42501'; end if;
+  if not exists (select 1 from public.teams where id = t) then raise exception '팀을 확인해 주세요' using errcode = '23514'; end if;
+  update public.profiles set team_id = t where id = auth.uid();
+end $function$;
+
+-- super 칸은 총관리자만 바꿈 (관리자가 profiles 를 고칠 수 있어도 스스로 총관리자가 되지 못하게). 서버(auth.uid() 없음)는 통과.
+create or replace function private.guard_super()
+ returns trigger language plpgsql security definer set search_path to ''
+as $function$
+begin
+  if new.super is distinct from old.super and auth.uid() is not null
+     and not coalesce((select p.super from public.profiles p where p.id = auth.uid()), false) then
+    raise exception '총관리자 표시는 바꿀 수 없어요' using errcode = '42501';
+  end if;
+  return new;
+end $function$;
+revoke all on function private.guard_super() from public, anon, authenticated;
+drop trigger if exists profiles_guard_super on public.profiles;
+create trigger profiles_guard_super before update of super on public.profiles
+  for each row execute function private.guard_super();

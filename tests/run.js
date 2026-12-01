@@ -744,7 +744,7 @@ const SUITES = {
     assert.strictEqual(await p.$eval("#scf-kind", e => e.value), "friendly");
     // 남녀부를 바꾸면 전력분석 경기 목록을 새로 받음 (다른 팀 경기가 남지 않음)
     await p.evaluate(() => { closeSheet(); sc().matches = [{ id: "other-team", title: "남자부 경기", date: "2026-11-01", kind: "match", lineup: {} }]; sc().oldTeam = true; lv().oldTeam = true; });
-    await p.evaluate(() => switchTeam("women")); await p.waitForTimeout(600); await a.go("scout"); await p.waitForTimeout(300);
+    await p.evaluate(() => { state.superAdmin = true; return switchTeam("women"); }); await p.waitForTimeout(600); await a.go("scout"); await p.waitForTimeout(300);
     assert.ok(!(await p.evaluate(() => sc().oldTeam || lv().oldTeam || sc().matches.some(m => m.id === "other-team"))), "팀을 바꾸면 이전 팀 경기 없음");
     clean(a); await a.ctx.close();
   },
@@ -1086,12 +1086,14 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     await p.click('[data-act="sctab"][data-k="court"]', { timeout: 3000 }); await p.waitForTimeout(100); // 펼친 채 고정 아닐 때도 탭이 안 가려짐
     clean(a); await a.ctx.close();
   },
-  // 남녀부 바꾸기는 관리자 · 주장(role coach)만 / 대회 엔트리 · Edit Lineup 에서 명단에 선수 바로 추가 (쓰던 칸은 그대로)
+  // 남녀부 바꾸기는 총관리자만 / 대회 엔트리 · Edit Lineup 에서 명단에 선수 바로 추가 (쓰던 칸은 그대로)
   async qpadd(b) {
     const a = await openApp(b, "coach"), p = a.page;
     await p.evaluate(() => openSettings()); await p.waitForTimeout(200);
-    assert.ok(await p.$('input[name="teamsw"]'), "관리자는 남녀부 바꾸기");
-    await p.evaluate(() => closeSettings());
+    assert.strictEqual(await p.$('input[name="teamsw"]'), null, "관리자 · 주장은 남녀부 못 바꿈");
+    await p.evaluate(() => { closeSettings(); state.superAdmin = true; openSettings(); }); await p.waitForTimeout(200);
+    assert.ok(await p.$('input[name="teamsw"]'), "총관리자는 남녀부 바꾸기");
+    await p.evaluate(() => { closeSettings(); state.superAdmin = false; });
     await a.go("cup"); await p.click('[data-act="cupopen"][data-k="event:e1"]'); await p.waitForTimeout(200);
     await p.click('[data-act="cupedit"]'); await p.waitForTimeout(150);
     const first = await p.$eval('#cupEntryForm input[name="en"]', e => e.value);

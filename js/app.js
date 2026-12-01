@@ -4439,8 +4439,8 @@ async function qpSave() {
   const x = r.data; state.players[x.id] = { name, pos, ny: null, height: null, weight: null, exp: null, weightExp: wexpNorm(x.weight_exp), adjust: {}, order: x.sort ?? Object.keys(state.players).length + 1, titles: [], number, military: false };
   toast(`${name} 선수를 넣었어요`); qpReturn(x.id);
 }
-// 남자부·여자부 오가기: 총관리자 · 관리자 · 주장만 (서버 switch_team 도 같은 규칙). 서버에서 내 팀을 바꾸고 처음부터 다시 불러옴
-const canSwitchTeam = () => !!state.superAdmin || state.role === "coach";
+// 남자부·여자부 오가기: 총관리자만 (서버 switch_team 도 같은 규칙). 서버에서 내 팀을 바꾸고 처음부터 다시 불러옴
+const canSwitchTeam = () => !!state.superAdmin;
 async function switchTeam(t) {
   if (!canSwitchTeam()) return;
   if (t === TEAM.id) return;
