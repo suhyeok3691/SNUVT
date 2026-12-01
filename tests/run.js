@@ -1551,6 +1551,24 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     if (process.env.SHOTDIR) { await p.waitForTimeout(900); await p.screenshot({ path: `${process.env.SHOTDIR}/motion-sheet${process.env.DARK ? "-dark" : ""}.png` }); }
     clean(a); await a.ctx.close();
   },
+  // 피지컬 '이번 주' 정돈(2026-12-01): 넓은 화면은 블록이 전체 폭으로 순서대로(구멍 없음) · 운동 시작은 제목 옆 · 권장은 탭 안 · 괄호 설명은 작은 글씨
+  async physlayout(b) {
+    const a = await openApp(b, "coach", { width: 1440, height: 900, now: new Date("2026-10-27T10:00:00+09:00") }), p = a.page;
+    await a.go("train");
+    assert.ok(await p.$eval(".dv-head .run-head [data-act='runstart']", e => e.offsetParent !== null), "제목 옆 운동 시작");
+    assert.ok(await p.$eval(".run-dock", e => getComputedStyle(e).display === "none"), "넓은 화면엔 아래 버튼 없음");
+    const ws = await p.$$eval(".dayv .blk", l => [...new Set(l.map(e => Math.round(e.getBoundingClientRect().width)))]);
+    assert.strictEqual(ws.length, 1, "블록 폭 모두 같음 " + ws);
+    const em = await p.$eval(".pick em", e => { const r = e.getBoundingClientRect(), q = e.parentElement.getBoundingClientRect(); return r.top >= q.top && r.bottom <= q.bottom; }).catch(() => true);
+    assert.ok(em, "권장이 탭 밖으로 안 나감");
+    assert.strictEqual(await p.evaluate(() => rxCell({ name: "푸시업", rx: "3세트 (최대보다 2회 적게)" })), '<div class="rx">3세트<span class="rq">최대보다 2회 적게</span></div>');
+    assert.strictEqual(await p.evaluate(() => rxCell({ name: "할로우 홀드 · 슈퍼맨", rx: "3×20초 · 2×10" }) + rxRest("3×20초 · 2×10", { name: "할로우 홀드 · 슈퍼맨", rx: "3×20초 · 2×10" })), '<div class="rx">20초 3세트 · 10회 2세트</div>');
+    assert.deepStrictEqual(await p.evaluate(() => blkTitle({ title: "워밍업 5분" })), ["워밍업", 5]);
+    clean(a); await a.ctx.close();
+    const m = await openApp(b, "coach", { now: new Date("2026-10-27T10:00:00+09:00") });
+    await m.go("train"); assert.ok(await m.page.$eval(".run-head", e => getComputedStyle(e).display === "none"), "휴대폰은 아래 버튼만");
+    clean(m); await m.ctx.close();
+  },
   async physrec(b) {
     const a = await openApp(b, "coach", { now: new Date("2026-10-27T10:00:00+09:00") }), p = a.page;
     await a.go("train");

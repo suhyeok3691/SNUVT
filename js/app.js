@@ -1353,6 +1353,8 @@ function rpeTap(p, date, plan) {
     <div class="rpe-ends"><span>쉬움</span><span>보통</span><span>최대</span></div></div>`;
 }
 // 아래에 붙는 '운동 시작' (스크롤해도 보임)
+// 넓은 화면: '운동 시작'은 제목 오른쪽 (아래 붙는 버튼은 휴대폰만)
+const runHead = (p, date, plan) => { const b = runBtn(p, date, plan, true); return b ? `<span class="run-head">${b}</span>` : ""; };
 const runDock = (p, date, plan) => { const b = runBtn(p, date, plan, true); return b ? `<div class="run-dock">${b}</div>` : ""; };
 // 고른 날 머리: 작은 날짜 줄 + 큰 제목 (피지컬 · 훈련 계획 같은 모양)
 const dayHead = (date, title, right = "", sub = "") => `<div class="dv-head"><div class="dv-txt"><p class="dv-date">${longDate(parseD(date))}${date === iso(today()) ? ' <span class="dv-today">오늘</span>' : ""}${sub ? ` · ${esc(sub)}` : ""}</p><h2 class="dv-title">${esc(title)}</h2></div>${right ? `<div class="dv-act">${right}</div>` : ""}</div>`;
@@ -1492,7 +1494,16 @@ function weekSummaryHtml() {
 }
 /* ---------- 프로그램 ---------- */
 const rxMain = rx => fmtRx(rx).split(" · ")[0];
-const rxRest = rx => fmtRx(rx).split(" · ").slice(1).map(t => /^약 [\d.]+kg$/.test(t) ? `<b>${esc(t)}</b>` : esc(t)).join(" · ");
+// 두 운동을 묶은 줄(할로우 홀드 · 슈퍼맨)은 처방도 둘 → 한 칸에 같이
+const rxBoth = x => { const n = String(x.name).split(" · ").length, r = fmtRx(x.rx).split(" · "); return n > 1 && r.length === n && r.every(t => /\d/.test(t) && !/^(RIR|약|휴식)/.test(t)); };
+const rxRest = (rx, x) => x && rxBoth(x) ? "" : fmtRx(rx).split(" · ").slice(1).map(t => /^약 [\d.]+kg$/.test(t) ? `<b>${esc(t)}</b>` : esc(t)).join(" · ");
+// 처방 칸: 굵은 처방 + 끝의 (다리당 · 좌우 각 · 최대보다 2회 적게)는 아래 작은 글씨로
+function rxCell(x) {
+  const main = rxBoth(x) ? fmtRx(x.rx) : rxMain(x.rx), m = main.match(/^(.+?)\s*\(([^()]+)\)$/);
+  return `<div class="rx">${esc(m ? m[1] : main)}${m ? `<span class="rq">${esc(m[2])}</span>` : ""}</div>`;
+}
+// 블록 제목 끝의 'N분'은 제목에서 떼어 옆에 작게 (워밍업 5분 → 워밍업 · 5분)
+const blkTitle = b => { const m = String(b.title).match(/^(.*?)\s+(\d+)분$/); return m ? [m[1], b.min || Number(m[2])] : [b.title, /분/.test(b.title) ? 0 : b.min]; };
 const NOEDIT_RE = /^(통증 체크|세션 RPE 기록|정규 훈련|휴식|교류전)$/;
 // 편집 모드: 운동 하나하나가 박스. ✕로 빼고, 블록마다 '+ 박스'로 목록에서 골라 넣음
 function blockHtml(b, edit) {
@@ -1501,12 +1512,13 @@ function blockHtml(b, edit) {
       : `<div class="box ${x.edit ? "added" : ""}"><span class="bn">${esc(x.name)}${x.mod ? ` <span class="mod">${esc(x.mod)}</span>` : ""}</span><span class="br">${esc(rxMain(x.rx))}</span><button type="button" class="bx" data-act="boxdel" data-b="${esc(b.key)}" data-n="${esc(x.name)}" ${x.edit ? `data-e="${esc(x.edit)}"` : ""} aria-label="${esc(x.name)} 빼기">✕</button></div>`).join("");
     return `<section class="blk b-${esc(b.key)} editing"><h4>${esc(b.title)}</h4><div class="boxes">${boxes}<button type="button" class="box add-box" data-act="boxadd" data-b="${esc(b.key)}">＋ 운동 추가</button></div></section>`;
   }
-  return `<section class="blk b-${esc(b.key)}"><h4>${esc(b.title)}${b.min && !/분/.test(b.title) ? ` <span class="bmin">${b.min}분</span>` : ""}</h4><ul class="rows">${b.items.map(x => {
+  const [bt, bm] = blkTitle(b);
+  return `<section class="blk b-${esc(b.key)}"><h4>${esc(bt)}${bm ? ` <span class="bmin">${bm}분</span>` : ""}</h4><ul class="rows">${b.items.map(x => {
     const rec = x.name === "통증 체크" ? "pain" : x.name === "세션 RPE 기록" ? "log" : "";
     if (rec) return `<li class="tap" data-act="gorec" data-focus="${rec}" role="button" tabindex="0"><div class="nm">${esc(x.name)} <span class="mod">기록 ›</span></div><div class="rx">${esc(fmtRx(x.rx))}</div></li>`;
     const tap = exGuide(x.name) || exSeconds(x.rx) || moKey(x.name);
     return `<li${tap ? ` class="tap" data-act="ex" data-n="${esc(x.name)}" data-r="${esc(x.rx ?? "")}" data-c="${esc(x.cue || "")}" role="button" tabindex="0"` : ""}>
-    <div class="nm">${esc(x.name)}${x.mod ? ` <span class="mod">${esc(x.mod)}</span>` : ""}</div><div class="rx">${esc(rxMain(x.rx))}</div>${rxRest(x.rx) ? `<div class="sub">${rxRest(x.rx)}</div>` : ""}</li>`; }).join("")}</ul>
+    <div class="nm">${esc(x.name)}${x.mod ? ` <span class="mod">${esc(x.mod)}</span>` : ""}</div>${rxCell(x)}${rxRest(x.rx, x) ? `<div class="sub">${rxRest(x.rx, x)}</div>` : ""}</li>`; }).join("")}</ul>
     ${b.note ? `<p class="bnote">${esc(b.note).replace(/\n/g, "<br>")}</p>` : ""}</section>`;
 }
 /* ---------- 프로그램 박스 편집 (피지컬 담당) ---------- */
@@ -1562,7 +1574,7 @@ function viewPlan() {
     ${daysHtml(mon, d, x => planOn(p, x))}
   </section>
   <section class="sec dayv">
-    ${dayHead(date, plan.title, tr && !state.boxEdit ? `<button class="btn small" type="button" data-act="boxedit">편집</button>` : "")}
+    ${dayHead(date, plan.title, (tr && !state.boxEdit ? `<button class="btn small" type="button" data-act="boxedit">편집</button>` : "") + (state.boxEdit ? "" : runHead(p, date, plan)))}
     ${tr && state.boxEdit ? editBar(plan, p) : ""}
     ${notes.length ? `<ul class="notes callout">${notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
     ${picksHtml(plan, pid, date)}${scopedBlocks(plan, false, tr && state.boxEdit && !!SLOT_KO[plan.slot])}
