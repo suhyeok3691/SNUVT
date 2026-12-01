@@ -1551,11 +1551,14 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     if (process.env.SHOTDIR) { await p.waitForTimeout(900); await p.screenshot({ path: `${process.env.SHOTDIR}/motion-sheet${process.env.DARK ? "-dark" : ""}.png` }); }
     clean(a); await a.ctx.close();
   },
-  // 피지컬 '이번 주' 정돈(2026-12-01): 넓은 화면은 블록이 전체 폭으로 순서대로(구멍 없음) · 운동 시작은 제목 옆 · 권장은 탭 안 · 괄호 설명은 작은 글씨
+  // 피지컬 '이번 주' 정돈(2026-12-01): 웹은 두 칸(왼쪽 붙어 있는 요약 · 블록 순서 · 운동 시작 / 오른쪽 운동 표 이름 · 요령 · 처방) · 권장은 탭 안 · 괄호 설명은 작은 글씨
   async physlayout(b) {
     const a = await openApp(b, "coach", { width: 1440, height: 900, now: new Date("2026-10-27T10:00:00+09:00") }), p = a.page;
     await a.go("train");
-    assert.ok(await p.$eval(".dv-head .run-head [data-act='runstart']", e => e.offsetParent !== null), "제목 옆 운동 시작");
+    assert.ok(await p.$eval(".dv-side .run-head [data-act='runstart']", e => e.offsetParent !== null), "왼쪽 칸 운동 시작");
+    assert.strictEqual(await p.$eval(".dv-side", e => getComputedStyle(e).position), "sticky", "왼쪽 칸 붙어 있음");
+    assert.ok((await p.$$(".dv-index [data-act='blkgo']")).length >= 2, "블록 순서");
+    assert.ok(await p.$eval(".dv-main .cue-w", e => e.offsetParent !== null), "웹은 요령 한 줄 보임");
     assert.ok(await p.$eval(".run-dock", e => getComputedStyle(e).display === "none"), "넓은 화면엔 아래 버튼 없음");
     const ws = await p.$$eval(".dayv .blk", l => [...new Set(l.map(e => Math.round(e.getBoundingClientRect().width)))]);
     assert.strictEqual(ws.length, 1, "블록 폭 모두 같음 " + ws);
@@ -1567,6 +1570,7 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     clean(a); await a.ctx.close();
     const m = await openApp(b, "coach", { now: new Date("2026-10-27T10:00:00+09:00") });
     await m.go("train"); assert.ok(await m.page.$eval(".run-head", e => getComputedStyle(e).display === "none"), "휴대폰은 아래 버튼만");
+    assert.ok(await m.page.$eval(".cue-w", e => getComputedStyle(e).display === "none"), "휴대폰은 요령 숨김");
     clean(m); await m.ctx.close();
   },
   // 여러 운동 묶은 줄(견갑 · 몸통 (V자 · 캣앤도그 · 밴드 Y·T)): 운동마다 움짤 칩, 누르면 바뀜

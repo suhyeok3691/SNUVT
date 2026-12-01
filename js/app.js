@@ -1353,6 +1353,13 @@ function rpeTap(p, date, plan) {
     <div class="rpe-ends"><span>쉬움</span><span>보통</span><span>최대</span></div></div>`;
 }
 // 아래에 붙는 '운동 시작' (스크롤해도 보임)
+// 넓은 화면 왼쪽: 오늘 흐름 — 블록 순서 · 분 · 운동 수, 누르면 그 블록으로
+function dayIndex(plan) {
+  const bs = plan.blocks.map(b => ({ ...b, items: b.items.filter(x => x.name !== "휴식") })).filter(b => b.items.length);
+  if (bs.length < 2) return "";
+  const tot = bs.reduce((s, b) => s + (blkTitle(b)[1] || 0), 0), n = bs.reduce((s, b) => s + b.items.length, 0);
+  return `<div class="dv-index"><div class="dvi-sum"><b class="num">${tot || plan.minutes || ""}</b><span>분</span><b class="num">${n}</b><span>운동</span></div><ol>${bs.map(b => { const [t, m] = blkTitle(b); return `<li><button type="button" data-act="blkgo" data-b="${esc(b.key)}"><span>${esc(t)}</span><span class="num">${m ? m + "분" : ""}</span></button></li>`; }).join("")}</ol></div>`;
+}
 // 넓은 화면: '운동 시작'은 제목 오른쪽 (아래 붙는 버튼은 휴대폰만)
 const runHead = (p, date, plan) => { const b = runBtn(p, date, plan, true); return b ? `<span class="run-head">${b}</span>` : ""; };
 const runDock = (p, date, plan) => { const b = runBtn(p, date, plan, true); return b ? `<div class="run-dock">${b}</div>` : ""; };
@@ -1513,12 +1520,12 @@ function blockHtml(b, edit) {
     return `<section class="blk b-${esc(b.key)} editing"><h4>${esc(b.title)}</h4><div class="boxes">${boxes}<button type="button" class="box add-box" data-act="boxadd" data-b="${esc(b.key)}">＋ 운동 추가</button></div></section>`;
   }
   const [bt, bm] = blkTitle(b);
-  return `<section class="blk b-${esc(b.key)}"><h4>${esc(bt)}${bm ? ` <span class="bmin">${bm}분</span>` : ""}</h4><ul class="rows">${b.items.map(x => {
+  return `<section class="blk b-${esc(b.key)}" id="blk-${esc(b.key)}"><h4>${esc(bt)}${bm ? ` <span class="bmin">${bm}분</span>` : ""}</h4><ul class="rows">${b.items.map(x => {
     const rec = x.name === "통증 체크" ? "pain" : x.name === "세션 RPE 기록" ? "log" : "";
     if (rec) return `<li class="tap" data-act="gorec" data-focus="${rec}" role="button" tabindex="0"><div class="nm">${esc(x.name)} <span class="mod">기록 ›</span></div><div class="rx">${esc(fmtRx(x.rx))}</div></li>`;
     const tap = exGuide(x.name) || exSeconds(x.rx) || moKey(x.name);
     return `<li${tap ? ` class="tap" data-act="ex" data-n="${esc(x.name)}" data-r="${esc(x.rx ?? "")}" data-c="${esc(x.cue || "")}" role="button" tabindex="0"` : ""}>
-    <div class="nm">${esc(x.name)}${x.mod ? ` <span class="mod">${esc(x.mod)}</span>` : ""}</div>${rxCell(x)}${rxRest(x.rx, x) ? `<div class="sub">${rxRest(x.rx, x)}</div>` : ""}</li>`; }).join("")}</ul>
+    <div class="nm">${esc(x.name)}${x.mod ? ` <span class="mod">${esc(x.mod)}</span>` : ""}</div>${x.cue ? `<div class="cue-w">${esc(x.cue)}</div>` : ""}${rxCell(x)}${rxRest(x.rx, x) ? `<div class="sub">${rxRest(x.rx, x)}</div>` : ""}</li>`; }).join("")}</ul>
     ${b.note ? `<p class="bnote">${esc(b.note).replace(/\n/g, "<br>")}</p>` : ""}</section>`;
 }
 /* ---------- 프로그램 박스 편집 (피지컬 담당) ---------- */
@@ -1573,12 +1580,15 @@ function viewPlan() {
     ${weeksHtml(mon)}
     ${daysHtml(mon, d, x => planOn(p, x))}
   </section>
-  <section class="sec dayv">
-    ${dayHead(date, plan.title, (tr && !state.boxEdit ? `<button class="btn small" type="button" data-act="boxedit">편집</button>` : "") + (state.boxEdit ? "" : runHead(p, date, plan)))}
+  <section class="sec dayv dv-2">
+    <aside class="dv-side">
+    ${dayHead(date, plan.title, tr && !state.boxEdit ? `<button class="btn small" type="button" data-act="boxedit">편집</button>` : "")}
     ${tr && state.boxEdit ? editBar(plan, p) : ""}
     ${notes.length ? `<ul class="notes callout">${notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
-    ${picksHtml(plan, pid, date)}${scopedBlocks(plan, false, tr && state.boxEdit && !!SLOT_KO[plan.slot])}
-    ${state.boxEdit ? "" : rpeTap(p, date, plan) + runDock(p, date, plan)}
+    ${picksHtml(plan, pid, date)}${state.boxEdit ? "" : dayIndex(plan) + runHead(p, date, plan)}
+    </aside>
+    <div class="dv-main">${scopedBlocks(plan, false, tr && state.boxEdit && !!SLOT_KO[plan.slot])}
+    ${state.boxEdit ? "" : rpeTap(p, date, plan) + runDock(p, date, plan)}</div>
   </section>`;
 }
 // 공통(모두 같은 처방, 각자 해도 됨) / 개인(포지션 · 재활 · 예방)으로 나눠 보여 주기
@@ -3558,6 +3568,7 @@ document.addEventListener("click", async ev => {
   if (act === "addinj") { document.getElementById(b.dataset.prefix + "-inj").insertAdjacentHTML("beforeend", injRowHtml()); state.dirty = true; return; }
   if (act === "delinj") { b.closest(".inj-row").remove(); state.dirty = true; return; }
   if (act === "ex") return openSheet(b.dataset.n, b.dataset.r, b.dataset.c);
+  if (act === "blkgo") { const el = document.getElementById("blk-" + b.dataset.b); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
   if (act === "mopart") { const box = b.parentElement.nextElementSibling; for (const c of b.parentElement.children) { c.classList.toggle("on", c === b); c.setAttribute("aria-selected", c === b); } if (box) box.innerHTML = moSvg(b.dataset.k); return; }
   if (act === "gorec") {
     const k = b.dataset.focus === "pain" ? "pain" : "log", pid = viewPid();

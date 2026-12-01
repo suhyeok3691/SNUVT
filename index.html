@@ -2094,13 +2094,36 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
 :root[data-ui="soft"] .dayv .rows li .rx { font-weight: 700; }
 /* 처방: 굵은 처방 + 옆 작은 글씨(다리당 · 좌우 각 …) */
 :root[data-ui="soft"] .rows .rx .rq { display: inline-block; margin-left: 5px; font-size: 12px; font-weight: 500; color: var(--muted); white-space: nowrap; }
-/* 넓은 화면: 블록은 운동 순서대로 위에서 아래로 한 줄씩(전체 폭), 블록 안 운동은 두 칸 — 카드 사이 빈 구멍 없음 */
-@media (min-width: 900px) {
+/* 넓은 화면(웹): 왼쪽 = 그날 요약(제목 · 고르기 · 흐름 · 운동 시작, 붙어 있음) · 오른쪽 = 운동 표(이름 · 요령 · 처방) */
+:root[data-ui="soft"] .cue-w, :root[data-ui="soft"] .dv-index { display: none; }
+@media (min-width: 1000px) {
+  :root[data-ui="soft"] .dayv.dv-2 { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 36px; align-items: start; }
+  :root[data-ui="soft"] .dv-side { position: sticky; top: 128px; display: grid; gap: 14px; }
+  :root[data-ui="soft"] .dv-side .dv-head { margin: 0; }
+  :root[data-ui="soft"] .dv-side .notes { margin: 0; }
+  :root[data-ui="soft"] .dv-side .picks { grid-template-columns: 1fr 1fr; margin: 0; }
+  :root[data-ui="soft"] .dv-index { display: block; padding: 16px 18px 6px; border-radius: var(--r-card); background: var(--card); }
+  :root[data-ui="soft"] .dvi-sum { display: flex; align-items: baseline; gap: 4px; padding-bottom: 12px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+  :root[data-ui="soft"] .dvi-sum b { font-size: 26px; font-weight: 700; color: var(--ink); letter-spacing: -.02em; }
+  :root[data-ui="soft"] .dvi-sum b + span { margin-right: 14px; }
+  :root[data-ui="soft"] .dv-index ol { list-style: none; margin: 0; padding: 0; counter-reset: dvi; }
+  :root[data-ui="soft"] .dv-index li + li button { border-top: 1px solid var(--line); }
+  :root[data-ui="soft"] .dv-index button { display: flex; width: 100%; justify-content: space-between; gap: 10px; padding: 11px 0; border: 0; background: none; font: inherit; font-size: 14px; color: var(--ink); text-align: left; cursor: pointer; }
+  :root[data-ui="soft"] .dv-index button::before { counter-increment: dvi; content: counter(dvi); width: 18px; flex: none; color: var(--muted); font-weight: 700; font-size: 12.5px; padding-top: 1px; }
+  :root[data-ui="soft"] .dv-index button span:first-of-type { flex: 1; }
+  :root[data-ui="soft"] .dv-index button .num { color: var(--muted); font-size: 13px; }
+  :root[data-ui="soft"] .dv-index button:hover span:first-of-type { color: var(--blue); }
+  :root[data-ui="soft"] .dv-side .run-head .btn { width: 100%; min-height: 50px; }
+  :root[data-ui="soft"] .dv-main .blk { scroll-margin-top: 128px; }
+  :root[data-ui="soft"] .dv-main .scope-h:first-child { margin-top: 0; }
   :root[data-ui="soft"] .dayv .split { grid-template-columns: minmax(0, 1fr); gap: 0; }
   :root[data-ui="soft"] .dayv .split .sp-col + .sp-col { margin-top: 14px; }
-  :root[data-ui="soft"] .dayv .blk:not(.editing) .rows { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  :root[data-ui="soft"] .dayv .blk:not(.editing) .rows li:nth-child(2) { border-top: 0; }
-  :root[data-ui="soft"] .dayv .blk:not(.editing) .rows li:nth-child(even) { border-left: 1px solid var(--line); }
+  :root[data-ui="soft"] .dv-main .blk:not(.editing) .rows li { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) 11em; column-gap: 20px; padding: 11px 18px; align-items: baseline; }
+  :root[data-ui="soft"] .dv-main .blk:not(.editing) .rows li .rx { max-width: none; grid-column: 3; grid-row: 1; }
+  :root[data-ui="soft"] .dv-main .blk:not(.editing) .rows li .cue-w { display: block; grid-column: 2; grid-row: 1; font-size: 13px; color: var(--muted); line-height: 1.45; }
+  :root[data-ui="soft"] .dv-main .blk:not(.editing) .rows li .sub { grid-column: 1; }
+  :root[data-ui="soft"] .dv-main .blk h4 { padding-left: 18px; }
+}
 }
 :root[data-ui="soft"] .rest-card { padding: 28px 18px; margin-bottom: 10px; border-radius: var(--rc, 20px); background: var(--card); text-align: center; font-size: 15px; font-weight: 600; color: var(--muted); }
 :root[data-ui="soft"] .rest-line { margin: -4px 0 12px; font-size: 13.5px; color: var(--muted); }
@@ -2114,10 +2137,10 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
 /* '운동 시작': 아래에 붙음 */
 :root[data-ui="soft"] .run-dock { position: sticky; z-index: 3; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); display: flex; justify-content: center; margin-top: 18px; pointer-events: none; }
 :root[data-ui="soft"] .run-head { display: none; }
-@media (min-width: 900px) {
+@media (min-width: 1000px) {
   :root[data-ui="soft"] .run-dock { display: none; }
   :root[data-ui="soft"] .run-head { display: flex; }
-  :root[data-ui="soft"] .run-head .btn { min-height: 44px; padding: 0 28px; border-radius: 999px; font-size: 15px; font-weight: 700; }
+  :root[data-ui="soft"] .run-head .btn { min-height: 44px; padding: 0 28px; border-radius: 999px; font-size: 16px; font-weight: 700; }
 }
 :root[data-ui="soft"] .run-dock .btn { pointer-events: auto; width: 100%; max-width: 440px; min-height: 52px; border-radius: 999px; font-size: 16px; font-weight: 700; box-shadow: 0 6px 20px rgba(15, 15, 112, .25); }
 /* 기록: 요약 숫자 · 칩 · 목록 */
@@ -2395,6 +2418,6 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
 <script src="js/live.js?v=251"></script>
 <script src="js/report.js?v=5"></script>
 <script src="js/money.js?v=3"></script>
-<script src="js/app.js?v=326"></script>
+<script src="js/app.js?v=327"></script>
 </body>
 </html>
