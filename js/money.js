@@ -113,8 +113,8 @@ function stSchedOpts() {
   return out.sort((a, b) => b.d.localeCompare(a.d));
 }
 function stDefMembers(k) {
-  const [kind, id] = k.split(":"), en = [...entryOf(kind, id)]; if (en.length) return en;
-  return Object.entries(evVotesOf(kind, id)).filter(([, v]) => v.going).map(([p]) => p);
+  const [kind, id] = k.split(":"); // 엔트리 + 참 투표한 사람
+  return [...new Set([...entryOf(kind, id), ...Object.entries(evVotesOf(kind, id)).filter(([, v]) => v.going).map(([p]) => p)])];
 }
 function stTripForm(t) {
   const el = document.getElementById("sheet"), opts = stSchedOpts(), mem = new Set(t ? t.members || [] : []);
@@ -125,14 +125,15 @@ function stTripForm(t) {
       <label class="fl wide">이름<input id="st-title" required maxlength="60" value="${esc(t ? t.title : "")}" placeholder="예: 박계조배"></label>
       <label class="fl">시작<input type="date" id="st-from" value="${t ? t.date_from || "" : ""}"></label><label class="fl">끝<input type="date" id="st-to" value="${t ? t.date_to || "" : ""}"></label>
       <label class="fl">회비 지원(원)<input type="number" id="st-club" min="0" step="1000" inputmode="numeric" value="${t && t.club ? t.club : ""}" placeholder="0"></label>
-      <div class="fl wide">같이 간 사람 <span class="small muted" id="st-n"></span><div class="st-mem">${sortedPlayers().map(ck).join("")}</div>
+      <div class="fl wide"><div class="st-mh">같이 간 사람 <span class="small muted" id="st-n"></span><button class="btn link small" type="button" data-act="stall" id="st-all">전체</button></div><div class="st-mem" id="st-cur">${sortedPlayers().map(ck).join("")}</div>
         ${al.length ? `<details class="st-al" ${al.some(p => mem.has(p.id)) ? "open" : ""}><summary class="small">졸업생</summary><div class="st-mem">${al.map(ck).join("")}</div></details>` : ""}</div>
       ${t ? "" : `<label class="rp-ck wide"><input type="checkbox" id="st-ntc" checked> 같이 간 사람에게 "비용 올려 주세요" 공지</label>`}
     </div><div class="row"><button class="btn primary" type="submit">${t ? "저장" : "만들기"}</button></div>
     ${t ? `<div class="del-zone"><button class="btn danger small" type="button" data-act="stdel">정산 삭제</button></div>` : ""}</form>`;
   el.hidden = false; document.body.classList.add("noscroll"); stCountMem();
 }
-function stCountMem() { const n = document.getElementById("st-n"); if (n) n.textContent = `${document.querySelectorAll('input[name="st-m"]:checked').length}명`; }
+function stCountMem() { const n = document.getElementById("st-n"), b = document.getElementById("st-all"), c = [...document.querySelectorAll('#st-cur input[name="st-m"]')];
+  if (n) n.textContent = `${document.querySelectorAll('input[name="st-m"]:checked').length}명`; if (b) b.textContent = c.length && c.every(x => x.checked) ? "전체 해제" : "전체"; }
 document.addEventListener("change", e => {
   const el = e.target; if (!el || !el.closest) return;
   if (el.name === "st-m") return stCountMem();
@@ -268,6 +269,7 @@ async function stClick(b, act) {
   const S = stS();
   if (act === "stopen") { pushInner(); S.open = b.dataset.id; state.dirty = false; render(); window.scrollTo(0, 0); stSignUrls(); return; }
   if (act === "stitem") return stItemForm(b.dataset.id || null);
+  if (act === "stall") { const c = [...document.querySelectorAll('#st-cur input[name="st-m"]')], on = !c.every(x => x.checked); c.forEach(x => { x.checked = on; }); return stCountMem(); }
   if (act === "stitemdel") { const t = stCur(), x = (S.items[t.id] || []).find(y => y.id === b.dataset.id); if (!x || !await confirmDel("이 비용을 지울까요?")) return;
     try { ok(await sb.from("settle_items").delete().eq("id", x.id)); if ((x.receipts || []).length) { try { await sb.storage.from("receipts").remove(x.receipts); } catch (e) { /* 남아도 됨 */ } }
       S.items[t.id] = S.items[t.id].filter(y => y.id !== x.id); closeSheet(); state.dirty = false; render(); toast("지웠어요"); } catch (e) { toast(failMsg(e)); } return; }

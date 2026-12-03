@@ -169,7 +169,16 @@ const SUITES = {
       for (const [id, name] of Object.entries(NM)) add(id, name, "OH"); for (let i = 3; i <= 11; i++) add("r" + i, "부원" + i, "MB"); }, NM);
     await a.go("money"); await p.waitForTimeout(300);
     assert.match(await a.text("main"), /정산을 만들어/);
+    await p.evaluate(() => { state.events.push({ id: "evx", kind: "major", name: "투표배", start: "2026-10-20", end: "2026-10-21" }); state.evVotes["event:evx"] = { p2: { going: true }, d1: { going: false } }; });
     await p.click('[data-act="stnew"]'); await p.waitForTimeout(100);
+    // 대회 고르면 참 투표한 사람 자동 체크 · 전체 / 전체 해제
+    await p.selectOption("#st-ref", "event:evx"); await p.waitForTimeout(50);
+    assert.deepStrictEqual(await p.evaluate(() => [...document.querySelectorAll('input[name="st-m"]:checked')].map(x => x.value)), ["p2"], "참 투표만 체크");
+    const nAll = await p.locator('#st-cur input[name="st-m"]').count();
+    await p.click("#st-all"); assert.match(await a.text("#st-n"), new RegExp(nAll + "명")); assert.strictEqual(await a.text("#st-all"), "전체 해제");
+    await p.click("#st-all"); assert.match(await a.text("#st-n"), /^0명/); assert.strictEqual(await a.text("#st-all"), "전체");
+    const mw = await p.evaluate(() => [document.querySelector("#st-cur").getBoundingClientRect().width, document.querySelector("#stTripForm .fields").getBoundingClientRect().width]);
+    assert.ok(mw[0] > mw[1] * 0.9, "같이 간 사람 칸은 한 줄 다 씀");
     await p.fill("#st-title", "박계조배"); await p.evaluate(() => { document.getElementById("st-from").value = "2026-11-21"; document.getElementById("st-to").value = "2026-11-22"; });
     const ids = ["p1", "p2", "d1", "d2", "d3", "d4", "f1", "f2", ...Array.from({ length: 9 }, (_, i) => "r" + (i + 3))];
     for (const id of ids) await p.check(`input[name="st-m"][value="${id}"]`);
