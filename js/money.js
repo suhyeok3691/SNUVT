@@ -2,12 +2,11 @@
    대회 · 교류전처럼 다녀온 건마다 공동 비용(숙소 · 식비 · 유류비·톨비 · 물품 · 기타)을 모아 같이 간 사람끼리 나눔. 손으로 하던 "OO 정산 공지" 방식 그대로:
    - 비용마다 낸 사람(또는 공금 — 동아리 돈으로 먼저 냄, 돌려줄 사람 없음) · 영수증 사진(비공개 버킷 receipts). 유류비 · 톨비는 차마다 달라서 운전자가 직접 적음(영수증 없이, 계산 안 함)
    - 사람마다 그때그때: 운전(기본 = 전부 면제) · 종류별 면제 · 정액(늦참 · 매니저 "1만 원만") · 금액 감면 → 빠진 몫은 아무 조정 없는 나머지 인원이 나눠 냄
-   - 회비 지원은 사람마다 똑같이 빼 줌. 낼 돈은 올림 단위(기본 1,000원)로 올림
+   - 회비 지원은 사람마다 똑같이 빼 줌. 낼 돈은 1원 단위(반올림)
    - 사람마다 정산 = 낸 돈 − 낼 돈 → +면 총무가 보냄, −면 총무에게 보냄. 보냄/받음은 체크만(계좌번호는 앱에 저장 안 함, 공지 글에 총무가 직접 적음)
    - 내역은 부원 모두 봄(투명하게). 관리 = 총무 · 부주장 · 관리자(주장) [money], 부원은 내가 낸 비용 올리기 · 고치기(총무 확인 전까지)
    - 정산을 만들면 "비용 올려 주세요" 공지, 다 모이면 "정산 공지"(예전 카톡 공지 모양, 고쳐서 올림) */
 const ST_CAT = [["lodging", "숙소"], ["food", "식비"], ["car", "유류비·톨비"], ["gear", "물품"], ["etc", "기타"]];
-const ST_ROUND = [[10, "10원"], [100, "100원"], [1000, "1,000원"], [10000, "1만 원"]];
 const stCatKo = k => (ST_CAT.find(x => x[0] === k) || [k, k])[1];
 const stS = () => state.settle || (state.settle = { list: undefined, items: {}, open: null, urls: {} });
 const stCan = () => can("money");
@@ -46,9 +45,9 @@ function stCalc(t, items) {
   const total = Object.values(tot).reduce((a, b) => a + b, 0);
   let left = Math.min(Math.max(0, Number(t.club) || 0), total), pool = P.filter(p => owe[p] > 0.5);
   while (left > 0.5 && pool.length) { const each = left / pool.length; let used = 0; for (const p of pool) { const d = Math.min(each, owe[p]); owe[p] -= d; used += d; } left -= used; pool = pool.filter(p => owe[p] > 0.5); if (used < 0.5) break; }
-  // 4) 올림 단위
-  const u = Number(t.round_to) || 1000, ids = [...P, ...Object.keys(paid).filter(p => !P.includes(p))];
-  const rows = ids.map(p => { const o = P.includes(p) ? Math.ceil(Math.round(owe[p]) / u) * u : 0, pd = paid[p] || 0; return { pid: p, owe: o, paid: pd, net: pd - o }; });
+  // 4) 1원 단위
+  const ids = [...P, ...Object.keys(paid).filter(p => !P.includes(p))];
+  const rows = ids.map(p => { const o = P.includes(p) ? Math.round(owe[p]) : 0, pd = paid[p] || 0; return { pid: p, owe: o, paid: pd, net: pd - o }; });
   return { rows, tot, total, fromClub, club: Math.min(Number(t.club) || 0, total) };
 }
 
@@ -79,7 +78,7 @@ function stTripView(t) {
   const items = ST_CAT.map(([k, l]) => { const g = its.filter(x => x.cat === k); if (!g.length) return "";
     return `<h4>${l} <span class="small muted">${stWon(c.tot[k])}</span></h4><ul class="st-items">${g.map(x => stItemLine(x, t)).join("")}</ul>`; }).join("");
   return `<section class="sec"><div class="sec-head"><h2>${esc(t.title)}${t.closed ? ` <span class="chip">끝</span>` : ""}</h2>${mgr ? `<button class="btn link small" type="button" data-act="stedit">수정</button>` : ""}</div>
-    <p class="small muted">${esc([stPer(t), `${(t.members || []).length}명`, t.club ? `회비 지원 ${stWon(t.club)}` : "", `${(ST_ROUND.find(x => x[0] === (Number(t.round_to) || 1000)) || [0, "1,000원"])[1]} 단위 올림`].filter(Boolean).join(" · "))}</p>
+    <p class="small muted">${esc([stPer(t), `${(t.members || []).length}명`, t.club ? `회비 지원 ${stWon(t.club)}` : ""].filter(Boolean).join(" · "))}</p>
     <div class="st-sum"><div><span class="small muted">총 비용</span><b>${stWon(c.total)}</b></div><div><span class="small muted">총무가 받을 돈</span><b>${stWon(get)}</b></div><div><span class="small muted">총무가 보낼 돈</span><b>${stWon(send)}</b></div></div>
     ${c.rows.length ? `<h3>사람별</h3><div class="tw"><table class="st-t"><thead><tr><th>이름</th><th>낼 돈 · 낸 돈</th><th>정산</th></tr></thead><tbody>${rows}</tbody></table></div>
       <p class="small muted">${c.fromClub ? `공금으로 먼저 낸 ${stWon(c.fromClub)}은 모은 돈으로 공금에 채워요. ` : ""}보냄 = 총무에게 보낼 돈, 받음 = 먼저 낸 비용을 총무가 보내 줌.${mgr && !t.closed ? " 이름을 누르면 운전 · 면제 · 정액 · 감면." : ""}</p>` : ""}
@@ -118,7 +117,7 @@ function stDefMembers(k) {
   return Object.entries(evVotesOf(kind, id)).filter(([, v]) => v.going).map(([p]) => p);
 }
 function stTripForm(t) {
-  const el = document.getElementById("sheet"), opts = stSchedOpts(), mem = new Set(t ? t.members || [] : []), ru = t ? Number(t.round_to) || 1000 : 1000;
+  const el = document.getElementById("sheet"), opts = stSchedOpts(), mem = new Set(t ? t.members || [] : []);
   const al = (state.alumni || []).slice(0, 40), ck = p => `<label class="rp-ck"><input type="checkbox" name="st-m" value="${esc(p.id)}" ${mem.has(p.id) ? "checked" : ""}> ${esc(pNo(p) + p.name)}</label>`;
   el.querySelector(".sheet-body").innerHTML = `<div class="row between"><h3>${t ? "정산 수정" : "새 정산"}</h3><button class="btn link" type="button" data-act="sheetclose">닫기</button></div>
     <form class="f" id="stTripForm" data-id="${t ? esc(t.id) : ""}"><div class="fields">
@@ -126,7 +125,6 @@ function stTripForm(t) {
       <label class="fl wide">이름<input id="st-title" required maxlength="60" value="${esc(t ? t.title : "")}" placeholder="예: 박계조배"></label>
       <label class="fl">시작<input type="date" id="st-from" value="${t ? t.date_from || "" : ""}"></label><label class="fl">끝<input type="date" id="st-to" value="${t ? t.date_to || "" : ""}"></label>
       <label class="fl">회비 지원(원)<input type="number" id="st-club" min="0" step="1000" inputmode="numeric" value="${t && t.club ? t.club : ""}" placeholder="0"></label>
-      <label class="fl">낼 돈 올림 단위<select id="st-round">${ST_ROUND.map(([v, l]) => `<option value="${v}" ${v === ru ? "selected" : ""}>${l}</option>`).join("")}</select></label>
       <div class="fl wide">같이 간 사람 <span class="small muted" id="st-n"></span><div class="st-mem">${sortedPlayers().map(ck).join("")}</div>
         ${al.length ? `<details class="st-al" ${al.some(p => mem.has(p.id)) ? "open" : ""}><summary class="small">졸업생</summary><div class="st-mem">${al.map(ck).join("")}</div></details>` : ""}</div>
       ${t ? "" : `<label class="rp-ck wide"><input type="checkbox" id="st-ntc" checked> 같이 간 사람에게 "비용 올려 주세요" 공지</label>`}
@@ -146,7 +144,7 @@ document.addEventListener("change", e => {
 });
 async function stTripSave(f) {
   const v = id => (document.getElementById(id) || {}).value || "", ref = v("st-ref"), [rk, rid] = ref ? ref.split(":") : [null, null];
-  const row = { title: v("st-title").trim(), date_from: v("st-from") || null, date_to: v("st-to") || v("st-from") || null, club: Math.max(0, Math.round(Number(v("st-club")) || 0)), round_to: Number(v("st-round")) || 1000,
+  const row = { title: v("st-title").trim(), date_from: v("st-from") || null, date_to: v("st-to") || v("st-from") || null, club: Math.max(0, Math.round(Number(v("st-club")) || 0)),
     members: [...document.querySelectorAll('input[name="st-m"]:checked')].map(x => x.value), ref_kind: rk, ref_id: rid, updated_at: new Date().toISOString() };
   if (!row.title) return toast("이름을 넣어 주세요");
   if (row.date_from && row.date_to && row.date_from > row.date_to) return toast("시작이 끝보다 뒤예요");

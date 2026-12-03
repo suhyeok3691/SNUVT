@@ -174,7 +174,7 @@ const SUITES = {
     const ids = ["p1", "p2", "d1", "d2", "d3", "d4", "f1", "f2", ...Array.from({ length: 9 }, (_, i) => "r" + (i + 3))];
     for (const id of ids) await p.check(`input[name="st-m"][value="${id}"]`);
     assert.match(await a.text("#st-n"), /17명/);
-    assert.strictEqual(await p.inputValue("#st-round"), "1000"); assert.ok(await p.isChecked("#st-ntc"), "공지 기본");
+    assert.strictEqual(await p.locator("#st-round").count(), 0, "올림 단위 없음"); assert.ok(await p.isChecked("#st-ntc"), "공지 기본");
     await p.click('#stTripForm button[type="submit"]'); await p.waitForTimeout(300);
     assert.match(await a.text("main h2"), /박계조배/);
     const nt = await p.evaluate(() => (window.__w || []).filter(x => x[0] === "notices" && x[1] === "insert").map(x => x[2]));
@@ -201,6 +201,7 @@ const SUITES = {
     assert.deepStrictEqual(r["최수혁"], ["40,000원", "150,000원", "받음 110,000원"]);
     assert.deepStrictEqual(r["홍길동"], ["40,000원", "70,000원", "받음 30,000원"]);
     assert.match(await a.text(".st-sum"), /460,000원[\s\S]*380,000원[\s\S]*380,000원/, "총 비용 · 총무가 받을 돈 · 보낼 돈");
+    assert.deepStrictEqual(await p.evaluate(() => stCalc({ members: ["a", "b", "c"] }, [{ cat: "food", amount: 10000, paid_by: "a" }]).rows.map(r => r.owe)), [3333, 3333, 3333], "1원 단위");
     if (process.env.SHOTDIR) { await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(200); await p.screenshot({ path: path.join(process.env.SHOTDIR, "settle-m.png"), fullPage: true }); await p.setViewportSize({ width: 1100, height: 900 }); }
     // 정산 공지: 예전 카톡 모양, 계좌는 직접 적기 전엔 한 번 묻고 올림
     await p.click('[data-act="stnotice"]'); await p.waitForTimeout(100);
@@ -232,7 +233,7 @@ const SUITES = {
     clean(a); await a.ctx.close();
     // 부원: 내역 전부(다른 사람 금액 · 비용까지) 보고, 내 비용만 올리기 · 낸 사람은 나
     const c = await openApp(b, "player"), q = c.page;
-    await q.evaluate(() => { const db = window.__db; db.settle_trips.push({ id: "tr1", title: "박계조배", date_from: "2026-11-21", date_to: "2026-11-22", members: ["p1", "p2"], adj: { p1: { drive: true, ex: ["lodging", "food", "car", "gear", "etc"] } }, round_to: 1000, done: {} });
+    await q.evaluate(() => { const db = window.__db; db.settle_trips.push({ id: "tr1", title: "박계조배", date_from: "2026-11-21", date_to: "2026-11-22", members: ["p1", "p2"], adj: { p1: { drive: true, ex: ["lodging", "food", "car", "gear", "etc"] } }, done: {} });
       db.settle_items.push({ id: "i1", trip_id: "tr1", cat: "food", amount: 80000, paid_by: "p2", author: "u2", receipts: ["men/tr1/u2/1.jpg"], ok: true }, { id: "i2", trip_id: "tr1", cat: "car", amount: 50000, paid_by: "p1", author: "u1", receipts: [], approx: true, ok: false }); });
     await c.go("money"); await q.waitForTimeout(300);
     assert.match(await c.text("main"), /박계조배[\s\S]*나: 받을 돈 0원|박계조배[\s\S]*비용 130,000원/);
