@@ -117,7 +117,7 @@
     const { pop, inp, kind } = cur, v = VAL.get.call(inp), clear = !inp.required && v ? `<button type="button" class="btn link small" data-clear>지우기</button>` : "";
     if (kind === "time") {
       const col = (k, n, f) => `<div class="dtp-col" data-k="${k}">${Array.from({ length: n }, (_, i) => `<button type="button" data-i="${i}" tabindex="-1">${f(i)}</button>`).join("")}</div>`;
-      pop.innerHTML = `<div class="dtp-top"><b>시간</b><span class="small muted">분은 15분 간격</span></div>
+      pop.innerHTML = `<div class="dtp-top"><b>시간</b></div>
         <div class="dtp-wheel"><div class="dtp-band"></div>${col("h", 24, P)}<span class="dtp-colon">:</span>${col("m", 4, i => P(i * 15))}</div>
         <div class="dtp-foot">${clear || "<span></span>"}<button type="button" class="btn primary small dtp-ok" data-ok>확인</button></div>`;
       return;

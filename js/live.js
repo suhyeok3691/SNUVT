@@ -167,7 +167,7 @@ function lvLineupForm(src) {
     const libF = snu
       ? `<select id="lvl-${side}-l"><option value="">없음</option>${ps.slice().sort((a, b) => (lvNormPos(b.pos) === "L") - (lvNormPos(a.pos) === "L")).map(p => `<option value="${esc(p.id)}" ${String(lib ?? "") === String(p.id) ? "selected" : ""}>${esc(pNo(p) + p.name)}${lvNormPos(p.pos) === "L" ? " · L" : ""}</option>`).join("")}</select>`
       : `<input id="lvl-${side}-l" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="번호" value="${esc(lib ?? "")}">`;
-    return `<h4>${esc(lvTN(g, side))}${snu ? ` <span class="small muted">명단 포지션으로 자동 배치</span> ${qpBtn()}` : ""}</h4><div class="ct-lu"><span class="ct-netl">네트</span>${[4, 3, 2, 5, 6, 1].map(cell).join("")}</div>
+    return `<h4>${esc(lvTN(g, side))}${snu ? ` ${qpBtn()}` : ""}</h4><div class="ct-lu"><span class="ct-netl">네트</span>${[4, 3, 2, 5, 6, 1].map(cell).join("")}</div>
       <div class="fields"><label class="fl">리베로${libF}</label></div>`;
   };
   el.querySelector(".sheet-body").innerHTML = `<div class="row between"><h3>${setNo}세트 라인업</h3><button class="btn link" type="button" data-act="sheetclose">닫기</button></div>
@@ -231,8 +231,7 @@ function lvSubSheet() {
   const ins = bench.map(v => `<div class="lv-sbw"><button type="button" class="ct-sb ${String(c.inn) === String(v) ? "on" : ""}" data-act="lvsubin" data-v="${esc(v)}"><b>${esc(nm(v))}</b><small>${lvTagPos(v) ? "" : esc(lvPosOf(g, side, v))}</small></button>${canDel(v) ? `<button type="button" class="lv-sbx" data-act="lvsubdel" data-v="${esc(v)}" aria-label="${esc(nm(v))} 명단에서 지우기">✕</button>` : ""}</div>`).join("");
   const pos = snu ? "" : lvSubPos(g, side, on6, c);
   // 새 번호 칸 바로 옆에서 포지션 고르기 (나간 선수 포지션이 기본)
-  const newRow = snu ? "" : `<div class="lv-subnew"><input id="lvSubNew" inputmode="numeric" maxlength="4" autocapitalize="characters" autocomplete="off" enterkeyhint="done" placeholder="새 번호" value="${esc(c.typed || "")}" aria-label="새 번호"><select id="lvSubPos" aria-label="포지션">${LV_POS.map(p => `<option ${pos === p ? "selected" : ""}>${p}</option>`).join("")}</select></div>
-    <p class="small muted lv-subhint">번호를 모르면 비워 두면 ${esc(pos ? lvNextTag(g, side, pos, vals) : "OH3")}</p>`;
+  const newRow = snu ? "" : `<div class="lv-subnew"><input id="lvSubNew" inputmode="numeric" maxlength="4" autocapitalize="characters" autocomplete="off" enterkeyhint="done" placeholder="새 번호" value="${esc(c.typed || "")}" aria-label="새 번호"><select id="lvSubPos" aria-label="포지션">${LV_POS.map(p => `<option ${pos === p ? "selected" : ""}>${p}</option>`).join("")}</select></div>`;
   el.querySelector(".sheet-body").innerHTML = `<div class="row between"><h3>${esc(lvTN(g, side))} 교체</h3><button class="btn link" type="button" data-act="sheetclose">닫기</button></div>
     <div class="ct-subg"><div><p class="sc-k">나감</p><div class="ct-subl out">${outs}</div></div><div><p class="sc-k">들어옴</p><div class="ct-subl">${newRow}${ins || ""}</div></div></div>
     <div class="row"><button class="btn primary" type="button" data-act="lvsubok">교체</button></div>`;
@@ -426,7 +425,7 @@ function lvSpotSheet(code) {
   el.querySelector(".sheet-body").innerHTML = `<div class="row between"><h3>${lvWhoPick()} 공격 득점</h3><button class="btn link" type="button" data-act="sheetclose">닫기</button></div>
     <div class="sc-row lv-at2">${lvAtChips("lvatype2", kb)}</div>
     <div class="sc-row">${lvShChips("lvshot2", kb)}</div>
-    <p class="small muted">${esc(lvTN(g, lvOther(side)))} 코트 · 터치아웃은 코트 밖을 눌러요</p>
+    <p class="small muted">${esc(lvTN(g, lvOther(side)))} 코트</p>
     <div class="lv-cwrap">${lvCourt([], true, true)}</div>
     <div class="row"><button type="button" class="btn link small" data-act="lvnospot">코스 모름</button></div>`;
   el.hidden = false; document.body.classList.add("noscroll");
@@ -750,7 +749,7 @@ function lvPage(x) {
   const board = LV_BOARD_LITE.map(([k, l, rs2]) => `<div class="lv-row ${k === "atk" ? "gap" : ""}">${k === "atk" ? `<button type="button" class="lv-rk lv-rkb ${atkOpen ? "on" : ""}" data-act="lvatkopen">${l}<i>${atkOpen ? "▴" : "▾"}</i></button>` : `<span class="lv-rk">${l}</span>`}<div class="lv-rb ${rs2.length > 4 ? "c5" : ""}" style="grid-template-columns:repeat(${rs2.length <= 2 ? 2 : Math.max(4, rs2.length)},minmax(0,1fr))">${rs2.map(r => `<button type="button" class="btn lv-b ${r[3]}" data-act="lvcode" data-v="${k}:${r[0]}">${esc(r[1])}${kb ? `<kbd>${r[2]}</kbd>` : ""}</button>`).join("")}</div></div>${k === "atk" && atkOpen ? atRow + shRow : ""}`).join("");
   const pad = me && !end ? `<div class="panel lv-pad ${side}">
       <div class="seg fill lv-side">${[["us", esc(lvTA(g))], ["opp", esc(g.opponent)]].map(([v, l]) => `<button type="button" class="seg-tab ${side === v ? "on solid" : ""}" data-act="lvside" data-v="${v}">${l}${kb ? ` <kbd>Tab</kbd>` : ""}</button>`).join("")}</div>
-      ${!cur.list.length ? (() => { const fs = ((g.sets || {})[L.set] || {}).serve; return `<div class="lv-first"><span class="lv-rk">첫 서브</span>${[["us", esc(lvTA(g))], ["opp", esc(g.opponent)]].map(([v, l]) => `<button type="button" class="btn small ${fs === v ? "primary" : ""}" data-act="lvfirst" data-v="${v}">${l}</button>`).join("")}${fs ? "" : `<span class="small muted">고르거나 바로 서브를 누르면 돼요</span>`}</div>`; })() : ""}
+      ${!cur.list.length ? (() => { const fs = ((g.sets || {})[L.set] || {}).serve; return `<div class="lv-first"><span class="lv-rk">첫 서브</span>${[["us", esc(lvTA(g))], ["opp", esc(g.opponent)]].map(([v, l]) => `<button type="button" class="btn small ${fs === v ? "primary" : ""}" data-act="lvfirst" data-v="${v}">${l}</button>`).join("")}</div>`; })() : ""}
       ${now ? players : `<div class="lv-ns">${players}${rosBtn}</div>`}
       ${board}
       <div class="row between"><button type="button" class="btn small" data-act="lvundo" ${cur.list.length ? "" : "disabled"}>되돌리기${kb ? " <kbd>⌫</kbd>" : ""}</button><span class="row nowrap">${lvQ.list.length ? `<span class="chip warn">대기 ${lvQ.list.length}</span>` : ""}</span></div>

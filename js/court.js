@@ -190,11 +190,11 @@ setInterval(async () => {
 // 코트 화면
 function ctPad(m, ev) {
   const S = sc(), setNo = S.sel.set || 1, L = ctLuAt(m, setNo);
-  if (!ctReady(m)) return `<div class="panel ct-empty"><b>라인업이 아직 없어요</b>${can("analysis") ? `<button class="btn primary" type="button" data-act="ctlineup">라인업 넣기</button>` : `<span class="small muted">전력분석 담당이 넣을 수 있어요.</span>`}</div>`;
+  if (!ctReady(m)) return `<div class="panel ct-empty"><b>라인업이 아직 없어요</b>${can("analysis") ? `<button class="btn primary" type="button" data-act="ctlineup">라인업 넣기</button>` : ""}</div>`;
   if (!S.ins) ctAutoFix(m);
   ev = ctEv(m);
   if (ctLuNeed(m, ev, setNo)) return `<div class="panel ct-bar"><div class="sc-row"><span class="sc-k">세트</span>${ctSetNos(ev, m, true).map(n => scChip("scset", n, setNo, n)).join("")}</div></div>
-    <div class="panel ct-empty"><b>${setNo}세트 라인업</b>${can("analysis") ? `<div class="row"><button class="btn primary" type="button" data-act="ctluprev">이전 세트 라인업 불러오기</button><button class="btn" type="button" data-act="ctlineup">새로 넣기</button></div>` : `<span class="small muted">전력분석 담당이 넣을 수 있어요.</span>`}</div>`;
+    <div class="panel ct-empty"><b>${setNo}세트 라인업</b>${can("analysis") ? `<div class="row"><button class="btn primary" type="button" data-act="ctluprev">이전 세트 라인업 불러오기</button><button class="btn" type="button" data-act="ctlineup">새로 넣기</button></div>` : ""}</div>`;
   const s = ctState(m, ev, setNo), flip = ctFlip();
   // 아래 칸: 앞줄(네트) 4·3·2, 뒷줄 5·6·1 / 위 칸: 뒷줄 1·6·5, 앞줄 2·3·4 (영상 방향에 맞게 뒤집기)
   const half = (side, top) => { const srv = s.serve === side && !s.last;
@@ -304,7 +304,7 @@ function ctSheet() {
   let body, title, back = "";
   if (c.spot) { const a = CT_ACT[c.spot], out = ctOutAtk(c.spot, c.spotDet);
     title = `${who} · ${esc(a.name)}${out ? " (Out)" : ""}`; back = `<button type="button" class="btn link small" data-act="ctback">‹ 뒤로</button>`;
-    body = `<p class="small muted ct-spot-h">${out ? "아웃된 자리 — 코트 밖을 눌러요" : a.skill === "serve" ? "서브가 떨어진 자리" : "공이 떨어진 자리"} · ${esc(ctTN(m, ctOther(c.side)))} 코트 <span>(아래가 네트)</span></p>
+    body = `<p class="small muted ct-spot-h">${out ? "아웃된 자리" : a.skill === "serve" ? "서브가 떨어진 자리" : "공이 떨어진 자리"} · ${esc(ctTN(m, ctOther(c.side)))} 코트</p>
       <div class="lv-cwrap ct-spot">${ctCourtSvg([], true)}</div>
       <div class="row"><button type="button" class="btn" data-act="ctnospot">건너뛰기</button></div>`; }
   else if (c.cat === "sub") { body = ctSubHtml(m, s); title = `${esc(ctTN(m, c.side))} 교체`; if (c.v != null && (libAct || (c.side === "us" ? s.usSlots : s.opSlots).some(x => ctSame(x, c.v)))) back = `<button type="button" class="btn link small" data-act="ctback">‹ 뒤로</button>`; }
@@ -468,7 +468,7 @@ function ctEditForm(id) {
       <label class="fl">선수<select id="cte-who" data-us="${esc(who("us"))}" data-opp="${esc(who("opp"))}">${who(e.side)}</select></label>
       <label class="fl wide">동작<select id="cte-act">${acts}</select></label>
       <label class="fl" id="cte-detw">이유<select id="cte-det"></select></label>
-      <div class="fl wide" id="cte-spotw"><p class="small muted ct-spot-h"><span id="cte-spoth"></span> · <span id="cte-spott"></span> 코트 <span>(아래가 네트)</span></p><div class="lv-cwrap ct-spot" id="cte-court"></div>
+      <div class="fl wide" id="cte-spotw"><p class="small muted ct-spot-h"><span id="cte-spoth"></span> · <span id="cte-spott"></span> 코트</p><div class="lv-cwrap ct-spot" id="cte-court"></div>
         <div class="row"><span class="small muted" id="cte-spotn"></span><button type="button" class="btn link small" id="cte-spotclr">자리 지우기</button></div></div>
       <label class="fl" id="cte-atw">공격 종류<select id="cte-at"><option value="">안 고름</option>${CT_ATYPE.map(([k, l]) => `<option value="${k}" ${e.skill === "attack" && e.kind === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
     </div><div class="row"><button class="btn primary" type="submit">저장</button></div></form>`;
@@ -752,7 +752,7 @@ async function ctTrashLoad() {
   ctTrashLoad.groups = g;
   const hm = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
   const sets = l => [...new Set(l.map(x => x.set_no))].map(n => { const sc = l.filter(x => x.set_no === n).map(x => x.score).filter(Boolean); return `${n}세트${sc.length ? ` ${sc[0]}~${sc[sc.length - 1]}` : ""}`; }).join(" · ");
-  box.innerHTML = g.length ? `<h4>지운 기록 되살리기 <span class="small muted">서버에 60일 보관</span></h4><ul class="ct-trl">${g.map((x, i) => `<li><span><b>${hm(x.start)}${x.end - x.start > 60000 ? `~${hm(x.end).slice(-5)}` : ""}</b> · ${esc(x.by)} · ${x.ids.length}개<br><small class="muted">${esc(sets(x.rows))}</small></span><button class="btn small" type="button" data-act="cttrashres" data-i="${i}">되살리기</button></li>`).join("")}</ul>` : "";
+  box.innerHTML = g.length ? `<h4>지운 기록 되살리기</h4><ul class="ct-trl">${g.map((x, i) => `<li><span><b>${hm(x.start)}${x.end - x.start > 60000 ? `~${hm(x.end).slice(-5)}` : ""}</b> · ${esc(x.by)} · ${x.ids.length}개<br><small class="muted">${esc(sets(x.rows))}</small></span><button class="btn small" type="button" data-act="cttrashres" data-i="${i}">되살리기</button></li>`).join("")}</ul>` : "";
 }
 async function ctTrashRestore(i) {
   const x = (ctTrashLoad.groups || [])[i], m = scMatch(); if (!x || !m) return;
@@ -938,7 +938,7 @@ function ctSpotStats(l, skill = "attack") {
       <div class="lv-cwrap sm">${ctCourtSvg(sel.map(dot), false)}</div></div>`;
   };
   const leg = srv ? CT_SLEG.map(([c, t]) => `<span><i class="lv-dot-k ${c}"></i>${t}</span>`).join("") : `<span><i class="lv-dot-k gL"></i>득점</span><span><i class="lv-dot-k ct-k-in"></i>Hit In Play</span><span><i class="lv-dot-k gR"></i>아웃 범실</span>`;
-  return `<div class="ct-spots">${team("us")}${team("opp")}</div><p class="small muted lv-leg">${leg}<span>· 아래가 네트</span></p>`;
+  return `<div class="ct-spots">${team("us")}${team("opp")}</div><p class="small muted lv-leg">${leg}</p>`;
 }
 // 분석 탭: 공격 종류별 (고른 것만) — 시도 · 득점 · 범실(막힘 포함) · 효율, 팀마다
 function ctAtkTypes(l) {

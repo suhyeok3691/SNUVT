@@ -119,7 +119,7 @@ function viewCampus() {
     <div class="seg fill sc-tabs cmp-tabs" role="tablist">${CMP_TABS.map(([k, l]) => `<button type="button" class="seg-tab ${tab === k ? "on solid" : ""}" role="tab" aria-selected="${tab === k}" data-act="cmptab" data-v="${k}">${l}</button>`).join("")}</div></section>`;
   if (tab === "avail") return head + availHtml(c);
   if (tab === "groups") return head + groupsHtml(c);
-  if (tab === "bracket") return head + (bracketHtml(c) || emptyLine("조편성을 하면 대진표가 만들어져요.")) + pickHtml(c);
+  if (tab === "bracket") return head + (bracketHtml(c) || emptyLine("대진표가 없어요.")) + pickHtml(c);
   const mine = myRefs(c).filter(x => x.m.date >= t);
   const mineHtml = mine.length ? `<section class="sec"><h3>내 심판</h3><ul class="boxes cmp-mine">${mine.map(({ m, role }) => `<li><span class="num">${dayKo(m.date)} ${m.start}</span><b>${role}</b><span class="small">${esc(cmpSide(c, m, "a"))} vs ${esc(cmpSide(c, m, "b"))}</span></li>`).join("")}</ul></section>` : "";
   return head + mineHtml + matchesHtml(c);
@@ -318,7 +318,7 @@ async function openCmpForm(kind, id) {
   } else if (kind === "draw" && c) {
     const n = c.teams.filter(t => !t.withdrawn).length, cur = new Set(c.teams.map(t => t.grp).filter(Boolean)).size || Math.min(3, Math.max(1, Math.round(n / 3)));
     title = "조 추첨";
-    html = `<form class="f" id="cmpDrawForm" data-c="${c.id}" data-close="1"><p class="small muted">기권 뺀 ${n}팀을 무작위로 나눠요. 조 경기와 본선 대진표는 자동으로 다시 맞춰져요.</p><div class="fields">
+    html = `<form class="f" id="cmpDrawForm" data-c="${c.id}" data-close="1"><div class="fields">
       <label class="fl">조 개수<select id="cd-n">${[1, 2, 3, 4].map(k => opt(String(k), `${k}개 조 (${Math.floor(n / k)}${n % k ? "–" + Math.ceil(n / k) : ""}팀씩)`, String(cur))).join("")}</select></label>
     </div><div class="row"><button class="btn primary" type="submit">추첨</button></div></form>`;
   } else if (kind === "team" && c) {
@@ -327,8 +327,8 @@ async function openCmpForm(kind, id) {
     html = `<form class="f" id="cmpTeamForm" data-c="${c.id}" data-id="${x ? x.id : ""}" data-close="1"><div class="fields">
       <label class="fl">팀 이름<input id="ct-name" required maxlength="40" value="${esc(s.name || "")}"></label>
       <div class="pair"><label class="fl">조<input id="ct-grp" maxlength="4" value="${esc(s.grp || "")}" placeholder="A"></label><label class="fl">조 안 순서<input id="ct-sort" type="number" min="1" max="20" value="${s.sort ?? ""}"></label></div>
-      <label class="check"><input type="checkbox" id="ct-wd" ${s.withdrawn ? "checked" : ""}> 기권 <span class="small muted">예선 기록도 뺌</span></label>
-      <label class="check"><input type="checkbox" id="ct-ko" ${s.koOut ? "checked" : ""}> 본선 기권 <span class="small muted">예선 기록은 남기고 다음 순위가 진출</span></label>
+      <label class="check"><input type="checkbox" id="ct-wd" ${s.withdrawn ? "checked" : ""}> 기권</label>
+      <label class="check"><input type="checkbox" id="ct-ko" ${s.koOut ? "checked" : ""}> 본선 기권</label>
     </div><div class="row"><button class="btn primary" type="submit">${x ? "저장" : "추가"}</button></div></form>${x ? delZone(`data-act="cmpdel" data-t="cup_teams" data-id="${x.id}"`, "팀 삭제") : ""}`;
   } else if (kind === "match" && c) {
     const x = id ? c.matches.find(m => m.id === id) : null, s = x || { date: c.start, stage: "group", refs: {} };
@@ -347,7 +347,7 @@ async function openCmpForm(kind, id) {
     </div>
     <h4 class="cmp-sub">심판</h4>
     <div class="fields cmp-refs">${REF_ROLES.map(([k, l]) => refSel(k, l, (s.refs || {})[k] || "", people, pool.map(v => v.name))).join("")}</div>
-    ${pool.length ? `<p class="small muted">${dayKo(d)} 참 · 누르면 빈 칸에 (숫자 = 맡은 횟수)</p><div class="cmp-pool">${pool.map(v => `<button type="button" class="chip sc-chip" data-act="cmpfill" data-n="${esc(v.name)}">${teamTag(v.team)}${esc(v.name)}${v.note ? ` <em>${esc(v.note)}</em>` : ""}${cnt[v.name] ? ` <sub>${cnt[v.name]}</sub>` : ""}</button>`).join("")}</div>` : `<p class="small muted">${dayKo(d)} 참 인원 없음</p>`}
+    ${pool.length ? `<p class="small muted">${dayKo(d)} 참</p><div class="cmp-pool">${pool.map(v => `<button type="button" class="chip sc-chip" data-act="cmpfill" data-n="${esc(v.name)}">${teamTag(v.team)}${esc(v.name)}${v.note ? ` <em>${esc(v.note)}</em>` : ""}${cnt[v.name] ? ` <sub>${cnt[v.name]}</sub>` : ""}</button>`).join("")}</div>` : `<p class="small muted">${dayKo(d)} 참 인원 없음</p>`}
     <div class="row"><button class="btn primary" type="submit">${x ? "저장" : "추가"}</button></div></form>${x ? delZone(`data-act="cmpdel" data-t="cup_matches" data-id="${x.id}"`, "경기 삭제") : ""}`;
   } else return;
   el.querySelector(".sheet-body").innerHTML = `<div class="row between"><h3>${title}</h3><button class="btn link" type="button" data-act="sheetclose">닫기</button></div>${html}`;
@@ -653,11 +653,11 @@ async function openCmpPost(kind, day) {
   el.querySelector(".sheet-body").innerHTML = `<div class="row between"><h3>카페 글</h3><button class="btn link" type="button" data-act="sheetclose">닫기</button></div>
     <div class="sc-row">${POST_KINDS.map(([k, l]) => `<button type="button" class="chip sc-chip ${k === kind ? "on" : ""}" data-act="cmppost" data-k="${k}">${l}</button>`).join("")}</div>
     ${kind !== "prelim" && kind !== "final" ? `<div class="sc-row">${[...(kind === "sched" ? [["", "전체"]] : []), ...days.map(d => [d, dayKo(d)])].map(([d, l]) => `<button type="button" class="chip sc-chip ${d === (day || "") ? "on" : ""}" data-act="cmppost" data-k="${kind}" data-d="${d}">${l}</button>`).join("")}</div>` : ""}
-    ${kind === "result" ? `<label class="check"><input type="checkbox" id="cp-photo" ${state.cmpPhoto !== false ? "checked" : ""} data-d="${esc(day)}"> 팀 사진 넣기 <span class="small muted">경기마다 1장 · 이긴 팀 먼저</span></label>` : ""}
+    ${kind === "result" ? `<label class="check"><input type="checkbox" id="cp-photo" ${state.cmpPhoto !== false ? "checked" : ""} data-d="${esc(day)}"> 팀 사진 넣기</label>` : ""}
     ${kind === "notice" && can("schedule") ? `<details class="cp-notice"><summary class="small">공지 문구 고치기 (한 줄에 하나)</summary><textarea id="cp-notice" rows="5" maxlength="2000">${esc(c.notice || "")}</textarea><div class="row"><button class="btn small" type="button" data-act="cmpnotice" data-d="${esc(day)}">저장</button></div></details>` : ""}
     <label class="fl">제목<input id="cp-title" value="${esc(p.title)}"></label>
     <div class="cp-prev">${p.html}</div>
-    ${kind === "result" && state.cmpPhoto !== false ? (() => { const l = [...pickPhotos(c, c.matches.filter(m => m.date === day)).values()].filter(x => x.p && photoUrl(x.p.path)); return l.length ? `<p class="small muted">사진이 같이 안 붙으면 저장해서 올려 주세요</p><div class="cp-photos">${l.map(x => `<a href="${esc(photoUrl(x.p.path))}" download target="_blank" rel="noopener"><img src="${esc(photoUrl(x.p.path))}" alt=""><span>${esc((cmpTeam(c, x.team) || {}).name || "")}</span></a>`).join("")}</div>` : ""; })() : ""}
+    ${kind === "result" && state.cmpPhoto !== false ? (() => { const l = [...pickPhotos(c, c.matches.filter(m => m.date === day)).values()].filter(x => x.p && photoUrl(x.p.path)); return l.length ? `<div class="cp-photos">${l.map(x => `<a href="${esc(photoUrl(x.p.path))}" download target="_blank" rel="noopener"><img src="${esc(photoUrl(x.p.path))}" alt=""><span>${esc((cmpTeam(c, x.team) || {}).name || "")}</span></a>`).join("")}</div>` : ""; })() : ""}
     <div class="row cp-acts"><button class="btn" type="button" data-act="cmpcopy" data-w="title">제목 복사</button><button class="btn primary" type="button" data-act="cmpcopy" data-w="body">본문 복사</button><a class="btn" href="${esc(c.cafe || CAFE_URL)}" target="_blank" rel="noopener">카페 열기</a></div>`;
   el.hidden = false; document.body.classList.add("noscroll");
 }

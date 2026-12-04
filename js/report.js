@@ -139,15 +139,14 @@ function scoutReport() {
   const prow = n => { const x = rowOf(n); if (!x || (!x.s.at && !x.s.sv && !x.s.rc && !posVotes[n])) return "";
     return `<tr><td>${rpIn(r, "pn." + n, "이름")}</td><td class="num"><b>${n}</b></td><td>${esc(posOf(n))}</td><td class="num ${good(x.성공률, 45, 25)}">${rpP(x.성공률)}</td><td class="num ${good(x.효율, 30, 10)}">${rpP(x.효율)}</td><td class="num">${x.s.at ? x.점유율 + "%" : "—"}</td>
       <td class="num">${x.s.sv ? `${x.s.sv}/${x.s.sa}/${te.filter(e => e.opp_no === n && CT_CNT.srv_err.includes(e.action)).length}` : "—"}</td><td class="num ${good(x.리시브점수, 2, 1.5)}">${x.s.rc ? rpF2(x.리시브점수) : "—"}</td><td class="rp-wide">${rpTx(r, "pnote." + n, "특이사항")}</td></tr>`; };
-  const s2 = `<section class="sec rp-sec"><h3>2. 선수 스탯 요약</h3><div class="tw"><table class="rp-t"><thead><tr><th>이름</th><th>번호</th><th>포지션</th><th>공격 성공률</th><th>공격 효율</th><th>점유율</th><th>서브 (개수/에이스/범실)</th><th>리시브 점수</th><th>특이사항</th></tr></thead><tbody>${nos.map(prow).join("")}</tbody></table></div>
-    <p class="small muted">초록 = 좋음(성공률 45% · 효율 30% · 리시브 2.0 이상), 빨강 = 약함(25% · 10% · 1.5 밑)</p></section>`;
+  const s2 = `<section class="sec rp-sec"><h3>2. 선수 스탯 요약</h3><div class="tw"><table class="rp-t"><thead><tr><th>이름</th><th>번호</th><th>포지션</th><th>공격 성공률</th><th>공격 효율</th><th>점유율</th><th>서브 (개수/에이스/범실)</th><th>리시브 점수</th><th>특이사항</th></tr></thead><tbody>${nos.map(prow).join("")}</tbody></table></div></section>`;
   // 3. 서브 (서브 순서대로: 최근 라인업 1번 자리부터)
   const srow = n => { const l = te.filter(e => e.opp_no === n && e.skill === "serve"); if (!l.length) return "";
     const s = ctSum(l), er = l.filter(e => CT_CNT.srv_err.includes(e.action)).length, ty = rpTop(l.map(e => CT_STN[e.kind] || "").filter(Boolean), 2).map(([k, v]) => `${k} ${v}`).join(" · ") || "—";
     const dots = l.filter(e => e.x != null && e.y != null).map(e => ({ x: e.x, y: e.y, c: e.action === "ace" ? "gL" : "gE" }));
     return `<div class="rp-card"><div class="rp-ch"><b>#${n}</b> <span class="small muted">${esc(posOf(n))}</span><span class="rp-chs">${l.length}개 · 에이스 ${s.sa} · 범실 ${er} · 점수 ${rpF2(s.ss)}</span></div>
       <div class="rp-cb"><div class="rp-mini">${dots.length ? ctCourtSvg(dots) : `<span class="small muted">떨어진 자리 기록 없음</span>`}</div><div class="rp-cx"><p class="small">${ty}</p>${rpTx(r, "sv." + n, "서브 스타일 · 주의 포인트 (예: 엔드라인 기준 두 발, 긴 건 오버로)", true)}</div></div></div>`; };
-  const s3 = `<section class="sec rp-sec"><h3>3. 서브</h3><p class="small muted">서브 순서대로 (최근 경기 라인업 1번 자리부터)</p><div class="rp-cards">${order.map(srow).join("") || emptyLine("서브 기록이 없어요.")}</div>
+  const s3 = `<section class="sec rp-sec"><h3>3. 서브</h3><div class="rp-cards">${order.map(srow).join("") || emptyLine("서브 기록이 없어요.")}</div>
     <label class="rp-l">가장 주의해야 할 서브 ${svTop.length ? `<span class="small muted">서브 점수 높은 순: ${svTop.map(x => `#${x.n} ${rpF2(x.s.ss)}`).join(" · ")}</span>` : ""}</label>${rpTx(r, "sv_warn", "예) 20번 (범실 0개) / 3번 세터 서브")}
     <label class="rp-l">핀치 서버 ${pinch.length ? `<span class="small muted">라인업 밖에서 서브한 선수: ${pinch.map(n => "#" + n).join(" · ")}</span>` : ""}</label>${rpTx(r, "sv_pinch", "번호 · 투입 상황(누구랑 교체) · 서브 특징")}</section>`;
   // 4. 공격: 로테이션별 (서브 시 = T 서브 · 브레이크, 캐치 시 = T 리시브 · 사이드아웃)
@@ -156,7 +155,6 @@ function scoutReport() {
       <p class="small">공격 옵션: ${opts(rot, srv)}</p>${rpTx(r, `rot.${rot}.${srv ? "s" : "c"}`, "우리 블로킹 포인트 · 수비 포인트", true)}</div>`; };
   const s4 = `<section class="sec rp-sec"><h3>4. 공격</h3>
     <p class="small">상대 시작 로테 — 서브로 시작: ${stS.map(([k, v]) => `<b>${k}</b> ${v}세트`).join(" · ") || "—"} / 캐치로 시작: ${stC.map(([k, v]) => `<b>${k}</b> ${v}세트`).join(" · ") || "—"}</p>
-    <p class="small muted">강함 2 · 보통 3 · 약함 1 (상대가 그 로테에서 딴 비율 순, 3랠리 이상). 그림은 최근 경기 처음 라인업 기준</p>
     <div class="rp-rots">${[1, 2, 3, 4, 5, 6].map(rot => `<div class="rp-rot"><h4>로테이션 ${rot}</h4><div class="rp-rotb">${lm ? ctRotCourt(lm, lside, rot, true) : ""}<div class="rp-phs">${phase(rot, true)}${phase(rot, false)}</div></div></div>`).join("")}</div>
     <h4>개인별 공격 습관</h4><div class="rp-cards">${nos.map(n => { const l = te.filter(e => e.opp_no === n && e.skill === "attack"); if (l.length < 3) return "";
       const s = ctSum(l), ty = rpTop(l.map(e => CT_ATN[e.kind] || "").filter(Boolean), 3).map(([k, v]) => `${k} ${v}`).join(" · ") || "공격 종류 기록 없음";
@@ -172,9 +170,8 @@ function scoutReport() {
   // 6 · 7 · 8
   const s6 = `<section class="sec rp-sec"><h3>6. 우리 로테이션 플랜</h3><label class="rp-l">서브 시 로테이션 · 이유 · 집중 포인트</label>${rpTx(r, "plan_s", "로테이션: / 이유: / 집중 포인트:", true)}<label class="rp-l">캐치 시 로테이션 · 이유 · 집중 포인트</label>${rpTx(r, "plan_c", "로테이션: / 이유: / 집중 포인트:", true)}</section>`;
   const s7 = `<section class="sec rp-sec"><h3>7. 교체 · 타임아웃 플랜</h3><h4>우리 팀 타임아웃 기준</h4><div class="tw"><table class="rp-t"><thead><tr><th>상황</th><th>조건</th><th>목적</th></tr></thead><tbody>${RP_TIMEOUT.map(x => `<tr>${x.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
-    <p class="small muted">타임아웃 때 전달할 메시지 미리 준비, 리베로 벤치로 들어올 때 말 전달</p>${rpTx(r, "to_note", "타임아웃 때 전할 말", true)}
-    <label class="rp-l">교체 플랜 (공격 강화 · 수비 강화 · 핀치 서버)</label>${rpTx(r, "sub_plan", "상황 / 교체 OUT → IN / 목적", true)}
-    <p class="small muted">교체는 두 번 이상 미스가 나거나 타임아웃이 없을 때. 이기고 있을 때는 가능하면 바꾸지 않기</p></section>`;
+    ${rpTx(r, "to_note", "타임아웃 때 전할 말", true)}
+    <label class="rp-l">교체 플랜 (공격 강화 · 수비 강화 · 핀치 서버)</label>${rpTx(r, "sub_plan", "상황 / 교체 OUT → IN / 목적", true)}</section>`;
   const s8 = `<section class="sec rp-sec"><h3>8. 경기 중 체크리스트 (워밍업 때)</h3><ul class="rp-chk">${RP_CHECK.map((x, i) => `<li>${esc(x)}${i === 0 ? ` <span class="small muted">→ 세터 ${setter != null ? "#" + setter : "?"}${stS.length ? ` · 서브로 시작 ${stS[0][0]}` : ""}${stC.length ? ` · 캐치로 시작 ${stC[0][0]}` : ""}</span>` : ""}</li>`).join("")}</ul>${rpTx(r, "check", "더 확인할 것", true)}</section>`;
   // 9. 목표: 기준치 = 같은 기간 · 종류 우리 경기 기록
   const s9 = `<section class="sec rp-sec"><h3>9. 목표 달성치</h3><p class="small muted">기준치 = 같은 기간 우리 경기 ${our.n}개</p>
@@ -182,7 +179,7 @@ function scoutReport() {
       <div><span>세트당 서브 범실</span><b>${our.ns ? (our.se / our.ns).toFixed(1) : "—"}</b></div><div><span>사이드아웃</span><b>${rpP(our.so)}</b></div><div><span>브레이크</span><b>${rpP(our.br)}</b></div></div>
     <div class="tw"><table class="rp-t"><thead><tr><th>항목</th><th>목표값</th><th>이유</th></tr></thead><tbody>${[["sm", "서브 미스", "개 이하"], ["eff", "공격 효율", "% 이상"], ["so", "사이드아웃", "% 이상"], ["ace", `상대 에이스${ace ? ` #${ace.no}` : ""} 공격 효율`, "% 이하로 억제"], ["sa", "서브 에이스", "개 이상"]]
       .map(([k, l, u]) => `<tr><td>${esc(l)}</td><td class="nowrap">${rpIn(r, "goal." + k, "")} ${u}</td><td class="rp-wide">${rpTx(r, "goalw." + k, "")}</td></tr>`).join("")}</tbody></table></div></section>`;
-  const s10 = `<section class="sec rp-sec"><h3>10. 최종 요약 — 오늘 우리가 집중할 3가지</h3><p class="small muted">경기 전 팀 전체가 공유할 핵심 포인트. 3개 이하로</p>
+  const s10 = `<section class="sec rp-sec"><h3>10. 최종 요약 — 오늘 우리가 집중할 3가지</h3>
     <label class="rp-l">[공격]</label>${rpTx(r, "f_atk", "")}<label class="rp-l">[수비 · 서브]</label>${rpTx(r, "f_def", "")}<label class="rp-l">[멘탈 · 흐름]</label>${rpTx(r, "f_mind", "")}
     <p class="small muted rp-sign">작성: 서울대학교 배구부 전력분석</p>${ed ? `<div class="del-zone"><button class="btn danger small" type="button" data-act="rpdel" data-id="${esc(r.id)}">리포트 삭제</button></div>` : ""}</section>`;
   return `<form class="f rp" id="rpForm" onsubmit="return false">${top}${s1}${s2}${s3}${s4}${s5}${s6}${s7}${s8}${s9}${s10}</form>`;

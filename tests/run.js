@@ -565,7 +565,7 @@ const SUITES = {
     // 공격 득점 자리: 코트 밖(터치아웃)도 찍힘 → 구역 없이 x < 0, 기록에 "코트 밖"
     const last = () => p.evaluate(() => { const l = lv().rallies[lvGame().id]; return l[l.length - 1]; });
     await p.click('[data-act="lvcode"][data-v="atk:kill"]'); await p.waitForTimeout(150);
-    assert.match(await a.text("#sheet"), /터치아웃은 코트 밖/);
+    assert.match(await a.text("#sheet"), /코트/);
     if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT });
     const box = await (await p.$("#lvCourtTap")).boundingBox();
     await p.mouse.click(box.x + box.width * 0.03, box.y + box.height * 0.5); await p.waitForTimeout(150);
@@ -706,7 +706,7 @@ const SUITES = {
       J.tab = "tourn"; J.tourn = "haruko"; J.g = "m"; J.year = 2027; state.dirty = false; render(); });
     await p.waitForTimeout(200);
     const main = () => a.text("main");
-    assert.match(await main(), /현을 고르면/); assert.doesNotMatch(await main(), /準決勝|준결승 \|/, "고르기 전엔 영상 목록 없음");
+    assert.doesNotMatch(await main(), /準決勝|준결승 \|/, "고르기 전엔 영상 목록 없음");
     assert.ok(await p.$('[data-act="jpypref"][data-v="熊本"]'), "결과만 있는 현도 칩");
     await p.click('[data-act="jpypref"][data-v="大阪"]'); await p.waitForTimeout(150);
     assert.match(await main(), /오사카 2027 결과/); assert.ok(await p.$('.jp-list'), "그 현 영상");
@@ -1199,7 +1199,7 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.doesNotMatch(await a.text(".ss-kpis"), /공격 효율\s*-?\d+%/);
     assert.ok(txt.includes("2경기"), "번호 서울대 경기 + 명단 경기");
     await p.click('[data-act="scmetric"][data-v="rcv"]'); await p.waitForTimeout(150);
-    assert.match(await a.text("main"), /0~3점 평균 · 2\.0 이상 좋음/);
+    assert.doesNotMatch(await a.text("main"), /0~3점 평균/, "부연 설명 없음");
     assert.match(await a.text(".sc-season .sc-team"), /\d\.\d\d/, "리시브 점수 2.15 꼴");
     if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT, fullPage: true });
     clean(a); await a.ctx.close();

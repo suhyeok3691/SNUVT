@@ -166,11 +166,10 @@ function stAdjForm(pid) {
   const t = stCur(), a = (t.adj || {})[pid] || {}, el = document.getElementById("sheet");
   el.querySelector(".sheet-body").innerHTML = `<div class="row between"><h3>${esc(stName(pid))}</h3><button class="btn link" type="button" data-act="sheetclose">닫기</button></div>
     <form class="f" id="stAdjForm" data-p="${esc(pid)}"><div class="fields">
-      <label class="rp-ck wide"><input type="checkbox" id="sa-drive" ${a.drive ? "checked" : ""}> 운전 <span class="small muted">(켜면 전부 면제, 바꿀 수 있음)</span></label>
+      <label class="rp-ck wide"><input type="checkbox" id="sa-drive" ${a.drive ? "checked" : ""}> 운전</label>
       <div class="fl wide">면제 (이 종류는 안 냄)<span class="row">${ST_CAT.map(([k, l]) => `<label class="rp-ck"><input type="checkbox" name="sa-ex" value="${k}" ${(a.ex || []).includes(k) ? "checked" : ""}> ${l}</label>`).join("")}</span></div>
       <label class="fl">정액(원) <input type="number" id="sa-fix" min="0" step="1000" inputmode="numeric" value="${a.fix != null && a.fix !== "" ? a.fix : ""}" placeholder="예: 늦참 10000"></label>
       <label class="fl">금액 감면(원)<input type="number" id="sa-off" min="0" step="1000" inputmode="numeric" value="${a.off || ""}" placeholder="0"></label>
-      <p class="small muted wide">정액 = 이 사람은 이 금액만 내요(늦참 · 매니저). 빠진 몫은 아무 조정 없는 사람끼리 나눠 내요.</p>
     </div><div class="row"><button class="btn primary" type="submit">저장</button>${(t.members || []).includes(pid) ? `<button class="btn link small" type="button" data-act="stout" data-p="${esc(pid)}">이번 정산에서 빼기</button>` : ""}</div></form>`;
   el.hidden = false; document.body.classList.add("noscroll");
 }
@@ -193,7 +192,7 @@ function stItemForm(id) {
       <label class="fl wide">내용<input id="st-it" maxlength="60" value="${esc(x ? x.title || "" : "")}" placeholder="예: 숙소 2박 · 이마트 물 · 저녁 고깃집"></label>
       ${mgr ? `<label class="fl wide">낸 사람<select id="st-by"><option value="__club" ${x && x.from_club ? "selected" : ""}>공금 (동아리 돈으로 먼저 냄)</option>${who.map(p => `<option value="${esc(p)}" ${(x ? !x.from_club && x.paid_by === p : p === state.myPid) ? "selected" : ""}>${esc(stName(p))}</option>`).join("")}</select></label>` : ""}
       <p class="small muted wide" id="st-carnote"></p>
-      <label class="fl wide">영수증 사진${x && (x.receipts || []).length ? ` <span class="small muted">(${x.receipts.length}장 있음, 새로 고르면 더함)</span>` : ""}<input type="file" id="st-files" accept="image/*" multiple></label>
+      <label class="fl wide">영수증 사진${x && (x.receipts || []).length ? ` <span class="small muted">${x.receipts.length}장</span>` : ""}<input type="file" id="st-files" accept="image/*" multiple></label>
     </div><div class="row"><button class="btn primary" type="submit">${x ? "저장" : "올리기"}</button></div>
     ${x ? `<div class="del-zone"><button class="btn danger small" type="button" data-act="stitemdel" data-id="${esc(x.id)}">비용 삭제</button></div>` : ""}</form>`;
   el.hidden = false; document.body.classList.add("noscroll"); stCarNote();
@@ -250,7 +249,7 @@ function stNoticeForm() {
   el.querySelector(".sheet-body").innerHTML = `<div class="row between"><h3>정산 공지</h3><button class="btn link" type="button" data-act="sheetclose">닫기</button></div>
     <form class="f" id="stNoticeForm"><div class="fields">
       <label class="fl wide">제목<input id="sn-title" maxlength="80" value="${esc(`[${t.title} 정산 공지]`)}"></label>
-      <label class="fl wide">내용 <span class="small muted">계좌는 여기 직접 적어요 (앱에 따로 저장 안 함)</span><textarea id="sn-body" rows="16">${esc(body)}</textarea></label>
+      <label class="fl wide">내용<textarea id="sn-body" rows="16">${esc(body)}</textarea></label>
       <label class="rp-ck wide"><input type="checkbox" id="sn-pin" checked> 홈 공지 맨 위에 고정</label>
     </div><div class="row"><button class="btn primary" type="submit" ${can("notice") ? "" : "disabled"}>공지 올리기 (알림)</button><button class="btn small" type="button" data-act="stcopy">복사</button></div></form>`;
   el.hidden = false; document.body.classList.add("noscroll");
