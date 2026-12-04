@@ -1803,7 +1803,7 @@ function painCheckForm(p, where) {
 function painHtml(p) {
   const list = checksOf(p.id).slice().reverse().slice(0, 20);
   const lv = v => v == null ? "—" : PAIN_LEVELS.find(([x]) => x === painBucket(v))[1];
-  return `<section class="sec"><p class="rec-note"><span class="private">본인 · 관리자 · 피지컬 담당만 봐요</span></p>
+  return `<section class="sec">
     ${list.length ? `<ul class="rlist">${list.map(c => { const st = painStage({ d: c.during, m: c.morning, r: c.rest });
       return recRow(c.date, esc(AREA_KO[c.area]), `운동할 때 ${esc(lv(c.during))} · 아침 ${esc(lv(c.morning))}${c.rest ? ' · <span class="chip crit">쉴 때도</span>' : ""}`, null, "",
         `<span class="rl-v">${st ? `<span class="chip ${st === 1 ? "crit" : st === 2 ? "warn" : ""}">${PAIN_SEV[st - 1]}</span>` : `<span class="small muted">없음</span>`}</span>${recDel("delpain", c.id)}`); }).join("")}</ul>` : emptyLine("아직 통증 기록이 없어요.")}
@@ -4641,7 +4641,7 @@ async function fillPushBox() {
   const box = document.getElementById("pushBox"); if (!box) return;
   let msg = "", row = null;
   if (!playerOf(state.myPid)) msg = "선수 정보가 연결되면 켤 수 있어요.";
-  else if (!pushOk()) msg = isIOS() && !standalone() ? "아이폰은 Safari 공유 버튼 → '홈 화면에 추가'로 설치한 뒤, 설치한 앱에서 켤 수 있어요." : "이 브라우저는 알림을 지원하지 않아요.";
+  else if (!pushOk()) msg = "이 브라우저는 알림을 지원하지 않아요.";
   else if (Notification.permission === "denied") msg = "알림이 차단돼 있어요. 휴대폰 설정에서 이 앱(사이트) 알림을 허용해 주세요.";
   else {
     const sub = await pushSub().catch(() => null);
@@ -4700,7 +4700,7 @@ async function pushNudge() {
   }
   const el = document.getElementById("pushNudge"); if (!el) return;
   el.innerHTML = st === "ask" ? `<section class="panel nudge"><div><b>알림 켜기</b></div><div class="row nowrap"><button class="btn primary small" type="button" data-act="nudgeon">켜기</button><button class="btn link small" type="button" data-act="nudgeoff">나중에</button></div></section>`
-    : st === "ios" ? `<section class="panel nudge"><div><b>알림을 받으려면</b><span class="small muted">Safari 공유 버튼 → '홈 화면에 추가'로 설치한 뒤 그 앱에서 열어 주세요</span></div><button class="btn link small" type="button" data-act="nudgeoff">알겠어요</button></section>` : "";
+    : "";
 }
 // 하루 한 번: 앞으로 4주 운동 있는 날 갱신
 async function pushRefresh() {
