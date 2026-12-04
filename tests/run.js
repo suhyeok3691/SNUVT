@@ -1526,7 +1526,10 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     const vb = await (await q.$('#tabbar [data-v="video"]')).boundingBox(), cb = await (await q.$('#tabbar [data-v="cup"]')).boundingBox();
     await q.mouse.move(vb.x + 10, vb.y + 10, { steps: 3 }); await q.waitForTimeout(600);
     await q.mouse.move(cb.x + 10, cb.y + 10, { steps: 6 }); await q.waitForTimeout(20);
-    assert.strictEqual(await vis('#tabbar [data-v="video"] + .nav-dd'), "hidden", "옆으로 옮기면 예전 판은 바로 치움");
+    assert.deepStrictEqual(await q.$eval('#tabbar [data-v="cup"] + .nav-dd', e => [getComputedStyle(e).opacity, getComputedStyle(e).visibility]), ["1", "visible"], "옆으로 옮기면 새 판 바탕은 바로(깜빡임 없음)");
+    assert.strictEqual(await q.$eval('#tabbar [data-v="video"] + .nav-dd', e => getComputedStyle(e).backgroundColor), "rgba(0, 0, 0, 0)", "예전 판은 바탕 없이 글자만 빠짐");
+    await q.waitForTimeout(300); assert.strictEqual(await vis('#tabbar [data-v="video"] + .nav-dd'), "hidden", "다 빠지면 숨김");
+    assert.strictEqual(await vis('#tabbar [data-v="cup"] + .nav-dd'), "visible");
     clean(w); await w.ctx.close();
     // 움직임 줄이기: 바로 닫힘
     const r = await openApp(b, "coach"); await r.page.emulateMedia({ reducedMotion: "reduce" });
