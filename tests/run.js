@@ -1729,17 +1729,18 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
       const a = await openApp(b, "player", { width: w, height: h, init: () => { window.__intro = 1; } }), p = a.page;
       await p.evaluate(() => { window.__rpc = []; const o = sb.rpc.bind(sb); sb.rpc = (n, x) => { window.__rpc.push(n); return o(n, x); }; });
       assert.ok(await p.isVisible("#intro .intro"), "소개 카드");
-      assert.deepStrictEqual(await p.$$eval("#intro .intro-s h2", l => l.map(x => x.textContent)), ["홈", "훈련", "피지컬", "대회"]);
+      assert.deepStrictEqual(await p.$$eval("#intro .intro-s h2", l => l.map(x => x.textContent)), ["홈", "일정", "훈련", "피지컬", "영상", "대회", "전력분석"]);
+      assert.ok(await p.$$eval("#intro .intro-l li", l => l.length) >= 17, "기능마다 설명 줄");
       const box = await p.$eval("#intro .intro", e => { const r = e.getBoundingClientRect(); return [r.width, r.height]; });
-      if (w === 390) assert.ok(box[0] >= 370 && box[1] === 844, "휴대폰은 화면 전체 " + box); else assert.ok(box[0] === 440 && box[1] < 900, "웹은 가운데 카드");
+      if (w === 390) assert.ok(box[0] >= 370 && box[1] === 844, "휴대폰은 화면 전체 " + box); else assert.ok(box[0] === 480 && box[1] < 900, "웹은 가운데 카드");
       if (process.env.DARK) await p.emulateMedia({ colorScheme: "dark" });
       const shot = async n => { if (process.env.SHOTDIR) await p.screenshot({ path: path.join(process.env.SHOTDIR, `intro-${w === 390 ? "phone" : "web"}-${n}${process.env.DARK ? "-dark" : ""}.png`) }); };
       await p.waitForTimeout(400); await shot(1);
-      for (let i = 0; i < 3; i++) { await p.click("#intro .intro-next"); await p.waitForTimeout(350); if (i === 1) await shot(3); }
+      for (let i = 0; i < 6; i++) { await p.click("#intro .intro-next"); await p.waitForTimeout(350); if (i === 2) await shot(4); }
       assert.strictEqual(await p.textContent("#intro .intro-next"), "시작");
       assert.strictEqual(await p.$$eval("#intro .intro-dots .on", l => l.length), 1);
       const vis = await p.$eval('#intro .intro-s[aria-hidden="false"]', e => { const r = e.getBoundingClientRect(); return Math.round(r.left); });
-      assert.ok(vis >= 0 && vis < w, "넷째 장이 보임");
+      assert.ok(vis >= 0 && vis < w, "마지막 장이 보임");
       if (w === 390) await p.click("#intro .intro-next"); else await p.click("#intro .intro-skip");
       await p.waitForTimeout(300);
       assert.strictEqual(await p.$("#intro"), null, "닫힘");
@@ -1748,6 +1749,12 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
       assert.strictEqual(await p.$("#intro"), null, "다시 안 뜸");
       clean(a); await a.ctx.close();
     }
+    // 저장본(이 기기 화면 자료)으로 먼저 그린 뒤 프로필을 받아도 뜸 — 화면이 같아 다시 그리기를 건너뛸 때
+    const c = await openApp(b, "player", { init: () => { window.__intro = 1; } }), q = c.page;
+    await q.evaluate(() => { introEnd(); lsDel(INTRO_KEY()); state.introSeen = false; intro.on = false; render(true); });
+    await q.waitForTimeout(300);
+    assert.ok(await q.isVisible("#intro .intro"), "다시 그리기를 건너뛰어도 뜸");
+    clean(c); await c.ctx.close();
   },
   async nyear(b) {
     const a = await openApp(b, "coach"), p = a.page;

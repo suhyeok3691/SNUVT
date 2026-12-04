@@ -3413,6 +3413,7 @@ function render(soft) {
   const q = state.session ? queue().length : 0;
   const bar = state.loaded && (state.net === false || q) ? `<div class="netbar">${state.net === false ? "오프라인 · 마지막으로 불러온 내용" : "기록 올리는 중"}${q ? ` · 올라갈 기록 ${q}건` : ""}</div>` : "";
   const main = document.getElementById("main"), out = bar + html;
+  introCheck(); // 화면이 그대로라 아래에서 끝나도 소개 카드는 띄움(저장본으로 먼저 그린 뒤 프로필을 받았을 때)
   if (soft === true && out === lastMain && main.childElementCount) return;
   const bigLd = !!main.querySelector(":scope > .loader, :scope > * > .loader:not(.sm)");
   const smLd = [...main.querySelectorAll(".loader.sm")].map(e => lvPath(main, e.closest("section, .panel") || e.parentNode));
@@ -4709,10 +4710,13 @@ async function pushNudge() {
 }
 // 처음 로그인 소개 카드: 승인된 사람이 처음 들어오면 한 번. 끝까지 보거나 건너뛰면 다시 안 뜸(profiles.intro_seen + 이 기기)
 const INTRO = [
-  ["home", "홈", "오늘 일정 · 불참 · 투표"],
-  ["record", "훈련", "훈련 계획 · 훈련 노트"],
-  ["physical", "피지컬", "이번 주 운동 · 기록"],
-  ["trophy", "대회", "엔트리 · 실시간 기록 · 정산"],
+  ["home", "홈", [["오늘", "그날 일정 · 훈련 계획 · 피지컬을 맨 위에, 못 가면 바로 불참"], ["할 일", "아직 답 안 한 투표를 한곳에"], ["달력", "날짜를 누르면 그날 일정 · 불참"]]],
+  ["schedule", "일정", [["다가오는", "2주 안 훈련 · 교류전 · OB전 · 대회"], ["투표", "대회 · 교류전마다 참 · 불참, 불참은 사유와 함께"], ["전체 일정", "학기 전체 대회 · 교류전 · 교내 대회"]]],
+  ["record", "훈련", [["훈련 계획", "그날 훈련을 시작 시각 순서로, 내 포지션 드릴은 강조"], ["훈련 노트", "잘된 것 · 고칠 것 · 다음 목표, 주장 · 훈련 담당에게 공유도"]]],
+  ["physical", "피지컬", [["이번 주", "요일마다 내 운동 처방, '운동 시작'으로 세트마다 휴식 타이머"], ["운동 이름", "누르면 동작 그림과 하는 법"], ["기록", "운동 뒤 힘든 정도 1~10, 웨이트 · 점프 측정 · 통증"]]],
+  ["video", "영상", [["팀 영상", "우리 경기 영상, 최근 것부터"], ["일본 고교", "일본 고교 배구 경기 · 훈련 영상"]]],
+  ["trophy", "대회", [["대회", "엔트리 · 세트별 라인업 · 서브 타순"], ["실시간 기록", "경기 중 점수와 플레이를 바로 기록"], ["정산", "대회 · 교류전 비용, 사람마다 낼 돈과 영수증"]]],
+  ["chart", "전력분석", [["경기", "영상을 보며 플레이 하나하나 기록"], ["시즌 · 팀별", "공격 효율 · 리시브 · 서브 · 로테이션별 득실"], ["리포트", "상대 팀 분석 리포트"]]],
 ];
 const INTRO_KEY = () => "snuvt-intro-" + uid(), intro = { i: 0, on: false };
 function introCheck() {
@@ -4720,7 +4724,7 @@ function introCheck() {
   intro.on = true; intro.i = 0;
   document.body.insertAdjacentHTML("beforeend", `<div class="intro-bg" id="intro"><div class="intro" role="dialog" aria-modal="true" aria-label="SNUVT">
     <button class="intro-skip" type="button" data-act="introend">건너뛰기</button>
-    <div class="intro-view"><div class="intro-track">${INTRO.map(([k, t, l], i) => `<section class="intro-s" aria-hidden="${i ? "true" : "false"}"><div class="intro-ic">${svg(k)}</div><h2>${t}</h2><p>${l}</p></section>`).join("")}</div></div>
+    <div class="intro-view"><div class="intro-track">${INTRO.map(([k, t, l], i) => `<section class="intro-s" aria-hidden="${i ? "true" : "false"}"><div class="intro-ic">${svg(k)}</div><h2>${t}</h2><ul class="intro-l">${l.map(([a, d]) => `<li><b>${a}</b><span>${d}</span></li>`).join("")}</ul></section>`).join("")}</div></div>
     <div class="intro-foot"><div class="intro-dots">${INTRO.map((x, i) => `<button type="button" data-act="introdot" data-i="${i}" aria-label="${i + 1}"></button>`).join("")}</div><button class="btn primary intro-next" type="button" data-act="intronext">다음</button></div>
   </div></div>`);
   document.body.classList.add("noscroll");
