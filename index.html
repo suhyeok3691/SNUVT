@@ -481,11 +481,13 @@ table.roster td a { color: var(--blue); text-decoration: none; }
 .sheet-body { display: grid; gap: 10px; }
 .sheet-rx { font-weight: 700; font-size: 16px; color: var(--blue); }
 .sheet-steps { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 15px; }
-/* 운동 동작 움짤 (motion.js, 직접 그린 막대 사람) */
+/* 운동 동작 움짤 (motion.js, 직접 그린 2D 마네킹) */
 .mo-box { background: var(--card, var(--surface-2)); border-radius: var(--r-in, 12px); padding: 6px 8px 2px; margin: 4px 0 2px; }
 .mo { display: block; width: 100%; max-width: 320px; margin: 0 auto; height: auto; }
 .mo path, .mo circle { fill: none; stroke: var(--sec, var(--blue)); stroke-width: 4.6; stroke-linecap: round; stroke-linejoin: round; }
 .mo .mo-head { fill: var(--sec, var(--blue)); stroke: none; }
+.mo .mo-fill { fill: var(--sec, var(--blue)); stroke: var(--card, var(--surface-2)); stroke-width: .8; stroke-linejoin: round; }
+.mo .mo-shadow { fill: var(--line); stroke: none; }
 .mo .mo-far { opacity: .3; }
 .mo .mo-floor { stroke: var(--line); stroke-width: 2; }
 .mo .mo-env { fill: var(--surface); stroke: var(--muted); stroke-width: 1.6; opacity: .7; }
@@ -2410,7 +2412,7 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
 <script src="js/picker.js?v=3"></script>
 <script src="js/program.js?v=217"></script>
 <script src="js/guide.js?v=198"></script>
-<script src="js/motion.js?v=4"></script>
+<script src="js/motion.js?v=5"></script>
 <script src="js/library.js?v=200"></script>
 <script src="js/campus.js?v=201"></script>
 <script src="js/court.js?v=256"></script>

@@ -1,4 +1,5 @@
-/* SNUVT — 운동 동작 움짤 (직접 그린 막대 사람 SVG, 외부 사진·영상 없음)
+/* SNUVT — 운동 동작 움짤 (직접 그린 2D 마네킹 SVG, 외부 사진·영상 없음)
+ * 마디마다 살 있는 둥근 모양(moSeg · moTorso → moSmooth), 먼 쪽 팔다리는 옅게, 바닥 그림자.
  * 자세(pose)를 몇 개 정해 두면 사이를 부드럽게 이어 SMIL <animate>로 돌린다.
  * 좌표: 바닥 y=0, 위로 +, 사람은 오른쪽(+x)을 봄. 각도: 위=0, 앞(오른쪽)=90, 아래=180, 뒤=-90 (도).
  * 자세 칸: hip [x,y] · t 몸통 각 · hd 머리 덧각
@@ -9,6 +10,9 @@
  * 움직임: { k: [자세…], kp: [x,y] 무릎 굽는 쪽, ep: 팔꿈치 쪽, env: 놓인 것, prop: 손에 든 것 }
  */
 const MO_L = { torso: 30, neck: 2.2, head: 6.4, thigh: 24, shin: 24, ank: 3, foot: 8, up: 16, fore: 15 };
+// 마네킹 살: 앞에서 볼 때 어깨 · 골반 반너비, 마디 굵기(반지름: 시작, 끝)
+const MO_W = { sh: 6.2, hip: 3.4 };
+const MO_R = { th: [4.4, 3], sh: [3.1, 1.9], ua: [2.9, 2.2], fa: [2.3, 1.7], ft: [2, 1.5] };
 const moV = a => { const r = a * Math.PI / 180; return [Math.sin(r), Math.cos(r)]; };
 const moAdd = (p, a, l) => { const v = moV(a); return [p[0] + v[0] * l, p[1] + v[1] * l]; };
 // 두 마디 IK: base에서 target까지, 굽는 쪽 pref
@@ -31,13 +35,17 @@ function moJoints(p, m) {
     else { const a = p.lg[i]; knee = moAdd(hip, a[0], L.thigh); ank = moAdd(knee, a[1], L.shin); }
     return [hip, knee, ank, moAdd(ank, (p.to || [90, 90])[i], fl)];
   };
+  // 앞에서 본 동작: 어깨 · 골반 너비만큼 팔다리 뿌리를 옆으로 (0번 = 그림 왼쪽)
+  const tl = Math.hypot(sh[0] - hip[0], sh[1] - hip[1]) || 1, side = [-(sh[1] - hip[1]) / tl, (sh[0] - hip[0]) / tl];
+  const root = (c, i, w) => m.front ? [c[0] + side[0] * w * (i ? -1 : 1), c[1] + side[1] * w * (i ? -1 : 1)] : c;
   const arm = i => {
-    let el, wr;
-    if (p.hn && p.hn[i]) [el, wr] = moIK(sh, p.hn[i], L.up, L.fore, (m.eps || [])[i] || ep);
-    else { const a = p.ar[i]; el = moAdd(sh, a[0], L.up * (p.fu ? p.fu[i] : 1)); wr = moAdd(el, a[1], L.fore * (p.fs ? p.fs[i] : 1)); }
-    return [sh, el, wr];
+    let el, wr; const s0 = root(sh, i, MO_W.sh);
+    if (p.hn && p.hn[i]) [el, wr] = moIK(s0, p.hn[i], L.up, L.fore, (m.eps || [])[i] || ep);
+    else { const a = p.ar[i]; el = moAdd(s0, a[0], L.up * (p.fu ? p.fu[i] : 1)); wr = moAdd(el, a[1], L.fore * (p.fs ? p.fs[i] : 1)); }
+    return [s0, el, wr];
   };
-  return { hip, sh, hc, leg: [leg(0), leg(1)], arm: [arm(0), arm(1)], b: p.b, bf: p.bf };
+  const lg = [leg(0), leg(1)]; lg.forEach((l, i) => { l[0] = root(hip, i, MO_W.hip); });
+  return { hip, sh, hc, leg: lg, arm: [arm(0), arm(1)], b: p.b, bf: p.bf };
 }
 const moEase = x => x < 0.5 ? 2 * x * x : 1 - (-2 * x + 2) ** 2 / 2;
 const moMix = (a, b, f) => Array.isArray(a) ? a.map((v, i) => moMix(v, b ? b[i] : v, f)) : typeof a === "number" && typeof b === "number" ? a + (b - a) * f : a;
@@ -49,6 +57,30 @@ function moLerp(a, b, f) {
     if (x !== undefined) o[k] = moMix(x, y ?? x, f);
   }
   return o;
+}
+// 살 있는 마네킹: 중심선 + 반지름 → 둥근 윤곽 점들 (닫힌 곡선으로 그림)
+const moN = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1e-3; return [dx / l, dy / l]; };
+// a→b 마디: 시작 r1 · 끝 r2, bu 배 = 가운데 볼록, at = 볼록한 곳(0~1)
+function moSeg(a, b, r1, r2, bu = 1, at = 0.45) {
+  const d = moN(a, b), n = [-d[1], d[0]], rm = (r1 + (r2 - r1) * at) * bu, c = [a[0] + (b[0] - a[0]) * at, a[1] + (b[1] - a[1]) * at];
+  const o = (p, v, r) => [p[0] + v[0] * r, p[1] + v[1] * r];
+  return [o(a, d, -r1), o(o(a, d, -r1 * 0.3), n, r1 * 0.95), o(c, n, rm), o(o(b, d, r2 * 0.3), n, r2 * 0.95), o(b, d, r2), o(o(b, d, r2 * 0.3), n, -r2 * 0.95), o(c, n, -rm), o(o(a, d, -r1 * 0.3), n, -r1 * 0.95)];
+}
+// 몸통: 골반 → 어깨. 옆에서: 앞(가슴 · 배)과 뒤(엉덩이 · 등) 모양이 다름, 앞에서: 좌우 같게
+function moTorso(J, front) {
+  const a = J.hip, b = J.sh, d = moN(a, b), f = [d[1], -d[0]], at = (t, w) => [a[0] + (b[0] - a[0]) * t + f[0] * w, a[1] + (b[1] - a[1]) * t + f[1] * w];
+  // [위치, 앞쪽 폭, 뒤쪽 폭]
+  const S = front ? [[0.02, 6.6, 6.6], [0.42, 5.4, 5.4], [0.78, 7.4, 7.4], [1.02, 6.4, 6.4]] : [[0.02, 4.6, 6], [0.42, 4.4, 4.4], [0.74, 6.3, 4.7], [1.01, 3.8, 4.4]];
+  const tip = (t, r) => [a[0] + (b[0] - a[0]) * t + d[0] * r, a[1] + (b[1] - a[1]) * t + d[1] * r];
+  return [tip(0, -4.2), ...S.map(([t, w]) => at(t, w)), tip(1, 2.6), ...S.slice().reverse().map(([t, , w]) => at(t, -w))];
+}
+// 그림 왼쪽 → 오른쪽 닫힌 곡선(Catmull-Rom → 베지어), 점 개수가 같으면 SMIL 로 모양이 이어짐
+function moSmooth(pts, X, Y) {
+  const q = pts.map(p => [X(p[0]), Y(p[1])]), n = q.length, g = i => q[(i + n) % n];
+  let d = `M${q[0][0]} ${q[0][1]}`;
+  for (let i = 0; i < n; i++) { const p0 = g(i - 1), p1 = g(i), p2 = g(i + 1), p3 = g(i + 2);
+    d += `C${moR(p1[0] + (p2[0] - p0[0]) / 6)} ${moR(p1[1] + (p2[1] - p0[1]) / 6)} ${moR(p2[0] - (p3[0] - p1[0]) / 6)} ${moR(p2[1] - (p3[1] - p1[1]) / 6)} ${p2[0]} ${p2[1]}`; }
+  return d + "Z";
 }
 // 시간 순서대로 자세들 → 고르게 뽑은 프레임 목록
 const MO_DT = 0.08;
@@ -134,13 +166,20 @@ function moSvg(key, opt = {}) {
   if (env.band2) g += path(J => [env.band2, J.arm[0][2], J.arm[1][2]], "mo-band");
   if (env.hband) g += path(J => [J.arm[0][2], J.arm[1][2]], "mo-band");
   g += `<path class="mo-floor" d="M6 ${fy}H${W - 6}"/>`;
-  // 먼 쪽 팔다리 → 몸통 · 머리 → 가까운 쪽 (앞에서 본 동작은 둘 다 진하게)
-  const far = m.front ? "mo-body" : "mo-far";
-  g += path(J => J.leg[1], far) + path(J => J.arm[1], far);
-  const pk = m.prop;
-  if (pk === "db" || pk === "plate") g += circ(J => J.arm[1][2], pk === "db" ? 3.4 : 6, "mo-prop far");
-  g += path(J => [J.hip, J.sh], "mo-body") + circ(J => J.hc, MO_L.head, "mo-head");
-  g += path(J => J.leg[0], "mo-body") + path(J => J.arm[0], "mo-body");
+  // 바닥 그림자
+  const shd = at.map(J => { const a0 = J.leg[0][2], a1 = J.leg[1][2], lo = Math.min(a0[1], a1[1], J.hip[1]), k = Math.max(0.35, 1 - lo / 45);
+    return [X((a0[0] + a1[0] + J.hip[0]) / 3), moR((Math.abs(a0[0] - a1[0]) / 2 + 9) * sc * k)]; });
+  g += `<ellipse class="mo-shadow" cx="${shd[0][0]}" cy="${fy}" rx="${shd[0][1]}" ry="${moR(2.2 * sc)}">${an("cx", shd.map(v => v[0]))}${an("rx", shd.map(v => v[1]))}</ellipse>`;
+  // 마네킹: 먼 쪽 팔다리 → 몸통 · 머리 → 가까운 쪽 (앞에서 본 동작은 둘 다 진하게)
+  const R = MO_R, shape = (fn, cls = "mo-fill") => { const v = at.map(J => moSmooth(fn(J), X, Y)); return `<path class="${cls}" d="${v[0]}">${an("d", v)}</path>`; };
+  const legS = i => shape(J => moSeg(J.leg[i][0], J.leg[i][1], ...R.th, 1.06, 0.3)) + shape(J => moSeg(J.leg[i][1], J.leg[i][2], ...R.sh, 1.12, 0.3))
+    + shape(J => { const a = J.leg[i][2], t = J.leg[i][3], d = moN(a, t); return moSeg([a[0] - d[0] * 1.6, a[1] - d[1] * 1.6], t, ...R.ft, 1.05, 0.4); });
+  const armS = i => shape(J => moSeg(J.arm[i][0], J.arm[i][1], ...R.ua, 1.08, 0.35)) + shape(J => moSeg(J.arm[i][1], J.arm[i][2], ...R.fa, 1.1, 0.3))
+    + circ(J => { const e = J.arm[i][1], w = J.arm[i][2], d = moN(e, w); return [w[0] + d[0] * 1.1, w[1] + d[1] * 1.1]; }, 2.4, "mo-fill");
+  const pk = m.prop, farProp = pk === "db" || pk === "plate" ? circ(J => J.arm[1][2], pk === "db" ? 3.4 : 6, "mo-prop") : "";
+  g += m.front ? legS(1) + armS(1) + farProp : `<g class="mo-far">${legS(1)}${armS(1)}${farProp}</g>`;
+  g += shape(J => moSeg(J.sh, J.hc, 2.4, 2.2, 1, 0.5)) + shape(J => moTorso(J, m.front)) + circ(J => J.hc, 5.9, "mo-fill");
+  g += legS(0) + armS(0);
   if (pk) { const p0 = moPropAt(pk, at[0]); if (p0) g += circ(J => moPropAt(pk, J).c, p0.r, "mo-prop" + (pk === "ball" || pk === "kneeball" ? " ball" : "")); }
   return `<svg class="mo" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(m.label || "동작")} 움직임">${g}</svg>`;
 }

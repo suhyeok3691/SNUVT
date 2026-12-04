@@ -1559,6 +1559,10 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     await a.go("train");
     const row = await p.$(`li.tap[data-act="ex"][data-n="고블릿 스쿼트"]`); assert.ok(row, "고블릿 스쿼트 줄"); await row.click(); await p.waitForTimeout(300);
     assert.ok(await p.$("#sheet:not([hidden]) .mo-box svg.mo animate"), "움짤");
+    // 2D 마네킹(2026-12-04): 마디마다 살 있는 모양(몸통 · 팔다리 · 손발 · 머리) + 바닥 그림자, 먼 쪽은 옅은 묶음
+    assert.ok(await p.$$eval("#sheet .mo-box svg.mo .mo-fill", l => l.length) >= 14, "마네킹 마디");
+    assert.ok(await p.$("#sheet .mo-box svg.mo .mo-shadow"), "그림자");
+    assert.ok(await p.$("#sheet .mo-box svg.mo g.mo-far .mo-fill"), "먼 쪽 팔다리");
     assert.match(await a.text("#sheet .ex-miss"), /이렇게 하지 않기.*뒤꿈치/);
     assert.strictEqual(await p.$$eval("#sheet a[href^='http']", l => l.length), 0, "바깥 링크 없음");
     if (process.env.SHOTDIR) { await p.waitForTimeout(900); await p.screenshot({ path: `${process.env.SHOTDIR}/motion-sheet${process.env.DARK ? "-dark" : ""}.png` }); }
