@@ -11,10 +11,11 @@ const NOW = new Date("2026-11-01T10:00:00+09:00");
 const VIEWS = ["home", "practice", "notes", "video", "jp", "scout", "train", "plan", "rec", "season", "comps", "cup", "fr", "campus", "money", "sched", "report", "roster", "intake"];
 const TYPES = { js: "text/javascript", html: "text/html", css: "text/css", png: "image/png", webmanifest: "application/manifest+json", json: "application/json" };
 
-async function openApp(browser, role, { width = 390, height = 844, now = NOW, fonts = false } = {}) {
+async function openApp(browser, role, { width = 390, height = 844, now = NOW, fonts = false, init = null } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, serviceWorkers: "block", timezoneId: "Asia/Seoul", locale: "ko-KR" });
   const page = await ctx.newPage(), errs = [], missing = [];
   await page.clock.setFixedTime(now);
+  if (init) await page.addInitScript(init);
   await page.route("**/*", r => {
     const u = new URL(r.request().url());
     if (u.hostname === "cdn.jsdelivr.net" && u.pathname.includes("supabase")) return r.fulfill({ body: mockScript(role), contentType: "text/javascript" });
@@ -1723,6 +1724,34 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.ok(mf.d > mf.h3 && mf.h3 > mf.b, "크기 차이"); clean(m); await m.ctx.close();
     const d = await openApp(b, "coach", { width: 1200, height: 900 }), df = await fs(d);
     assert.strictEqual(df.d, 96); assert.strictEqual(df.h3, 20); await d.ctx.close();
+  },
+  // 처음 로그인 소개 카드: 새 계정(intro_seen false)만 한 번, 넘기기 · 시작 · 건너뛰기, 본 뒤 다시 안 뜸
+  async intro(b) {
+    const old = await openApp(b, "player");
+    assert.strictEqual(await old.page.$("#intro"), null, "이미 본 계정은 안 뜸"); clean(old); await old.ctx.close();
+    for (const [w, h] of [[390, 844], [1200, 900]]) {
+      const a = await openApp(b, "player", { width: w, height: h, init: () => { window.__intro = 1; } }), p = a.page;
+      await p.evaluate(() => { window.__rpc = []; const o = sb.rpc.bind(sb); sb.rpc = (n, x) => { window.__rpc.push(n); return o(n, x); }; });
+      assert.ok(await p.isVisible("#intro .intro"), "소개 카드");
+      assert.deepStrictEqual(await p.$$eval("#intro .intro-s h2", l => l.map(x => x.textContent)), ["홈", "훈련", "피지컬", "대회"]);
+      const box = await p.$eval("#intro .intro", e => { const r = e.getBoundingClientRect(); return [r.width, r.height]; });
+      if (w === 390) assert.ok(box[0] >= 370 && box[1] === 844, "휴대폰은 화면 전체 " + box); else assert.ok(box[0] === 440 && box[1] < 900, "웹은 가운데 카드");
+      if (process.env.DARK) await p.emulateMedia({ colorScheme: "dark" });
+      const shot = async n => { if (process.env.SHOTDIR) await p.screenshot({ path: path.join(process.env.SHOTDIR, `intro-${w === 390 ? "phone" : "web"}-${n}${process.env.DARK ? "-dark" : ""}.png`) }); };
+      await p.waitForTimeout(400); await shot(1);
+      for (let i = 0; i < 3; i++) { await p.click("#intro .intro-next"); await p.waitForTimeout(350); if (i === 1) await shot(3); }
+      assert.strictEqual(await p.textContent("#intro .intro-next"), "시작");
+      assert.strictEqual(await p.$$eval("#intro .intro-dots .on", l => l.length), 1);
+      const vis = await p.$eval('#intro .intro-s[aria-hidden="false"]', e => { const r = e.getBoundingClientRect(); return Math.round(r.left); });
+      assert.ok(vis >= 0 && vis < w, "넷째 장이 보임");
+      if (w === 390) await p.click("#intro .intro-next"); else await p.click("#intro .intro-skip");
+      await p.waitForTimeout(300);
+      assert.strictEqual(await p.$("#intro"), null, "닫힘");
+      assert.deepStrictEqual(await p.evaluate(() => window.__rpc), ["intro_done"], "본 걸로 저장");
+      await p.evaluate(() => render()); await p.waitForTimeout(100);
+      assert.strictEqual(await p.$("#intro"), null, "다시 안 뜸");
+      clean(a); await a.ctx.close();
+    }
   },
   async nyear(b) {
     const a = await openApp(b, "coach"), p = a.page;

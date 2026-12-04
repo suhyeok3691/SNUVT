@@ -3083,3 +3083,15 @@ revoke all on function private.guard_super() from public, anon, authenticated;
 drop trigger if exists profiles_guard_super on public.profiles;
 create trigger profiles_guard_super before update of super on public.profiles
   for each row execute function private.guard_super();
+
+-- ============ 2026-12-04 처음 로그인 소개 카드: 본 사람 표시 ============
+-- 이미 있는 계정은 본 걸로(true), 새 계정부터 false → 처음 들어오면 한 번 뜸
+alter table public.profiles add column if not exists intro_seen boolean not null default true;
+alter table public.profiles alter column intro_seen set default false;
+create or replace function public.intro_done()
+ returns void language sql security definer set search_path to ''
+as $function$ update public.profiles set intro_seen = true where id = auth.uid(); $function$;
+revoke all on function public.intro_done() from public, anon;
+grant execute on function public.intro_done() to authenticated;
+-- 2026-12-04 사용자 요청: 기존 부원도 소개 카드를 한 번 보게
+update public.profiles set intro_seen = false where intro_seen = true;

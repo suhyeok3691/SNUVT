@@ -17,6 +17,7 @@ const db = {
   profiles:[{id:'u1',email:'coach@snuvt.test',role:'coach',player_id:P1},{id:'u3',email:'new@snuvt.test',role:'pending',player_id:null}],
 };
 const me = role==='coach'?{id:'u1',role:'coach',player_id:P1}:{id:'u2',role:'player',player_id:P2};
+if(window.__intro)me.intro_seen=false; // 처음 로그인 소개 카드 테스트
 function q(t){ const res={data:db[t]||[],error:null}; const KEY={day_picks:r=>r.player_id+r.date,team_off:r=>r.date,health:r=>r.player_id}; window.__w=window.__w||[]; let del=false, ins=null;
   const o={select:()=>o,order:()=>o,gte:()=>o,lt:()=>o,limit:()=>o,range:()=>o,in:()=>o,eq:(k,v)=>{ if(del&&!window.__offline){ db[t]=(db[t]||[]).filter(r=>r[k]!==v); } return o;},
   insert:r=>{if(window.__offline)return o; window.__w.push([t,'insert',r]); ins={id:'n'+Math.random(),author:me.id,created_at:new Date().toISOString(),...r}; (db[t]=db[t]||[]).push(ins); return o;},
