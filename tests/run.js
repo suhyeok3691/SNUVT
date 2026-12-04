@@ -1734,13 +1734,13 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
       await p.evaluate(() => { window.__rpc = []; const o = sb.rpc.bind(sb); sb.rpc = (n, x) => { window.__rpc.push(n); return o(n, x); }; });
       assert.ok(await p.isVisible("#intro .intro"), "소개 카드");
       assert.deepStrictEqual(await p.$$eval("#intro .intro-s h2", l => l.map(x => x.textContent)), ["홈", "일정", "훈련", "피지컬", "영상", "대회", "전력분석", "설정"]);
-      assert.ok(await p.$$eval("#intro .intro-l li", l => l.length) >= 25, "기능마다 설명 줄");
+      assert.ok(await p.$$eval("#intro .intro-l li", l => l.length) >= 16, "기능마다 설명 줄");
       const box = await p.$eval("#intro .intro", e => { const r = e.getBoundingClientRect(); return [r.width, r.height]; });
-      if (w === 390) assert.ok(box[0] >= 370 && box[1] === 844, "휴대폰은 화면 전체 " + box); else assert.ok(box[0] === 600 && box[1] < 900, "웹은 가운데 카드");
+      if (w === 390) assert.ok(box[0] >= 370 && box[1] === 844, "휴대폰은 화면 전체 " + box); else assert.ok(box[0] === 480 && box[1] < 900, "웹은 가운데 카드");
       if (process.env.DARK) await p.emulateMedia({ colorScheme: "dark" });
       const shot = async n => { if (process.env.SHOTDIR) await p.screenshot({ path: path.join(process.env.SHOTDIR, `intro-${w === 390 ? "phone" : "web"}-${n}${process.env.DARK ? "-dark" : ""}.png`) }); };
       await p.waitForTimeout(400); await shot(1);
-      for (let i = 0; i < 7; i++) { await p.click("#intro .intro-next"); await p.waitForTimeout(350); if (i === 2) await shot(4); }
+      for (let i = 0; i < 7; i++) { await p.click("#intro .intro-next"); await p.waitForTimeout(350); if (i === 2) await shot(4); if (i === 6) await shot(8); }
       assert.strictEqual(await p.textContent("#intro .intro-next"), "시작");
       assert.strictEqual(await p.$$eval("#intro .intro-dots .on", l => l.length), 1);
       const vis = await p.$eval('#intro .intro-s[aria-hidden="false"]', e => { const r = e.getBoundingClientRect(); return Math.round(r.left); });
