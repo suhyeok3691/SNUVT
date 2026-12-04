@@ -3093,3 +3093,5 @@ create or replace function public.intro_done()
 as $function$ update public.profiles set intro_seen = true where id = auth.uid(); $function$;
 revoke all on function public.intro_done() from public, anon;
 grant execute on function public.intro_done() to authenticated;
+-- 2026-12-04 사용자 요청: 기존 부원도 소개 카드를 한 번 보게
+update public.profiles set intro_seen = false where intro_seen = true;
