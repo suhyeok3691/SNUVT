@@ -2401,8 +2401,8 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
 .intro-ic { width: 64px; height: 64px; border-radius: var(--r-card, 20px); background: var(--blue-soft); color: var(--blue); display: grid; place-items: center; margin-bottom: 16px; }
 .intro-ic svg { width: 32px; height: 32px; stroke-width: 1.6; }
 .intro-s h2 { margin: 0 0 8px; font-family: var(--f-body); font-size: 28px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); }
-.intro-l { list-style: none; margin: 20px 0 0; padding: 0; width: 100%; max-width: 400px; text-align: left; }
-.intro-l li { display: grid; gap: 3px; padding: 13px 0; border-top: 1px solid var(--line); }
+.intro-l { list-style: none; margin: 20px 0 0; padding: 0; width: 100%; max-width: 320px; text-align: left; }
+.intro-l li { display: grid; grid-template-columns: 84px 1fr; gap: 12px; align-items: baseline; padding: 14px 0; border-top: 1px solid var(--line); }
 .intro-l li:first-child { border-top: 0; }
 .intro-l b { font-size: 14px; font-weight: 700; color: var(--blue); }
 .intro-l span { font-size: 15px; line-height: 1.45; color: var(--ink); word-break: keep-all; }
@@ -2415,11 +2415,11 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
 .intro-next { width: 100%; max-width: 360px; min-height: 50px; font-size: 16px; font-weight: 600; }
 @media (min-width: 760px) {
   .intro-bg { background: rgba(10, 16, 30, 0.45); }
-  .intro { width: 600px; height: 720px; max-height: calc(100vh - 48px); padding: 14px 0 22px; border-radius: var(--r-card, 20px); background: var(--surface); box-shadow: 0 24px 60px rgba(10, 16, 30, 0.25); animation: moreUp .3s cubic-bezier(.2, .8, .2, 1); }
+  .intro { width: 480px; height: 600px; max-height: calc(100vh - 48px); padding: 14px 0 22px; border-radius: var(--r-card, 20px); background: var(--surface); box-shadow: 0 24px 60px rgba(10, 16, 30, 0.25); animation: moreUp .3s cubic-bezier(.2, .8, .2, 1); }
   .intro-next { max-width: 320px; }
-  .intro-s { padding: 0 56px; }
+  .intro-s { padding: 0 52px; }
   .intro-l { max-width: none; }
-  .intro-l li { grid-template-columns: 96px 1fr; gap: 16px; align-items: baseline; padding: 15px 0; }
+  .intro-l li { grid-template-columns: 96px 1fr; gap: 16px; padding: 15px 0; }
   .intro-l b { font-size: 15px; }
   .intro-s h2 { font-size: 30px; }
 }
@@ -2456,6 +2456,6 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
 <script src="js/live.js?v=252"></script>
 <script src="js/report.js?v=6"></script>
 <script src="js/money.js?v=6"></script>
-<script src="js/app.js?v=334"></script>
+<script src="js/app.js?v=335"></script>
 </body>
 </html>
