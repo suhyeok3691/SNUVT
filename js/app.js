@@ -4720,7 +4720,7 @@ const INTRO = [
   ["chart", "전력분석", [["경기", "경기 영상을 보며 플레이 하나하나 기록"], ["시즌", "공격 효율 · 리시브 · 서브 같은 팀 지표와 선수별 누적"], ["팀별", "상대 팀 경기를 모아 시작 로테이션 · 로테이션별 득실"], ["리포트", "상대 분석 리포트, PPT로 내보내기"]]],
   ["bell", "설정", [["내 정보", "오른쪽 위 내 동그라미에서 연락처 · 년차 · 목표 같은 내 정보"], ["알림", "운동 기록 · 새 공지 알림 켜기, 받을 시각 정하기"], ["밝기", "오른쪽 위 버튼으로 밝은 화면 · 어두운 화면"]]],
 ];
-const INTRO_KEY = () => "snuvt-intro-" + uid(), intro = { i: 0, on: false };
+const INTRO_KEY = () => "snuvt-intro2-" + uid(), intro = { i: 0, on: false };
 function introCheck() {
   if (intro.on || state.introSeen !== false || !state.loaded || state.booting || state.recovery || !state.role || state.role === "pending" || needsSelfReg() || lsGet(INTRO_KEY())) return;
   intro.on = true; intro.i = 0;
