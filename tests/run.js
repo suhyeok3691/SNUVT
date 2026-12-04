@@ -1545,6 +1545,9 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     // 모든 동작이 숫자 깨짐 없이 그려지고 움직임
     const bad = await p.evaluate(() => Object.keys(MO_LIB).filter(k => { const s = moSvg(k); return !/<animate /.test(s) || /NaN|undefined|Infinity/.test(s); }));
     assert.deepStrictEqual(bad, []);
+    // 검토(2026-12-05): 어느 순간에도 손 · 발 · 머리가 바닥을 뚫지 않음
+    const under = await p.evaluate(() => Object.keys(MO_LIB).filter(k => !MO_LIB[k].draw && moFrames(MO_LIB[k]).frames.some(f => { const J = moJoints(f, MO_LIB[k]); return [...J.leg.flat(), ...J.arm.flat(), J.hc].some(q => q[1] < -1.6); })));
+    assert.deepStrictEqual(under, [], "바닥 뚫는 동작");
     // 검수(2026-11-29): 1년 동안 포지션 · 웨이트 경험마다 나오는 운동 + program.js 의 모든 운동 이름에 움짤과 하는 법이 다 있음
     const src = require("fs").readFileSync(ROOT + "js/program.js", "utf8"), stat = [...src.matchAll(/name:\s*"([^"]+)"/g)].map(x => x[1]);
     const miss = await p.evaluate(stat => { const out = new Set(stat), d0 = new Date("2026-02-23T12:00:00"), ps = [];
