@@ -3836,6 +3836,7 @@ document.addEventListener("click", async ev => {
   if (act === "intronext") return intro.i >= INTRO.length - 1 ? introEnd() : introGo(intro.i + 1);
   if (act === "introdot") return introGo(+b.dataset.i);
   if (act === "introend") return introEnd();
+  if (act === "intronever") return introEnd(true);
   if (act === "nudgeon") return pushOn({ e: true, nt: true, eh: 22 });
   if (act === "nudgeoff") { lsSet(NUDGE_KEY(), 1); return pushNudge(); }
   if (act === "pushoff") return pushOff();
@@ -4708,7 +4709,7 @@ async function pushNudge() {
   el.innerHTML = st === "ask" ? `<section class="panel nudge"><div><b>알림 켜기</b></div><div class="row nowrap"><button class="btn primary small" type="button" data-act="nudgeon">켜기</button><button class="btn link small" type="button" data-act="nudgeoff">나중에</button></div></section>`
     : "";
 }
-// 처음 로그인 소개 카드: 승인된 사람이 처음 들어오면 한 번. 끝까지 보거나 건너뛰면 다시 안 뜸(profiles.intro_seen + 이 기기)
+// 소개 카드: 앱을 열 때마다 뜨고, '다시 보지 않기'를 누르면 다시 안 뜸(profiles.intro_seen + 이 기기)
 const INTRO = [
   ["home", "홈", [["오늘", "그날 일정 · 훈련 계획 · 피지컬을 맨 위에. 못 가면 오른쪽 '불참'"], ["할 일", "아직 답하지 않은 투표를 한곳에 모아서"], ["공지", "팀 공지, 새 공지는 휴대폰 알림으로"], ["달력", "날짜를 누르면 그날 일정 · 불참 · 투표"]]],
   ["schedule", "일정", [["다가오는", "2주 안 훈련 · 교류전 · OB전 · 대회를 카드로"], ["투표", "대회 · 교류전마다 참 · 불참, 불참은 사유와 함께"], ["전체 일정", "학기 전체 대회 · 교류전 · 교내 대회"]]],
@@ -4724,9 +4725,9 @@ function introCheck() {
   if (intro.on || state.introSeen !== false || !state.loaded || state.booting || state.recovery || !state.role || state.role === "pending" || needsSelfReg() || lsGet(INTRO_KEY())) return;
   intro.on = true; intro.i = 0;
   document.body.insertAdjacentHTML("beforeend", `<div class="intro-bg" id="intro"><div class="intro" role="dialog" aria-modal="true" aria-label="SNUVT">
-    <button class="intro-skip" type="button" data-act="introend">건너뛰기</button>
+    <button class="intro-skip" type="button" data-act="introend">닫기</button>
     <div class="intro-view"><div class="intro-track">${INTRO.map(([k, t, l], i) => `<section class="intro-s" aria-hidden="${i ? "true" : "false"}"><div class="intro-ic">${svg(k)}</div><h2>${t}</h2><ul class="intro-l">${l.map(([a, d]) => `<li><b>${a}</b><span>${d}</span></li>`).join("")}</ul></section>`).join("")}</div></div>
-    <div class="intro-foot"><div class="intro-dots">${INTRO.map((x, i) => `<button type="button" data-act="introdot" data-i="${i}" aria-label="${i + 1}"></button>`).join("")}</div><button class="btn primary intro-next" type="button" data-act="intronext">다음</button></div>
+    <div class="intro-foot"><div class="intro-dots">${INTRO.map((x, i) => `<button type="button" data-act="introdot" data-i="${i}" aria-label="${i + 1}"></button>`).join("")}</div><button class="btn primary intro-next" type="button" data-act="intronext">다음</button><button class="intro-never" type="button" data-act="intronever">다시 보지 않기</button></div>
   </div></div>`);
   document.body.classList.add("noscroll");
   const el = document.querySelector("#intro .intro");
@@ -4743,10 +4744,10 @@ function introGo(i) {
   bg.querySelectorAll(".intro-dots button").forEach((d, k) => d.classList.toggle("on", k === intro.i));
   bg.querySelector(".intro-next").textContent = intro.i === INTRO.length - 1 ? "시작" : "다음";
 }
-function introEnd() {
+// 닫기 · 시작 = 이번만 닫음(앱을 다시 열면 또 뜸), 다시 보지 않기 = profiles.intro_seen + 이 기기
+function introEnd(never) {
   const bg = document.getElementById("intro");
-  lsSet(INTRO_KEY(), 1); state.introSeen = true;
-  if (sb) sb.rpc("intro_done").then(() => {}, () => {});
+  if (never) { lsSet(INTRO_KEY(), 1); state.introSeen = true; if (sb) sb.rpc("intro_done").then(() => {}, () => {}); }
   if (!bg) return;
   document.body.classList.remove("noscroll");
   bg.classList.add("out"); setTimeout(() => bg.remove(), reduceMotion() ? 0 : 200);

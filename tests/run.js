@@ -1745,17 +1745,27 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
       assert.strictEqual(await p.$$eval("#intro .intro-dots .on", l => l.length), 1);
       const vis = await p.$eval('#intro .intro-s[aria-hidden="false"]', e => { const r = e.getBoundingClientRect(); return Math.round(r.left); });
       assert.ok(vis >= 0 && vis < w, "마지막 장이 보임");
+      // 닫기 · 시작 = 이번만 (저장 없음, 이번 화면에선 다시 안 뜸)
       if (w === 390) await p.click("#intro .intro-next"); else await p.click("#intro .intro-skip");
       await p.waitForTimeout(300);
       assert.strictEqual(await p.$("#intro"), null, "닫힘");
-      assert.deepStrictEqual(await p.evaluate(() => window.__rpc), ["intro_done"], "본 걸로 저장");
+      assert.deepStrictEqual(await p.evaluate(() => window.__rpc), [], "이번만 닫으면 저장 안 함");
+      await p.evaluate(() => render()); await p.waitForTimeout(100);
+      assert.strictEqual(await p.$("#intro"), null, "같은 화면에선 다시 안 뜸");
+      // 앱을 다시 열면 또 뜸 → 다시 보지 않기
+      await p.evaluate(() => { intro.on = false; render(); }); await p.waitForTimeout(200);
+      assert.ok(await p.isVisible("#intro .intro-never"), "다시 열면 또 뜸");
+      await p.click("#intro .intro-never"); await p.waitForTimeout(300);
+      assert.strictEqual(await p.$("#intro"), null, "닫힘");
+      assert.deepStrictEqual(await p.evaluate(() => window.__rpc), ["intro_done"], "다시 보지 않기 = 저장");
+      await p.evaluate(() => { intro.on = false; render(); }); await p.waitForTimeout(100);
       await p.evaluate(() => render()); await p.waitForTimeout(100);
       assert.strictEqual(await p.$("#intro"), null, "다시 안 뜸");
       clean(a); await a.ctx.close();
     }
     // 저장본(이 기기 화면 자료)으로 먼저 그린 뒤 프로필을 받아도 뜸 — 화면이 같아 다시 그리기를 건너뛸 때
     const c = await openApp(b, "player", { init: () => { window.__intro = 1; } }), q = c.page;
-    await q.evaluate(() => { introEnd(); lsDel(INTRO_KEY()); state.introSeen = false; intro.on = false; render(true); });
+    await q.evaluate(() => { introEnd(true); lsDel(INTRO_KEY()); state.introSeen = false; intro.on = false; render(true); });
     await q.waitForTimeout(300);
     assert.ok(await q.isVisible("#intro .intro"), "다시 그리기를 건너뛰어도 뜸");
     clean(c); await c.ctx.close();

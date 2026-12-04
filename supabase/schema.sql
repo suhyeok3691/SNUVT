@@ -3095,3 +3095,5 @@ revoke all on function public.intro_done() from public, anon;
 grant execute on function public.intro_done() to authenticated;
 -- 2026-12-04 사용자 요청: 기존 부원도 소개 카드를 한 번 보게
 update public.profiles set intro_seen = false where intro_seen = true;
+-- 2026-12-04 사용자 요청: 소개 카드는 '다시 보지 않기'를 눌러야 안 뜸 → 그 전 규칙(닫기 = 본 것)으로 닫은 사람도 다시 보게
+update public.profiles set intro_seen = false where intro_seen = true;
