@@ -3429,6 +3429,7 @@ function render(soft) {
   mnoteSync();
   if (document.getElementById("rpForm")) rpFit();
   pushNudge();
+  introCheck();
 }
 // 화면 넘김: 새 화면만 짧게 서서히 나타남 (투명도만 바꿔서 휴대폰에서도 가볍게)
 const reduceMotion = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; } };
@@ -3831,6 +3832,9 @@ document.addEventListener("click", async ev => {
   }
   if (act === "xlsx") return exportXlsx(state.repSy || seasonRange().sy);
   if (act === "pushon") return pushOn();
+  if (act === "intronext") return intro.i >= INTRO.length - 1 ? introEnd() : introGo(intro.i + 1);
+  if (act === "introdot") return introGo(+b.dataset.i);
+  if (act === "introend") return introEnd();
   if (act === "nudgeon") return pushOn({ e: true, nt: true, eh: 22 });
   if (act === "nudgeoff") { lsSet(NUDGE_KEY(), 1); return pushNudge(); }
   if (act === "pushoff") return pushOff();
@@ -4332,6 +4336,7 @@ async function loadProfile() {
   }
   await loadTeam(r.data ? r.data.team_id : "men");
   applyMe({ role: r.data ? r.data.role : "pending", super: !!(r.data && r.data.super), player_id: r.data ? r.data.player_id : null });
+  state.introSeen = !(r.data && r.data.intro_seen === false);
   // 저장본으로 먼저 보여 줬는데 이제 권한이 없으면(승인 취소 등) 저장본을 지우고 처음부터
   if (!state.canWrite && state.loaded) { lsDel(snapKey()); location.reload(); return; }
   const again = !!state.loaded && !state.booting; // 로그인 상태 새로 고침(앱으로 돌아올 때 등): 화면이 같으면 그대로 둠
@@ -4702,6 +4707,51 @@ async function pushNudge() {
   el.innerHTML = st === "ask" ? `<section class="panel nudge"><div><b>알림 켜기</b></div><div class="row nowrap"><button class="btn primary small" type="button" data-act="nudgeon">켜기</button><button class="btn link small" type="button" data-act="nudgeoff">나중에</button></div></section>`
     : "";
 }
+// 처음 로그인 소개 카드: 승인된 사람이 처음 들어오면 한 번. 끝까지 보거나 건너뛰면 다시 안 뜸(profiles.intro_seen + 이 기기)
+const INTRO = [
+  ["home", "홈", "오늘 일정 · 불참 · 투표"],
+  ["record", "훈련", "훈련 계획 · 훈련 노트"],
+  ["physical", "피지컬", "이번 주 운동 · 기록"],
+  ["trophy", "대회", "엔트리 · 실시간 기록 · 정산"],
+];
+const INTRO_KEY = () => "snuvt-intro-" + uid(), intro = { i: 0, on: false };
+function introCheck() {
+  if (intro.on || state.introSeen !== false || !state.loaded || state.booting || state.recovery || !state.role || state.role === "pending" || needsSelfReg() || lsGet(INTRO_KEY())) return;
+  intro.on = true; intro.i = 0;
+  document.body.insertAdjacentHTML("beforeend", `<div class="intro-bg" id="intro"><div class="intro" role="dialog" aria-modal="true" aria-label="SNUVT">
+    <button class="intro-skip" type="button" data-act="introend">건너뛰기</button>
+    <div class="intro-view"><div class="intro-track">${INTRO.map(([k, t, l], i) => `<section class="intro-s" aria-hidden="${i ? "true" : "false"}"><div class="intro-ic">${svg(k)}</div><h2>${t}</h2><p>${l}</p></section>`).join("")}</div></div>
+    <div class="intro-foot"><div class="intro-dots">${INTRO.map((x, i) => `<button type="button" data-act="introdot" data-i="${i}" aria-label="${i + 1}"></button>`).join("")}</div><button class="btn primary intro-next" type="button" data-act="intronext">다음</button></div>
+  </div></div>`);
+  document.body.classList.add("noscroll");
+  const el = document.querySelector("#intro .intro");
+  let x0 = null;
+  el.addEventListener("touchstart", e => { x0 = e.touches[0].clientX; }, { passive: true });
+  el.addEventListener("touchend", e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 50) introGo(intro.i + (dx < 0 ? 1 : -1)); }, { passive: true });
+  introGo(0);
+}
+function introGo(i) {
+  const bg = document.getElementById("intro"); if (!bg) return;
+  intro.i = Math.max(0, Math.min(INTRO.length - 1, i));
+  bg.querySelector(".intro-track").style.transform = `translateX(${-100 * intro.i}%)`;
+  bg.querySelectorAll(".intro-s").forEach((s, k) => s.setAttribute("aria-hidden", k === intro.i ? "false" : "true"));
+  bg.querySelectorAll(".intro-dots button").forEach((d, k) => d.classList.toggle("on", k === intro.i));
+  bg.querySelector(".intro-next").textContent = intro.i === INTRO.length - 1 ? "시작" : "다음";
+}
+function introEnd() {
+  const bg = document.getElementById("intro");
+  lsSet(INTRO_KEY(), 1); state.introSeen = true;
+  if (sb) sb.rpc("intro_done").then(() => {}, () => {});
+  if (!bg) return;
+  document.body.classList.remove("noscroll");
+  bg.classList.add("out"); setTimeout(() => bg.remove(), reduceMotion() ? 0 : 200);
+}
+document.addEventListener("keydown", ev => {
+  if (!document.getElementById("intro")) return;
+  if (ev.key === "Escape") introEnd();
+  else if (ev.key === "ArrowRight") introGo(intro.i + 1);
+  else if (ev.key === "ArrowLeft") introGo(intro.i - 1);
+});
 // 하루 한 번: 앞으로 4주 운동 있는 날 갱신
 async function pushRefresh() {
   if (!pushOk() || !state.myPid || !navigator.onLine || Notification.permission !== "granted" || lsGet(PUSH_DAY()) === iso(today())) return;
