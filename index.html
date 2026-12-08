@@ -2426,6 +2426,20 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .intro { box-shadow: none; } }
 :root[data-theme="dark"] .intro { box-shadow: none; }
 @media (prefers-reduced-motion: reduce) { .intro-track, .intro-dots button { transition: none; } .intro-bg, .intro { animation: none; } }
+/* 출석 투표 마감 (2026-12-08): 마감 뒤 버튼은 잠긴 모양(회색 · 자물쇠), 창 안 마감 시각 한 줄 */
+.vote-btn.locked, .vote-btn.locked.primary, .vote-btn.locked.voted.go, .vote-btn.locked.voted.no { background: var(--surface-2); border-color: var(--line); color: var(--muted); }
+.vote-btn.locked, .btn.link.locked { display: inline-flex; align-items: center; gap: 4px; }
+.btn.link.locked { color: var(--muted); }
+svg.lk { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; flex: none; }
+.vote-due { display: flex; align-items: center; gap: 5px; margin: 4px 0 8px; font-size: 12px; color: var(--muted); }
+.vote-due.late { color: var(--warn); font-weight: 600; }
+.cf-card .vote-due { justify-content: center; }
+.late-why { margin-bottom: 10px; }
+.late-c { font-size: 10.5px; padding: 1px 6px; margin-left: 4px; }
+.late-list { list-style: none; margin: 6px 0 14px; padding: 0; }
+.late-list li { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.late-list li p { margin: 3px 0 0; }
+.lt-h { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 </style>
 </head>
 <body>
@@ -2456,6 +2470,6 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
 <script src="js/live.js?v=252"></script>
 <script src="js/report.js?v=6"></script>
 <script src="js/money.js?v=6"></script>
-<script src="js/app.js?v=335"></script>
+<script src="js/app.js?v=336"></script>
 </body>
 </html>

@@ -1405,6 +1405,32 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.strictEqual(await q.evaluate(() => state.view), "intake");
     clean(c); await c.ctx.close();
   },
+  // 출석 투표 마감(2026-12-08): 그 주 훈련은 전주 일요일 23:59 마감 → 뒤에 바꾸면 사유 필수(vote_late), 훈련 담당 이상 홈 '할 일'에서 확인
+  async votedue(b) {
+    const a = await openApp(b, "player", { now: new Date("2026-11-04T10:00:00+09:00") }), p = a.page;
+    await a.go("home");
+    assert.deepStrictEqual(await p.evaluate(() => [voteLate("2026-11-04"), voteLate("2026-11-09"), dueTxt("2026-11-09"), dueTxt("2026-11-04")]), [true, false, "마감 11/8 (일) 23:59", "마감 11/1 (일) 23:59"]);
+    assert.ok(await p.$('.hh-acts .vote-btn.locked svg.lk'), "마감 뒤 잠긴 모양");
+    await p.click('.hh-acts [data-act="absopen"]'); await p.waitForTimeout(300);
+    assert.match(await a.text("#sheet .vote-due.late"), /마감 11\/1 \(일\) 23:59/);
+    await p.click('#absForm button[type="submit"]'); await p.waitForTimeout(300);
+    assert.deepStrictEqual(await a.writes("absences"), [], "사유 없으면 안 냄");
+    await p.fill("#abs-late", "병원 예약"); await p.click('#absForm button[type="submit"]'); await p.waitForTimeout(400);
+    const w = await p.evaluate(() => window.__w.filter(x => ["vote_late", "absences"].includes(x[0])).map(x => [x[0], x[1], x[2] && (x[2].reason || "")]));
+    assert.deepStrictEqual(w.map(x => x[0]), ["vote_late", "absences"], "사유 먼저");
+    assert.strictEqual(w[0][2], "병원 예약");
+    assert.deepStrictEqual(await p.evaluate(() => { const r = window.__w.find(x => x[0] === "vote_late")[2]; return [r.kind, r.date, r.what, r.player_id]; }), ["abs", "2026-11-04", "out", "p2"]);
+    clean(a); await a.ctx.close();
+    const c = await openApp(b, "coach", { now: new Date("2026-11-04T10:00:00+09:00") }), q = c.page;
+    await q.evaluate(async () => { (window.__db.vote_late = window.__db.vote_late || []).push({ id: "vl1", player_id: "p2", kind: "abs", date: "2026-11-04", ref_id: null, what: "out", reason: "병원 예약", created_at: "2026-11-04T09:30:00+09:00", seen_at: null }); state.dirty = false; await loadAll(); });
+    await c.go("home");
+    assert.match(await c.text(".home-todo"), /마감 후 변경 1건/);
+    await q.click('.home-todo [data-act="lateopen"]'); await q.waitForTimeout(300);
+    assert.match(await c.text("#sheet .late-list"), /홍길동 불참 11\/4 \(수\) 정규 훈련 병원 예약/);
+    await q.click('#sheet [data-act="lateseen"]'); await q.waitForTimeout(300);
+    assert.doesNotMatch(await c.text("main"), /마감 후 변경/);
+    clean(c); await c.ctx.close();
+  },
   // 새 스타일(하나뿐): 예전 화면 고르기 없음 · 홈 '다가오는 일정' 가로 카드 → 누르면 그 대회
   async soft(b) {
     // 예전 화면 고르기(?ui=court)는 없앰: 예전에 court를 저장한 기기도 새 화면, 저장 값은 지움

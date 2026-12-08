@@ -3097,3 +3097,118 @@ grant execute on function public.intro_done() to authenticated;
 update public.profiles set intro_seen = false where intro_seen = true;
 -- 2026-12-04 사용자 요청: 소개 카드는 '다시 보지 않기'를 눌러야 안 뜸 → 그 전 규칙(닫기 = 본 것)으로 닫은 사람도 다시 보게
 update public.profiles set intro_seen = false where intro_seen = true;
+
+-- 2026-12-08 훈련 출석 투표 주간 마감: 그 주(월–일) 정규 훈련 불참 · 자율 훈련 참/불참은 전주 일요일 23:59(KST)에 마감.
+-- 마감 뒤에도 바꿀 수 있지만 사유를 남겨야 함(vote_late) → 훈련 담당 · 부주장 · 관리자(attend)가 홈 '할 일'에서 확인.
+-- 자율 훈련이 마감 뒤에 열렸으면 그 자율 훈련 마감 = 연 뒤 24시간과 시작 시각 중 빠른 것.
+create or replace function private.vote_due(d date, sid uuid default null) returns timestamptz
+language sql stable security definer set search_path = '' as $$
+  with w as (select ((d - (extract(isodow from d)::int - 1))::timestamp at time zone 'Asia/Seoul') as due)
+  select case when sid is null then w.due else coalesce((
+    select case when o.created_at < w.due then w.due
+      else least(o.created_at + interval '24 hours',
+        (o.date + case when o.start_time ~ '^\d{1,2}:\d{2}' then substring(o.start_time from '^\d{1,2}:\d{2}')::time else time '23:59' end)::timestamp at time zone 'Asia/Seoul') end
+    from public.open_sessions o where o.id = sid), w.due) end
+  from w
+$$;
+
+create table if not exists public.vote_late (
+  id uuid primary key default gen_random_uuid(),
+  team_id text not null default private.my_team() references public.teams(id),
+  player_id uuid not null references public.players(id) on delete cascade,
+  kind text not null check (kind in ('abs', 'open')),
+  date date not null,
+  ref_id uuid,
+  what text not null check (what in ('out', 'in', 'edit')),
+  reason text not null check (char_length(btrim(reason)) between 1 and 200),
+  created_at timestamptz not null default now(),
+  seen_by uuid references auth.users(id) on delete set null,
+  seen_at timestamptz
+);
+create index if not exists vote_late_team on public.vote_late (team_id, created_at desc);
+create index if not exists vote_late_player on public.vote_late (player_id, date);
+alter table public.vote_late enable row level security;
+create policy "team scope" on public.vote_late as restrictive for all using (team_id = (select private.my_team())) with check (team_id = (select private.my_team()));
+create policy "late read" on public.vote_late for select to authenticated using (player_id = (select private.my_player_id()) or private.can('attend'));
+create policy "late add" on public.vote_late for insert to authenticated with check (player_id = (select private.my_player_id()) and seen_at is null and seen_by is null);
+create trigger keep_deleted before delete on public.vote_late for each row execute function private.keep_deleted();
+
+-- 확인 표시는 attend 만 (다른 칸은 못 바꿈)
+create or replace function public.vote_late_seen(ids uuid[]) returns integer
+language plpgsql security definer set search_path = '' as $$
+declare n integer;
+begin
+  if not private.can('attend') then raise exception 'forbidden' using errcode = '42501'; end if;
+  update public.vote_late set seen_by = auth.uid(), seen_at = now()
+  where id = any (ids) and team_id = private.my_team() and seen_at is null;
+  get diagnostics n = row_count;
+  return n;
+end $$;
+revoke all on function public.vote_late_seen(uuid[]) from public, anon;
+grant execute on function public.vote_late_seen(uuid[]) to authenticated;
+
+-- 마감 뒤 본인 변경은 방금(10분 안) 남긴 사유가 있어야 됨
+create or replace function private.vote_late_guard() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare r record; d date; sid uuid;
+begin
+  if tg_op = 'DELETE' then r := old; else r := new; end if;
+  if r.player_id is distinct from private.my_player_id() then return r; end if;
+  if tg_table_name = 'absences' then d := r.date;
+  else sid := r.session_id; select o.date into d from public.open_sessions o where o.id = sid; end if;
+  if d is null or d < (now() at time zone 'Asia/Seoul')::date or now() < private.vote_due(d, sid) then return r; end if;
+  if tg_op = 'UPDATE' and tg_table_name = 'open_votes' and new.going = old.going then return r; end if;
+  if not exists (select 1 from public.vote_late l where l.player_id = r.player_id and l.date = d and l.ref_id is not distinct from sid
+    and l.kind = case when tg_table_name = 'absences' then 'abs' else 'open' end and l.created_at > now() - interval '10 minutes') then
+    raise exception 'vote_late' using errcode = 'P0001';
+  end if;
+  return r;
+end $$;
+create trigger vote_late_guard before insert or update or delete on public.absences for each row execute function private.vote_late_guard();
+create trigger vote_late_guard before insert or update or delete on public.open_votes for each row execute function private.vote_late_guard();
+
+-- 매일 스냅샷 목록에 vote_late 더함
+CREATE OR REPLACE FUNCTION private.take_snapshot()
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare t text; k integer := 0;
+begin
+  foreach t in array array['teams','profiles','players','player_private','player_contacts','health','tests','pain_checks','lift_sets','logs','day_picks','program_edits',
+    'events','terms','team_off','practice_times','practice_plans','friendlies','event_votes','entries','lineups','absences','open_sessions','open_votes','guest_votes',
+    'notices','videos','training_notes','cups','cup_teams','cup_matches','cup_avail','cup_photos','scout_matches','scout_events','scout_points','live_games','live_rallies','scout_reports',
+    'settle_trips','settle_items','vote_late'] loop
+    if to_regclass('public.' || t) is null then continue; end if;
+    execute format('insert into private.snapshots (tbl, n, data) select %L, count(*), coalesce(jsonb_agg(to_jsonb(x)), ''[]''::jsonb) from public.%I x', t, t);
+    k := k + 1;
+  end loop;
+  delete from private.snapshots where taken_at < now() - interval '15 days';
+  delete from private.trash where deleted_at < now() - interval '60 days';
+  delete from public.client_errors where at < now() - interval '60 days';
+  return k;
+end $function$;
+
+-- 졸업 · 탈퇴 때 마감 후 변경 사유도 지움
+CREATE OR REPLACE FUNCTION private.wipe_personal(pid uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+  delete from public.player_contacts where player_id = pid;
+  delete from public.player_private where player_id = pid;
+  delete from public.health where player_id = pid;
+  delete from public.training_notes where player_id = pid;
+  delete from public.pain_checks where player_id = pid;
+  delete from public.absences where player_id = pid;
+  delete from public.program_edits where player_id = pid;
+  delete from public.day_picks where player_id = pid;
+  delete from public.open_votes where player_id = pid;
+  delete from public.event_votes where player_id = pid;
+  delete from public.vote_late where player_id = pid;
+  delete from public.push_subs where player_id = pid or user_id in (select id from public.profiles where player_id = pid);
+  update public.players set height = null, weight = null, adjust = '{}'::jsonb where id = pid;
+end $function$;
