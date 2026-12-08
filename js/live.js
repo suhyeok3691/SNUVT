@@ -187,7 +187,7 @@ async function lvLineupSave() {
     if (!snu && [...raw, libRaw].some(x => x !== "" && !lvOkId(x))) { toast(`${nm}: 번호는 숫자, 이름표는 OH1 · Li 처럼 넣어 주세요`); return; }
     const slots = raw.map(x => x === "" ? "" : snu ? x : lvNormId(x)), filled = slots.filter(x => x !== ""), lib = libRaw === "" ? "" : snu ? libRaw : lvNormId(libRaw);
     if (filled.length && filled.length < 6) { toast(`${nm} 코트 6자리를 다 넣거나 다 비워 주세요`); return; }
-    if (new Set(filled.map(String)).size !== filled.length) { toast(`${nm} 코트에 같은 선수가 두 번 있어요`); return; }
+    if (new Set(filled.map(String)).size !== filled.length) { toast(`${nm} 코트에 같은 선수 중복`); return; }
     if (lib !== "" && filled.some(x => String(x) === String(lib))) { toast(`${nm} 리베로는 코트 6명과 다른 선수로 넣어 주세요`); return; }
     if (filled.length) lu[side] = { rot: side === "us" ? st.rot : st.orot, slots, lib }; else delete lu[side];
     if (!snu) { // 번호 · 포지션을 명단에 (있으면 포지션만 바꿈)
@@ -199,7 +199,7 @@ async function lvLineupSave() {
   }
   st.lu = lu; sets[setNo] = st;
   try { ok(await sb.from("live_games").update({ roster, sets }).eq("id", g.id)); } catch (e) { toast(failMsg(e)); return; }
-  g.roster = roster; g.sets = sets; closeSheet(); toast("라인업을 저장했어요"); state.dirty = false; render();
+  g.roster = roster; g.sets = sets; closeSheet(); toast("라인업 저장됨"); state.dirty = false; render();
 }
 // 기본 로테: 1 S · 2 OH · 3 MB · 4 OP · 5 OH · 6 MB (모자라면 남는 선수로 채움)
 function lvAutoArrange(list) {
@@ -250,7 +250,7 @@ async function lvSubSave() {
   let inn = typed ? lvNormId(typed) : c.inn;
   if ((inn == null || inn === "") && !snu && pos) inn = lvNextTag(g, side, pos, on6.vals); // 번호 모름 → 이름표
   if (inn == null || inn === "") return toast(snu ? "들어올 선수를 골라 주세요" : "들어올 번호를 넣거나 포지션을 골라 주세요");
-  if (on6.vals.some(x => String(x) === String(inn))) return toast("이미 코트에 있어요");
+  if (on6.vals.some(x => String(x) === String(inn))) return toast("이미 코트에 있음");
   const lu0 = lvLu(g, side, L.set), lu = { rot: lu0.rot || 1, slots: [...lu0.slots], lib: lu0.lib === undefined ? (lvLib(g, side, L.set) ?? "") : lu0.lib };
   if (on6.libZ.includes(c.out)) lu.lib = inn; // 리베로 교체
   else { const k = (((side === "us" ? s.rot : s.orot) - lu.rot) % 6 + 6) % 6; lu.slots[((c.out - 1) + k) % 6] = inn; }
@@ -259,7 +259,7 @@ async function lvSubSave() {
   if (!snu) { const i = roster[side].findIndex(x => String(x.no) === String(inn)), p = pos || lvTagPos(inn);
     if (i < 0) roster[side].push({ no: inn, pos: p }); else if (p && roster[side][i].pos !== p) roster[side][i] = { ...roster[side][i], pos: p }; }
   try { ok(await sb.from("live_games").update({ roster, sets }).eq("id", g.id)); } catch (e) { toast(failMsg(e)); return; }
-  g.roster = roster; g.sets = sets; L.sub = null; closeSheet(); toast(`교체했어요 · ${lvShowId(inn)} 들어옴`); state.dirty = false; render();
+  g.roster = roster; g.sets = sets; L.sub = null; closeSheet(); toast(`교체됨 · ${lvShowId(inn)} 들어옴`); state.dirty = false; render();
 }
 const lvRefOf = g => g.ref_kind === "scout" ? { kind: "scout", id: "-", name: "목록" } : (cupItems().find(y => y.kind === g.ref_kind && String(y.id) === String(g.ref_id)) || { kind: g.ref_kind, id: g.ref_id, name: "목록" });
 // 세트 하나 다시 따라가기: 점수 · 서브권 · 우리 로테 · 연속 득실
@@ -472,11 +472,11 @@ function lvSrvSheet() {
 async function lvUndo() {
   const L = lv(), g = lvGame(); if (!g) return;
   const all = (L.rallies[g.id] || []).filter(r => r.set_no === L.set && r.kind), l = all.filter(r => r._pending || lvMine.has(String(r.id))), r = l[l.length - 1];
-  if (!r) { if (all.length) toast("다른 기기에서 넣은 기록은 여기서 지울 수 없어요"); return; }
+  if (!r) { if (all.length) toast("다른 기기에서 넣은 기록은 여기서 지울 수 없음"); return; }
   if (!await confirmDel(`마지막 기록을 지울까요?\n${lvLabel(r).replace(/<[^>]+>/g, "")}`, "네, 지울게요", true)) return;
   if (!(L.rallies[g.id] || []).includes(r)) return; // 그새 지워짐 (두 번 눌림)
   const qi = lvQ.list.findIndex(x => !x.del && x.id === r.id);
-  if (qi >= 0) { if (qi === 0 && lvQ.busy) { toast("저장 중이에요. 잠깐 뒤에 다시 눌러 주세요"); return; } lvQ.list.splice(qi, 1); lvQSave(); } // 아직 안 올라간 것
+  if (qi >= 0) { if (qi === 0 && lvQ.busy) { toast("저장 중 · 잠깐 뒤에 다시 눌러 주세요"); return; } lvQ.list.splice(qi, 1); lvQSave(); } // 아직 안 올라간 것
   else { lvQ.list.push({ del: r.id, game_id: g.id }); lvQSave(); } // 서버에 있는 것: 화면에서 먼저 빼고 지우기는 대기열로
   L.rallies[g.id] = L.rallies[g.id].filter(x => x !== r); state.dirty = false; render(); lvFlush();
 }
@@ -508,7 +508,7 @@ async function lvPtsSave() {
   const L = lv(), g = lvGame(), p = Math.round(Number((document.getElementById("lvr-pts") || {}).value)); if (!(p >= 1 && p <= 99)) { toast("점수를 1~99로 넣어 주세요"); return; }
   const sets = { ...(g.sets || {}) }, st = { ...(sets[L.set] || {}) }; if (p === 21) delete st.to; else st.to = p; sets[L.set] = st;
   try { ok(await sb.from("live_games").update({ sets }).eq("id", g.id)); } catch (e) { toast(failMsg(e)); return; }
-  g.sets = sets; closeSheet(); toast("저장했어요"); state.dirty = false; render();
+  g.sets = sets; closeSheet(); toast("저장됨"); state.dirty = false; render();
 }
 // 대회 · 교류전 페이지 안 목록
 function lvSection(x) {
@@ -516,7 +516,7 @@ function lvSection(x) {
   if (gs === undefined) { lvLoadGames(x); return `<section class="panel sec"><div class="sec-head"><h3>실시간 기록</h3></div>${loaderHtml(true)}</section>`; }
   // 교류전은 경기 이름 없이 순서대로 1경기 · 2경기
   const list = (gs || []).map((g, i) => `<button type="button" class="box lv-g" data-act="lvopen" data-id="${esc(g.id)}"><span class="bn"><b>${esc(g.label || `${i + 1}경기`)}</b> ${g.team ? `${esc(g.team)} ` : ""}vs ${esc(g.opponent)}</span><span class="go">›</span></button>`).join("");
-  return `<section class="panel sec"><div class="sec-head"><h3>실시간 기록</h3>${lvCan() ? `<button class="btn add" type="button" data-act="lvnew" data-k="${esc(key)}">+ 경기</button>` : ""}</div>${list ? `<div class="boxes">${list}</div>` : emptyLine("아직 기록한 경기가 없어요.")}</section>`;
+  return `<section class="panel sec"><div class="sec-head"><h3>실시간 기록</h3>${lvCan() ? `<button class="btn add" type="button" data-act="lvnew" data-k="${esc(key)}">+ 경기</button>` : ""}</div>${list ? `<div class="boxes">${list}</div>` : emptyLine("아직 기록한 경기 없음")}</section>`;
 }
 // 경기 날짜: 저장한 날(live_games.date) → 고른 일정의 날(교류전 날 · 대회 기간이면 오늘, 아니면 첫날) → 만든 날
 function lvRefDate(kind, id) {
@@ -557,7 +557,7 @@ async function lvSubmit(f) {
   if (f.id === "lvForm") {
     const [kind, id] = f.dataset.k.split(":"), tm = teamNorm(v("lv-team")), team = !tm || tm === SNU_NAME ? null : tm;
     if (f.dataset.id) { const g = lvGame();
-      if (g && !!g.team !== !!team && (L.rallies[g.id] || []).some(r => r.kind)) { toast("기록이 있어서 서울대배구부 ↔ 다른 팀은 바꿀 수 없어요"); return; }
+      if (g && !!g.team !== !!team && (L.rallies[g.id] || []).some(r => r.kind)) { toast("기록이 있어서 서울대배구부 ↔ 다른 팀은 바꿀 수 없음"); return; }
       ok(await sb.from("live_games").update({ label: v("lv-label").trim() || null, team, opponent: teamNorm(v("lv-opp")), date: v("lv-date") || null }).eq("id", f.dataset.id)); }
     else {
       const r = await sb.from("live_games").insert({ ref_kind: kind, ref_id: id, label: v("lv-label").trim() || null, team, opponent: teamNorm(v("lv-opp")), date: v("lv-date") || null, mode: "lite" /* 실시간 기록은 Lite 만 (전체 · 영상 분석 방식은 2026-11-01 뺌) */, sets: { 1: { rot: 1, orot: 1 } } }).select().maybeSingle(); ok(r);
@@ -577,7 +577,7 @@ const lvAvg = l => l.length ? (l.reduce((a, r) => a + lvGrade(r), 0) / l.length)
 function lvTeam(rs, side, g) {
   const snu = lvSnu(g, side), l = rs.filter(r => r.side === side), key = r => snu ? r.player_id || "" : lvIdOf(r);
   const ks = [...new Set(l.map(key))].sort((a, b) => (snu ? ((playerOf(a) || {}).number ?? 999) - ((playerOf(b) || {}).number ?? 999) : a === "" ? 1 : b === "" ? -1 : lvIdSort(a, b)));
-  if (!ks.length) return emptyLine("기록이 없어요.");
+  if (!ks.length) return emptyLine("기록 없음");
   const nm = k => snu ? (playerOf(k) ? `${pNo(playerOf(k))}${esc(playerOf(k).name)}${lvPosOf(g, side, k) ? ` <small>${esc(lvPosOf(g, side, k))}</small>` : ""}` : "선수 없음") : k === "" ? "번호 없음" : esc(lvShowId(k)) + (lvPosOf(g, side, k) && !lvTagPos(k) ? ` <small>${esc(lvPosOf(g, side, k))}</small>` : "");
   const d = v => v || "—", hasCov = l.some(r => r.kind === "cov"); // 커버한 사람은 이제 안 넣음 (예전 기록이 있을 때만 칸)
   const row = k => { const m = l.filter(r => key(r) === k), c = (kd, rr) => m.filter(r => r.kind === kd && (!rr || r.res === rr)).length;
@@ -767,7 +767,7 @@ function lvPage(x) {
     ${cur.list.length ? `<section class="sec"><div class="row between"><h4>최근 기록</h4>${cur.list.length > 2 ? `<button type="button" class="btn link small" data-act="lvrecall">${L.recAll ? "접기" : `펼치기 (${cur.list.length})`}</button>` : ""}</div><ul class="watch sc-recent">${cur.list.map((r, i) => ({ r, sc: (() => { let u = 0, o = 0; for (const y of cur.list.slice(0, i + 1)) { if (y.point === "us") u++; else if (y.point === "opp") o++; } return `${u}:${o}`; })() })).slice(L.recAll ? 0 : -2).reverse().map(({ r, sc }) =>
       `<li class="${r._pending ? "ct-pend" : ""}"><span class="num small">${sc}</span><span class="small ct-l">${lvLabel(r)}<small class="ct-by">${esc(lvBy(g.id, r))}</small></span>${r.point ? `<span class="chip ${r.point === "us" ? "ok" : "warn"}">${esc(lvTN(g, r.point))}</span>` : ""}</li>`).join("")}</ul></section>` : ""}
     <section class="sec"><div class="seg fill">${[["set", `${L.set}세트`], ["all", "경기 전체"]].map(([k, l]) => `<button type="button" class="seg-tab ${L.scope === k ? "on solid" : ""}" data-act="lvscope" data-v="${k}">${l}</button>`).join("")}</div>
-      ${scope.length ? lvCoach(scope, g, cur) + lvStats(scope, g) : emptyLine(me ? "팀 · 선수를 고르고 동작 버튼을 눌러요." : "아직 기록이 없어요.")}</section>
+      ${scope.length ? lvCoach(scope, g, cur) + lvStats(scope, g) : emptyLine(me ? "기록 없음" : "아직 기록 없음")}</section>
   </section>`;
 }
 // 점수만 올리기: 그 팀 점수 (선수 없음)
@@ -783,7 +783,7 @@ async function liveClick(b, act) {
   if (act === "lvback") { if (history.state && history.state.inner) return history.back(); L.open = null; state.dirty = false; render(); window.scrollTo(0, 0); return; }
   if (act === "lvedit") { const g = lvGame(); return lvForm(`${g.ref_kind}:${g.ref_id}`, g.id); }
   if (act === "lvdel") { const g = lvGame(); if (!g) return;
-    try { ok(await sb.from("live_games").delete().eq("id", g.id)); for (const k in L.games) if (L.games[k]) L.games[k] = L.games[k].filter(x => x.id !== g.id); L.open = null; closeSheet(); toast("지웠어요"); } catch (e) { toast(failMsg(e)); }
+    try { ok(await sb.from("live_games").delete().eq("id", g.id)); for (const k in L.games) if (L.games[k]) L.games[k] = L.games[k].filter(x => x.id !== g.id); L.open = null; closeSheet(); toast("삭제됨"); } catch (e) { toast(failMsg(e)); }
     state.dirty = false; return render(); }
   if (act === "lvset") { L.set = Number(b.dataset.v); L.pick = null; state.dirty = false; return render(); }
   if (act === "lvfix") { try { localStorage.setItem("snuvt-lvfix", lvFix() ? "0" : "1"); } catch (e) {} state.dirty = false; return render(); }
@@ -803,7 +803,7 @@ async function liveClick(b, act) {
   if (act === "lvsubdel") { const g = lvGame(), side = L.side, v = b.dataset.v, roster = { us: [...lvRos(g, "us")], opp: [...lvRos(g, "opp")] };
     roster[side] = roster[side].filter(x => String(x.no) !== String(v));
     try { ok(await sb.from("live_games").update({ roster }).eq("id", g.id)); } catch (e) { toast(failMsg(e)); return; }
-    g.roster = roster; if (String(L.sub.inn) === String(v)) L.sub.inn = null; toast(`${lvShowId(v)} 지웠어요`); return lvSubSheet(); }
+    g.roster = roster; if (String(L.sub.inn) === String(v)) L.sub.inn = null; toast(`${lvShowId(v)} 삭제됨`); return lvSubSheet(); }
   if (act === "lvsubok") return lvSubSave();
   if (act === "lvaddno") { const i = document.getElementById("lvAddNo"), n = Number(i && i.value); if (!i || i.value === "" || n < 0 || n > 99) return toast("번호를 넣어 주세요");
     const g = lvGame(), ps = document.getElementById("lvAddPos"); lvRosAdd(g, L.side, n, ps ? ps.value : ""); L.pick = String(n); L.atype = null; state.dirty = false; return render(); }
@@ -867,7 +867,7 @@ function lvCtAct(r) {
 }
 async function lvXlsx(g) {
   const L = lv(), rs = (L.rallies[g.id] || []).filter(r => r.kind).slice().sort((a, b) => a.set_no - b.set_no || String(a.created_at).localeCompare(String(b.created_at)));
-  if (!rs.length) return toast("내보낼 기록이 없어요");
+  if (!rs.length) return toast("내보낼 기록 없음");
   toast("엑셀 만드는 중…");
   try {
     if (!window.ExcelJS) await loadScript("https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js");

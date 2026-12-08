@@ -17,7 +17,7 @@ function painRows(prefix, pain) {
     const v = normPain((pain || {})[a]) || { d: 0, m: 0, r: false }, on = v.d > 0 || v.m > 0 || v.r;
     return `<div class="pain-row"><label class="check"><input type="checkbox" class="pain-on" id="${prefix}-${a}-on" ${on ? "checked" : ""}> ${AREA_KO[a]}</label>
       <div class="pain-detail fields">${levelSelect(`${prefix}-${a}-d`, v.d, "운동할 때")}${levelSelect(`${prefix}-${a}-m`, v.m, "다음 날 아침")}
-      <label class="check"><input type="checkbox" id="${prefix}-${a}-r" ${v.r ? "checked" : ""}> 쉴 때·밤에도 아파요</label></div></div>`;
+      <label class="check"><input type="checkbox" id="${prefix}-${a}-r" ${v.r ? "checked" : ""}> 쉴 때·밤에도 통증</label></div></div>`;
   }).join("")}</div>`;
 }
 const readPain = prefix => Object.fromEntries(PAIN_AREAS.map(a => {
@@ -27,10 +27,10 @@ const readPain = prefix => Object.fromEntries(PAIN_AREAS.map(a => {
 const painMax = v => { const p = normPain(v); return !p ? 0 : p.r ? 10 : Math.max(p.d, p.m); };
 // 웨이트 경험 4단계 (예전 값 lt6·gte6 도 읽음)
 const WEXP = [
-  ["none", "입문 · 웨이트를 한 번도 안 해 봤어요"],
-  ["machine", "초급 · 기구(머신)는 써 봤어요"],
-  ["free", "중급 · 웬만한 기구와 프리웨이트(스쿼트·데드리프트)를 할 수 있어요"],
-  ["oly", "상급 · 파워 클린·행 클린·푸시 저크 같은 역도 동작을 할 수 있어요"],
+  ["none", "입문 · 웨이트 경험 없음"],
+  ["machine", "초급 · 기구(머신) 경험"],
+  ["free", "중급 · 기구 · 프리웨이트(스쿼트·데드리프트) 가능"],
+  ["oly", "상급 · 파워 클린·행 클린·푸시 저크 등 역도 동작 가능"],
 ];
 const wexpNorm = v => v === "lt6" ? "machine" : v === "gte6" ? "free" : v;
 // 웨이트 경험: 고르는 칸에는 입문·초급·중급·상급만, 고르면 아래에 설명
@@ -374,7 +374,7 @@ function header() {
   setHtml(document.getElementById("dday"), !nm ? "" : d > 0 ? `<span class="dd-n">${esc(nm.name)}</span> <strong>D-${d}</strong>` : `<span class="dd-n">${esc(nm.name)}</span> <strong>${d === 0 ? "D-DAY" : "대회 중"}</strong>`);
   const who = document.getElementById("who");
   const roleKo = (state.titles || []).length ? titlesKo(titlesOf(state)) : state.coach ? "관리자" : state.role === "player" ? "선수" : "";
-  const modeBtn = state.staff && state.loaded ? `<button class="btn mode ${state.admin ? "" : "on"}" type="button" data-act="rolepick" title="어느 화면으로 볼지 골라요">${VIEW_LABEL(state.viewAs)} 화면 ▾</button>` : "";
+  const modeBtn = state.staff && state.loaded ? `<button class="btn mode ${state.admin ? "" : "on"}" type="button" data-act="rolepick" title="화면 보기">${VIEW_LABEL(state.viewAs)} 화면 ▾</button>` : "";
   setHtml(who, state.session ? `<span>${esc(myName())}${roleKo ? " " + roleKo : ""}</span>${modeBtn}<button class="btn link" type="button" data-act="logout">로그아웃</button>` : "");
   const ready = state.session && state.role && state.role !== "pending" && !state.offline && !needsSelfReg();
   document.getElementById("menuBtn").hidden = !ready; document.getElementById("setBtn").hidden = !ready;
@@ -427,7 +427,7 @@ function softHead(sec) {
     act.append(document.querySelector("header.top .theme-btn"), sb); document.querySelector("header.top .top-row").after(act);
     act.insertAdjacentHTML("beforeend", `<button class="btn am-btn" id="amBtn" type="button" data-act="amenu" aria-label="메뉴" aria-expanded="false"><span></span><span></span></button>`); // 휴대폰: apple.com처럼 두 줄 메뉴 버튼
     const ta = document.createElement("div"); ta.id = "tabAct"; ta.className = "tab-act"; document.getElementById("tabs").after(ta); }
-  if (act) setHtml(document.getElementById("shView"), state.staff && state.loaded ? `<button class="btn mode sh-view" type="button" data-act="rolepick" title="어느 화면으로 볼지 골라요">${esc(VIEW_LABEL(state.viewAs))} 화면<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>` : "");
+  if (act) setHtml(document.getElementById("shView"), state.staff && state.loaded ? `<button class="btn mode sh-view" type="button" data-act="rolepick" title="화면 보기">${esc(VIEW_LABEL(state.viewAs))} 화면<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>` : "");
 }
 // 새 틀 웹 위 메뉴(가운데): 마우스를 올리거나 누르면 그 메뉴의 화면들이 아래 판에 가로 한 줄로 펼쳐짐(apple.com처럼). 전력분석은 안의 탭을 펼침
 function navDd(bar) {
@@ -535,7 +535,7 @@ function prDateNow() {
 }
 function viewPractice() {
   const days = practiceDays(), date = prDateNow(), canEd = can("practice"), edit = canEd && state.prEdit;
-  if (!date) return emptyLine("앞으로 정규 훈련 날이 없어요.");
+  if (!date) return emptyLine("앞으로 정규 훈련 날 없음");
   const plan = state.practice[date], me = playerOf(state.myPid), info = infoOn(date);
   // 날짜 띠: 피지컬 요일 띠와 같은 모양(요일 위 · 날짜 아래 · 계획 있으면 아래 띠 · 고른 날은 파랑)
   const t = iso(today());
@@ -543,8 +543,8 @@ function viewPractice() {
   const right = canEd && plan ? `${edit ? `<label class="check"><input type="checkbox" data-act="prpub" ${plan.published ? "checked" : ""}> 선수에게 공개</label>` : ""}<button class="btn ${edit ? "primary" : ""} small" type="button" data-act="predit">${edit ? "완료" : "편집"}</button>` : "";
   const head = dayHead(date, (plan && plan.title) || "훈련 계획", right, tdLabel(info));
   if (!plan) return `${chips}<section class="sec dayv">${head}
-    ${canEd ? `<div class="panel pr-empty"><p>아직 이날 훈련 계획이 없어요.</p><div class="row"><button class="btn primary" type="button" data-act="prnew" data-k="tpl">기본 틀로 시작</button>${Object.keys(state.practice).some(d => d < date) ? `<button class="btn" type="button" data-act="prnew" data-k="copy">지난 훈련 복사</button>` : ""}<button class="btn" type="button" data-act="prnew" data-k="blank">빈 계획</button></div>
-      </div>` : emptyLine("아직 훈련 계획이 올라오지 않았어요.")}</section>`;
+    ${canEd ? `<div class="panel pr-empty"><p>아직 이날 훈련 계획 없음</p><div class="row"><button class="btn primary" type="button" data-act="prnew" data-k="tpl">기본 틀로 시작</button>${Object.keys(state.practice).some(d => d < date) ? `<button class="btn" type="button" data-act="prnew" data-k="copy">지난 훈련 복사</button>` : ""}<button class="btn" type="button" data-act="prnew" data-k="blank">빈 계획</button></div>
+      </div>` : emptyLine("훈련 계획 미공개")}</section>`;
   const total = plan.blocks.reduce((a, b) => a + (Number(b.minutes) || prMin(b)), 0);
   // 보기: 시작 시각이 붙은 흐름(18:00 → 18:20 …)
   const m0 = (info.teamTime || "18:00").match(/(\d{1,2}):(\d{2})/) || [0, 18, 0];
@@ -573,8 +573,8 @@ function viewPractice() {
     ${edit ? `<form class="f panel pr-meta" id="prMetaForm" data-d="${date}"><div class="fields"><label class="fl">제목<input id="pr-title" maxlength="60" value="${esc(plan.title)}" placeholder="예: 리시브 집중"></label><label class="fl wide">목표<input id="pr-goal" maxlength="200" value="${esc(plan.goal)}" placeholder="예: 서브 리시브 A패스 60% 이상"></label></div><div class="row"><button class="btn" type="submit">저장</button><button class="btn link small danger" type="button" data-act="prwipe">계획 지우기</button></div></form>`
       : `${plan.goal ? `<p class="pr-goal"><span>목표</span>${esc(plan.goal)}</p>` : ""}`}
     <p class="small muted pr-meta-line">${plan.blocks.length}개 블록 · 약 ${total}분${!plan.published ? " · 선수에게 아직 안 보임" : ""}</p>
-    ${canEd && info.slot === "team" && total !== prSpan(date) ? `<p class="pr-gap">${hhmm(clock)}에 끝나요 · ${hhmm(clock + prSpan(date) - total)}까지 ${total < prSpan(date) ? `${prSpan(date) - total}분 비어요` : `${total - prSpan(date)}분 넘쳐요`}${total < prSpan(date) && edit ? `<button type="button" class="btn link small" data-act="prfit">게임으로 채우기</button>` : ""}</p>` : ""}
-    ${edit ? `<div class="pr-list">${blocks || emptyLine("블록이 없어요.")}</div>` : blocks ? `<ol class="pr-tl">${blocks}<li class="tl-end"><span class="tl-t num">${hhmm(clock)}</span><span class="small muted">끝</span></li></ol>` : emptyLine("블록이 없어요.")}
+    ${canEd && info.slot === "team" && total !== prSpan(date) ? `<p class="pr-gap">${hhmm(clock)} 종료 · ${hhmm(clock + prSpan(date) - total)}까지 ${total < prSpan(date) ? `${prSpan(date) - total}분 남음` : `${total - prSpan(date)}분 초과`}${total < prSpan(date) && edit ? `<button type="button" class="btn link small" data-act="prfit">게임으로 채우기</button>` : ""}</p>` : ""}
+    ${edit ? `<div class="pr-list">${blocks || emptyLine("블록 없음")}</div>` : blocks ? `<ol class="pr-tl">${blocks}<li class="tl-end"><span class="tl-t num">${hhmm(clock)}</span><span class="small muted">끝</span></li></ol>` : emptyLine("블록 없음")}
     ${state.videos.filter(v => v.date === date).map(v => vidCard(v, state.vidOpen === v.id)).join("")}
     ${me && date <= iso(today()) ? `<button class="btn" type="button" data-act="notego" data-d="${date}">이날 훈련 노트 쓰기</button>` : ""}
     ${edit ? `<button class="btn add" type="button" data-act="prblk" data-b="new">＋ 블록 추가</button>` : ""}
@@ -623,7 +623,7 @@ function openDrillInfo(n) {
   el.querySelector(".sheet-body").innerHTML = `<div class="row between"><h3>${esc(x.n)}</h3><button class="btn link" type="button" data-act="sheetclose">닫기</button></div>${drillInfoHtml(x)}`;
   el.hidden = false; document.body.classList.add("noscroll");
 }
-const drillList = (cat, q) => DRILL_LIB.filter(x => q ? (x.n + " " + (x.jp || "")).includes(q) : x.c === cat).map(x => `<button type="button" class="box lib-box" data-act="drpick" data-n="${esc(x.n)}" data-m="${x.m}"><span class="bn">${esc(x.n)}${x.jp ? `<small>${esc(x.jp)}</small>` : ""}</span><span class="br">${x.m}분</span></button>`).join("") || `<p class="small muted">없어요</p>`;
+const drillList = (cat, q) => DRILL_LIB.filter(x => q ? (x.n + " " + (x.jp || "")).includes(q) : x.c === cat).map(x => `<button type="button" class="box lib-box" data-act="drpick" data-n="${esc(x.n)}" data-m="${x.m}"><span class="bn">${esc(x.n)}${x.jp ? `<small>${esc(x.jp)}</small>` : ""}</span><span class="br">${x.m}분</span></button>`).join("") || `<p class="small muted">없음</p>`;
 /* ---------- 영상 (유튜브 재생목록·영상, 부원만) ---------- */
 const VID_CATS = { practice: "훈련", friendly: "교류전", camp: "전지훈련", match: "대회", etc: "기타" };
 const ytEmbed = v => v.kind === "playlist" ? `https://www.youtube-nocookie.com/embed/videoseries?list=${encodeURIComponent(v.yt)}` : `https://www.youtube-nocookie.com/embed/${encodeURIComponent(v.yt)}`;
@@ -691,7 +691,7 @@ function viewVideo() {
   const cats = ["all", ...Object.keys(VID_CATS).filter(k => state.videos.some(v => v.cat === k))];
   return `<section class="sec"><div class="sec-head"><h2>영상</h2>${can("video") ? `<button class="btn add" type="button" data-act="videdit" data-id="">＋ 영상 추가</button>` : ""}</div>
     ${cats.length < 3 ? "" : `<div class="lib-cats">${cats.map(k => `<button type="button" class="chip ${k === cat ? "on" : ""}" data-act="vidcat" data-c="${k}">${k === "all" ? "전체" : VID_CATS[k]}</button>`).join("")}</div>`}
-    <div class="vid-list">${list.length ? list.map(v => vidCard(v, state.vidOpen === v.id)).join("") : emptyLine("아직 올라온 영상이 없어요.")}</div></section>`;
+    <div class="vid-list">${list.length ? list.map(v => vidCard(v, state.vidOpen === v.id)).join("") : emptyLine("아직 올라온 영상 없음")}</div></section>`;
 }
 function openVidForm(id) {
   const v = state.videos.find(x => x.id === id) || {}, el = document.getElementById("sheet");
@@ -762,7 +762,7 @@ function jpResultCard(tourn, yr, g, head) {
   return rows.length ? `<div class="panel jp-honor"><b>${head || `${JP_TOURN[tourn]} ${yr} 결과`}${tourn === "kokutai" ? ` <span class="small muted">현 대표 (학교)</span>` : ""}</b>${rows.map(([lab, h]) => `<div class="jp-res"><span class="jp-rl">${lab}</span><div class="jp-chips">${h}</div></div>`).join("")}</div>` : "";
 }
 // 역대 결과: 해마다 한 상자
-const jpResultHistory = (tourn, g) => { const ys = jpResYears(tourn, g); return ys.length ? `<div class="boxes box-cols">${ys.map(y => jpResultCard(tourn, y, g, `${y}`)).join("")}</div>` : emptyLine("모아 둔 결과가 없어요."); };
+const jpResultHistory = (tourn, g) => { const ys = jpResYears(tourn, g); return ys.length ? `<div class="boxes box-cols">${ys.map(y => jpResultCard(tourn, y, g, `${y}`)).join("")}</div>` : emptyLine("모아 둔 결과 없음"); };
 // 지역 대회: 제목의 지역 이름 → 없으면 나온 학교들의 지역
 const JP_BLOCK_RG = { 北海道: 0, 東北: 0, 関東: 1, 北信越: 2, 東海: 3, 中部日本: 3, 近畿: 4, 中国: 5, 四国: 6, 九州: 7 };
 function jpRegionOf(v) {
@@ -939,7 +939,7 @@ function jpMatchRow(m) {
   const inner = `<span class="jp-ic">${svg("video")}</span><span class="jp-vt"><b>${esc(jpHead(vr, names))}</b><span class="small muted">${esc(meta)} · 채널 ${m.length}곳</span></span>`;
   return `<li class="jp-v jp-m ${play ? "open" : ""}">${first || cur ? `<button type="button" class="jp-vh" data-act="jpplay" data-id="${esc((cur || first).id)}">${inner}</button>` : `<div class="jp-vh">${inner}</div>`}${vers}${parts}${frame}</li>`;
 }
-const jpList = l => l.length ? `<ul class="jp-list">${jpMatches(l).map(jpMatchRow).join("")}</ul>` : emptyLine("영상이 없어요.");
+const jpList = l => l.length ? `<ul class="jp-list">${jpMatches(l).map(jpMatchRow).join("")}</ul>` : emptyLine("영상 없음");
 // 대회 성적: 위키백과(일본어) 역대 결과표로 만든 jp_results (영상 제목으로 짐작하지 않음)
 const JP_PLACE = { 1: "우승", 2: "준우승", 3: "4강" };
 const JP_RECENT = 2019; // 학교 페이지: 이 해부터는 연도별로, 그 전은 '그 외'
@@ -1023,11 +1023,11 @@ function jpSearchSchools(q) {
   const cnt = jpSchoolCount();
   const byP = new Set((J.stars || []).filter(x => x.gender === J.g && [x.name, x.name_ko, x.roman].some(n => n && jpNorm(n).toLowerCase().includes(q.toLowerCase()))).map(x => x.school_id));
   const l = J.schools.filter(s => jpGenderOk(J.g, s.gender) && (byP.has(s.id) || jpNorm(s.name_ko).includes(q) || jpNorm(s.name_ko_old || "").includes(q) || jpNorm(s.kana || "").includes(q) || jpNorm(s.name_ja).includes(q) || (JP_PREF[s.pref] || [""])[0].includes(q) || s.pref.includes(q))).sort(jpByRank(J.g)).slice(0, 40);
-  return l.length ? `<div class="boxes">${l.map(s => jpSchoolRow(s, cnt)).join("")}</div>` : emptyLine("찾는 학교가 없어요.");
+  return l.length ? `<div class="boxes">${l.map(s => jpSchoolRow(s, cnt)).join("")}</div>` : emptyLine("찾는 학교 없음");
 }
 function viewJp() {
   const J = jp();
-  if (!J.loaded) { if (!J.err) jpLoad(); return J.err ? `<div class="panel empty"><strong>불러오지 못했어요</strong><span>${esc(J.err)}</span></div>` : loaderHtml(); }
+  if (!J.loaded) { if (!J.err) jpLoad(); return J.err ? `<div class="panel empty"><strong>불러오기 실패</strong><span>${esc(J.err)}</span></div>` : loaderHtml(); }
   if (J.school) return jpSchoolPage(jpSchool(J.school));
   const seg = `<div class="seg fill sc-tabs" role="tablist">${[["school", "학교"], ["tourn", "대회"], ["visit", "학교 탐방"]].map(([k, l]) => `<button type="button" class="seg-tab ${J.tab === k ? "on solid" : ""}" role="tab" aria-selected="${J.tab === k}" data-act="jptab" data-k="${k}">${l}</button>`).join("")}</div>`;
   const gsel = `<div class="sc-row">${[["m", "남자"], ["w", "여자"]].map(([k, l]) => `<button type="button" class="chip sc-chip ${J.g === k ? "on" : ""}" data-act="jpg" data-v="${k}">${l}</button>`).join("")}</div>`;
@@ -1044,7 +1044,7 @@ function viewJp() {
     if (J.pref && JP_PREF[J.pref]) {
       const l = inPref(J.pref), reg = JP_PREF[J.pref][1];
       inner = `<div class="row">${back("jpreg", reg, JP_REGIONS[reg])}</div><div class="jp-head"><h3>${JP_PREF[J.pref][0]} <span class="jp-ja">${J.pref}</span></h3><span class="small muted">${l.length}개교</span></div>
-        ${l.length ? `<div class="boxes box-cols">${l.map(s => jpSchoolRow(s, cnt)).join("")}</div>` : emptyLine("이 현의 학교가 아직 없어요.")}`;
+        ${l.length ? `<div class="boxes box-cols">${l.map(s => jpSchoolRow(s, cnt)).join("")}</div>` : emptyLine("이 현의 학교 아직 없음")}`;
     } else if (J.reg != null && JP_REGIONS[J.reg]) {
       inner = `<div class="row">${back("jpreg", "", "전체 지역")}</div><div class="jp-head"><h3>${JP_REGIONS[J.reg]}</h3></div>
         <div class="boxes box-cols">${prefsOf(J.reg).map(pf => { const l = inPref(pf); return `<button type="button" class="panel jp-box ${l.length ? "" : "jp-zero"}" data-act="jppref" data-v="${pf}"><b>${JP_PREF[pf][0]} <span class="jp-ja">${pf}</span></b><span class="small muted">${l.length ? `${l.length}개교 · ${top(l)}` : "학교 없음"}</span></button>`; }).join("")}</div>`;
@@ -1086,13 +1086,13 @@ function viewJp() {
       ${inMore ? `<div class="sc-row"><span class="sc-k"></span>${midY.map(y => `<button type="button" class="chip sc-chip ${yr === y ? "on" : ""}" data-act="jpyear" data-v="${y}">${y}</button>`).join("")}${hasOld ? `<button type="button" class="chip sc-chip ${inOld ? "on" : ""}" data-act="jpyear" data-v="-1">그 외</button>` : ""}</div>` : ""}
       ${inOld && oldY.length ? `<div class="sc-row"><span class="sc-k"></span>${oldY.map(y => `<button type="button" class="chip sc-chip ${yr === y ? "on" : ""}" data-act="jpyear" data-v="${y}">${y}</button>`).join("")}</div>` : ""}
       ${resCard}
-      ${yr === -2 ? "" : groups.length ? groups.map(([lab, x]) => `<section class="sec"><h3>${yr === -1 ? "연도 모름 · " : ""}${lab} <span class="small muted">${jpCount(x)}</span></h3>${yosenByPref && lab === jpYosenLab(J.tourn) ? jpYosenPref(x, J.tourn, yr, J.g) : jpList(x)}</section>`).join("") : yr === -1 ? "" : emptyLine("모아 둔 영상이 없어요.")}
+      ${yr === -2 ? "" : groups.length ? groups.map(([lab, x]) => `<section class="sec"><h3>${yr === -1 ? "연도 모름 · " : ""}${lab} <span class="small muted">${jpCount(x)}</span></h3>${yosenByPref && lab === jpYosenLab(J.tourn) ? jpYosenPref(x, J.tourn, yr, J.g) : jpList(x)}</section>`).join("") : yr === -1 ? "" : emptyLine("모아 둔 영상 없음")}
       ${jpSearchBox(`${JP_TOURN_Q[J.tourn] || ""} ${yr > 0 ? yr : ""} ${J.g === "w" ? "女子" : "男子"}`)}`;
   } else {
     const l = J.videos.filter(jpIsVisit);
     const by = {}; for (const v of l) for (const s of (v.schools.length ? v.schools : ["?"])) (by[s] = by[s] || []).push(v);
     body = Object.entries(by).sort((a, b) => a[0] === "?" ? 1 : b[0] === "?" ? -1 : 0).map(([sid, x]) => { const s = jpSchool(sid);
-      return `<section class="sec"><h3>${s ? `<button type="button" class="btn link" data-act="jpschool" data-id="${esc(s.id)}">${esc(s.name_ko)}</button> <span class="small muted">${JP_PREF[s.pref] ? JP_PREF[s.pref][0] : ""}</span>` : "기타"}</h3>${jpList(x)}</section>`; }).join("") || emptyLine("탐방 영상이 없어요.");
+      return `<section class="sec"><h3>${s ? `<button type="button" class="btn link" data-act="jpschool" data-id="${esc(s.id)}">${esc(s.name_ko)}</button> <span class="small muted">${JP_PREF[s.pref] ? JP_PREF[s.pref][0] : ""}</span>` : "기타"}</h3>${jpList(x)}</section>`; }).join("") || emptyLine("탐방 영상 없음");
   }
   return `<section class="sec"><div class="sec-head"><h2>일본 고교</h2></div>${seg}${body}</section>${can("full") ? jpSourcesHtml() : ""}`;
 }
@@ -1130,7 +1130,7 @@ function jpSchoolPage(s) {
     ${groups.length ? `<div class="sc-row jp-regs">${groups.map(([k, x]) => `<button type="button" class="chip sc-chip ${k === sel ? "on" : ""}" data-act="jpstourn" data-v="${k || ""}">${k === "old" ? `그 외 (${JP_RECENT - 1}년 이전)` : k ? JP_TOURN[k] : "기타"} <span class="small">${jpCount(x)}</span></button>`).join("")}</div>
       ${years.length > 1 ? `<div class="sc-row jp-years">${[[null, "전체"], ...years.map(y => [y, y + "년"])].map(([y, l2]) => `<button type="button" class="chip sc-chip ${y === yr ? "on" : ""}" data-act="jpsyear" data-v="${y || ""}">${l2}${y ? ` <span class="small">${jpCount(allL.filter(v => v.year === y))}</span>` : ""}</button>`).join("")}</div>` : ""}
       ${secs.map(([lab, x]) => `<section class="sec">${lab ? `<h3>${lab} <span class="small muted">${jpCount(x)}</span></h3>` : ""}${jpList(x)}</section>`).join("")}` : ""}
-    ${!l.length ? emptyLine("모아 둔 영상이 없어요. 아래에서 유튜브를 찾아보세요.") : ""}
+    ${!l.length ? emptyLine("모아 둔 영상 없음") : ""}
     ${jpSearchBox(`${q} バレー`, [["", "전체"], ["春高", "하루코"], ["インターハイ", "인터하이"], ["練習", "연습"]])}</section>`;
 }
 // 유튜브 검색 (서버 jp-search): 일본어 검색어는 앱이 만들어 줌
@@ -1161,7 +1161,7 @@ async function jpSearch(base, k) {
   const J = jp(), q = `${base} ${k || ""}`.trim();
   J.search = { base, k, q, loading: true, items: [] }; state.dirty = false; render();
   try { const r = await sb.functions.invoke("jp-search", { body: { q } }); if (r.error) throw r.error; J.search = { base, k, q, items: (r.data && r.data.items) || [] }; }
-  catch (e) { J.search = { base, k, q, items: [], err: "검색하지 못했어요" }; }
+  catch (e) { J.search = { base, k, q, items: [], err: "검색 실패" }; }
   if (state.view === "jp") { state.dirty = false; render(); }
 }
 // 채널·재생목록 관리 (관리자)
@@ -1183,7 +1183,7 @@ function viewNotes() {
     ${n.good ? `<p><span class="nk">잘된 것</span>${esc(n.good)}</p>` : ""}${n.fix ? `<p><span class="nk">고칠 것</span>${esc(n.fix)}</p>` : ""}${n.next ? `<p><span class="nk">다음 목표</span>${esc(n.next)}</p>` : ""}${n.body ? `<p class="nbody">${esc(n.body)}</p>` : ""}</article>`;
   return `<section class="sec"><div class="sec-head"><h2>훈련 노트</h2>${me ? `<button class="btn add primary" type="button" data-act="noteopen" data-d="${t}">${has ? "오늘 노트 고치기" : "+ 오늘 노트"}</button>` : ""}</div>
     ${me ? `<p class="small muted nt-count">이번 달 ${month}개 · 전체 ${mine.length}개</p>` : ""}
-    ${mine.length ? `<div class="notes-list">${mine.slice(0, 30).map(noteCard).join("")}</div>` : me ? `<div class="panel empty"><strong>아직 쓴 노트가 없어요</strong></div>` : ""}
+    ${mine.length ? `<div class="notes-list">${mine.slice(0, 30).map(noteCard).join("")}</div>` : me ? `<div class="panel empty"><strong>아직 쓴 노트 없음</strong></div>` : ""}
     ${shared.length ? `<h3 class="sub-h">공유받은 노트</h3><div class="notes-list">${shared.slice(0, 40).map(noteCard).join("")}</div>` : ""}
   </section>`;
 }
@@ -1349,7 +1349,7 @@ function rpeTap(p, date, plan) {
   const t = iso(today()); if (date > t || date < dAdd(t, -3)) return "";
   const type = plan.logType || "other", got = LOG_RPE(p.id, date, type), lab = (LOG_TYPES[type] || ["운동"])[0].replace(/ \(.*\)$/, "");
   if (got) return `<div class="rpe-tap done"><span>${esc(lab)} 기록함</span><b class="num">RPE ${esc(got.rpe)}</b><button class="btn link small" type="button" data-act="gorec" data-focus="log">기록 ›</button></div>`;
-  return `<div class="rpe-tap"><div class="rpe-q"><b>${date === t ? "오늘" : md(parseD(date))} ${esc(lab)}, 얼마나 힘들었어요?</b><span>${esc(plan.minutes)}분</span></div>
+  return `<div class="rpe-tap"><div class="rpe-q"><b>${date === t ? "오늘" : md(parseD(date))} ${esc(lab)} · 운동 강도(RPE)</b><span>${esc(plan.minutes)}분</span></div>
     <div class="rpe-row" role="group" aria-label="힘든 정도 1~10">${Array.from({ length: 10 }, (_, i) => `<button type="button" class="rpe-b" data-act="rpetap" data-pid="${esc(p.id)}" data-date="${date}" data-t="${type}" data-m="${esc(plan.minutes)}" data-rpe="${i + 1}" title="${esc(RPE[i + 1])}">${i + 1}</button>`).join("")}</div>
     <div class="rpe-ends"><span>쉬움</span><span>보통</span><span>최대</span></div></div>`;
 }
@@ -1395,7 +1395,7 @@ function teamStatusHtml() {
 }
 // 명단: 등번호 · 이름 · 포지션 · 년차 · 직책 · 연락처 (관리자 · 부주장 · 총무)
 function viewRoster() {
-  if (!can("roster")) return `<div class="panel empty"><strong>명단 담당만 볼 수 있어요</strong></div>`;
+  if (!can("roster")) return `<div class="panel empty"><strong>명단 담당 전용</strong></div>`;
   const ps = sortedPlayers().slice().sort((a, b) => (a.number ?? 999) - (b.number ?? 999) || a.name.localeCompare(b.name, "ko"));
   const staff = ps.filter(p => p.titles.length);
   return `<section class="sec"><div class="sec-head"><h3>명단 <span class="small muted">${ps.length}명</span></h3>${can("full") ? `<button class="btn link small" type="button" data-act="view" data-v="intake">직책·정보 바꾸기 ›</button>` : ""}</div>
@@ -1403,7 +1403,7 @@ function viewRoster() {
       return `<div class="tw"><table class="roster"><thead><tr><th class="num">번호</th><th>이름</th><th>포지션</th><th>년차</th>${hasT ? `<th class="c-title">직책</th>` : ""}<th>전화</th></tr></thead><tbody>
       ${ps.map(p => `<tr><td class="num">${p.number ?? ""}</td><td><b>${esc(p.name)}</b>${titleChips(p, " t-inline")}${p.military ? `<span class="chip mil t-inline">군</span>` : ""}</td><td><span class="chip pos">${esc(p.pos)}</span></td><td>${p.ny ?? ""}</td>${hasT ? `<td class="c-title">${titleChips(p)}${p.military ? `<span class="chip mil">군 복무</span>` : ""}</td>` : ""}<td>${tel(p)}</td></tr>`).join("")}
       </tbody></table></div>`; })()}</section>
-    <section class="sec"><h3>운영진</h3>${staff.length ? `<ul class="watch">${staff.map(p => `<li><b>${esc(p.name)}</b>${titleChips(p)}</li>`).join("")}</ul>` : emptyLine("아직 정해진 직책이 없어요.")}</section>`;
+    <section class="sec"><h3>운영진</h3>${staff.length ? `<ul class="watch">${staff.map(p => `<li><b>${esc(p.name)}</b>${titleChips(p)}</li>`).join("")}</ul>` : emptyLine("아직 정해진 직책 없음")}</section>`;
 }
 // 리포트: 지난주 요약 + 선수별 리포트(최근 4주) + 엑셀
 // 시즌 = 3월 → 다음 해 2월. 기록이 있는 첫 시즌부터 이번 시즌까지
@@ -1416,7 +1416,7 @@ function seasonSelect() {
 }
 function viewReport() {
   const tr = can("training");
-  if (!tr && !can("attend")) return `<div class="panel empty"><strong>관리자 전용이에요</strong></div>`;
+  if (!tr && !can("attend")) return `<div class="panel empty"><strong>관리자 전용</strong></div>`;
   const ps = activePlayers();
   return `<section class="sec"><div class="row between"><div class="row"><h2>리포트</h2>${tr ? seasonSelect() : ""}</div>${tr ? `<button class="btn" type="button" data-act="xlsx">엑셀 내보내기</button>` : ""}</div></section>
     ${attendHtml()}${tr ? weekSummaryHtml() + (ps.length ? teamReportHtml(ps) : "") : ""}`;
@@ -1469,7 +1469,7 @@ function attendHtml() {
   return `<section class="sec att"><div class="row between"><h3>출석률</h3><span class="small muted">${md(parseD(from))} – ${md(parseD(to))}</span></div>
     ${scSeg("attper", ATT_PER, k)}
     <div class="rec-stats">${st("팀 평균", n ? Math.round(100 * go / n) : null, "%")}${st("정규 훈련", cnt("team"), "회")}${st("교류전", cnt("friendly"), "회")}${st("대회", cnt("event"), "회")}</div>
-    ${rows.length && ss.length ? `<ul class="rlist att-list">${rows.map(row).join("")}</ul>` : emptyLine("이 기간엔 훈련 · 경기가 없어요.")}</section>`;
+    ${rows.length && ss.length ? `<ul class="rlist att-list">${rows.map(row).join("")}</ul>` : emptyLine("이 기간엔 훈련 · 경기 없음")}</section>`;
 }
 // 지난주 요약 (관리 → 주간 요약): 기록 · 완료율 · 통증 변화
 function weekSummaryHtml() {
@@ -1495,7 +1495,7 @@ function weekSummaryHtml() {
   return `<section class="panel wk-sum">
     <div class="row between"><h3>지난주 요약</h3><span class="small muted">${md(parseD(mon))} – ${md(parseD(end))}</span></div>
     <div class="row small"><span class="chip ${rows.some(r => r.flag.log) ? "warn" : ""}">기록 부족 ${rows.filter(r => r.flag.log).length}</span><span class="chip ${rows.some(r => r.flag.pain) ? "crit" : ""}">통증 늘어남 ${rows.filter(r => r.flag.pain).length}</span></div>
-    ${hot.length ? `<div class="tw"><table>${head}<tbody>${hot.map(tr).join("")}</tbody></table></div>` : `<p class="small muted">걸리는 선수 없어요</p>`}
+    ${hot.length ? `<div class="tw"><table>${head}<tbody>${hot.map(tr).join("")}</tbody></table></div>` : `<p class="small muted">걸리는 선수 없음</p>`}
     ${rest.length ? `<details><summary class="small muted">나머지 ${rest.length}명</summary><div class="tw"><table>${head}<tbody>${rest.map(tr).join("")}</tbody></table></div></details>` : ""}
     
   </section>`;
@@ -1533,7 +1533,7 @@ function blockHtml(b, edit) {
 const SLOT_KO = { gymA: "하체 웨이트 날", gymB: "상체 웨이트 날", bwU: "맨몸 상체 날", bwL: "맨몸 하체 날", act: "활성화 날", team: "정규 훈련 날", recover: "회복 날", prep: "대회 전날" };
 const editCtx = { slot: null, pid: null };
 function editBar(plan, p) {
-  if (!SLOT_KO[plan.slot]) return `<section class="panel edit-bar"><div class="row between"><b>프로그램 편집</b><button class="btn small" type="button" data-act="boxedit">완료</button></div><p class="small muted">이날(${esc(plan.kind || plan.slot)})은 편집할 수 없어요.</p></section>`;
+  if (!SLOT_KO[plan.slot]) return `<section class="panel edit-bar"><div class="row between"><b>프로그램 편집</b><button class="btn small" type="button" data-act="boxedit">완료</button></div><p class="small muted">이날(${esc(plan.kind || plan.slot)})은 편집 불가</p></section>`;
   const team = !p || state.editScope === "team";
   const rem = state.edits.filter(e => e.op === "remove" && e.slot === plan.slot && (team ? !e.pid : e.pid === p.id));
   return `<section class="panel edit-bar"><div class="row between"><b>프로그램 편집 · ${SLOT_KO[plan.slot]}</b><button class="btn small primary" type="button" data-act="boxedit">완료</button></div>
@@ -1561,13 +1561,13 @@ function openBoxLib(block) {
     <div class="lib" id="lib">${libList(cats[0], "")}</div>`;
   el.hidden = false; document.body.classList.add("noscroll");
 }
-const libList = (cat, q) => BOX_LIB.filter(x => q ? x.n.includes(q) : x.c === cat).slice(0, 80).map(x => `<button type="button" class="box lib-box" data-act="libpick" data-n="${esc(x.n)}" data-r="${esc(x.r)}"><span class="bn">${esc(x.n)}</span><span class="br">${esc(rxMain(x.r))}</span></button>`).join("") || `<p class="small muted">없어요</p>`;
+const libList = (cat, q) => BOX_LIB.filter(x => q ? x.n.includes(q) : x.c === cat).slice(0, 80).map(x => `<button type="button" class="box lib-box" data-act="libpick" data-n="${esc(x.n)}" data-r="${esc(x.r)}"><span class="bn">${esc(x.n)}</span><span class="br">${esc(rxMain(x.r))}</span></button>`).join("") || `<p class="small muted">없음</p>`;
 function viewPlan() {
   if (!state.loaded) return loaderHtml();
   if (can("training") && state.pid === "__team") return viewTeamPlan();
   const pid = viewPid();
-  if (!pid) return state.admin ? `<div class="panel empty"><strong>등록된 선수가 없어요</strong><button class="btn primary" data-act="view" data-v="intake">선수 등록하기</button></div>`
-    : `<div class="panel empty"><strong>계정이 선수와 연결되지 않았어요</strong><span>관리자에게 연결을 요청해 주세요.</span></div>`;
+  if (!pid) return state.admin ? `<div class="panel empty"><strong>등록된 선수 없음</strong><button class="btn primary" data-act="view" data-v="intake">선수 등록하기</button></div>`
+    : `<div class="panel empty"><strong>선수 미연결 계정</strong><span>관리자에게 연결 요청</span></div>`;
   const p = playerOf(pid);
   const mon = selMon(), d = selDay(), date = dAdd(mon, d);
   const plan = planOn(p, date);
@@ -1598,14 +1598,14 @@ function scopedBlocks(plan, teamOnly, edit) {
   // 보기: '휴식 —' 줄은 빼고 쉬는 날 카드로
   const blocks = edit ? plan.blocks : plan.blocks.map(b => ({ ...b, items: b.items.filter(x => x.name !== "휴식") })).filter(b => b.items.length || b.note);
   const team = blocks.filter(b => b.scope !== "me"), me = teamOnly ? [] : blocks.filter(b => b.scope === "me");
-  const rest = !edit && plan.slot === "rest" ? (team.length ? `<p class="rest-line">푹 쉬는 날</p>` : `<div class="rest-card">푹 쉬고 회복해요</div>`) : "";
+  const rest = !edit && plan.slot === "rest" ? (team.length ? `<p class="rest-line">푹 쉬는 날</p>` : `<div class="rest-card">휴식 · 회복</div>`) : "";
   if (!edit && !me.length) return rest + (team.length ? `${plan.optional && plan.slot !== "rest" ? `<h3 class="scope-h">자율</h3>` : ""}<div class="blocks">${team.map(bh).join("")}</div>` : "");
   if (["rest", "recover", "match", "prep"].includes(plan.slot) && !me.length) return `<div class="blocks">${team.map(bh).join("")}</div>`;
   const teamH = plan.optional ? "자율" : "공통";
   if (teamOnly) return `<h3 class="scope-h">${teamH}</h3><div class="blocks">${team.map(bh).join("")}</div>${edit && !plan.blocks.some(b => b.key === "extra") ? `<button type="button" class="btn add" data-act="boxadd" data-b="extra">＋ 블록 추가</button>` : ""}`;
   const more = (key, label) => edit && !plan.blocks.some(b => b.key === key) ? `<button type="button" class="btn add" data-act="boxadd" data-b="${key}">+ ${label}</button>` : "";
   return `<div class="split"><div class="sp-col"><h3 class="scope-h">${teamH}</h3>${team.map(bh).join("")}${more("extra", "블록 추가 (공통)")}</div>
-    <div class="sp-col"><h3 class="scope-h me">개인</h3>${me.length ? me.map(bh).join("") : edit ? "" : `<p class="small muted">오늘은 개인 운동이 없어요.</p>`}${more("extra-me", "블록 추가 (개인)")}</div></div>`;
+    <div class="sp-col"><h3 class="scope-h me">개인</h3>${me.length ? me.map(bh).join("") : edit ? "" : `<p class="small muted">오늘은 개인 운동 없음</p>`}${more("extra-me", "블록 추가 (개인)")}</div></div>`;
 }
 function viewTeamPlan() {
   const mon = selMon(), d = selDay(), date = dAdd(mon, d);
@@ -1674,7 +1674,7 @@ function logForm(p) {
 }
 function logHtml(p) {
   const entries = logsOf(p.id).slice().sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 20);
-  if (!entries.length) return `<section class="sec">${emptyLine("아직 세션 기록이 없어요.")}</section>`;
+  if (!entries.length) return `<section class="sec">${emptyLine("아직 세션 기록 없음")}</section>`;
   return `<section class="sec"><ul class="rlist">${entries.map(e => recRow(e.date, esc((LOG_TYPES[e.type] || ["기타"])[0]),
     [`${esc(e.minutes)}분 · RPE ${esc(e.rpe)}`, e.completion && e.completion !== "all" ? `완료 ${doneTxt(e.completion)}` : "", e.painArea ? `<span class="chip ${Number(e.pain) >= 3 ? "crit" : ""}">${esc(AREA_KO[e.painArea] || "")} ${esc(e.pain)}</span>` : "", e.note ? esc(e.note) : ""].filter(Boolean).join(" · "),
     Number(e.rpe) * Number(e.minutes), "부하", can("full") ? recDel("dellog", e._id) : "")).join("")}</ul></section>`;
@@ -1702,7 +1702,7 @@ function measForm(p) {
 function testsHtml(p) {
   const r = runs(p.id).filter(isMeas), nm = nextMeasure(iso(today()), events());
   return `<section class="sec">${nm ? `<p class="rec-note">${nm.mon === thisMon() ? `<span class="chip warn">이번 주 측정 주</span>` : `다음 측정 ${md(parseD(nm.mon))} 주`}</p>` : ""}
-    ${r.length ? measTable(r) : emptyLine("아직 측정이 없어요.")}
+    ${r.length ? measTable(r) : emptyLine("아직 측정 없음")}
   </section>`;
 }
 // 측정 방법 (매번 같은 방법으로 재야 비교가 돼요)
@@ -1723,7 +1723,7 @@ function liftHtml(p) {
   return `<section class="sec">
     ${liftCards(p, list)}
     ${list.length ? `<ul class="rlist">${list.slice(0, 20).map(l => recRow(l.date, esc(l.name || LIFT_KO[l.lift] || ""), `${esc(l.kg)}kg × ${esc(l.reps)}회 · RIR ${esc(l.rir)}`, Math.round(e1rmOf(l.kg, l.reps, l.rir)), "추정 1RM", mine(l) ? recDel("dellift", l.id) : "")).join("")}</ul>`
-      : emptyLine("아직 기록이 없어요.")}
+      : emptyLine("아직 기록 없음")}
   </section>`;
 }
 
@@ -1782,7 +1782,7 @@ function reportHtml(p) {
   return `<section class="sec report"><h3>성장</h3>
     ${rows.length ? `<div class="tw"><table><thead><tr><th>항목</th><th>처음</th><th>지금</th><th>변화</th></tr></thead><tbody>
       ${rows.map(([n, x, y, u]) => `<tr><td>${esc(n)}</td><td class="num">${x}${u}</td><td class="num">${y}${u}</td><td class="num">${d(x, y, n)}</td></tr>`).join("")}
-    </tbody></table></div>` : emptyLine("측정 2회부터 나와요.")}
+    </tbody></table></div>` : emptyLine("측정 2회부터 표시")}
   </section>`;
 }
 // 본인 기록: 선수 계정, 그리고 관리자가 '선수 화면'으로 볼 때의 자기 선수
@@ -1797,7 +1797,7 @@ function painCheckForm(p, where) {
         ${levelSelect("pc-d-" + where, 0, "운동할 때 (어제·오늘)")}
         ${levelSelect("pc-m-" + where, 0, "오늘 아침")}
       </div>
-      <label class="check"><input type="checkbox" id="pc-r-${where}"> 쉴 때·밤에도 아파요</label>
+      <label class="check"><input type="checkbox" id="pc-r-${where}"> 쉴 때·밤에도 통증</label>
       <div class="row"><button class="btn primary" type="submit">저장</button></div>
     </form>`;
 }
@@ -1807,7 +1807,7 @@ function painHtml(p) {
   return `<section class="sec">
     ${list.length ? `<ul class="rlist">${list.map(c => { const st = painStage({ d: c.during, m: c.morning, r: c.rest });
       return recRow(c.date, esc(AREA_KO[c.area]), `운동할 때 ${esc(lv(c.during))} · 아침 ${esc(lv(c.morning))}${c.rest ? ' · <span class="chip crit">쉴 때도</span>' : ""}`, null, "",
-        `<span class="rl-v">${st ? `<span class="chip ${st === 1 ? "crit" : st === 2 ? "warn" : ""}">${PAIN_SEV[st - 1]}</span>` : `<span class="small muted">없음</span>`}</span>${recDel("delpain", c.id)}`); }).join("")}</ul>` : emptyLine("아직 통증 기록이 없어요.")}
+        `<span class="rl-v">${st ? `<span class="chip ${st === 1 ? "crit" : st === 2 ? "warn" : ""}">${PAIN_SEV[st - 1]}</span>` : `<span class="small muted">없음</span>`}</span>${recDel("delpain", c.id)}`); }).join("")}</ul>` : emptyLine("아직 통증 기록 없음")}
   </section>`;
 }
 /* ---------- 로그인 · 승인 대기 · 가입 정보 ---------- */
@@ -1834,7 +1834,7 @@ function viewAuth() {
       <label class="fl">이메일<input type="email" id="au-email" autocomplete="email" required></label>
       <label class="fl">비밀번호 (6자 이상)<input type="password" id="au-pw" autocomplete="${login ? "current-password" : "new-password"}" minlength="6" required></label>
       <div class="auth-actions"><button class="btn primary" type="submit">${login ? "로그인" : "가입하기"}</button>
-        ${login ? `<button class="btn link small" type="button" data-act="authmode" data-m="reset">비밀번호를 잊었어요</button>` : ""}</div>
+        ${login ? `<button class="btn link small" type="button" data-act="authmode" data-m="reset">비밀번호 찾기</button>` : ""}</div>
       ${state.authMsg ? `<p class="msg ${state.authErr ? "err" : ""}">${esc(state.authMsg)}</p>` : ""}
       <div class="auth-alt"><button class="btn" type="button" data-act="authmode">${login ? "처음이면 가입하기" : "계정이 있으면 로그인"}</button></div>
     </form>
@@ -1852,15 +1852,15 @@ function viewNewPw() {
 function viewPending() {
   if (!state.myPid || state.editingSelf) return viewSelfReg();
   const p = state.selfPlayer || {};
-  return `<section class="auth"><div class="panel empty"><strong>관리자 승인을 기다리고 있어요</strong>
-    <span>${esc(p.name || "")}${p.pos ? " · " + esc(POS[p.pos] || p.pos) : ""} 정보를 냈어요.</span>
+  return `<section class="auth"><div class="panel empty"><strong>관리자 승인 대기 중</strong>
+    <span>${esc(p.name || "")}${p.pos ? " · " + esc(POS[p.pos] || p.pos) : ""} 정보 제출됨</span>
     <div class="row center"><button class="btn primary" type="button" data-act="refresh">승인됐는지 확인</button><button class="btn" type="button" data-act="editself">정보 수정</button></div></div></section>`;
 }
 function viewSelfReg() {
   const p = state.selfPlayer || {}, h = state.selfHealth || {}, pain = h.pain || {};
   const opt = (v, cur, l) => `<option value="${v}" ${String(cur ?? "") === String(v) ? "selected" : ""}>${l}</option>`;
   return `<section class="sec narrow">
-    <div><h2>내 정보</h2><p class="lede">${state.role === "pending" ? "제출하면 관리자가 승인해요." : state.admin ? "" : "내 정보를 입력하면 프로그램이 열려요."}</p></div>
+    <div><h2>내 정보</h2><p class="lede">${state.role === "pending" ? "" : ""}</p></div>
     <form class="f panel" id="selfForm">
       <fieldset><legend>기본 정보</legend>
         <div class="fields">
@@ -1885,7 +1885,7 @@ function viewSelfReg() {
           <label class="fl">발목 다친 횟수 (오른)<input id="sf-ar" type="number" inputmode="numeric" min="0" max="30" value="${esc(h.ankleR ?? 0)}"></label>
           <label class="fl wide">기타 알려줄 것 (선택)<input id="sf-note" maxlength="200" value="${esc(h.note || "")}"></label>
         </div>
-        <label class="check"><input type="checkbox" id="sf-consent" ${h.consent ? "checked" : ""}> 트레이닝 프로그램에만 쓰는 데 동의해요</label>
+        <label class="check"><input type="checkbox" id="sf-consent" ${h.consent ? "checked" : ""}> 트레이닝 프로그램 용도로만 사용 동의</label>
       </fieldset>
       <div class="row"><button class="btn primary" type="submit">${state.myPid ? "수정 내용 내기" : state.role === "pending" ? "제출" : "저장"}</button>
         ${state.editingSelf ? '<button class="btn danger" type="button" data-act="canceledit">취소</button>' : ""}</div>
@@ -1913,7 +1913,7 @@ function alumniHtml() {
     <ul class="watch">${l.map(x => `<li><b>${esc(x.name)}</b><span class="chip pos">${esc(x.pos || "")}</span><span class="small muted">${x.left ? esc(x.left) + " 졸업" : ""}</span><button class="btn link danger small" type="button" data-act="alumdel" data-pid="${esc(x.id)}">기록까지 삭제</button></li>`).join("")}</ul></details>`;
 }
 function viewIntake() {
-  if (!can("full")) return `<div class="panel empty"><strong>관리자 전용이에요</strong></div>`;
+  if (!can("full")) return `<div class="panel empty"><strong>관리자 전용</strong></div>`;
   const ps = sortedPlayers();
   const isNew = state.editPid === "__new" || !ps.length;
   const pid = isNew ? null : (state.editPid && state.players[state.editPid] ? state.editPid : ps[0].id);
@@ -1966,7 +1966,7 @@ function viewIntake() {
 function testFormHtml(pid) {
   const r = runs(pid).filter(isMeas);
   return `<section class="panel"><h3>측정 기록</h3>
-    ${r.length ? measTable(r, { reach: true }) : emptyLine("아직 측정이 없어요.")}</section>`;
+    ${r.length ? measTable(r, { reach: true }) : emptyLine("아직 측정 없음")}</section>`;
 }
 function openTestEdit(id) {
   let t = null, pid = null;
@@ -2033,7 +2033,7 @@ async function exportXlsx(sy) {
       XLSX.utils.book_append_sheet(wb, ws, label);
     }
     XLSX.writeFile(wb, `SNUVT_${sy}시즌_${t}.xlsx`);
-  } catch (e) { console.warn(e); toast("내보내지 못했어요. 연결을 확인해 주세요"); }
+  } catch (e) { console.warn(e); toast("내보내기 실패 · 연결을 확인해 주세요"); }
 }
 function teamReportHtml(ps) {
   const ch = (rows, n) => { const r = rows.find(x => x[0] === n); if (!r) return "—"; const v = Math.round((r[2] - r[1]) * 10) / 10; return `${r[2]} <small class="${(LOWER_BETTER.has(n) ? v > 0 : v < 0) ? "neg" : ""}">${v > 0 ? "+" : ""}${v}</small>`; };
@@ -2053,7 +2053,7 @@ function viewSeason() {
   // 새 틀: 달력을 크게 먼저, 다가오는 일정은 1주만 짧게 (2주 목록이 화면을 너무 차지해서)
   const n = 7, wk = "1주";
   const { t } = seasonRange(), me = playerOf(state.myPid), l = upcomingAll(t, n, me);
-  const list = `<section class="sec sched-list"><h3>다가오는 일정 <span class="small muted">${wk}</span></h3>${l ? `<ul class="attend">${l}</ul>` : emptyLine(`${wk} 안에 일정이 없어요.`)}</section>`, cal = `<section class="sec sched-cal">${calHtml(me)}</section>`;
+  const list = `<section class="sec sched-list"><h3>다가오는 일정 <span class="small muted">${wk}</span></h3>${l ? `<ul class="attend">${l}</ul>` : emptyLine(`${wk} 안에 일정 없음`)}</section>`, cal = `<section class="sec sched-cal">${calHtml(me)}</section>`;
   return `<div class="sched-cols">${cal + list}</div>`;
 }
 // 달력: 정규 훈련 · 자율 훈련 · 교류전 · 대회 색을 나눠서 한 달을 한눈에
@@ -2093,28 +2093,28 @@ function viewComps() {
   const frs = Object.entries(state.friendlies).filter(([d]) => d >= dAdd(t, -30)).sort().flatMap(([d, fs]) => fs.map(f => [d, f]));
   return `<div class="box-cols">
     <section class="sec"><div class="sec-head"><h3>대회·일정 <span class="small muted">${sy}.3 – ${sy + 1}.2</span></h3>${can("schedule") ? addBtn("event", "일정") : ""}</div>
-      ${list.length ? `<ul class="ev-list boxes">${list.map(e => `<li class="${e.end < t ? "past" : ""}"><span class="num">${range(e)}</span><span class="ev-main"><b>${esc(e.name)}</b> <span class="chip ${e.kind === "major" ? "warn" : ""}">${esc(EVENT_KINDS[e.kind] || e.kind)}</span>${e.kind === "ob" ? `<span class="small"><span class="chip ok">전원 참</span> <span class="muted">못 오면 개별 연락</span></span>` : ""}${evTime(e) || e.note ? `<span class="small muted">${esc([evTime(e), e.note].filter(Boolean).join(" · "))}</span>` : ""}${e.id && (e.kind === "major" || e.kind === "minor") && e.end >= t ? voteBox("event", e.id) : ""}</span>${can("schedule") && e.id ? `<span class="ev-acts"><button class="btn link small" type="button" data-act="editevent" data-id="${esc(e.id)}">수정</button></span>` : ""}</li>`).join("")}</ul>` : emptyLine("등록된 일정이 없어요.")}
+      ${list.length ? `<ul class="ev-list boxes">${list.map(e => `<li class="${e.end < t ? "past" : ""}"><span class="num">${range(e)}</span><span class="ev-main"><b>${esc(e.name)}</b> <span class="chip ${e.kind === "major" ? "warn" : ""}">${esc(EVENT_KINDS[e.kind] || e.kind)}</span>${e.kind === "ob" ? `<span class="small"><span class="chip ok">전원 참</span> <span class="muted">못 오면 개별 연락</span></span>` : ""}${evTime(e) || e.note ? `<span class="small muted">${esc([evTime(e), e.note].filter(Boolean).join(" · "))}</span>` : ""}${e.id && (e.kind === "major" || e.kind === "minor") && e.end >= t ? voteBox("event", e.id) : ""}</span>${can("schedule") && e.id ? `<span class="ev-acts"><button class="btn link small" type="button" data-act="editevent" data-id="${esc(e.id)}">수정</button></span>` : ""}</li>`).join("")}</ul>` : emptyLine("등록된 일정 없음")}
     </section>
     <div class="col-stack"><section class="sec"><div class="sec-head"><h3>교류전</h3>${can("schedule") ? addBtn("friendly", "교류전") : ""}</div>
-      ${frs.length ? `<ul class="ev-list boxes">${frs.map(([d, f]) => `<li class="${d < t ? "past" : ""}"><span class="num">${md(parseD(d))} (${DOW_KO[parseD(d).getDay()]})</span><span class="ev-main"><b>${esc(frName(f.opponent))}</b> <span class="chip">${fmtKo(f)}</span>${f.to ? ` <span class="chip">지정 ${f.to.length}명</span>` : ""}<span class="small muted">${esc([f.start && f.start + (f.end ? "–" + f.end : ""), f.place, f.note].filter(Boolean).join(" · "))}</span>${d >= t ? voteBox("friendly", f.id) : ""}</span>${can("schedule") ? `<span class="ev-acts"><button class="btn link small" type="button" data-act="editfriendly" data-id="${esc(f.id)}">수정</button></span>` : ""}</li>`).join("")}</ul>` : emptyLine("잡힌 교류전이 없어요.")}
+      ${frs.length ? `<ul class="ev-list boxes">${frs.map(([d, f]) => `<li class="${d < t ? "past" : ""}"><span class="num">${md(parseD(d))} (${DOW_KO[parseD(d).getDay()]})</span><span class="ev-main"><b>${esc(frName(f.opponent))}</b> <span class="chip">${fmtKo(f)}</span>${f.to ? ` <span class="chip">지정 ${f.to.length}명</span>` : ""}<span class="small muted">${esc([f.start && f.start + (f.end ? "–" + f.end : ""), f.place, f.note].filter(Boolean).join(" · "))}</span>${d >= t ? voteBox("friendly", f.id) : ""}</span>${can("schedule") ? `<span class="ev-acts"><button class="btn link small" type="button" data-act="editfriendly" data-id="${esc(f.id)}">수정</button></span>` : ""}</li>`).join("")}</ul>` : emptyLine("잡힌 교류전 없음")}
     </section>
     <section class="sec"><div class="sec-head"><h3>교내 대회</h3>${can("schedule") ? `<button class="btn add" type="button" data-act="cmpform" data-f="cup">+ 교내 대회</button>` : ""}</div>
-      ${(state.cups || []).length ? `<ul class="ev-list boxes">${state.cups.slice().sort((a, b) => a.start.localeCompare(b.start)).map(c => `<li class="${c.end < t ? "past" : ""}"><span class="num">${md(parseD(c.start))} – ${md(parseD(c.end))}</span><span class="ev-main"><b>${esc(c.name)}</b> <span class="chip">${esc(CUP_KIND[c.kind] || "")}</span>${c.place ? `<span class="small muted">${esc(c.place)}</span>` : ""}</span><span class="ev-acts"><button class="btn link small" type="button" data-act="cmpgo" data-id="${c.id}">보기</button>${can("schedule") ? `<button class="btn link small" type="button" data-act="cmpform" data-f="cup" data-id="${c.id}">수정</button>` : ""}</span></li>`).join("")}</ul>` : emptyLine("등록된 교내 대회가 없어요.")}
+      ${(state.cups || []).length ? `<ul class="ev-list boxes">${state.cups.slice().sort((a, b) => a.start.localeCompare(b.start)).map(c => `<li class="${c.end < t ? "past" : ""}"><span class="num">${md(parseD(c.start))} – ${md(parseD(c.end))}</span><span class="ev-main"><b>${esc(c.name)}</b> <span class="chip">${esc(CUP_KIND[c.kind] || "")}</span>${c.place ? `<span class="small muted">${esc(c.place)}</span>` : ""}</span><span class="ev-acts"><button class="btn link small" type="button" data-act="cmpgo" data-id="${c.id}">보기</button>${can("schedule") ? `<button class="btn link small" type="button" data-act="cmpform" data-f="cup" data-id="${c.id}">수정</button>` : ""}</span></li>`).join("")}</ul>` : emptyLine("등록된 교내 대회 없음")}
     </section></div>
   </div>`;
 }
 function viewSched() {
-  if (!can("attend")) return `<div class="panel empty"><strong>관리자 전용이에요</strong></div>`;
+  if (!can("attend")) return `<div class="panel empty"><strong>관리자 전용</strong></div>`;
   const t = iso(today()), off = Object.entries(state.teamOff).filter(([d]) => d >= dAdd(t, -14)).sort();
   const days = Object.entries(state.ptimes).filter(([k]) => /^\d{4}/.test(k) && k >= dAdd(t, -14));
   const chg = [...days.map(([d, o]) => [d, o, false]), ...off.map(([d, o]) => [d, o, true])].sort((x, y) => x[0].localeCompare(y[0]));
   return `<div class="cols">
     <div class="col">
     <section class="sec"><div class="sec-head"><h3>정규 훈련 변경</h3>${addBtn("ptday", "추가")}</div>
-      ${chg.length ? `<ul class="watch">${chg.map(([d, o, off]) => `<li><span class="num">${shortDate(parseD(d))}</span>${off ? `<span class="chip warn">훈련 없음</span>` : `<span>${esc(timeTxt(o))}</span>`}${o.note ? `<span class="small muted">${esc(o.note)}</span>` : ""}<button class="btn link danger" type="button" ${off ? `data-act="teamoff" data-date="${esc(d)}"` : `data-act="ptdel" data-key="${esc(d)}"`}>취소</button></li>`).join("")}</ul>` : emptyLine("바꾼 날이 없어요.")}
+      ${chg.length ? `<ul class="watch">${chg.map(([d, o, off]) => `<li><span class="num">${shortDate(parseD(d))}</span>${off ? `<span class="chip warn">훈련 없음</span>` : `<span>${esc(timeTxt(o))}</span>`}${o.note ? `<span class="small muted">${esc(o.note)}</span>` : ""}<button class="btn link danger" type="button" ${off ? `data-act="teamoff" data-date="${esc(d)}"` : `data-act="ptdel" data-key="${esc(d)}"`}>취소</button></li>`).join("")}</ul>` : emptyLine("바꾼 날 없음")}
     </section></div>
     <div class="col"><section class="sec"><div class="sec-head"><h3>자율 훈련</h3>${addBtn("open", "자율 훈련")}</div>
-      ${(() => { const l = Object.values(state.opens).flat().filter(o => o.date >= t).sort((a, b) => a.date.localeCompare(b.date)); return l.length ? `<ul class="watch">${l.map(o => `<li><span class="num">${shortDate(parseD(o.date))}</span><span>${esc(openLabel(o).replace(/^자율 훈련 · ?/, ""))}</span><span class="chip ok">참석 ${Object.values(o.votes).filter(Boolean).length}</span><button class="btn link danger" type="button" data-act="delopen" data-id="${esc(o.id)}">취소</button></li>`).join("")}</ul>` : emptyLine("없어요."); })()}
+      ${(() => { const l = Object.values(state.opens).flat().filter(o => o.date >= t).sort((a, b) => a.date.localeCompare(b.date)); return l.length ? `<ul class="watch">${l.map(o => `<li><span class="num">${shortDate(parseD(o.date))}</span><span>${esc(openLabel(o).replace(/^자율 훈련 · ?/, ""))}</span><span class="chip ok">참석 ${Object.values(o.votes).filter(Boolean).length}</span><button class="btn link danger" type="button" data-act="delopen" data-id="${esc(o.id)}">취소</button></li>`).join("")}</ul>` : emptyLine("없음"); })()}
     </section></div>
   </div>${termsHtml()}`;
 }
@@ -2227,7 +2227,7 @@ function frToSync() {
   const box = document.getElementById("fr-to-list"), n = document.getElementById("fr-to-n"); if (!box || !n) return;
   const pick = (document.querySelector('input[name="fr-to"]:checked') || {}).value === "pick", c = box.querySelectorAll("input:checked").length;
   box.hidden = !pick; document.getElementById("fr-to-tools").hidden = !pick;
-  n.textContent = pick ? `${c}명 지정 · 지정한 사람만 투표하고 일정에 떠요` : "부원 모두 투표해요 (군 복무 빼고)";
+  n.textContent = pick ? `${c}명 지정` : "부원 모두 (군 복무 빼고)";
 }
 document.addEventListener("change", e => { const x = e.target; if (x && (x.name === "fr-to" || (x.closest && x.closest("#fr-to-list")))) frToSync(); });
 const frById = id => { for (const fs of Object.values(state.friendlies || {})) { const f = fs.find(x => x.id === id); if (f) return f; } return null; };
@@ -2371,7 +2371,7 @@ function noticesHtml(votes) {
       ${can("notice") ? `<div class="row"><button class="btn link small" type="button" data-act="ntpin" data-id="${esc(n.id)}" data-p="${n.pinned ? "0" : "1"}">${n.pinned ? "고정 풀기" : "고정"}</button><button class="btn link small danger" type="button" data-act="ntdel" data-id="${esc(n.id)}">삭제</button></div>` : ""}
     </article>`;
   return `<section class="panel notices"><div class="row between"><h3>공지</h3>${can("notice") ? `<button class="btn add" type="button" data-act="addform" data-f="notice">+ 공지</button>` : ""}</div>
-    ${vHtml}${recent.length ? recent.map(card).join("") : vt.length ? "" : `<p class="small muted">${list.length ? "최근 공지가 없어요" : "아직 공지가 없어요"}</p>`}${vDone}
+    ${vHtml}${recent.length ? recent.map(card).join("") : vt.length ? "" : `<p class="small muted">${list.length ? "최근 공지 없음" : "아직 공지 없음"}</p>`}${vDone}
     ${old.length ? `<details data-keep="old-notices" ${keepOpen("old-notices", false)}><summary class="small muted">지난 공지 ${old.length}</summary>${old.map(card).join("")}</details>` : ""}
   </section>`;
 }
@@ -2445,7 +2445,7 @@ function viewScout() {
   return `<section class="sec sc-page"><div class="sc-top"><button class="btn link small" type="button" data-act="scback">‹ 목록</button>
       <span class="row nowrap">${can("analysis") ? `<button class="btn link small" type="button" data-act="scedit" data-id="${esc(m.id)}">경기 정보</button>` : ""}</span></div>
     <div class="sc-title"><b>${esc(m.title)}</b><span class="small muted">${scMeta(m)}</span></div>
-    ${m.yt || m.vod ? "" : `<p class="small muted">영상 링크가 없어요.</p>`}${scVodHtml(m)}
+    ${m.yt || m.vod ? "" : `<p class="small muted">영상 링크 없음</p>`}${scVodHtml(m)}
     ${scSeg("sctab", [["court", "코트"], ["stats", "분석"]], S.tab)}
     ${!ev ? loaderHtml(true) : S.tab === "stats" ? scoutStats(ev, S.points[m.id] || []) : ctPad(m, ev)}</section>`;
 }
@@ -2464,8 +2464,8 @@ function scoutList() {
   let body;
   if (S.ltab === "live") body = scoutLiveList();
   else if (S.ltab === "report") body = S.all !== true ? (scoutAll(), loaderHtml(true)) : scoutReports();
-  else if (!S.matches.length) body = emptyLine(can("analysis") ? "경기 영상을 추가하면 다 같이 보면서 입력할 수 있어요." : "아직 분석할 경기가 없어요.");
-  else if (S.ltab === "match") body = !scMs().length ? emptyLine(scMk() === "friendly" ? "영상으로 분석한 교류전이 없어요." : "영상으로 분석한 대회 경기가 없어요.") : `<div class="sc-list">${scMs().map(x => `<button type="button" class="panel sc-card" data-act="scopen" data-id="${esc(x.id)}"><b>${esc(x.title)}</b><span class="small muted">${scMeta(x)}</span><span class="go">›</span></button>`).join("")}</div>`;
+  else if (!S.matches.length) body = emptyLine(can("analysis") ? "분석할 경기 없음" : "아직 분석할 경기 없음");
+  else if (S.ltab === "match") body = !scMs().length ? emptyLine(scMk() === "friendly" ? "영상으로 분석한 교류전 없음" : "영상으로 분석한 대회 경기 없음") : `<div class="sc-list">${scMs().map(x => `<button type="button" class="panel sc-card" data-act="scopen" data-id="${esc(x.id)}"><b>${esc(x.title)}</b><span class="small muted">${scMeta(x)}</span><span class="go">›</span></button>`).join("")}</div>`;
   else if (S.all !== true) { scoutAll(); body = loaderHtml(true); }
   else body = S.ltab === "season" ? (S.mk === "cmp" ? scoutCompare() : scoutSeason()) : scoutOpp();
   return `<section class="sec">${head}${tabs}${body}</section>`;
@@ -2475,9 +2475,9 @@ function scoutLiveList() {
   const gs = lv().games["scout:all"];
   if (gs === undefined) { lvLoadAll(); return loaderHtml(true); }
   if (gs === null) return loaderHtml(true);
-  if (!gs.length) return emptyLine("실시간 기록한 경기가 없어요. 대회 · 교류전 화면에서 기록해요.");
+  if (!gs.length) return emptyLine("실시간 기록한 경기 없음");
   const ref = g => cupItems().find(y => y.kind === g.ref_kind && String(y.id) === String(g.ref_id)), l = gs.filter(g => lvKindOf(g) === scMk());
-  if (!l.length) return emptyLine(scMk() === "friendly" ? "실시간 기록한 교류전이 없어요." : "실시간 기록한 대회 경기가 없어요.");
+  if (!l.length) return emptyLine(scMk() === "friendly" ? "실시간 기록한 교류전 없음" : "실시간 기록한 대회 경기 없음");
   l.sort((a, b) => lvDate(b).localeCompare(lvDate(a)) || String(b.created_at).localeCompare(String(a.created_at))); // 경기 날짜(만든 날 아님) 최근 것부터
   return `<div class="sc-list">${l.map(g => { const x = ref(g), d = lvDate(g) ? shortDate(parseD(lvDate(g))) : "";
     return `<button type="button" class="panel sc-card" data-act="sclive" data-id="${esc(g.id)}"><b>${g.label ? `${esc(g.label)} · ` : ""}${esc(lvTA(g))} vs ${esc(g.opponent || "")}</b><span class="small muted">${[d, x ? x.name : lvIsFr(g) ? "교류전" : "대회"].filter(Boolean).map(esc).join(" · ")}</span><span class="go">›</span></button>`; }).join("")}</div>`;
@@ -2492,7 +2492,7 @@ function scZoneMap(l) { const c = {}; for (const e of l) if (e.zone) c[e.zone] =
 function scServeTable(l) {
   const groups = {};
   for (const e of l.filter(e => e.skill === "serve")) { const k = `${e.kind || "종류 없음"}${e.len ? " · " + (e.len === "long" ? "길게" : "짧게") : ""}`; (groups[k] = groups[k] || []).push(e); }
-  return Object.keys(groups).length ? `<div class="tw"><table><thead><tr><th>종류 · 길이</th><th>시도</th><th>에이스</th><th>범실</th><th>흔듦</th></tr></thead><tbody>${Object.entries(groups).sort((a, b) => b[1].length - a[1].length).map(([k, g]) => `<tr><td>${esc(k)}</td><td class="num">${g.length}</td><td class="num">${g.filter(e => e.grade === "#").length}</td><td class="num">${g.filter(e => e.grade === "=").length}</td><td class="num">${scPct(g.filter(e => "#+".includes(e.grade)).length, g.length)}</td></tr>`).join("")}</tbody></table></div>` : emptyLine("서브 입력이 없어요.");
+  return Object.keys(groups).length ? `<div class="tw"><table><thead><tr><th>종류 · 길이</th><th>시도</th><th>에이스</th><th>범실</th><th>흔듦</th></tr></thead><tbody>${Object.entries(groups).sort((a, b) => b[1].length - a[1].length).map(([k, g]) => `<tr><td>${esc(k)}</td><td class="num">${g.length}</td><td class="num">${g.filter(e => e.grade === "#").length}</td><td class="num">${g.filter(e => e.grade === "=").length}</td><td class="num">${scPct(g.filter(e => "#+".includes(e.grade)).length, g.length)}</td></tr>`).join("")}</tbody></table></div>` : emptyLine("서브 입력 없음");
 }
 function scPlayerSum(l) {
   const sv = scCnt(l, "serve"), at = scCnt(l, "attack"), rc = scCnt(l, "receive"), dg = scCnt(l, "dig");
@@ -2516,19 +2516,19 @@ function scSetterRows(ev) {
 const scAtkCells = l => { const n = l.length, k = l.filter(r => r.grade === "#").length, er = l.filter(r => "=/".includes(r.grade)).length, ef = n ? Math.round(100 * (k - er) / n) : null;
   return `<td class="num">${n}</td><td class="num">${scPct(k, n)}</td><td class="num ${ef == null ? "" : ef >= 30 ? "good" : ef < 10 ? "crit" : ""}">${scEff(k - er, n)}</td>`; };
 function scAtkTypeTable(ev) {
-  const rows = scSetterRows(ev); if (!rows.length) return emptyLine("공격 기록이 없어요.");
+  const rows = scSetterRows(ev); if (!rows.length) return emptyLine("공격 기록 없음");
   const kinds = [...CT_ATYPE.map(x => x[0]).filter(k => rows.some(r => r.kind === k)), ...(rows.some(r => !CT_ATN[r.kind]) ? [""] : [])];
   const tr = k => { const l = rows.filter(r => k ? r.kind === k : !CT_ATN[r.kind]); return `<tr><td>${k ? esc(CT_ATN[k]) : `<span class="muted">안 고름</span>`}</td><td class="num">${scPct(l.length, rows.length)}</td>${scAtkCells(l)}</tr>`; };
   return `<div class="tw"><table><thead><tr><th>공격 종류</th><th>비중</th><th>시도</th><th>성공률</th><th>효율</th></tr></thead><tbody>${kinds.map(tr).join("")}</tbody></table></div>`;
 }
 function scPassTable(ev) {
-  const rows = scSetterRows(ev); if (!rows.length) return emptyLine("공격 기록이 없어요.");
+  const rows = scSetterRows(ev); if (!rows.length) return emptyLine("공격 기록 없음");
   const qs = [["good", "좋은 패스 (2·3점)"], ["ok", "보통 패스 (1점)"], ["bad", "나쁜 패스"], ["?", "패스 기록 없음"]];
   return `<div class="tw"><table><thead><tr><th>공격 직전 패스</th><th>시도</th><th>성공률</th><th>효율</th></tr></thead><tbody>${qs.map(([q, l]) => { const x = rows.filter(r => r.q === q); return x.length ? `<tr><td>${l}</td>${scAtkCells(x)}</tr>` : ""; }).join("")}</tbody></table></div>`;
 }
 // 로테이션별 득실: 사이드아웃(상대 서브 때) · 브레이크(우리 서브 때) · 득실. 3랠리 이상인 로테 중 가장 좋은 · 나쁜 로테 표시
 function scRotTable(pts, m, side = "us") {
-  if (!pts.length) return emptyLine("기록이 없어요.");
+  if (!pts.length) return emptyLine("기록 없음");
   const rs = [1, 2, 3, 4, 5, 6].map(r => { const l = pts.filter(p => p.rot === r), so = l.filter(p => p.serve === "opp"), bp = l.filter(p => p.serve === "us"), w = l.filter(p => p.won).length; return { r, n: l.length, so, bp, d: w * 2 - l.length }; });
   const ok = rs.filter(x => x.n >= 3), best = ok.slice().sort((a, b) => b.d - a.d)[0], worst = ok.slice().sort((a, b) => a.d - b.d)[0];
   const pc = l => { const w = l.filter(p => p.won).length; return l.length ? `${scPct(w, l.length)} <span class="small muted">${w}/${l.length}</span>` : "—"; };
@@ -2593,7 +2593,7 @@ function scoutCompare() {
   const syRow = sys.length > 1 ? `<select id="scSy" class="sm-select" aria-label="시즌"><option value="0">전체</option>${sys.map(y => `<option value="${y}" ${S.sy === y ? "selected" : ""}>${y} 시즌</option>`).join("")}</select>` : "";
   const pick = k => all.filter(m => scKindOf(m) === k && (!S.sy || (m.date && syOf(m.date) === S.sy))).map(scAsSnu).map(x => x.ev.filter(e => e.side === "us"));
   const M = pick("match"), F = pick("friendly"), evM = M.flat(), evF = F.flat();
-  if (!ctReal(evM).length || !ctReal(evF).length) return `<div class="sc-row">${syRow}</div>${emptyLine("비교할 기록이 없어요.")}`;
+  if (!ctReal(evM).length || !ctReal(evF).length) return `<div class="sc-row">${syRow}</div>${emptyLine("비교할 기록 없음")}`;
   const nSets = l => new Set(ctReal(l).map(e => e.match_id + ":" + e.set_no)).size;
   // 선수가 뛴 세트 = 그 선수 기록이 있는 세트
   const one = (l, pid) => { const x = l.filter(e => e.player_id === pid); return [scSum(x), nSets(x)]; };
@@ -2620,7 +2620,7 @@ function scoutSeason() {
   const ms = scMs().filter(m => scSnuSide(m) && (!S.sy || (m.date && syOf(m.date) === S.sy))).slice().sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
   const as = ms.map(scAsSnu), evs = as.map(x => x.ev.filter(e => e.side === "us")), allUs = evs.flat();
   const syRow = sys.length > 1 ? `<select id="scSy" class="sm-select" aria-label="시즌"><option value="0">전체</option>${sys.map(y => `<option value="${y}" ${S.sy === y ? "selected" : ""}>${y} 시즌</option>`).join("")}</select>` : "";
-  if (!ms.length || !ctReal(allUs).length) return `<div class="sc-row">${syRow}</div>${emptyLine("아직 우리 팀 입력이 없어요.")}`;
+  if (!ms.length || !ctReal(allUs).length) return `<div class="sc-row">${syRow}</div>${emptyLine("아직 우리 팀 입력 없음")}`;
   const nSets = l => new Set(ctReal(l).map(e => e.match_id + ":" + e.set_no)).size;
   const T = scSum(allUs), sets = nSets(allUs);
   // 팀 한눈에: 값 + 실제 개수 한 줄
@@ -2654,7 +2654,7 @@ function scoutSeason() {
 /* ---- 상대 스카우팅 ---- */
 function scoutOpp() {
   const S = sc(), opps = [...new Set(scMs().flatMap(m => [(m.opponent || "").trim(), (m.team || "").trim()]).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ko"));
-  if (!opps.length) return emptyLine("기록이 없어요.");
+  if (!opps.length) return emptyLine("기록 없음");
   if (!opps.includes(S.oppSel)) S.oppSel = opps[0];
   // 그 팀이 분석 팀(us)이었던 경기 · 상대(opp)였던 경기를 같이 모음 (둘 다 등번호)
   const sideIn = m => (m.team || "").trim() === S.oppSel ? "us" : (m.opponent || "").trim() === S.oppSel ? "opp" : null;
@@ -2665,7 +2665,7 @@ function scoutOpp() {
     return `<tr><td><b>${n == null ? "번호 없음" : "#" + n}</b></td><td class="num">${s.at ? `${s.at} · ${scPct(s.ak, s.at)}` : "—"}</td><td class="num">${s.at ? scPct(s.ak - s.ae, s.at) : "—"}</td><td class="num">${top}</td><td class="num">${s.sv ? `${s.sv} · ${s.sa}/${s.se}` : "—"}</td><td class="num">${s.bk || "—"}</td></tr>`; };
   const body = nos.map(prow).join("");
   return `<div class="sc-row"><select id="scOppSel" class="sm-select" aria-label="상대">${opps.map(o => `<option ${o === S.oppSel ? "selected" : ""}>${esc(o)}</option>`).join("")}</select><span class="small muted">${ms.length}경기 · ${opp.length}플레이</span></div>
-    <section class="sec"><h3>선수</h3>${body ? `<div class="tw"><table><thead><tr><th>번호</th><th>공격</th><th>효율</th><th>주 코스</th><th>서브</th><th>블록</th></tr></thead><tbody>${body}</tbody></table></div>` : emptyLine("상대 입력이 없어요.")}</section>
+    <section class="sec"><h3>선수</h3>${body ? `<div class="tw"><table><thead><tr><th>번호</th><th>공격</th><th>효율</th><th>주 코스</th><th>서브</th><th>블록</th></tr></thead><tbody>${body}</tbody></table></div>` : emptyLine("상대 입력 없음")}</section>
     ${(() => { // 시작 로테 · 로테별 득실 (이 팀)
       const sr = ms.flatMap(scStartRows).filter(r => r.Team === S.oppSel), rr = ms.flatMap(scRotRows).filter(r => r.Team === S.oppSel); if (!sr.length && !rr.length) return "";
       const cnt = {}; for (const r of sr) cnt[r["Start Rot"]] = (cnt[r["Start Rot"]] || 0) + 1;
@@ -2754,7 +2754,7 @@ async function scoutXlsx(mid) {
     if (mid) { if (!S.events[mid] || !S.points[mid]) await scoutEvents(mid); } else if (S.all !== true) { await scoutAll(); if (S.all !== true) return; }
     const ms = mid ? S.matches.filter(m => m.id === mid) : scMs().slice().sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
     const logs = ms.flatMap(scLogRows);
-    if (!logs.length) { toast("내보낼 기록이 없어요"); return; }
+    if (!logs.length) { toast("내보낼 기록 없음"); return; }
     const wb = new ExcelJS.Workbook();
     const sheet = (name, rows) => { const ws = wb.addWorksheet(name.replace(/[\\/?*[\]:]/g, "").slice(0, 31) || "Sheet");
       const cols = Object.keys(rows[0] || { "": "" }); ws.columns = cols.map(k => ({ header: k, key: k, width: Math.max(8, Math.min(28, k.length + 4)) }));
@@ -2848,14 +2848,14 @@ async function mnoteSave(key) {
       sent = mnoteMerge(x.base, txt, d.note || "");
       r = await sb.rpc("match_note_save", { k: x.kind, rid: x.id, body: sent, ver: d.note_ver }); if (r.error) throw r.error; d = (r.data || [])[0];
       if (d && d.ok && x.text === txt) { x.text = sent; if (cur()) document.getElementById("mnoteTa").value = sent; }
-      if (d && d.ok) toast("다른 사람이 쓴 메모와 합쳤어요");
+      if (d && d.ok) toast("다른 사람 메모와 합쳐짐");
     }
     if (d && d.ok) {
       x.ver = d.note_ver; x.base = d.note || ""; x.dirty = x.text !== sent;
       const rec = mnoteRec(x.kind, x.id); if (rec) Object.assign(rec, { note: d.note, note_ver: d.note_ver, note_at: d.note_at });
       if (cur()) { mnoteStatus(); const b = document.getElementById("mnoteBtn"); if (b) b.textContent = x.text.trim() ? "메모 ✎" : "메모"; }
     } else if (cur()) mnoteStatus("저장 못 함 · 다시 시도");
-  } catch (e) { if (cur()) mnoteStatus(e && e.code === "42501" ? "쓸 권한이 없어요" : "저장 못 함 · 다시 시도"); }
+  } catch (e) { if (cur()) mnoteStatus(e && e.code === "42501" ? "쓸 권한 없음" : "저장 못 함 · 다시 시도"); }
   MN.busy[key] = false;
   if (x.dirty) { clearTimeout(x.timer); x.timer = setTimeout(() => mnoteSave(key), 3000); }
 }
@@ -2962,13 +2962,13 @@ function voteWhoHtml(type, id) {
   const me = (playerOf(state.myPid) || {}).name;
   const chip = x => `<span class="who-c ${x.n === me ? "me" : ""}">${x.t === "women" ? "<em>여</em>" : x.t === "men" && type === "cup" ? "<em>남</em>" : ""}${esc(x.n)}${x.r ? `<small>${esc(x.r)}</small>` : ""}</span>`;
   const grp = (cls, lab, l) => l.length ? `<div class="who-g ${cls}"><b>${lab} ${l.length}</b><div>${l.map(chip).join("")}</div></div>` : "";
-  return `<div class="vote-who">${grp("go", "참", go)}${grp("no", "불참", no)}${grp("none", "미응답", none)}${!go.length && !no.length && !none.length ? `<p class="small muted">아직 투표가 없어요</p>` : ""}</div>`;
+  return `<div class="vote-who">${grp("go", "참", go)}${grp("no", "불참", no)}${grp("none", "미응답", none)}${!go.length && !no.length && !none.length ? `<p class="small muted">아직 투표 없음</p>` : ""}</div>`;
 }
 // 관리자: 승인 대기는 홈 맨 위에 작게
 function pendingHtml() {
   if (!can("full")) return "";
   const n = state.profiles.filter(m => m.role === "pending" && m.id !== state.session.user.id).length;
-  return n ? homeGo('data-act="view" data-v="intake"', "가입 승인", `${n}명 기다려요`) : "";
+  return n ? homeGo('data-act="view" data-v="intake"', "가입 승인", `${n}명 대기`) : "";
 }
 // 주장·훈련 담당: 오늘 훈련 불참자 (정규 훈련·교류전·자율 훈련)
 function todayAbsHtml() {
@@ -3022,7 +3022,7 @@ function openEntry(kind, id) {
     <p class="small">${esc(title)}${date ? ` · ${longDate(parseD(date))}` : ""}</p>
     ${can("schedule") ? `<form class="f" id="entryForm" data-kind="${kind}" data-id="${esc(id)}"><div class="checks entry-list">${ps.map(p => `<label class="check"><input type="checkbox" value="${esc(p.id)}" ${set.has(p.id) ? "checked" : ""}> ${esc(p.name)} <span class="chip pos">${esc(p.pos)}</span>${absOf(p.id, date) ? ` <span class="chip warn">불참</span>` : ""}</label>`).join("")}</div>
       <div class="row"><button class="btn primary" type="submit">저장</button><span class="small muted" id="en-n">${set.size}명</span></div></form>`
-    : set.size ? `<ul class="entry-names">${ps.filter(p => set.has(p.id)).map(p => `<li class="${p.id === state.myPid ? "me" : ""}">${esc(p.name)} <span class="chip pos">${esc(p.pos)}</span></li>`).join("")}</ul>` : emptyLine("아직 엔트리가 없어요.")}`;
+    : set.size ? `<ul class="entry-names">${ps.filter(p => set.has(p.id)).map(p => `<li class="${p.id === state.myPid ? "me" : ""}">${esc(p.name)} <span class="chip pos">${esc(p.pos)}</span></li>`).join("")}</ul>` : emptyLine("아직 엔트리 없음")}`;
   el.hidden = false; document.body.classList.add("noscroll");
 }
 /* ---------- 대회: 대회·교류전마다 엔트리(주전·후보) · 9인제 서브 타순표 ---------- */
@@ -3041,7 +3041,7 @@ function viewCup(kind = "event") {
   const card = x => { const en = entryOf(x.kind, x.id), st = startersOf(x.kind, x.id), vs = evVotesOf(x.kind, x.id), go = Object.values(vs).filter(v => v.going).length;
     return `<button type="button" class="panel sc-card cup-card ${x.end < t ? "past" : ""}" data-act="cupopen" data-k="${esc(x.kind + ":" + x.id)}"><b>${esc(x.name)} <span class="chip">${x.fmt === "9" ? "9인제" : "6인제"}</span></b><span class="small muted">${esc(x.when)}${seeVotes() ? ` · 참 ${go}` : ""} · 엔트리 ${en.size}${st.size ? ` · 주전 ${st.size}` : ""}</span><span class="go">›</span></button>`; };
   const l = items.filter(x => x.kind === kind), fr = kind === "friendly";
-  return `<section class="sec"><div class="sec-head"><h3>${fr ? "교류전" : "대회"}</h3>${can("schedule") ? addBtn(fr ? "friendly" : "event", fr ? "교류전" : "일정") : ""}</div>${l.length ? `<div class="boxes">${l.map(card).join("")}</div>` : emptyLine(fr ? "다가오는 교류전이 없어요." : "다가오는 대회가 없어요.")}</section>`;
+  return `<section class="sec"><div class="sec-head"><h3>${fr ? "교류전" : "대회"}</h3>${can("schedule") ? addBtn(fr ? "friendly" : "event", fr ? "교류전" : "일정") : ""}</div>${l.length ? `<div class="boxes">${l.map(card).join("")}</div>` : emptyLine(fr ? "다가오는 교류전 없음" : "다가오는 대회 없음")}</section>`;
 }
 async function cupLoadLineups(kind, id) {
   const C = cupState(), key = kind + ":" + id;
@@ -3059,9 +3059,9 @@ function cupPage(x) {
   const entry = edit
     ? `<form class="f" id="cupEntryForm" data-kind="${x.kind}" data-id="${esc(x.id)}"><table class="cup-tbl"><thead><tr><th>엔트리</th><th>주전</th><th>선수</th><th></th></tr></thead><tbody>${sorted.map(p => `<tr><td><input type="checkbox" name="en" value="${esc(p.id)}" ${en.has(p.id) ? "checked" : ""}></td><td><input type="checkbox" name="st" value="${esc(p.id)}" ${st.has(p.id) ? "checked" : ""}></td><td><b>${pNo(p)}${esc(p.name)}</b> <span class="chip pos">${esc(p.pos)}</span></td><td>${mark(p)}</td></tr>`).join("")}</tbody></table>
       <div class="row"><button class="btn primary" type="submit">저장</button>${qpBtn()}<button class="btn danger" type="button" data-act="cupedit">취소</button></div></form>`
-    : en.size ? `<div class="cup-en"><p><span class="cup-k">주전</span>${[...st].map(id => playerOf(id)).filter(Boolean).map(p => `<span class="chip cup-p ${p.id === state.myPid ? "me" : ""}">${pNo(p)}${esc(p.name)}</span>`).join("") || `<span class="small muted">아직 안 정했어요</span>`}</p>
+    : en.size ? `<div class="cup-en"><p><span class="cup-k">주전</span>${[...st].map(id => playerOf(id)).filter(Boolean).map(p => `<span class="chip cup-p ${p.id === state.myPid ? "me" : ""}">${pNo(p)}${esc(p.name)}</span>`).join("") || `<span class="small muted">미정</span>`}</p>
         <p><span class="cup-k">후보</span>${[...en].filter(id => !st.has(id)).map(id => playerOf(id)).filter(Boolean).map(p => `<span class="chip cup-p ${p.id === state.myPid ? "me" : ""}">${pNo(p)}${esc(p.name)}</span>`).join("") || `<span class="small muted">없음</span>`}</p></div>`
-    : emptyLine("아직 엔트리가 없어요.");
+    : emptyLine("아직 엔트리 없음");
   // 세트별 출전(교류전) · 서브 타순(9인제 대회) · 라인업(6인제 대회: 로테이션 시작 위치 + 교체 명단): 세트마다 따로
   const six = x.kind === "event" && x.fmt !== "9", needSets = x.kind === "friendly" || x.fmt === "9" || six;
   const nSets = SET_MAX; // 아마추어 경기는 3세트까지
@@ -3097,7 +3097,7 @@ function lineup6(x, d, prev, canEdit) {
   const saved = d.lu, src = saved || (prev && prev.lu) || lu6Auto(x), sl = src.slots || [], lib = src.lib || [], bench = new Set(src.bench || []);
   const nm = id => { const p = playerOf(id); return p ? `${pNo(p)}${p.name}` : ""; }, pos = id => { const p = playerOf(id); return p ? lvNormPos(p.pos) : ""; };
   if (!canEdit) {
-    if (!saved) return emptyLine("아직 안 냈어요.");
+    if (!saved) return emptyLine("미제출");
     const cell = z => `<div class="lu6-c"><span>${LU6_ROMAN[z - 1]}${z === 1 ? " 서브" : ""}</span><b>${esc(nm(sl[z - 1]))}</b><small>${esc(pos(sl[z - 1]))}</small></div>`;
     return `<div class="lu6"><span class="ct-netl">네트</span><div class="lu6-g">${[4, 3, 2, 5, 6, 1].map(cell).join("")}</div></div>
       <p><span class="cup-k">리베로</span>${lib.map(id => `<span class="chip cup-p">${esc(nm(id))}</span>`).join("") || `<span class="small muted">없음</span>`}</p>
@@ -3130,14 +3130,14 @@ function lu6Print() {
     <h2>리베로</h2><table>${(lu.lib || []).length ? lu.lib.map(id => `<tr>${row(id)}</tr>`).join("") : "<tr><td>없음</td></tr>"}</table>
     <h2>교체</h2><table>${(lu.bench || []).length ? lu.bench.map(id => `<tr>${row(id)}</tr>`).join("") : "<tr><td>없음</td></tr>"}</table>
     <script>window.onload=()=>window.print()<\/script></body></html>`;
-  const w = window.open("", "_blank"); if (!w) { toast("팝업이 막혔어요"); return; }
+  const w = window.open("", "_blank"); if (!w) { toast("팝업 차단됨"); return; }
   w.document.write(html); w.document.close();
 }
 // 교류전 세트별 출전: 6인제 6명 · 9인제 9명 (엔트리가 있으면 엔트리 안에서)
 function setMembers(x, d, canEdit) {
   const need = x.fmt === "9" ? 9 : 6, en = entryOf(x.kind, x.id), mem = new Set(d.members || []);
   const pool = sortedPlayers().filter(p => !p.military && (!en.size || en.has(p.id))).sort((a, b) => (a.number ?? 999) - (b.number ?? 999));
-  if (!canEdit) return mem.size ? `<div class="jp-chips cup-mem">${pool.concat(sortedPlayers().filter(p => mem.has(p.id) && !pool.includes(p))).filter(p => mem.has(p.id)).map(p => `<span class="chip cup-p ${p.id === state.myPid ? "me" : ""}">${pNo(p)}${esc(p.name)}</span>`).join("")}</div>` : emptyLine("아직 안 정했어요.");
+  if (!canEdit) return mem.size ? `<div class="jp-chips cup-mem">${pool.concat(sortedPlayers().filter(p => mem.has(p.id) && !pool.includes(p))).filter(p => mem.has(p.id)).map(p => `<span class="chip cup-p ${p.id === state.myPid ? "me" : ""}">${pNo(p)}${esc(p.name)}</span>`).join("")}</div>` : emptyLine("미정");
   return `<form class="f" id="setMemForm" data-kind="${x.kind}" data-id="${esc(x.id)}"><div class="jp-chips cup-mem">${pool.map(p => `<label class="chip-check"><input type="checkbox" value="${esc(p.id)}" ${mem.has(p.id) ? "checked" : ""}><span>${pNo(p)}${esc(p.name)}</span></label>`).join("")}</div>
     <div class="row"><button class="btn primary small" type="submit">${cupState().set}세트 저장</button><span class="small muted" id="sm-n">${mem.size} / ${need}명</span></div></form>`;
 }
@@ -3146,7 +3146,7 @@ function serveSheet(x, d, canEdit) {
   const en = entryOf(x.kind, x.id), mem = new Set(d.members || []), pool = sortedPlayers().filter(p => mem.size ? mem.has(p.id) : en.size ? en.has(p.id) : !p.military).sort((a, b) => (a.number ?? 999) - (b.number ?? 999));
   const rows = Array.from({ length: 15 }, (_, i) => (d.rows || [])[i] || {});
   const pname = id => { const p = playerOf(id); return p ? p.name : ""; };
-  if (!canEdit && !rows.some(r => r.pid)) return emptyLine("아직 안 적었어요.");
+  if (!canEdit && !rows.some(r => r.pid)) return emptyLine("미입력");
   if (!canEdit) return `<table class="ss-tbl"><tbody>
       <tr><th>팀명</th><td colspan="2">${esc(d.team || "서울대학교")}</td><th>코트</th><td>${esc(d.court || "")}</td></tr>
       ${[["감독", d.coachHead], ["코치", d.coach1], ["코치", d.coach2], ["주장", pname(d.captain)]].map(([k, v]) => `<tr><th>${k}</th><td colspan="4">${esc(v || "")}</td></tr>`).join("")}
@@ -3179,7 +3179,7 @@ function cupPrint() {
     <tr><th></th><th>등번호</th><th colspan="2">선수명</th><th>체크</th></tr>
     ${rows.map((r, i) => { const p = playerOf(r.pid); return `<tr><th>${i + 1}</th><td class="c">${p && p.number != null ? p.number : ""}</td><td colspan="2">${p ? esc(p.name) : ""}</td><td class="c">${r.chk ? "✓" : ""}</td></tr>`; }).join("")}
     <tr class="foot"><td colspan="5">경기부</td></tr></table><script>window.onload=()=>window.print()<\/script></body></html>`;
-  const w = window.open("", "_blank"); if (!w) { toast("팝업이 막혔어요"); return; }
+  const w = window.open("", "_blank"); if (!w) { toast("팝업 차단됨"); return; }
   w.document.write(html); w.document.close();
 }
 /* ---------- 출석 투표 마감 (2026-12-08): 그 주(월–일) 정규 훈련 불참 · 자율 훈련 투표는 전주 일요일 23:59 마감
@@ -3222,7 +3222,7 @@ function openLate() {
   const row = x => { const p = playerOf(x.pid), o = x.kind === "open" ? openById(x.ref) : null, at = new Date(x.at);
     return `<li><div class="lt-h"><b>${esc(p ? p.name : "")}</b><span class="chip ${x.what === "in" ? "ok" : "warn"}">${LATE_WHAT[x.what] || ""}</span><span class="small muted">${shortDate(parseD(x.date))} ${esc(o ? openLabel(o) : "정규 훈련")}</span></div><p class="small">${esc(x.reason)}</p><p class="small muted">${md(at)} ${pad(at.getHours())}:${pad(at.getMinutes())}</p></li>`; };
   el.querySelector(".sheet-body").innerHTML = `<div class="row between"><h3>마감 후 변경</h3><button class="btn link" type="button" data-act="sheetclose">닫기</button></div>
-    ${l.length ? `<ul class="late-list">${l.map(row).join("")}</ul><div class="row"><button class="btn primary" type="button" data-act="lateseen">확인</button></div>` : emptyLine("없어요.")}`;
+    ${l.length ? `<ul class="late-list">${l.map(row).join("")}</ul><div class="row"><button class="btn primary" type="button" data-act="lateseen">확인</button></div>` : emptyLine("없음")}`;
   el.hidden = false; document.body.classList.add("noscroll");
 }
 function openAbsent(date) {
@@ -3357,7 +3357,7 @@ const RUN_KEY = () => "snuvt-run-" + uid();
 function startRun(pid, date) {
   const plan = planOn(playerOf(pid), date);
   const steps = plan.blocks.flatMap(b => b.items.filter(x => !/^(통증 체크|세션 RPE 기록|정규 훈련|휴식)/.test(x.name)).map(x => ({ name: x.name, rx: x.rx ?? "", cue: x.cue || "", mod: x.mod || "", blk: b.key, title: b.title, sets: setsOf(x.rx) })));
-  if (!steps.length) { toast("오늘은 따라갈 운동이 없어요"); return; }
+  if (!steps.length) { toast("오늘은 따라갈 운동 없음"); return; }
   state.run = { pid, date, steps, i: 0, done: {}, start: Date.now(), logType: plan.logType, minutes: plan.minutes, title: plan.title };
   lsSet(RUN_KEY(), state.run);
   openRun();
@@ -3376,7 +3376,7 @@ function openRun() {
     ${(pp => pp ? moPartsFig(pp) : moFig(x.name))(moParts(x.name, steps))}
     ${steps.length ? `<details class="run-how"><summary class="small">하는 법</summary><ol class="sheet-steps">${steps.map(t => `<li>${esc(t)}</li>`).join("")}</ol>${exMissHtml(x.name)}${x.cue ? `<p class="small muted">${esc(x.cue)}</p>` : ""}</details>` : x.cue ? `<p class="small muted">${esc(x.cue)}</p>` : ""}
     <div class="setdots">${Array.from({ length: x.sets }, (_, k) => `<span class="${k < done ? "on" : ""}">${k + 1}</span>`).join("")}</div>
-    <div class="row center"><button class="btn primary big" type="button" data-act="runset" ${done >= x.sets ? "disabled" : ""}>${done >= x.sets ? "다 했어요" : `${done + 1}세트 완료`}</button></div>
+    <div class="row center"><button class="btn primary big" type="button" data-act="runset" ${done >= x.sets ? "disabled" : ""}>${done >= x.sets ? "완료" : `${done + 1}세트 완료`}</button></div>
     ${setLogHtml(x.name, x.rx)}
     <div class="timer"><div class="t-time" id="t-time">0:00</div><div class="small muted" id="t-mode"></div>
       <div class="row center"><button class="btn" type="button" id="t-go" data-act="tgo">시작</button><button class="btn" type="button" data-act="treset">다시</button></div>
@@ -3393,7 +3393,7 @@ function runFinishHtml() {
   return `<div class="row between"><h3>${esc(r.title)} 끝</h3><button class="btn link" type="button" data-act="runclose">닫기</button></div>
     <p class="small muted">${did}/${total}세트 · ${mins}분</p>
     <form class="f" id="runForm"><div class="fields">
-      <div class="fl wide">얼마나 힘들었어요? (RPE)<input type="hidden" id="rn-rpe" value="6"><div class="rpe-row" data-for="rn-rpe" role="group" aria-label="힘든 정도 1~10">${Array.from({ length: 10 }, (_, i) => `<button type="button" class="rpe-b ${i + 1 === 6 ? "on" : ""}" data-act="rpepick" data-rpe="${i + 1}" title="${esc(RPE[i + 1])}">${i + 1}</button>`).join("")}</div></div>
+      <div class="fl wide">운동 강도(RPE)<input type="hidden" id="rn-rpe" value="6"><div class="rpe-row" data-for="rn-rpe" role="group" aria-label="힘든 정도 1~10">${Array.from({ length: 10 }, (_, i) => `<button type="button" class="rpe-b ${i + 1 === 6 ? "on" : ""}" data-act="rpepick" data-rpe="${i + 1}" title="${esc(RPE[i + 1])}">${i + 1}</button>`).join("")}</div></div>
       <label class="fl">완료율${doneSelect("rn-done", comp)}</label>
       <label class="fl">시간 (분)<input type="number" id="rn-min" inputmode="numeric" min="1" max="400" value="${mins < 10 ? r.minutes : mins}"></label>
     </div><div class="row"><button class="btn primary" type="submit">세션 기록 저장</button><button class="btn link" type="button" data-act="runback">운동으로 돌아가기</button></div></form>`;
@@ -3406,7 +3406,7 @@ document.addEventListener("keydown", ev => {
 
 /* ---------- 렌더 ---------- */
 function offlineHtml() {
-  return `<div class="panel empty"><strong>팀 데이터에 연결하지 못했어요</strong><span>인터넷 연결을 확인하고 새로고침해 주세요.</span></div>`;
+  return `<div class="panel empty"><strong>팀 데이터 연결 실패</strong><span>인터넷 연결 확인 후 새로고침</span></div>`;
 }
 const savedMode = () => { try { return localStorage.getItem("snuvt-mode"); } catch (e) { return null; } };
 function setView(k) {
@@ -3577,9 +3577,9 @@ function toast(msg) {
 }
 function failMsg(e) {
   const c = e && e.code;
-  if (c === "42501") return "권한이 없어요.";
-  if (c === "23514") return "입력값이 허용 범위를 벗어났어요.";
-  return "저장하지 못했어요. 다시 시도해 주세요." + (e && e.message ? ` (${e.message})` : "");
+  if (c === "42501") return "권한 없음";
+  if (c === "23514") return "입력값이 허용 범위를 벗어남";
+  return "저장 실패 · 다시 시도해 주세요" + (e && e.message ? ` (${e.message})` : "");
 }
 const ok = r => { if (r.error) throw r.error; return r.data; };
 
@@ -3590,11 +3590,11 @@ document.addEventListener("click", async ev => {
   const act = b.dataset.act;
   state.delFromSheet = !!b.closest(".del-zone");
   // 지우기·취소는 한 번 더 확인 (안에서 따로 묻는 것 빼고)
-  const ASK = { delinj: ["이 부상을 지울까요?", "네, 삭제"], ptdel: ["바꾼 시간을 취소할까요?\n원래 시간으로 돌아가요.", "네, 취소"], absdel: ["불참을 취소할까요?", "네, 취소"], scundo: ["이 플레이를 지울까요?", "네, 삭제"], canceledit: ["수정을 취소할까요?\n바꾼 내용은 저장되지 않아요.", "네, 취소"], cancelpw: ["비밀번호 바꾸기를 취소할까요?", "네, 취소"] };
+  const ASK = { delinj: ["이 부상을 지울까요?", "네, 삭제"], ptdel: ["바꾼 시간을 취소할까요?\n원래 시간으로 복구", "네, 취소"], absdel: ["불참을 취소할까요?", "네, 취소"], scundo: ["이 플레이를 지울까요?", "네, 삭제"], canceledit: ["수정을 취소할까요?\n바꾼 내용은 저장되지 않음", "네, 취소"], cancelpw: ["비밀번호 바꾸기를 취소할까요?", "네, 취소"] };
   if (act === "absdel" && voteLate(b.dataset.date)) { const el = document.getElementById("abs-late"); if (el && !el.value.trim()) { toast("변경 사유를 적어 주세요"); el.focus(); return; } }
   if (ASK[act] && !await confirmDel(...ASK[act])) return;
-  if (act === "teamoff" && state.teamOff[b.dataset.date] && !await confirmDel("훈련 없음을 취소할까요?\n정규 훈련 있음으로 돌아가요.", "네, 취소")) return;
-  if (act === "cupedit" && cupState().edit && !await confirmDel("엔트리 선정을 취소할까요?\n바꾼 내용은 저장되지 않아요.", "네, 취소")) return;
+  if (act === "teamoff" && state.teamOff[b.dataset.date] && !await confirmDel("훈련 없음을 취소할까요?\n정규 훈련 있음으로 복구", "네, 취소")) return;
+  if (act === "cupedit" && cupState().edit && !await confirmDel("엔트리 선정을 취소할까요?\n바꾼 내용은 저장되지 않음", "네, 취소")) return;
   if (act === "amenu") { const r = document.documentElement.classList; return amOpen(!r.contains("am-open") || r.contains("am-closing")); }
   if (act === "amsec") return amRender(b.dataset.s || null, b.dataset.s ? "in" : "back");
   if (act === "navsc") { const S = sc(); S.ltab = b.dataset.k; state.scoutId = null; navClose(); amOpen(false); const tb = document.getElementById("tabbar"); tb.classList.add("nohover"); tb.addEventListener("mouseleave", () => tb.classList.remove("nohover"), { once: true }); if (state.view === "scout") { state.dirty = false; return render(); } return go("scout"); } // 웹 위 메뉴 → 전력분석 탭
@@ -3617,7 +3617,7 @@ document.addEventListener("click", async ev => {
   if (act === "rpetap") {
     const d = b.dataset, rpe = Number(d.rpe);
     b.closest(".rpe-row").querySelectorAll("button").forEach(x => { x.disabled = true; x.classList.toggle("on", x === b); });
-    try { const w = await dbWrite("logs", "insert", { player_id: d.pid, date: d.date, type: d.t, minutes: Number(d.m) || 1, rpe, pain: 0, note: null, completion: "all" }); toast(w.queued ? "연결되면 저장돼요" : `RPE ${rpe} 기록했어요`); await loadAll(); }
+    try { const w = await dbWrite("logs", "insert", { player_id: d.pid, date: d.date, type: d.t, minutes: Number(d.m) || 1, rpe, pain: 0, note: null, completion: "all" }); toast(w.queued ? "연결되면 저장" : `RPE ${rpe} 기록됨`); await loadAll(); }
     catch (e) { toast(failMsg(e)); render(); }
     return;
   }
@@ -3641,8 +3641,8 @@ document.addEventListener("click", async ev => {
   if (act === "teamoff") {
     const date = b.dataset.date;
     try {
-      if (state.teamOff[date]) { ok(await sb.from("team_off").delete().eq("date", date)); delete state.teamOff[date]; toast("정규 훈련 있음으로 돌렸어요"); }
-      else { ok(await sb.from("team_off").insert({ date })); state.teamOff[date] = { note: "" }; toast("정규 훈련 없음으로 정했어요"); }
+      if (state.teamOff[date]) { ok(await sb.from("team_off").delete().eq("date", date)); delete state.teamOff[date]; toast("정규 훈련 있음으로 복구됨"); }
+      else { ok(await sb.from("team_off").insert({ date })); state.teamOff[date] = { note: "" }; toast("정규 훈련 없음으로 지정됨"); }
     } catch (e) { toast(failMsg(e)); }
     state.dirty = false; return render();
   }
@@ -3677,14 +3677,14 @@ document.addEventListener("click", async ev => {
   if (act === "pwchange") { closeSettings(); state.recovery = true; state.dirty = false; return render(); }
   if (act === "cancelpw") { state.recovery = false; state.dirty = false; return render(); }
   if (act === "leave") {
-    if (!await confirmDel("팀에서 탈퇴할까요?\n계정, 연락처·키·몸무게, 측정·운동 기록, 통증, 훈련 노트가 모두 지워지고 되돌릴 수 없어요.")) return;
+    if (!await confirmDel("팀에서 탈퇴할까요?\n계정, 연락처·키·몸무게, 측정·운동 기록, 통증, 훈련 노트가 모두 지워지고 되돌릴 수 없음")) return;
     const r = await sb.rpc("leave_team");
     if (r.error) { toast(r.error.code === "42501" ? r.error.message : failMsg(r.error)); return; }
-    closeSettings(); lsDel(snapKey()); jpCacheDel(); try { await sb.auth.signOut({ scope: "local" }); } catch (e) {} toast("탈퇴했어요. 그동안 고마웠어요"); return;
+    closeSettings(); lsDel(snapKey()); jpCacheDel(); try { await sb.auth.signOut({ scope: "local" }); } catch (e) {} toast("탈퇴 완료"); return;
   }
   if (act === "delopen") {
     if (!await confirmDel("이 자율 훈련을 취소할까요?")) return;
-    try { ok(await sb.from("open_sessions").delete().eq("id", b.dataset.id)); toast("취소했어요"); } catch (e) { toast(failMsg(e)); }
+    try { ok(await sb.from("open_sessions").delete().eq("id", b.dataset.id)); toast("취소됨"); } catch (e) { toast(failMsg(e)); }
     state.dirty = false; return loadAll();
   }
   if (act === "calmonth") { state.calMonth = b.dataset.m; state.calDay = null; state.dirty = false; return render(); }
@@ -3693,23 +3693,23 @@ document.addEventListener("click", async ev => {
   if (act === "guestgo") return openGuest(b.dataset.d);
   if (act === "guestdel") {
     if (!await confirmDel("참가를 취소할까요?", "네, 취소")) return;
-    try { ok(await sb.from("guest_votes").delete().eq("host_team", b.dataset.team).eq("date", b.dataset.d).eq("player_id", state.myPid)); state.guestMine.delete(b.dataset.d); closeSheet(); render(); toast("참가를 취소했어요"); }
+    try { ok(await sb.from("guest_votes").delete().eq("host_team", b.dataset.team).eq("date", b.dataset.d).eq("player_id", state.myPid)); state.guestMine.delete(b.dataset.d); closeSheet(); render(); toast("참가 취소됨"); }
     catch (e) { toast(failMsg(e)); }
     return;
   }
   if (act === "alumdel") {
     const x = (state.alumni || []).find(y => y.id === b.dataset.pid) || {};
-    if (!await confirmDel(`${x.name || "이 졸업생"}의 남은 기록까지 모두 지울까요?\n되돌릴 수 없어요.`)) return;
+    if (!await confirmDel(`${x.name || "이 졸업생"}의 남은 기록까지 모두 지울까요?\n되돌릴 수 없음`)) return;
     const r = await sb.rpc("retire_member", { target: b.dataset.pid, wipe_all: true });
-    toast(r.error ? (r.error.code === "42501" ? r.error.message : failMsg(r.error)) : "지웠어요");
+    toast(r.error ? (r.error.code === "42501" ? r.error.message : failMsg(r.error)) : "삭제됨");
     state.dirty = false; return loadAll();
   }
   if (act === "retireall") {
     const nm = (state.players[b.dataset.pid] || {}).name || "이 선수", all = act === "retireall";
-    if (!await confirmDel(all ? `${nm}를 완전 삭제할까요?\n계정·개인정보·측정·운동 기록이 모두 지워지고 되돌릴 수 없어요.` : `${nm}를 졸업 처리할까요?\n계정과 개인정보는 지우고, 이름과 측정·운동 기록만 남겨요.`, all ? "네, 완전 삭제" : "네, 졸업")) return;
+    if (!await confirmDel(all ? `${nm}를 완전 삭제할까요?\n계정·개인정보·측정·운동 기록이 모두 지워지고 되돌릴 수 없음` : `${nm}를 졸업 처리할까요?\n계정·개인정보 삭제, 이름과 측정·운동 기록만 유지`, all ? "네, 완전 삭제" : "네, 졸업")) return;
     const r = await sb.rpc("retire_member", { target: b.dataset.pid, wipe_all: all });
     if (r.error) toast(r.error.code === "42501" ? r.error.message : failMsg(r.error));
-    else { toast(all ? "모두 지웠어요" : "졸업 처리했어요"); state.editPid = null; }
+    else { toast(all ? "모두 삭제됨" : "졸업 처리됨"); state.editPid = null; }
     state.dirty = false; return loadAll();
   }
   if (act === "logout") { closeSettings(); lsDel(snapKey()); jpCacheDel(); await pushOff(true); await sb.auth.signOut(); return; }
@@ -3728,7 +3728,7 @@ document.addEventListener("click", async ev => {
   if (act === "lateopen") return openLate();
   if (act === "lateseen") {
     const ids = (state.late || []).filter(x => !x.seen).map(x => x.id);
-    try { ok(await sb.rpc("vote_late_seen", { ids })); state.late.forEach(x => { x.seen = true; }); closeSheet(); toast("확인했어요"); state.dirty = false; render(); } catch (e) { toast(failMsg(e)); }
+    try { ok(await sb.rpc("vote_late_seen", { ids })); state.late.forEach(x => { x.seen = true; }); closeSheet(); toast("확인됨"); state.dirty = false; render(); } catch (e) { toast(failMsg(e)); }
     return;
   }
   if (act === "voteopen") { ev.preventDefault(); return openVote(b.dataset.type, b.dataset.id); }
@@ -3750,7 +3750,7 @@ document.addEventListener("click", async ev => {
     else if (act === "jpyear") { J.year = Number(v); if (J.year === -2 || J.year >= JP_CHIP_FROM) J.yearMore = false; }
     else if (act === "jpyearmore") { const J0 = jp(); if (J0.yearMore || J0.year === -1 || (J0.year > 0 && J0.year < JP_CHIP_FROM)) { J0.yearMore = false; J0.year = 0; } else J0.yearMore = true; }
     else if (act === "jpsearch") return jpSearch(b.dataset.base, b.dataset.k);
-    else if (act === "jpsync") { try { ok(await sb.rpc("jp_sync_now")); toast("가져오는 중이에요. 몇 분 뒤 다시 열어 보세요."); } catch (e) { toast(failMsg(e)); } return; }
+    else if (act === "jpsync") { try { ok(await sb.rpc("jp_sync_now")); toast("가져오는 중 · 몇 분 뒤 반영"); } catch (e) { toast(failMsg(e)); } return; }
     else if (act === "jpsrcdel") {
       if (!await confirmDel("이 채널과 모은 영상을 뺄까요?")) return;
       try { ok(await sb.from("jp_sources").delete().eq("id", b.dataset.id)); J.sources = J.sources.filter(x => x.id !== b.dataset.id); J.videos = J.videos.filter(x => x.source !== b.dataset.id); } catch (e) { toast(failMsg(e)); }
@@ -3781,7 +3781,7 @@ document.addEventListener("click", async ev => {
     else if (act === "scfset") S.fset = Number(v);
     else if (act === "scdel") {
       if (!await confirmDel("이 경기와 입력한 플레이를 모두 지울까요?")) return;
-      try { ok(await sb.from("scout_matches").delete().eq("id", b.dataset.id)); S.matches = S.matches.filter(m => m.id !== b.dataset.id); state.scoutId = null; toast("지웠어요"); } catch (e) { toast(failMsg(e)); }
+      try { ok(await sb.from("scout_matches").delete().eq("id", b.dataset.id)); S.matches = S.matches.filter(m => m.id !== b.dataset.id); state.scoutId = null; toast("삭제됨"); } catch (e) { toast(failMsg(e)); }
     }
     state.dirty = false; return render();
   }
@@ -3815,7 +3815,7 @@ document.addEventListener("click", async ev => {
       if (type === "cup") { const [cid, d] = id.split("|"); ok(await sb.from("cup_avail").delete().eq("cup_id", cid).eq("date", d).eq("player_id", state.myPid)); }
       else if (type === "open") { if (!await lateLog("open", o.date, id, o.votes[state.myPid] ? "out" : "edit", "vt-late", why)) return; ok(await sb.from("open_votes").delete().eq("session_id", id).eq("player_id", state.myPid)); }
       else ok(await sb.from("event_votes").delete().eq("kind", type).eq("ref_id", id).eq("player_id", state.myPid));
-      toast("투표를 취소했어요"); await loadAll();
+      toast("투표 취소됨"); await loadAll();
     } catch (e) { toast(failMsg(e)); }
     return;
   }
@@ -3825,21 +3825,21 @@ document.addEventListener("click", async ev => {
   if (act === "vidsel") { state.vidSel = { ...(state.vidSel || {}), [b.dataset.id]: b.dataset.v }; const v = state.videos.find(x => x.id === b.dataset.id), card = b.closest(".vid");
     if (v && card) { const f = card.querySelector(".vid-frame iframe"); if (f) f.src = vidSrc(v) + "&autoplay=1"; card.querySelectorAll(".vid-items button").forEach(x => x.classList.toggle("on", x === b)); } return; }
   if (act === "videdit") return openVidForm(b.dataset.id);
-  if (act === "viddel") { if (!await confirmDel("이 영상을 목록에서 지울까요? (유튜브 영상은 그대로)")) return; try { ok(await sb.from("videos").delete().eq("id", b.dataset.id)); toast("지웠어요"); await loadAll(); } catch (e) { toast(failMsg(e)); } return; }
+  if (act === "viddel") { if (!await confirmDel("이 영상을 목록에서 지울까요? (유튜브 영상은 그대로)")) return; try { ok(await sb.from("videos").delete().eq("id", b.dataset.id)); toast("삭제됨"); await loadAll(); } catch (e) { toast(failMsg(e)); } return; }
   if (act === "noteedit" || act === "noteopen") return openNote(b.dataset.d);
-  if (act === "notedel") { if (!await confirmDel("이 노트를 지울까요?")) return; try { ok(await sb.from("training_notes").delete().eq("player_id", state.myPid).eq("date", b.dataset.d)); state.noteDate = null; closeSheet(); toast("지웠어요"); await loadAll(); } catch (e) { toast(failMsg(e)); } return; }
+  if (act === "notedel") { if (!await confirmDel("이 노트를 지울까요?")) return; try { ok(await sb.from("training_notes").delete().eq("player_id", state.myPid).eq("date", b.dataset.d)); state.noteDate = null; closeSheet(); toast("삭제됨"); await loadAll(); } catch (e) { toast(failMsg(e)); } return; }
   if (act === "notego") { go("notes"); return openNote(b.dataset.d); }
   if (act === "prgo") { state.prDate = b.dataset.d; return go("practice"); }
   if (act === "prday") { state.prDate = b.dataset.d; state.dirty = false; return render(); }
   if (act === "predit") { state.prEdit = !state.prEdit; state.dirty = false; return render(); }
-  if (act === "prpub") { const d = prDateNow(), on = b.checked; return prSave(d, p => { p.published = on; }).then(r => r && toast(on ? "선수에게 공개했어요" : "선수에게 안 보이게 했어요")); }
+  if (act === "prpub") { const d = prDateNow(), on = b.checked; return prSave(d, p => { p.published = on; }).then(r => r && toast(on ? "선수에게 공개됨" : "선수에게 비공개")); }
   if (act === "prnew") {
     const d = prDateNow(), k = b.dataset.k, prev = Object.keys(state.practice).filter(x => x < d).sort().at(-1);
     state.prEdit = true;
     return prSave(d, p => { p.blocks = k === "tpl" ? prFit(PRACTICE_TEMPLATE(), d) : k === "copy" && prev ? JSON.parse(JSON.stringify(state.practice[prev].blocks)) : []; if (k === "copy" && prev) { p.title = state.practice[prev].title; p.goal = state.practice[prev].goal; } });
   }
   if (act === "prfit") return prSave(prDateNow(), p => { prFit(p.blocks, prDateNow()); });
-  if (act === "prwipe") { if (!await confirmDel("이날 훈련 계획을 지울까요?")) return; const d = prDateNow(); try { ok(await sb.from("practice_plans").delete().eq("date", d)); delete state.practice[d]; state.prEdit = false; render(); toast("지웠어요"); } catch (e) { toast(failMsg(e)); } return; }
+  if (act === "prwipe") { if (!await confirmDel("이날 훈련 계획을 지울까요?")) return; const d = prDateNow(); try { ok(await sb.from("practice_plans").delete().eq("date", d)); delete state.practice[d]; state.prEdit = false; render(); toast("삭제됨"); } catch (e) { toast(failMsg(e)); } return; }
   if (act === "prmove") { const i = Number(b.dataset.b), j = i + Number(b.dataset.d); return prSave(prDateNow(), p => { if (j < 0 || j >= p.blocks.length) return; [p.blocks[i], p.blocks[j]] = [p.blocks[j], p.blocks[i]]; }); }
   if (act === "prbdel") { if (!await confirmDel("이 블록을 지울까요?")) return; const i = Number(b.dataset.b); return prSave(prDateNow(), p => { p.blocks.splice(i, 1); }); }
   if (act === "prblk") return openPrBlock(b.dataset.b);
@@ -3862,19 +3862,19 @@ document.addEventListener("click", async ev => {
   if (act === "ntpin" || act === "ntdel" || act === "ptdel") {
     try {
       if (act === "ntpin") ok(await sb.from("notices").update({ pinned: b.dataset.p === "1" }).eq("id", b.dataset.id));
-      if (act === "ntdel") { if (!await confirmDel("이 공지를 지울까요?")) return; ok(await sb.from("notices").delete().eq("id", b.dataset.id)); toast("지웠어요"); }
-      if (act === "ptdel") { ok(await sb.from("practice_times").delete().eq("key", b.dataset.key)); toast("원래 시간으로 돌렸어요"); }
+      if (act === "ntdel") { if (!await confirmDel("이 공지를 지울까요?")) return; ok(await sb.from("notices").delete().eq("id", b.dataset.id)); toast("삭제됨"); }
+      if (act === "ptdel") { ok(await sb.from("practice_times").delete().eq("key", b.dataset.key)); toast("원래 시간으로 복구됨"); }
       await loadAll();
     } catch (e) { toast(failMsg(e)); }
     return;
   }
   if (act === "absdel") {
-    try { if (!await lateLog("abs", b.dataset.date, null, "in", "abs-late")) return; ok(await sb.from("absences").delete().eq("player_id", state.myPid).eq("date", b.dataset.date)); closeSheet(); toast("불참을 취소했어요"); await loadAll(); } catch (e) { toast(failMsg(e)); }
+    try { if (!await lateLog("abs", b.dataset.date, null, "in", "abs-late")) return; ok(await sb.from("absences").delete().eq("player_id", state.myPid).eq("date", b.dataset.date)); closeSheet(); toast("불참 취소됨"); await loadAll(); } catch (e) { toast(failMsg(e)); }
     return;
   }
   if (act === "delfriendly") {
     if (!await confirmDel("이 교류전을 지울까요?")) return;
-    try { ok(await sb.from("friendlies").delete().eq("id", b.dataset.id)); cupState().key = null; toast("지웠어요"); await loadAll(); } catch (e) { toast(failMsg(e)); }
+    try { ok(await sb.from("friendlies").delete().eq("id", b.dataset.id)); cupState().key = null; toast("삭제됨"); await loadAll(); } catch (e) { toast(failMsg(e)); }
     return;
   }
   if (act === "theme") {
@@ -3896,7 +3896,7 @@ document.addEventListener("click", async ev => {
   if (act === "pushoff") return pushOff();
   if (act === "rolepick") { closeDrawer(); closeSettings(); return openRolePick(); }
   if (act === "viewas") return setView(b.dataset.k);
-  if (act === "refresh") { await loadProfile(); if (state.role === "pending") toast("아직 승인 전이에요."); return; }
+  if (act === "refresh") { await loadProfile(); if (state.role === "pending") toast("아직 승인 전"); return; }
   if (act === "editself") { state.editingSelf = true; state.dirty = false; return render(); }
   if (act === "canceledit") { state.editingSelf = false; state.dirty = false; return render(); }
   if (act === "savemember") {
@@ -3905,12 +3905,12 @@ document.addEventListener("click", async ev => {
     try {
       if (v === "alumni") {
         const nm = (state.players[m.player_id] || {}).name || "이 부원";
-        if (!await confirmDel(`${nm}를 졸업 처리할까요?\n계정과 개인정보는 지우고, 이름과 측정·운동 기록만 남겨요.`, "네, 졸업")) { state.dirty = false; return render(); }
-        ok(await sb.rpc("retire_member", { target: m.player_id, wipe_all: false })); toast("졸업 처리했어요");
+        if (!await confirmDel(`${nm}를 졸업 처리할까요?\n계정·개인정보 삭제, 이름과 측정·운동 기록만 유지`, "네, 졸업")) { state.dirty = false; return render(); }
+        ok(await sb.rpc("retire_member", { target: m.player_id, wipe_all: false })); toast("졸업 처리됨");
       } else {
         ok(await sb.from("profiles").update({ role: v === "military" ? "player" : v }).eq("id", id));
         if (m.player_id) ok(await sb.from("players").update({ military: v === "military" }).eq("id", m.player_id));
-        toast("저장했어요");
+        toast("저장됨");
       }
     } catch (e) { toast(e && e.code === "42501" ? e.message : failMsg(e)); }
     state.dirty = false; return loadAll();
@@ -3918,7 +3918,7 @@ document.addEventListener("click", async ev => {
   if (act === "delmember") {
     const m = state.profiles.find(x => x.id === b.dataset.id) || {};
     const who = (m.player_id && state.players[m.player_id] && state.players[m.player_id].name) || m.email || "이 계정";
-    if (!await confirmDel(`${who} 계정을 삭제할까요?\n선수 정보와 측정·기록·부상 정보가 모두 함께 지워져요.`)) return;
+    if (!await confirmDel(`${who} 계정을 삭제할까요?\n선수 정보와 측정·기록·부상 정보도 함께 삭제`)) return;
     // 이 계정에만 연결된 선수 정보를 먼저 지운다 (측정·기록 등은 cascade 로 함께 삭제) → 그다음 계정 삭제
     if (m.player_id && !state.profiles.some(o => o.id !== m.id && o.player_id === m.player_id)) {
       const d = await sb.from("players").delete().eq("id", m.player_id);
@@ -3926,16 +3926,16 @@ document.addEventListener("click", async ev => {
     }
     const r = await sb.rpc("remove_member", { target: b.dataset.id });
     if (r.error) toast(r.error.code === "42501" ? r.error.message : failMsg(r.error));
-    else toast("계정을 삭제했어요");
+    else toast("계정 삭제됨");
     state.dirty = false; return loadAll();
   }
   if (["deltest", "dellog", "delpain", "delevent", "dellift"].includes(act)) {
-    const msg = { dellift: "이 세트 기록을 삭제할까요?", delevent: "이 일정을 삭제할까요?\n프로그램이 바로 다시 맞춰져요.", deltest: "이 측정 기록을 삭제할까요?", dellog: "이 세션 기록을 삭제할까요?", delpain: "이 통증 기록을 삭제할까요?" }[act];
+    const msg = { dellift: "이 세트 기록을 삭제할까요?", delevent: "이 일정을 삭제할까요?", deltest: "이 측정 기록을 삭제할까요?", dellog: "이 세션 기록을 삭제할까요?", delpain: "이 통증 기록을 삭제할까요?" }[act];
     if (!await confirmDel(msg)) return;
     try {
       ok(await sb.from({ deltest: "tests", dellog: "logs", delpain: "pain_checks", delevent: "events", dellift: "lift_sets" }[act]).delete().eq("id", b.dataset.id));
       if (act === "delevent") cupState().key = null;
-      toast("삭제했어요");
+      toast("삭제됨");
     } catch (e) { toast(failMsg(e)); }
     state.dirty = false; return loadAll();
   }
@@ -3981,7 +3981,7 @@ const txt = id => document.getElementById(id).value.trim();
 document.addEventListener("submit", async ev => {
   ev.preventDefault();
   const f = ev.target;
-  if (!sb) return toast("서버에 연결되어 있지 않아요.");
+  if (!sb) return toast("서버 연결 안 됨");
   if (f.id === "qpForm") { await qpSave(); return; }
   if (f.id === "rpNewForm") { await rpNewSave(); return; }
   if (f.id === "rpForm") return;
@@ -3991,12 +3991,12 @@ document.addEventListener("submit", async ev => {
   if (f.id === "stNoticeForm") return stNoticeSave(f);
   if (f.id === "guestForm") {
     const st = txt("gs-s"), en = txt("gs-e") || null, d = f.dataset.d, btn = f.querySelector('button[type="submit"]');
-    if (en && en <= st) { toast("끝 시간이 시작보다 앞이에요."); return; }
+    if (en && en <= st) { toast("끝 시간이 시작보다 빠름"); return; }
     btn.disabled = true;
     try {
       ok(await sb.from("guest_votes").upsert({ host_team: f.dataset.team, date: d, player_id: state.myPid, start_time: st, end_time: en }, { onConflict: "host_team,date,player_id" }));
       const had = state.guestMine.has(d); state.guestMine.set(d, { start: st, end: en || "" });
-      closeSheet(); render(); toast(had ? "참가 시간을 바꿨어요" : `${state.guest ? state.guest.team.label : "다른 팀"} 훈련 참가를 남겼어요`);
+      closeSheet(); render(); toast(had ? "참가 시간 변경됨" : `${state.guest ? state.guest.team.label : "다른 팀"} 훈련 참가 등록됨`);
     } catch (e) { toast(failMsg(e)); } finally { btn.disabled = false; }
     return;
   }
@@ -4004,7 +4004,7 @@ document.addEventListener("submit", async ev => {
     const r = state.run, btn = f.querySelector('button[type="submit"]'); btn.disabled = true;
     try {
       const w = await dbWrite("logs", "insert", { player_id: r.pid, date: r.date, type: r.logType || "other", minutes: num("rn-min") || r.minutes || 1, rpe: Number(document.getElementById("rn-rpe").value), pain: 0, note: null, completion: document.getElementById("rn-done").value });
-      toast(w.queued ? "연결되면 저장돼요" : "세션을 기록했어요");
+      toast(w.queued ? "연결되면 저장" : "세션 기록됨");
       state.run = null; lsDel(RUN_KEY()); closeSheet(); state.dirty = false; await loadAll();
     } catch (e) { toast(failMsg(e)); } finally { btn.disabled = false; }
     return;
@@ -4024,14 +4024,14 @@ document.addEventListener("submit", async ev => {
     const phone = fmtPhone(txt("sf-phone"));
     if (phone && !/^[0-9+ -]{7,20}$/.test(phone)) { toast("전화번호를 확인해 주세요."); return; }
     try {
-      if (!info.consent) { toast("동의해야 제출할 수 있어요."); return; }
+      if (!info.consent) { toast("동의 후 제출 가능"); return; }
       const r = await sb.rpc("submit_my_info", { info });
       if (r.error) { toast(r.error.code === "23514" || r.error.code === "42501" ? r.error.message : failMsg(r.error)); return; }
       if (phone && r.data) { await sb.from("player_contacts").upsert({ player_id: r.data, phone, updated_at: new Date().toISOString() }); state.myPhone = phone; }
       if (wPrivOn("sf-weight") != null) await sb.rpc("set_weight_private", { on_: wPrivOn("sf-weight") });
       const wasPending = state.role === "pending";
       state.editingSelf = false; state.dirty = false;
-      toast(wasPending ? "제출했어요. 승인을 기다려 주세요." : "저장했어요. 프로그램이 열렸어요.");
+      toast(wasPending ? "제출됨 · 승인 대기" : "저장됨");
       await loadProfile();
     } finally { if (btn) btn.disabled = false; }
     return;
@@ -4041,17 +4041,17 @@ document.addEventListener("submit", async ev => {
     try {
       const r = await sb.auth.resetPasswordForEmail(txt("rs-email"), { redirectTo: location.origin + location.pathname });
       state.authErr = !!r.error;
-      state.authMsg = r.error ? (/rate|seconds/i.test(r.error.message) ? "잠시 뒤에 다시 보내 주세요." : "보내지 못했어요: " + r.error.message) : "메일을 보냈어요. 메일의 링크를 누르면 새 비밀번호를 정할 수 있어요.";
+      state.authMsg = r.error ? (/rate|seconds/i.test(r.error.message) ? "잠시 뒤에 다시 보내 주세요." : "보내기 실패: " + r.error.message) : "메일 발송됨 · 메일의 링크에서 새 비밀번호 설정";
     } finally { if (btn) btn.disabled = false; }
     state.dirty = false; render(); return;
   }
   if (f.id === "newPwForm") {
     const a = document.getElementById("np-1").value, b2 = document.getElementById("np-2").value;
     try {
-      if (a !== b2) { toast("두 비밀번호가 달라요."); return; }
+      if (a !== b2) { toast("두 비밀번호가 다름"); return; }
       const r = await sb.auth.updateUser({ password: a });
       if (r.error) { toast(/different|same/i.test(r.error.message) ? "지금 비밀번호와 다르게 정해 주세요." : "바꾸지 못했어요: " + r.error.message); return; }
-      state.recovery = false; state.dirty = false; toast("비밀번호를 바꿨어요"); render();
+      state.recovery = false; state.dirty = false; toast("비밀번호 변경됨"); render();
     } finally { if (btn) btn.disabled = false; }
     return;
   }
@@ -4063,7 +4063,7 @@ document.addEventListener("submit", async ev => {
         if (r.error) {
           const m = r.error.message || "";
           state.authErr = true;
-          state.authMsg = /confirm/i.test(m) ? "가입 확인 메일의 링크를 먼저 눌러 주세요." : /invalid/i.test(m) ? "이메일이나 비밀번호가 맞지 않아요." : "로그인하지 못했어요: " + m;
+          state.authMsg = /confirm/i.test(m) ? "가입 확인 메일의 링크를 먼저 눌러 주세요." : /invalid/i.test(m) ? "이메일 또는 비밀번호 불일치" : "로그인하지 못했어요: " + m;
         } else { state.authMsg = ""; }
       } else {
         const tm = (document.querySelector('input[name="au-team"]:checked') || {}).value || "men";
@@ -4072,7 +4072,7 @@ document.addEventListener("submit", async ev => {
         else if (!r.data.session) { // 이메일 확인이 켜져 있으면 세션이 없다 → 바로 로그인 시도
           const li = await sb.auth.signInWithPassword({ email, password });
           state.authMode = "login"; state.authErr = !!li.error;
-          state.authMsg = li.error ? "가입은 됐어요. 확인 메일의 링크를 누른 뒤 로그인해 주세요." : "";
+          state.authMsg = li.error ? "가입 완료 · 확인 메일의 링크를 누른 뒤 로그인해 주세요." : "";
         }
         else { state.authMsg = ""; }
       }
@@ -4115,7 +4115,7 @@ document.addEventListener("submit", async ev => {
       const phone = fmtPhone(txt("pf-phone"));
       if (phone !== ((state.contacts || {})[id] || "")) ok(await sb.from("player_contacts").upsert({ player_id: id, phone: phone || null, updated_at: new Date().toISOString() }));
       state.editPid = id;
-      toast(prevPid ? "저장했어요" : `${name} 선수를 추가했어요`);
+      toast(prevPid ? "저장됨" : `${name} 선수 추가됨`);
     } else if (f.id === "jpSrcForm") {
       const u = document.getElementById("jps-url").value.trim(), role = document.getElementById("jps-role").value;
       const pl = u.match(/[?&]list=([A-Za-z0-9_-]{10,64})/), ch = u.match(/youtube\.com\/(@[^/?#\s]+)/);
@@ -4125,21 +4125,21 @@ document.addEventListener("submit", async ev => {
       const id = (kind === "playlist" ? "pl-" : "ch-") + ref.replace(/^@/, "").slice(0, 40);
       ok(await sb.from("jp_sources").insert({ id, kind, ref, label: kind === "channel" ? ref : "재생목록", role }));
       try { await sb.rpc("jp_sync_now"); } catch (e) { /* 다음 예약 때 */ }
-      jp().loaded = false; toast("추가했어요. 몇 분 뒤 영상이 채워져요.");
+      jp().loaded = false; toast("추가됨 · 영상은 몇 분 뒤 반영");
     } else if (f.id === "vidForm") {
       const y = parseYt(document.getElementById("vd-url").value);
       if (!y) { toast("유튜브 재생목록이나 영상 주소를 넣어 주세요."); return; }
       const row = { ...y, category: document.getElementById("vd-cat").value, title: txt("vd-title"), date: txt("vd-date") || null, note: txt("vd-note") || null };
       if (f.dataset.id) ok(await sb.from("videos").update(row).eq("id", f.dataset.id)); else ok(await sb.from("videos").insert(row));
-      state.ytUpd = null; toast(f.dataset.id ? "고쳤어요" : "영상을 추가했어요");
+      state.ytUpd = null; toast(f.dataset.id ? "수정됨" : "영상 추가됨");
     } else if (f.id === "noteForm") {
       const row = { player_id: state.myPid, date: txt("nt-date"), good: txt("nt-good") || null, fix: txt("nt-fix") || null, next: txt("nt-next") || null, body: document.getElementById("nt-body").value.trim() || null, shared: document.getElementById("nt-share").checked, updated_at: new Date().toISOString() };
       if (!row.good && !row.fix && !row.next && !row.body) { toast("한 칸이라도 써 주세요."); return; }
       ok(await sb.from("training_notes").upsert(row, { onConflict: "player_id,date" }));
-      state.noteDate = row.date; toast("노트를 저장했어요");
+      state.noteDate = row.date; toast("노트 저장됨");
     } else if (f.id === "prMetaForm") {
       const title = txt("pr-title"), goal = txt("pr-goal");
-      if (await prSave(f.dataset.d, p => { p.title = title; p.goal = goal; })) toast("저장했어요");
+      if (await prSave(f.dataset.d, p => { p.title = title; p.goal = goal; })) toast("저장됨");
       return;
     } else if (f.id === "prBlockForm") {
       const bi = f.dataset.b, title = txt("pb-title"), minutes = num("pb-min"), split = document.getElementById("pb-split").value === "pos";
@@ -4154,30 +4154,30 @@ document.addEventListener("submit", async ev => {
       const bi = Number(f.dataset.b), gi = Number(f.dataset.g), n = txt("pd-name"); if (!n) return;
       const d = { n, m: num("pd-min") || null, note: txt("pd-note") || undefined };
       closeSheet();
-      if (await prSave(prDateNow(), p => { p.blocks[bi].groups[gi].drills.push(d); })) toast(`${n} 추가했어요`);
+      if (await prSave(prDateNow(), p => { p.blocks[bi].groups[gi].drills.push(d); })) toast(`${n} 추가됨`);
       return;
     } else if (f.id === "boxForm") {
       const name = txt("bx-name"); if (!name) return;
       closeSheet();
-      if (await boxWrite("insert", { player_id: editCtx.pid, slot: editCtx.slot, block: f.dataset.b, op: "add", name, rx: txt("bx-rx") || null })) toast(`${name} 추가했어요`);
+      if (await boxWrite("insert", { player_id: editCtx.pid, slot: editCtx.slot, block: f.dataset.b, op: "add", name, rx: txt("bx-rx") || null })) toast(`${name} 추가됨`);
       return;
     } else if (f.id === "myInjForm") {
       ok(await sb.rpc("update_my_injuries", { injuries: readInjuries("mi") }));
-      toast("부상 정보를 저장했어요 · 프로그램이 맞춰져요"); state.dirty = false; await loadAll(); return refreshSettings();
+      toast("부상 정보 저장됨 · 프로그램 조정됨"); state.dirty = false; await loadAll(); return refreshSettings();
     } else if (f.id === "profileForm") {
       const phone = fmtPhone(txt("pr-phone"));
       if (phone && !/^[0-9+ -]{7,20}$/.test(phone)) { toast("전화번호를 확인해 주세요."); return; }
       ok(await sb.rpc("update_my_profile", { info: { club_year: normNy(txt("pr-ny")), height: txt("pr-h"), weight: wPrivOn("pr-w") ? "" : txt("pr-w"), exp: txt("pr-exp"), weight_exp: document.getElementById("pr-wexp").value } }));
       if (wPrivOn("pr-w") != null) ok(await sb.rpc("set_weight_private", { on_: wPrivOn("pr-w") }));
       if (phone !== ((state.contacts || {})[state.myPid] || "")) ok(await sb.from("player_contacts").upsert({ player_id: state.myPid, phone: phone || null, updated_at: new Date().toISOString() }));
-      toast("내 정보를 저장했어요");
+      toast("내 정보 저장됨");
     } else if (f.id === "hsForm") {
       const st = Number(document.getElementById("hs-st").value);
-      toast((await dbWrite("tests", "insert", { player_id: f.dataset.pid, date: iso(today()), hs_stage: st })).queued ? "연결되면 저장돼요" : `핸드스탠드 ${st}단계로 바꿨어요`);
+      toast((await dbWrite("tests", "insert", { player_id: f.dataset.pid, date: iso(today()), hs_stage: st })).queued ? "연결되면 저장" : `핸드스탠드 ${st}단계 변경됨`);
     } else if (f.id === "testEditForm") {
       const g = id => { const v = document.getElementById(id).value; return v === "" ? null : Number(v); };
       ok(await sb.from("tests").update({ date: txt("et-date"), reach: g("et-reach"), vert: g("et-vert"), max_vert: g("et-maxvert"), side_step: g("et-side"), rsi: g("et-rsi") }).eq("id", f.dataset.id));
-      toast("측정값을 고쳤어요");
+      toast("측정값 수정됨");
     } else if (f.id === "painForm") {
       const w = f.dataset.where;
       const pw = await dbWrite("pain_checks", "insert", {
@@ -4185,7 +4185,7 @@ document.addEventListener("submit", async ev => {
         during: Number(document.getElementById("pc-d-" + w).value), morning: Number(document.getElementById("pc-m-" + w).value),
         rest: document.getElementById("pc-r-" + w).checked,
       });
-      toast(pw.queued ? "연결되면 저장돼요" : "통증을 기록했어요");
+      toast(pw.queued ? "연결되면 저장" : "통증 기록됨");
     } else if (f.id === "coreForm") {
       const hs = document.getElementById("ct-hs").value;
       const row = { player_id: f.dataset.pid, date: txt("ct-date"), side_l: num("ct-sl"), side_r: num("ct-sr"), plank: num("ct-pl"), hs_stage: hs ? Number(hs) : null, hs_sec: num("ct-hsec"), hs_walk: num("ct-walk") };
@@ -4193,16 +4193,16 @@ document.addEventListener("submit", async ev => {
       if (core && core < 3) { toast("코어는 세 가지를 모두 입력해 주세요."); return; }
       if (!core && row.hs_stage == null && row.hs_walk == null && row.hs_sec == null) { toast("값을 하나 이상 입력해 주세요."); return; }
       if ((row.hs_sec != null || row.hs_walk != null) && row.hs_stage == null) { toast("핸드스탠드 단계를 골라 주세요."); return; }
-      toast((await dbWrite("tests", "insert", row)).queued ? "연결되면 저장돼요" : "저장했어요");
+      toast((await dbWrite("tests", "insert", row)).queued ? "연결되면 저장" : "저장됨");
     } else if (f.id === "measureForm") {
       const g = id => document.getElementById(id) ? num(id) : null;
       const row = { player_id: f.dataset.pid, date: txt("ms-date"), reach: g("ms-reach"), vert: g("ms-vert"), max_vert: g("ms-maxvert"), side_step: g("ms-side"), rsi: g("ms-rsi") };
       if (!Object.entries(row).some(([k, v]) => !["player_id", "date"].includes(k) && v != null)) { toast("값을 하나 이상 입력해 주세요."); return; }
-      toast((await dbWrite("tests", "insert", row)).queued ? "연결되면 저장돼요" : "측정을 저장했어요");
+      toast((await dbWrite("tests", "insert", row)).queued ? "연결되면 저장" : "측정 저장됨");
     } else if (f.id === "eventForm") {
       let start = txt("ev-start"), end = txt("ev-end") || start, dates = null;
-      if (end < start) { toast("끝 날짜가 시작보다 앞이에요."); return; }
-      if (txt("ev-t1") && txt("ev-t2") && txt("ev-t2") <= txt("ev-t1")) { toast("끝 시간이 시작보다 앞이에요."); return; }
+      if (end < start) { toast("끝 날짜가 시작보다 빠름"); return; }
+      if (txt("ev-t1") && txt("ev-t2") && txt("ev-t2") <= txt("ev-t1")) { toast("끝 시간이 시작보다 빠름"); return; }
       if (document.getElementById("ev-pick").checked) {
         dates = [...document.querySelectorAll("#ev-days input:checked")].map(x => x.value).sort();
         if (!dates.length) { toast("경기 있는 날을 하나 이상 골라 주세요."); return; }
@@ -4211,17 +4211,17 @@ document.addEventListener("submit", async ev => {
       }
       const row = { name: txt("ev-name"), kind: document.getElementById("ev-kind").value, format: document.getElementById("ev-fmt").value, start_date: start, end_date: end, dates, start_time: txt("ev-t1") || null, end_time: txt("ev-t1") && txt("ev-t2") || null, note: txt("ev-note") || null };
       ok(f.dataset.id ? await sb.from("events").update(row).eq("id", f.dataset.id) : await sb.from("events").insert(row));
-      toast(f.dataset.id ? "저장했어요. 프로그램이 맞춰졌어요." : "일정을 추가했어요. 프로그램이 맞춰졌어요.");
+      toast(f.dataset.id ? "저장됨 · 프로그램 조정됨" : "일정 추가됨 · 프로그램 조정됨");
     } else if (f.id === "logForm") {
       const lw = await dbWrite("logs", "insert", {
         player_id: f.dataset.pid, date: txt("lg-date"), type: document.getElementById("lg-type").value,
         minutes: num("lg-min") || 1, rpe: Number(document.getElementById("lg-rpe").value),
         pain: 0, note: txt("lg-note") || null, completion: document.getElementById("lg-done").value,
       });
-      toast(lw.queued ? "연결되면 저장돼요" : "기록했어요");
+      toast(lw.queued ? "연결되면 저장" : "기록됨");
     } else if (f.id === "noticeForm") {
       ok(await sb.from("notices").insert({ title: txt("nt-title"), body: document.getElementById("nt-body").value.trim() || null, pinned: document.getElementById("nt-pin").checked, notify: document.getElementById("nt-push").checked }));
-      toast(document.getElementById("nt-push").checked ? "공지를 올리고 알림을 보냈어요" : "공지를 올렸어요");
+      toast(document.getElementById("nt-push").checked ? "공지 등록 · 알림 발송됨" : "공지 등록됨");
     } else if (f.id === "cupEntryForm") {
       const kind = f.dataset.kind, id = f.dataset.id, en = new Set([...f.querySelectorAll('input[name="en"]:checked')].map(x => x.value)), st = [...f.querySelectorAll('input[name="st"]:checked')].map(x => x.value);
       for (const p of st) en.add(p); // 주전은 엔트리에 자동 포함
@@ -4239,7 +4239,7 @@ document.addEventListener("submit", async ev => {
       const slots = [1, 2, 3, 4, 5, 6].map(z => v(`lu6-${z}`)), lib = [v("lu6-l0"), v("lu6-l1")].filter(Boolean);
       if (slots.some(x => !x) || new Set(slots).size !== 6) { toast("I~VI 여섯 자리를 겹치지 않게 골라 주세요"); return; }
       if (new Set(lib).size !== lib.length) { toast("리베로 1 · 2를 다른 사람으로 골라 주세요"); return; }
-      if (lib.some(x => slots.includes(x))) { toast("코트 6명은 리베로로 고를 수 없어요"); return; }
+      if (lib.some(x => slots.includes(x))) { toast("코트 6명은 리베로로 고를 수 없음"); return; }
       const bench = [...f.querySelectorAll(".lu6-b:checked")].map(x => x.value).filter(x => !slots.includes(x) && !lib.includes(x));
       const prev = ((C.lineups[kind + ":" + id] || {})[C.set]) || {}, data = { ...prev, lu: { slots, lib, bench } };
       ok(await sb.from("lineups").upsert({ team_id: TEAM.id, kind, ref_id: id, set_no: C.set, data, updated_at: new Date().toISOString() }));
@@ -4252,7 +4252,7 @@ document.addEventListener("submit", async ev => {
       const data = { ...prev, team: txt("ss-team"), court: txt("ss-court"), coachHead: txt("ss-head"), coach1: txt("ss-c1"), coach2: txt("ss-c2"), captain: document.getElementById("ss-cap").value || null, rows };
       ok(await sb.from("lineups").upsert({ team_id: TEAM.id, kind, ref_id: id, set_no: C.set, data, updated_at: new Date().toISOString() }));
       ((C.lineups[kind + ":" + id] = C.lineups[kind + ":" + id] || {}))[C.set] = data;
-      toast(`${C.set}세트 서브 타순을 저장했어요`); state.dirty = false; render(); return;
+      toast(`${C.set}세트 서브 타순 저장됨`); state.dirty = false; render(); return;
     } else if (f.id === "entryForm") {
       const kind = f.dataset.kind, id = f.dataset.id, pids = [...f.querySelectorAll('input[type="checkbox"]:checked')].map(x => x.value);
       ok(await sb.from("entries").delete().eq("kind", kind).eq("ref_id", id));
@@ -4260,42 +4260,42 @@ document.addEventListener("submit", async ev => {
       closeSheet(); toast(`엔트리 ${pids.length}명 저장`);
     } else if (f.id === "ptForm") {
       const rows = ["S1", "S2"].map(k => ({ team_id: TEAM.id, key: k, start_time: txt(`pt-${k}-s`), end_time: txt(`pt-${k}-e`) || null }));
-      if (rows.some(r => r.end_time && r.end_time <= r.start_time)) { toast("끝 시간이 시작보다 앞이에요."); return; }
+      if (rows.some(r => r.end_time && r.end_time <= r.start_time)) { toast("끝 시간이 시작보다 빠름"); return; }
       ok(await sb.from("practice_times").upsert(rows));
-      toast("정규 훈련 시간을 저장했어요");
+      toast("정규 훈련 시간 저장됨");
     } else if (f.id === "ptDayForm") {
       const date = txt("ptd-date"), off = (f.querySelector('[name="chg-kind"]:checked') || {}).value === "off", note = txt("ptd-note") || null;
-      if (!state.teamOff[date] && !state.ptimes[date] && seasonDay(date, events()).slot !== "team") { toast("그날은 정규 훈련 날이 아니에요."); return; }
+      if (!state.teamOff[date] && !state.ptimes[date] && seasonDay(date, events()).slot !== "team") { toast("정규 훈련 날이 아님"); return; }
       if (off) {
         ok(await sb.from("team_off").upsert({ team_id: TEAM.id, date, note }));
         if (state.ptimes[date]) ok(await sb.from("practice_times").delete().eq("key", date));
-        toast("그날 정규 훈련 없음으로 정했어요");
+        toast("그날 정규 훈련 없음으로 지정됨");
       } else {
         const st = txt("ptd-s"), en = txt("ptd-e") || null;
         if (!st) { toast("시작 시간을 넣어 주세요."); return; }
-        if (en && en <= st) { toast("끝 시간이 시작보다 앞이에요."); return; }
+        if (en && en <= st) { toast("끝 시간이 시작보다 빠름"); return; }
         ok(await sb.from("practice_times").upsert({ team_id: TEAM.id, key: date, start_time: st, end_time: en, note }));
         if (state.teamOff[date]) ok(await sb.from("team_off").delete().eq("date", date));
-        toast("그날 훈련 시간을 바꿨어요");
+        toast("그날 훈련 시간 변경됨");
       }
     } else if (f.id === "friendlyForm") {
       const st = txt("fr-start") || null, en = txt("fr-end") || null;
-      if (st && en && en <= st) { toast("끝 시간이 시작보다 앞이에요."); return; }
+      if (st && en && en <= st) { toast("끝 시간이 시작보다 빠름"); return; }
       const pick = (f.querySelector('[name="fr-to"]:checked') || {}).value === "pick", to = pick ? [...f.querySelectorAll("#fr-to-list input:checked")].map(x => x.value) : null;
       if (pick && !to.length) { toast("투표할 사람을 골라 주세요."); return; }
       const row = { date: txt("fr-date"), opponent: teamNorm(txt("fr-opp")), format: document.getElementById("fr-fmt").value, start_time: st, end_time: en, place: txt("fr-place") || null, note: txt("fr-note") || null, vote_to: to };
       ok(f.dataset.id ? await sb.from("friendlies").update(row).eq("id", f.dataset.id) : await sb.from("friendlies").insert(row));
-      toast(f.dataset.id ? "저장했어요" : "교류전을 넣었어요 · 그 주 프로그램이 맞춰졌어요");
+      toast(f.dataset.id ? "저장됨" : "교류전 추가됨 · 그 주 프로그램 조정됨");
     } else if (f.id === "openForm") {
       const st = txt("op-s") || null, en = txt("op-e") || null;
-      if (st && en && en <= st) { toast("끝 시간이 시작보다 앞이에요."); return; }
+      if (st && en && en <= st) { toast("끝 시간이 시작보다 빠름"); return; }
       ok(await sb.from("open_sessions").insert({ date: txt("op-date"), start_time: st, end_time: en, place: txt("op-place") || null, note: txt("op-note") || null }));
-      toast("자율 훈련을 넣었어요");
+      toast("자율 훈련 추가됨");
     } else if (f.id === "termForm") {
       const st = txt("tm-s") || null, en = txt("tm-e") || null;
-      if (st && en && en <= st) { toast("종강이 개강보다 앞이에요."); return; }
+      if (st && en && en <= st) { toast("종강이 개강보다 빠름"); return; }
       ok(await sb.from("terms").upsert({ id: f.dataset.id, start_date: st, end_date: en, updated_at: new Date().toISOString() }));
-      toast("학사일정을 저장했어요 · 프로그램이 맞춰졌어요");
+      toast("학사일정 저장됨 · 프로그램 조정됨");
     } else if (f.id === "lvForm" || f.id === "lvLineupForm" || f.id === "lvPtsForm") {
       await lvSubmit(f); return;
     } else if (f.id === "ctEditForm") {
@@ -4312,18 +4312,18 @@ document.addEventListener("submit", async ev => {
       let vodIn = txt("scf-vod");
       if (/^(?:https?:\/\/)?naver\.me\//.test(vodIn)) { // 공유 단축 주소 → 서버에서 풀어서 치지직 주소로
         const { data, error } = await sb.functions.invoke("resolve-link", { body: { url: /^https?:/.test(vodIn) ? vodIn : "https://" + vodIn } });
-        if (error || !data || !data.url) { toast("치지직 다시보기 주소를 찾지 못했어요"); return; }
+        if (error || !data || !data.url) { toast("치지직 다시보기 주소 없음"); return; }
         vodIn = data.url; }
       const vod = vodIn ? parseVod(vodIn) : null;
       if (vodIn && !vod) { toast("치지직 다시보기 주소를 확인해 주세요"); return; }
       const tmIn = teamNorm(txt("scf-team")), team = !tmIn || tmIn === SNU_NAME ? null : tmIn, old = f.dataset.id ? sc().matches.find(x => x.id === f.dataset.id) : null;
-      if (old && !!old.team !== !!team && (ctReady(old) || (sc().events[old.id] || []).length)) { toast("라인업·기록이 있어서 서울대배구부 ↔ 다른 팀은 바꿀 수 없어요"); return; }
+      if (old && !!old.team !== !!team && (ctReady(old) || (sc().events[old.id] || []).length)) { toast("라인업·기록이 있어서 서울대배구부 ↔ 다른 팀은 바꿀 수 없음"); return; }
       const R0 = old ? ctRules(old) : { pts: {} }, to = Math.round(Number(txt("scf-to"))) || 21;
       const rules = { bo: txt("scf-bo") !== "0", to: to >= 1 && to <= 99 ? to : 21, pts: R0.pts || {} };
       const row = { rules, title: txt("scf-title"), stage: txt("scf-stage") || null, date: txt("scf-date") || null, team, opponent: teamNorm(txt("scf-opp")) || null, recorder: txt("scf-rec") || null, division: txt("scf-div") === "9" ? "9" : "6", yt: yt || null, vod, kind: txt("scf-kind") === "friendly" ? "friendly" : "match" };
       sc().mk = row.kind; // 저장한 종류 목록으로
       const r = f.dataset.id ? await sb.from("scout_matches").update(row).eq("id", f.dataset.id).select().maybeSingle() : await sb.from("scout_matches").insert(row).select().maybeSingle(); ok(r);
-      closeSheet(); toast("저장했어요"); await scoutLoad();
+      closeSheet(); toast("저장됨"); await scoutLoad();
       if (!f.dataset.id && r.data && r.data.id) { pushInner(); state.scoutId = r.data.id; sc().tab = "court"; sc().sel.set = 1; state.dirty = false; render(); if (can("analysis")) ctLineupForm(); } // Next: Lineup Setup
       return;
     } else if (f.id.startsWith("cmp")) {
@@ -4338,12 +4338,12 @@ document.addEventListener("submit", async ev => {
         if (o && !await lateLog("open", o.date, id, going ? "in" : "out", "vt-late")) return;
         ok(await sb.from("open_votes").upsert({ session_id: id, player_id: state.myPid, going, updated_at: now }, { onConflict: "session_id,player_id" })); }
       else { const r = f.querySelector('input[name="vt-r"]:checked'); ok(await sb.from("event_votes").upsert({ kind: type, ref_id: id, player_id: state.myPid, going, reason: going ? null : (r ? r.value : "etc"), note: going ? null : (txt("vt-note") || null), updated_at: now }, { onConflict: "kind,ref_id,player_id" })); }
-      document.getElementById("confirmBox").hidden = true; toast(going ? "참으로 냈어요" : "불참을 냈어요");
+      document.getElementById("confirmBox").hidden = true; toast(going ? "참 응답됨" : "불참 신청됨");
     } else if (f.id === "absForm") {
       const r = f.querySelector('input[name="abs-r"]:checked');
       if (!await lateLog("abs", f.dataset.date, null, absOf(state.myPid, f.dataset.date) ? "edit" : "out", "abs-late")) return;
       ok(await sb.from("absences").upsert({ player_id: state.myPid, date: f.dataset.date, reason: r ? r.value : "etc", note: txt("abs-note") || null, author: uid() }, { onConflict: "player_id,date" }));
-      closeSheet(); toast("불참을 냈어요");
+      closeSheet(); toast("불참 신청됨");
     }
     state.dirty = false;
     if (f.dataset.close) closeSheet();
@@ -4364,7 +4364,7 @@ async function clockCheck() {
     if (Math.abs(skew) < 300) { if (old) old.remove(); return; }
     if (old) return;
     const h = Math.abs(skew) / 3600, amt = h >= 1 ? `${Math.round(h)}시간` : `${Math.round(Math.abs(skew) / 60)}분`;
-    document.body.insertAdjacentHTML("afterbegin", `<div id="clockWarn" class="clock-warn" role="alert"><b>이 기기 시계가 ${amt} ${skew > 0 ? "빨라요" : "느려요"}</b> — 이대로면 로그인이 계속 풀려요. 컴퓨터 날짜·시간 설정에서 "시간 자동 설정"을 켜고 시간대를 "서울"로 맞춘 뒤 새로고침해 주세요.</div>`);
+    document.body.insertAdjacentHTML("afterbegin", `<div id="clockWarn" class="clock-warn" role="alert"><b>이 기기 시계가 ${amt} ${skew > 0 ? "빠름" : "느림"}</b> — 로그인이 계속 풀릴 수 있음. 컴퓨터 날짜·시간 설정에서 "시간 자동 설정"을 켜고 시간대를 "서울"로 맞춘 뒤 새로고침해 주세요.</div>`);
   } catch (e) { clockDone = false; }
 }
 /* ---------- 데이터 ---------- */
@@ -4458,13 +4458,13 @@ async function flushQueue() {
       try {
         const q = sb.from(it.table), r = it.op === "upsert" ? await q.upsert(it.row, it.opts || undefined) : await q.insert(it.row);
         if (r.error && isNetErr(r.error)) break;
-        if (r.error) toast("저장하지 못한 기록이 있어요 (" + it.table + ")");
+        if (r.error) toast("저장 실패한 기록 있음 (" + it.table + ")");
         else sent++;
       } catch (e) { if (isNetErr(e)) break; }
       list.shift(); lsSet(queueKey(), list);
     }
   } finally { flushing = false; }
-  if (sent) { toast(`모아 둔 기록 ${sent}건을 올렸어요`); await loadAll(); }
+  if (sent) { toast(`모아 둔 기록 ${sent}건 업로드됨`); await loadAll(); }
 }
 // 모아 둔 기록을 화면 데이터에 더하기 (올라가기 전에도 보이게)
 function withQueued(raw) {
@@ -4512,11 +4512,11 @@ function qpReturn(newId) {
 async function qpSave() {
   const name = (document.getElementById("qp-name").value || "").trim(); if (!name) return toast("이름을 넣어 주세요");
   const nv = document.getElementById("qp-num").value, number = nv === "" ? null : Number(nv), pos = document.getElementById("qp-pos").value;
-  if (number != null && sortedPlayers().some(p => p.number === number)) { if (!await confirmDel(`${number}번은 이미 있어요. 그래도 넣을까요?`, "네, 넣을게요")) return; }
+  if (number != null && sortedPlayers().some(p => p.number === number)) { if (!await confirmDel(`${number}번은 이미 있음. 그래도 넣을까요?`, "네, 넣을게요")) return; }
   const r = await sb.from("players").insert({ name, pos, number, sort: Object.keys(state.players).length + 1 }).select("*").single();
   if (r.error) return toast(failMsg(r.error));
   const x = r.data; state.players[x.id] = { name, pos, ny: null, height: null, weight: null, exp: null, weightExp: wexpNorm(x.weight_exp), adjust: {}, order: x.sort ?? Object.keys(state.players).length + 1, titles: [], number, military: false };
-  toast(`${name} 선수를 넣었어요`); qpReturn(x.id);
+  toast(`${name} 선수 추가됨`); qpReturn(x.id);
 }
 // 남자부·여자부 오가기: 총관리자만 (서버 switch_team 도 같은 규칙). 서버에서 내 팀을 바꾸고 처음부터 다시 불러옴
 const canSwitchTeam = () => !!state.superAdmin;
@@ -4528,7 +4528,7 @@ async function switchTeam(t) {
   try { lsDel(snapKey()); } catch (e) {}
   // 팀마다 따로 불러오는 화면 자료(전력분석 · 실시간 기록 · 대회 라인업)도 비움 — 안 그러면 다른 팀 경기가 그대로 보임
   state.scout = null; state.live = null; state.cup = null; state.scoutId = null; state.settle = null;
-  closeSettings(); toast(`${t === "women" ? "여자부" : "남자부"}로 바꿨어요`);
+  closeSettings(); toast(`${t === "women" ? "여자부" : "남자부"} 변경됨`);
   state.loaded = false; state.booting = true; render();
   return loadProfile();
 }
@@ -4707,9 +4707,9 @@ async function pushSub() {
 async function fillPushBox() {
   const box = document.getElementById("pushBox"); if (!box) return;
   let msg = "", row = null;
-  if (!playerOf(state.myPid)) msg = "선수 정보가 연결되면 켤 수 있어요.";
-  else if (!pushOk()) msg = "이 브라우저는 알림을 지원하지 않아요.";
-  else if (Notification.permission === "denied") msg = "알림이 차단돼 있어요. 휴대폰 설정에서 이 앱(사이트) 알림을 허용해 주세요.";
+  if (!playerOf(state.myPid)) msg = "선수 정보 연결 후 사용 가능";
+  else if (!pushOk()) msg = "이 브라우저는 알림 미지원";
+  else if (Notification.permission === "denied") msg = "알림 차단됨 · 휴대폰 설정에서 이 앱(사이트) 알림을 허용해 주세요.";
   else {
     const sub = await pushSub().catch(() => null);
     if (sub) { const r = await sb.from("push_subs").select("evening,notice,evening_at").eq("endpoint", sub.endpoint).maybeSingle(); row = r.data || null; }
@@ -4727,7 +4727,7 @@ async function pushOn(o) {
   o = o || { e: g("pu-e").checked, nt: g("pu-n").checked, eh: Number(g("pu-eh").value) };
   const { e, nt, eh } = o;
   const perm = await Notification.requestPermission();
-  if (perm !== "granted") { toast("알림이 허용되지 않았어요"); return fillPushBox(); }
+  if (perm !== "granted") { toast("알림 허용 안 됨"); return fillPushBox(); }
   try {
     let sub = await pushSub();
     if (!sub) {
@@ -4740,16 +4740,16 @@ async function pushOn(o) {
     const r = await sb.from("push_subs").upsert({ endpoint: sub.endpoint, user_id: uid(), player_id: state.myPid, p256dh: j.keys.p256dh, auth: j.keys.auth, morning: false, evening: e, notice: nt, evening_at: eh, train_days: trainDays(state.myPid), updated_at: new Date().toISOString() }, { onConflict: "endpoint" });
     if (r.error) throw r.error;
     lsSet(PUSH_DAY(), iso(today())); nudge.st = "none";
-    toast(e || nt ? "알림을 켰어요" : "알림을 모두 껐어요");
+    toast(e || nt ? "알림 켜짐" : "알림 모두 꺼짐");
     fillPushBox(); pushNudge();
-  } catch (err) { toast("알림을 켜지 못했어요. 잠시 뒤 다시 해 주세요"); }
+  } catch (err) { toast("알림 켜기 실패 · 잠시 뒤 다시 해 주세요"); }
 }
 async function pushOff(quiet) {
   try {
     const sub = await pushSub();
     if (sub) { await sb.from("push_subs").delete().eq("endpoint", sub.endpoint); await sub.unsubscribe(); }
-    if (!quiet) { toast("이 기기 알림을 껐어요"); fillPushBox(); }
-  } catch (err) { if (!quiet) toast("끄지 못했어요"); }
+    if (!quiet) { toast("이 기기 알림 꺼짐"); fillPushBox(); }
+  } catch (err) { if (!quiet) toast("끄기 실패"); }
 }
 const PUSH_DAY = () => "snuvt-pushday-" + uid();
 // 홈 맨 위 알림 안내: 이 기기에서 알림을 안 켠 부원에게만, "나중에"를 누르면 이 기기에선 다시 안 뜸 (아이폰 Safari 는 홈 화면 추가 안내)

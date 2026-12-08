@@ -111,7 +111,7 @@ function viewCampus() {
   const c = curCup(), adm = can("schedule"), t = iso(today()), tab = state.cmpTab || "games";
   const pick = (state.cups || []).length > 1 ? `<div class="sc-row">${state.cups.map(x => `<button type="button" class="chip sc-chip ${c && x.id === c.id ? "on" : ""}" data-act="cmppick" data-id="${x.id}">${esc(x.name)}</button>`).join("")}</div>` : "";
   const addCup = adm ? `<button class="btn add" type="button" data-act="cmpform" data-f="cup">+ 교내 대회</button>` : "";
-  if (!c) return `<section class="sec"><div class="sec-head"><h3>교내 대회</h3>${addCup}</div>${emptyLine("등록된 교내 대회가 없어요.")}<a class="btn small" href="${CAFE_URL}" target="_blank" rel="noopener">스포츠진흥원 cafe</a></section>`;
+  if (!c) return `<section class="sec"><div class="sec-head"><h3>교내 대회</h3>${addCup}</div>${emptyLine("등록된 교내 대회 없음")}<a class="btn small" href="${CAFE_URL}" target="_blank" rel="noopener">스포츠진흥원 cafe</a></section>`;
   const head = `<section class="sec"><div class="sec-head"><h3>교내 대회</h3>${addCup}</div>${pick}
     <div class="panel cmp-head"><div class="cmp-ttl"><h2 class="dyn">${esc(c.name)}</h2><span class="small muted">${cupRange(c)}${c.place ? ` · ${esc(c.place)}` : ""}</span></div>
       ${c.note ? `<p class="small muted">${esc(c.note)}</p>` : ""}
@@ -119,7 +119,7 @@ function viewCampus() {
     <div class="seg fill sc-tabs cmp-tabs" role="tablist">${CMP_TABS.map(([k, l]) => `<button type="button" class="seg-tab ${tab === k ? "on solid" : ""}" role="tab" aria-selected="${tab === k}" data-act="cmptab" data-v="${k}">${l}</button>`).join("")}</div></section>`;
   if (tab === "avail") return head + availHtml(c);
   if (tab === "groups") return head + groupsHtml(c);
-  if (tab === "bracket") return head + (bracketHtml(c) || emptyLine("대진표가 없어요.")) + pickHtml(c);
+  if (tab === "bracket") return head + (bracketHtml(c) || emptyLine("대진표 없음")) + pickHtml(c);
   const mine = myRefs(c).filter(x => x.m.date >= t);
   const mineHtml = mine.length ? `<section class="sec"><h3>내 심판</h3><ul class="boxes cmp-mine">${mine.map(({ m, role }) => `<li><span class="num">${dayKo(m.date)} ${m.start}</span><b>${role}</b><span class="small">${esc(cmpSide(c, m, "a"))} vs ${esc(cmpSide(c, m, "b"))}</span></li>`).join("")}</ul></section>` : "";
   return head + mineHtml + matchesHtml(c);
@@ -148,7 +148,7 @@ function matchesHtml(c) {
   const days = Object.keys(byD).sort().map(d => `<ul class="cmp-cards all"><li class="cmp-dh">${dayKo(d)}</li>${byD[d].map(m => { const w = winnerOf(c, m), nm = sd => { const id = sideId(c, m, sd), n = esc(cmpSide(c, m, sd)); return id && w === id ? `<b>${n}</b>` : n; };
       return `<li><div class="cmp-mh"><span class="num">${m.start}${m.end ? `<small>~${m.end}</small>` : ""}</span>${m.stage !== "group" || m.label ? `<span class="small muted">${esc(m.label || STAGE_KO[m.stage])}</span>` : ""}${scoreHtml(m)}</div>
         <div class="cmp-mrow"><p class="cmp-mv">${nm("a")} <span class="muted">vs</span> ${nm("b")}</p><span class="cmp-acts">${acts(m)}</span></div>${refList(m)}</li>`; }).join("")}</ul>`).join("");
-  return `<section class="sec"><div class="sec-head"><h3>경기 · 심판</h3>${adm ? `<button class="btn add" type="button" data-act="cmpform" data-f="match">+ 경기</button>` : ""}</div>${days || emptyLine("아직 경기 일정이 없어요.")}</section>`;
+  return `<section class="sec"><div class="sec-head"><h3>경기 · 심판</h3>${adm ? `<button class="btn add" type="button" data-act="cmpform" data-f="match">+ 경기</button>` : ""}</div>${days || emptyLine("아직 경기 일정 없음")}</section>`;
 }
 // 조편성 + 조별 순위 (점수 "2-1" = 세트)
 function groupsHtml(c) {
@@ -157,7 +157,7 @@ function groupsHtml(c) {
   const box = g => { const ts = c.teams.filter(t => (t.grp || "-") === g).sort((a, b) => played ? (a.withdrawn - b.withdrawn) || (st[b.id].w - st[a.id].w) || ((st[b.id].sw - st[b.id].sl) - (st[a.id].sw - st[a.id].sl)) || a.sort - b.sort : a.sort - b.sort);
     return `<div class="panel cmp-grp"><h4>${g === "-" ? "조 없음" : esc(g) + "조"}</h4><ol>${ts.map(t => `<li class="${t.withdrawn ? "wd" : ""}"><span>${esc(t.name)}${t.withdrawn ? ` <span class="chip warn">기권</span>` : t.koOut ? ` <span class="chip warn">본선 기권</span>` : ""}</span>${st[t.id].n && !t.withdrawn ? `<span class="num small">${st[t.id].w}승 ${st[t.id].l}패${st[t.id].sw || st[t.id].sl ? ` · ${st[t.id].sw}:${st[t.id].sl}` : ""}</span>` : ""}${adm ? `<button class="btn link small" type="button" data-act="cmpform" data-f="team" data-id="${t.id}">수정</button>` : ""}</li>`).join("")}</ol></div>`; };
   const live = c.teams.filter(t => !t.withdrawn).length;
-  return `<section class="sec"><div class="sec-head"><h3>조편성 <span class="small muted">${live}팀 · 조 ${c.adv}위까지 본선</span></h3>${adm ? `<span class="row"><button class="btn add" type="button" data-act="cmpform" data-f="draw">조 추첨</button><button class="btn add" type="button" data-act="cmpform" data-f="team">+ 팀</button></span>` : ""}</div>${c.teams.length ? `<div class="cmp-grps">${grps.map(box).join("")}</div>` : emptyLine("아직 참가 팀이 없어요.")}</section>`;
+  return `<section class="sec"><div class="sec-head"><h3>조편성 <span class="small muted">${live}팀 · 조 ${c.adv}위까지 본선</span></h3>${adm ? `<span class="row"><button class="btn add" type="button" data-act="cmpform" data-f="draw">조 추첨</button><button class="btn add" type="button" data-act="cmpform" data-f="team">+ 팀</button></span>` : ""}</div>${c.teams.length ? `<div class="cmp-grps">${grps.map(box).join("")}</div>` : emptyLine("아직 참가 팀 없음")}</section>`;
 }
 // 본선 대진표 (토너먼트 나무): 왼쪽에 자리(A1위 · B선택 · C2위 …)를 세로로, 경기마다 선을 모아 오른쪽으로 → 우승
 // 경기의 자리 이름이 "○○ 승자"면 그 경기가 아래 가지. 3·4위전은 아래에 따로
@@ -368,19 +368,19 @@ async function campusClick(b, act) {
   if (act === "cmpcopy") return cmpCopy(b.dataset.w);
   if (act === "cmpnotice") {
     const c = curCup(), v = (document.getElementById("cp-notice") || {}).value || "";
-    try { ok(await sb.from("cups").update({ notice: v.trim() || null }).eq("id", c.id)); c.notice = v.trim(); toast("공지 문구를 저장했어요"); openCmpPost("notice", b.dataset.d); } catch (e) { toast(failMsg(e)); }
+    try { ok(await sb.from("cups").update({ notice: v.trim() || null }).eq("id", c.id)); c.notice = v.trim(); toast("공지 문구 저장됨"); openCmpPost("notice", b.dataset.d); } catch (e) { toast(failMsg(e)); }
     return;
   }
   if (act === "cmpphoto") return openCmpPhotos(b.dataset.id);
   if (act === "cmpphotodel") {
     if (!await confirmDel("이 사진을 지울까요?")) return;
-    try { const c = curCup(), ph = (c.photos || []).find(x => x.id === b.dataset.id); if (ph) { await sb.storage.from("cup-photos").remove([ph.path]); ok(await sb.from("cup_photos").delete().eq("id", ph.id)); } toast("지웠어요"); await loadAll(); openCmpPhotos(b.dataset.m); } catch (e) { toast(failMsg(e)); }
+    try { const c = curCup(), ph = (c.photos || []).find(x => x.id === b.dataset.id); if (ph) { await sb.storage.from("cup-photos").remove([ph.path]); ok(await sb.from("cup_photos").delete().eq("id", ph.id)); } toast("삭제됨"); await loadAll(); openCmpPhotos(b.dataset.m); } catch (e) { toast(failMsg(e)); }
     return;
   }
   if (act === "cmpbpick") {
     const c = curCup(), g = b.dataset.g, l = b.dataset.l;
     if (!await confirmDel(`${g}조 1위가 ${l}에 들어갈까요?`, "네")) return;
-    try { ok(await sb.from("cups").update({ picks: { ...(c.picks || {}), [g]: l } }).eq("id", c.id)); toast("자리를 정했어요"); await loadAll(); } catch (e) { toast(failMsg(e)); }
+    try { ok(await sb.from("cups").update({ picks: { ...(c.picks || {}), [g]: l } }).eq("id", c.id)); toast("자리 지정됨"); await loadAll(); } catch (e) { toast(failMsg(e)); }
     return;
   }
   if (act === "cmptab") { state.cmpTab = b.dataset.v; state.dirty = false; return render(); }
@@ -389,54 +389,54 @@ async function campusClick(b, act) {
   if (act === "cmpref") { const o = state.cmpRefOpen || (state.cmpRefOpen = new Set()), id = b.dataset.id; o.has(id) ? o.delete(id) : o.add(id); state.dirty = false; return render(); }
   if (act === "cmpfill") {
     const ins = [...document.querySelectorAll("select.cmp-ref")], tgt = cmpLastRef && document.contains(cmpLastRef) && !cmpLastRef.value ? cmpLastRef : ins.find(i => !i.value);
-    if (!tgt) return toast("빈 심판 칸이 없어요");
+    if (!tgt) return toast("빈 심판 칸 없음");
     const n = b.dataset.n, has = [...tgt.options].some(o => o.value === n), ci = document.getElementById(tgt.id.replace("cm-r-", "cm-rc-"));
     tgt.value = has ? n : "__custom"; if (ci) { ci.hidden = has; ci.value = has ? "" : n; } cmpLastRef = null; return;
   }
   if (act === "cmpscoredel") {
     if (!await confirmDel("이 경기 기록을 지울까요?")) return;
-    try { ok(await sb.rpc("cup_score", { mid: b.dataset.id, new_sets: null, new_score: null, new_winner: null })); toast("지웠어요"); await loadAll(); } catch (e) { toast(failMsg(e)); }
+    try { ok(await sb.rpc("cup_score", { mid: b.dataset.id, new_sets: null, new_score: null, new_winner: null })); toast("삭제됨"); await loadAll(); } catch (e) { toast(failMsg(e)); }
     return;
   }
   if (act === "cmpdel") {
     if (!await confirmDel(b.dataset.t === "cup_teams" ? "이 팀을 지울까요?" : "이 경기를 지울까요?")) return;
-    try { ok(await sb.from(b.dataset.t).delete().eq("id", b.dataset.id)); closeSheet(); await loadAll(); if (b.dataset.t === "cup_teams" && await syncCup(curCup())) await loadAll(); toast("지웠어요"); } catch (e) { toast(failMsg(e)); }
+    try { ok(await sb.from(b.dataset.t).delete().eq("id", b.dataset.id)); closeSheet(); await loadAll(); if (b.dataset.t === "cup_teams" && await syncCup(curCup())) await loadAll(); toast("삭제됨"); } catch (e) { toast(failMsg(e)); }
     return;
   }
   if (act === "cmpdelcup") {
-    if (!await confirmDel("이 교내 대회를 지울까요? 팀 · 경기 · 투표가 모두 지워져요.")) return;
-    try { ok(await sb.from("cups").delete().eq("id", b.dataset.id)); state.cmpId = null; toast("지웠어요"); await loadAll(); } catch (e) { toast(failMsg(e)); }
+    if (!await confirmDel("이 교내 대회를 지울까요? 팀 · 경기 · 투표도 함께 삭제")) return;
+    try { ok(await sb.from("cups").delete().eq("id", b.dataset.id)); state.cmpId = null; toast("삭제됨"); await loadAll(); } catch (e) { toast(failMsg(e)); }
   }
 }
 async function campusSubmit(f) {
   const v = id => { const el = document.getElementById(id); return el ? el.value.trim() : ""; };
   if (f.id === "cmpCupForm") {
     const start = v("cc-start"), end = v("cc-end") || start;
-    if (end < start) { toast("끝 날짜가 시작보다 앞이에요."); return false; }
+    if (end < start) { toast("끝 날짜가 시작보다 빠름"); return false; }
     const row = { name: v("cc-name"), kind: v("cc-kind"), start_date: start, end_date: end, adv: Number(v("cc-adv")) || 2, place: v("cc-place") || null, cafe_url: v("cc-cafe") || null, note: v("cc-note") || null };
     if (f.dataset.id) { ok(await sb.from("cups").update(row).eq("id", f.dataset.id)); await loadAll(); await syncCup(cupById(f.dataset.id)); }
     else state.cmpId = ok(await sb.from("cups").insert(row).select("id").single()).id;
-    toast(f.dataset.id ? "저장했어요" : "교내 대회를 넣었어요 · 그 기간은 정규 훈련 대신 대회 주");
+    toast(f.dataset.id ? "저장됨" : "교내 대회 추가됨 · 그 기간은 정규 훈련 대신 대회 주");
   } else if (f.id === "cmpTeamForm") {
     const row = { cup_id: f.dataset.c, name: v("ct-name"), grp: v("ct-grp").toUpperCase() || null, sort: Number(v("ct-sort")) || 9, withdrawn: document.getElementById("ct-wd").checked, ko_out: document.getElementById("ct-ko").checked };
     ok(f.dataset.id ? await sb.from("cup_teams").update(row).eq("id", f.dataset.id) : await sb.from("cup_teams").insert(row));
     await loadAll(); const n = await syncCup(cupById(f.dataset.c));
-    toast(n ? `저장했어요 · 경기 ${n}개 맞춤` : "저장했어요");
+    toast(n ? `저장됨 · 경기 ${n}개 맞춤` : "저장됨");
   } else if (f.id === "cmpScoreForm") {
     const c = cupById(f.dataset.c), m = c.matches.find(x => x.id === f.dataset.id), ff = v("sc-ff");
     const a = sideId(c, m, "a"), b = sideId(c, m, "b");
     let sets = null, score, winner;
-    if (ff) { winner = ff === "a" ? b : a; score = "기권승"; if (!winner) { toast("상대 팀이 아직 정해지지 않았어요"); return false; } }
+    if (ff) { winner = ff === "a" ? b : a; score = "기권승"; if (!winner) { toast("상대 팀 미정"); return false; } }
     else {
       sets = [0, 1, 2].map(i => [v(`sc-${i}-0`), v(`sc-${i}-1`)]).filter(([x, y]) => x !== "" || y !== "").map(([x, y]) => [Number(x) || 0, Number(y) || 0]);
       if (!sets.length) { toast("세트 점수를 넣어 주세요"); return false; }
-      if (sets.some(([x, y]) => x === y)) { toast("세트 점수가 같아요"); return false; }
+      if (sets.some(([x, y]) => x === y)) { toast("세트 점수가 같음"); return false; }
       const wa = sets.filter(([x, y]) => x > y).length, wb = sets.length - wa;
-      if (wa === wb) { toast("세트 수가 같아요. 3세트까지 넣어 주세요"); return false; }
+      if (wa === wb) { toast("세트 수가 같음 · 3세트까지 넣어 주세요"); return false; }
       score = `${wa}-${wb} (${sets.map(([x, y]) => `${x}-${y}`).join(", ")})`; winner = wa > wb ? a : b;
     }
     ok(await sb.rpc("cup_score", { mid: m.id, new_sets: sets, new_score: score, new_winner: winner || null }));
-    toast("기록했어요");
+    toast("기록됨");
   } else if (f.id === "cmpDrawForm") {
     const c = cupById(f.dataset.c), k = Number(v("cd-n")) || 1, ts = c.teams.filter(t => !t.withdrawn);
     for (let i = ts.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ts[i], ts[j]] = [ts[j], ts[i]]; }
@@ -446,13 +446,13 @@ async function campusSubmit(f) {
     toast(`${k}개 조로 나눴어요${n ? ` · 경기 ${n}개 맞춤` : ""}`);
   } else if (f.id === "cmpMatchForm") {
     const s = v("cm-s") || null, e = v("cm-e") || null;
-    if (s && e && e <= s) { toast("끝 시간이 시작보다 앞이에요."); return false; }
+    if (s && e && e <= s) { toast("끝 시간이 시작보다 빠름"); return false; }
     const refs = {}; for (const [k] of REF_ROLES) { const sel = v("cm-r-" + k), n = sel === "__custom" ? v("cm-rc-" + k) : sel; if (n) refs[k] = n; }
     const ko = v("cm-stage") !== "group", a = ko ? null : v("cm-a") || null, b = ko ? null : v("cm-b") || null;
-    if (a && a === b) { toast("같은 팀끼리는 경기할 수 없어요."); return false; }
+    if (a && a === b) { toast("같은 팀끼리는 경기 불가"); return false; }
     const row = { cup_id: f.dataset.c, date: v("cm-date"), start_time: s, end_time: e, stage: v("cm-stage"), label: v("cm-label") || null, team_a: a, team_b: b, a_label: ko ? v("cm-al") || null : null, b_label: ko ? v("cm-bl") || null : null, refs };
     ok(f.dataset.id ? await sb.from("cup_matches").update(row).eq("id", f.dataset.id) : await sb.from("cup_matches").insert(row));
-    toast("저장했어요");
+    toast("저장됨");
   }
 }
 
@@ -667,8 +667,8 @@ async function cmpCopy(w) {
     if (w === "title") await navigator.clipboard.writeText((document.getElementById("cp-title") || {}).value || p.title);
     else if (window.ClipboardItem) await navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([p.html], { type: "text/html" }), "text/plain": new Blob([p.text], { type: "text/plain" }) })]);
     else await navigator.clipboard.writeText(p.text);
-    toast(w === "title" ? "제목을 복사했어요" : "본문을 복사했어요 · 카페 글쓰기에 붙여 넣기");
-  } catch (e) { toast("복사하지 못했어요. 글을 길게 눌러 복사해 주세요"); }
+    toast(w === "title" ? "제목 복사됨" : "본문 복사됨 · 카페 글쓰기에 붙여 넣기");
+  } catch (e) { toast("복사 실패 · 글을 길게 눌러 복사해 주세요"); }
 }
 
 /* ---------- 팀 사진 올리기 (경기 전에 찍은 팀 사진 · 부원 누구나) ---------- */
@@ -683,7 +683,7 @@ async function openCmpPhotos(mid) {
     ${sides.length ? sides.map(id => { const t = cmpTeam(c, id), l = mine.filter(p => p.team === id);
       return `<div class="cp-team"><b>${esc(t ? t.name : "")}</b>
         <div class="cp-photos">${l.map(p => `<span class="cp-ph"><img src="${esc(photoUrl(p.path))}" alt="">${p.author === uid() || can("schedule") ? `<button type="button" class="btn link small danger" data-act="cmpphotodel" data-id="${p.id}" data-m="${m.id}">삭제</button>` : ""}</span>`).join("")}</div>
-        <label class="btn small cp-up">사진 올리기<input type="file" accept="image/*" hidden data-cmp-up="${m.id}|${id}"></label></div>`; }).join("") : emptyLine("팀이 정해지면 올릴 수 있어요.")}`;
+        <label class="btn small cp-up">사진 올리기<input type="file" accept="image/*" hidden data-cmp-up="${m.id}|${id}"></label></div>`; }).join("") : emptyLine("팀 확정 후 업로드 가능")}`;
   el.hidden = false; document.body.classList.add("noscroll");
 }
 // 휴대폰 사진은 커서 긴 쪽 1600px JPEG로 줄여서 올림
@@ -691,8 +691,8 @@ function shrinkImage(file) {
   return new Promise((res, rej) => {
     const img = new Image(), url = URL.createObjectURL(file);
     img.onload = () => { const k = Math.min(1, 1600 / Math.max(img.width, img.height)), cv = document.createElement("canvas"); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
-      cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url); cv.toBlob(b => b ? res(b) : rej(new Error("사진을 읽지 못했어요")), "image/jpeg", 0.85); };
-    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("사진을 읽지 못했어요")); };
+      cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url); cv.toBlob(b => b ? res(b) : rej(new Error("사진 읽기 실패")), "image/jpeg", 0.85); };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("사진 읽기 실패")); };
     img.src = url;
   });
 }
@@ -704,6 +704,6 @@ document.addEventListener("change", async e => {
     const blob = await shrinkImage(el.files[0]), path = `cup/${c.id}/${mid}/${tid}-${Date.now()}.jpg`;
     const up = await sb.storage.from("cup-photos").upload(path, blob, { contentType: "image/jpeg" }); if (up.error) throw up.error;
     ok(await sb.from("cup_photos").insert({ cup_id: c.id, match_id: mid, team_id: tid, path }));
-    toast("사진을 올렸어요"); await loadAll(); openCmpPhotos(mid);
+    toast("사진 업로드됨"); await loadAll(); openCmpPhotos(mid);
   } catch (err) { toast(failMsg(err)); }
 });

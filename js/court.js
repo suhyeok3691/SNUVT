@@ -190,7 +190,7 @@ setInterval(async () => {
 // 코트 화면
 function ctPad(m, ev) {
   const S = sc(), setNo = S.sel.set || 1, L = ctLuAt(m, setNo);
-  if (!ctReady(m)) return `<div class="panel ct-empty"><b>라인업이 아직 없어요</b>${can("analysis") ? `<button class="btn primary" type="button" data-act="ctlineup">라인업 넣기</button>` : ""}</div>`;
+  if (!ctReady(m)) return `<div class="panel ct-empty"><b>라인업 아직 없음</b>${can("analysis") ? `<button class="btn primary" type="button" data-act="ctlineup">라인업 넣기</button>` : ""}</div>`;
   if (!S.ins) ctAutoFix(m);
   ev = ctEv(m);
   if (ctLuNeed(m, ev, setNo)) return `<div class="panel ct-bar"><div class="sc-row"><span class="sc-k">세트</span>${ctSetNos(ev, m, true).map(n => scChip("scset", n, setNo, n)).join("")}</div></div>
@@ -225,7 +225,7 @@ function ctPad(m, ev) {
   const score = land ? `${tside(LS, false)}<b class="num">${LS === "us" ? s.us : s.op} : ${LS === "us" ? s.op : s.us}</b>${tside(RS, true)}` : "";
   const insBar = S.ins && S.ins.mid === m.id ? `<div class="ct-ins" role="status"><span><b>끼워 넣는 중</b> · ${setNo}세트 ${esc(S.ins.label)} — 지금 코트 · 점수는 그 자리 기준</span><button class="btn primary small" type="button" data-act="ctinsend">끝내기</button></div>` : "";
   return `<div class="ct-wrap ${land ? "h" : ""}">${insBar}<div class="panel ct-bar">
-      <div class="sc-row"><span class="sc-k">세트</span>${ctSetNos(ev, m, true).map(n => scChip("scset", n, setNo, n)).join("")}<span class="ct-tools">${q ? `<span class="chip warn" title="인터넷이 되면 저장돼요">대기 ${q}</span>` : ""}</span></div>
+      <div class="sc-row"><span class="sc-k">세트</span>${ctSetNos(ev, m, true).map(n => scChip("scset", n, setNo, n)).join("")}<span class="ct-tools">${q ? `<span class="chip warn" title="연결되면 저장">대기 ${q}</span>` : ""}</span></div>
       <div class="ct-score">${score || `<span class="ct-t us ${s.serve === "us" ? "srv" : ""}">${esc(ctTA(m))}${s.nine ? "" : ` <small>R${s.rot}</small>`}</span><b class="num">${s.us} : ${s.op}</b><span class="ct-t opp ${s.serve === "opp" ? "srv" : ""}">${s.nine ? "" : `<small>R${s.orot}</small> `}${esc(m.opponent || "상대")}</span>`}</div>
       <div class="ct-info small muted">Set ${setNo} ${can("analysis") ? `<button type="button" class="btn link small ct-pts" data-act="ctpts">${ctTarget(m, setNo)}점</button>` : `(${ctTarget(m, setNo)}점)`} · ${s.nine ? "9인제" : `Rot ${s.rot}:${s.orot}`} · Rally ${s.rally}</div>
       ${(w => { if (!w) return ""; const all = sc().events[m.id] || [], over = ctMatchOver(m, all), sw = ctSetWins(m, all).w;
@@ -241,7 +241,7 @@ function ctPad(m, ev) {
     <div class="ct-court ${land ? "h" : ""}">${court}</div>
     ${land ? `<div class="ct-last small">${recent[0] ? ctLabel(recent[0]) : "Ready… 선수를 눌러 기록"}</div>` : `<div class="ct-extra">${flip ? libRow("us") + libRow("opp") : libRow("opp") + libRow("us")}</div>`}
     <section class="sec ct-recs"><div class="sec-head"><h3>${S.recAll ? `${setNo}세트 전체 기록` : "방금 기록"} <span class="small muted">${s.list.length}개</span></h3>${s.list.length ? `<button class="btn link small" type="button" data-act="ctrecall">${S.recAll ? "접기" : "전체 기록 · 고치기"}</button>` : ""}</div>
-      ${recent.length ? `<ul class="watch sc-recent ct-rec">${(S.recAll ? s.list.slice().reverse() : recent).map(e => `<li class="${e._pending ? "ct-pend" : ""}"><span class="num small">${esc(e.score || "")}</span><span class="small ct-l">${ctLabel(e)}<small class="ct-by">${esc(ctBy(e))}</small></span>${e.point ? `<span class="chip ${e.point === "us" ? "ok" : "warn"}">${esc(ctTN(m, e.point))} 점수</span>` : ""}${ctCanEdit(e) ? `<button class="btn link small ct-ed" type="button" data-act="ctrec" data-id="${esc(e.id)}" aria-label="고치기 · 지우기 · 넣기">⋯</button>` : ""}</li>`).join("")}</ul>` : emptyLine("선수를 눌러 기록을 시작해요.")}
+      ${recent.length ? `<ul class="watch sc-recent ct-rec">${(S.recAll ? s.list.slice().reverse() : recent).map(e => `<li class="${e._pending ? "ct-pend" : ""}"><span class="num small">${esc(e.score || "")}</span><span class="small ct-l">${ctLabel(e)}<small class="ct-by">${esc(ctBy(e))}</small></span>${e.point ? `<span class="chip ${e.point === "us" ? "ok" : "warn"}">${esc(ctTN(m, e.point))} 점수</span>` : ""}${ctCanEdit(e) ? `<button class="btn link small ct-ed" type="button" data-act="ctrec" data-id="${esc(e.id)}" aria-label="고치기 · 지우기 · 넣기">⋯</button>` : ""}</li>`).join("")}</ul>` : emptyLine("기록 없음")}
     </section></div>`;
 }
 // 기록 줄 아래 작게: 누가 · 언제(시:분:초)
@@ -288,7 +288,7 @@ function ctSubHtml(m, s) {
     : `<label class="fl sc-opp">번호<input id="ctSubNo" type="number" inputmode="numeric" min="0" max="99" value="${esc(c.inn ?? "")}"></label>${((L[side] || {}).bench || []).filter(b => !slots.some(y => ctSame(y, b.no))).map(b => `<button type="button" class="ct-sb ${ctSame(c.inn, b.no) ? "on" : ""}" data-act="ctsubin" data-v="${esc(b.no)}"><b>#${esc(b.no)}</b><small>${esc(b.pos || "")}</small></button>`).join("")}${ctLibs(L, side).filter(x => !slots.some(y => ctSame(y, x))).map(n => `<button type="button" class="ct-sb ${ctSame(c.inn, n) ? "on" : ""}" data-act="ctsubin" data-v="${esc(n)}"><b>#${esc(n)}</b><small>L</small></button>`).join("")}`;
   const libs = ctLibs(L, side).filter(x => !slots.some(y => ctSame(y, x)));
   return `${libs.length > 1 ? `<div class="sc-row"><span class="sc-k">코트 리베로</span>${libs.map(v => `<button type="button" class="chip sc-chip ${ctSame(v, cur) ? "on" : ""}" data-act="ctlib" data-side="${side}" data-v="${esc(v)}">${esc(nm(v))}</button>`).join("")}</div>` : ""}
-    <div class="ct-subg"><div><p class="sc-k">나감</p><div class="ct-subl out">${outs}</div></div><div><p class="sc-k">들어옴</p><div class="ct-subl">${ins || `<span class="small muted">벤치 선수가 없어요</span>`}</div></div></div>
+    <div class="ct-subg"><div><p class="sc-k">나감</p><div class="ct-subl out">${outs}</div></div><div><p class="sc-k">들어옴</p><div class="ct-subl">${ins || `<span class="small muted">벤치 선수 없음</span>`}</div></div></div>
     ${s.nine ? "" : `<div class="sc-row"><span class="sc-k">포지션</span>${CT_POS.map(p => `<button type="button" class="chip sc-chip ${c.pos === p ? "on" : ""}" data-act="ctsubpos" data-v="${p}">${p}</button>`).join("")}</div>`}
     <div class="row"><button class="btn primary" type="button" data-act="ctsubok">교체</button></div>`;
 }
@@ -387,7 +387,7 @@ function ctPush(row, pr) {
   const S = sc(), tmp = "tmp" + Date.now() + Math.random().toString(36).slice(2, 6), I = S.ins && S.ins.mid === row.match_id ? S.ins : null;
   let at = Date.now() * 1000;
   // 끼워 넣기: 남은 틈의 2%(최대 1초)씩 → 4초 틈에도 수백 개를 차례로 넣을 수 있음
-  if (I) { at = I.cur + Math.max(1, Math.min(1e6, Math.floor((I.next - I.cur) / 50))); if (!(at < I.next)) { toast("이 자리엔 더 넣을 틈이 없어요"); return false; } I.cur = at; row._keepAt = true; }
+  if (I) { at = I.cur + Math.max(1, Math.min(1e6, Math.floor((I.next - I.cur) / 50))); if (!(at < I.next)) { toast("이 자리엔 더 넣을 틈 없음"); return false; } I.cur = at; row._keepAt = true; }
   row.created_at = ctIso(at); if (pr) pr.created_at = row.created_at;
   const ev = { ...row, id: tmp, _pending: true }; delete ev._keepAt; mineAdd(ctMine, "snuvt-ctmine", tmp);
   S.events[row.match_id] = ctSort([...(S.events[row.match_id] || []), ev]);
@@ -417,7 +417,7 @@ function ctSubSave() {
   const slots = us ? s.usSlots : s.opSlots, i = c.out, inV = c.inn;
   if (i == null) return toast("나갈 선수를 골라 주세요");
   if (inV === "" || inV == null) return toast(ros ? "들어올 선수를 골라 주세요" : "들어올 번호를 넣어 주세요");
-  if (slots.some(x => ctSame(x, inV))) return toast("이미 코트에 있어요");
+  if (slots.some(x => ctSame(x, inV))) return toast("이미 코트에 있음");
   const on = ctName(c.side, slots[i]), pos = s.nine ? null : c.pos || (us ? s.usPos : s.opPos)[i] || (ros ? ctRosterPos(inV) : null);
   ctPush({ match_id: m.id, set_no: setNo, side: c.side, player_id: ros ? inV : null, opp_no: ros ? null : Number(inV), skill: "sub", grade: "!", action: CT_SUB, kind: pos || null,
     detail: `${on.no ? "#" + on.no + " " : ""}${on.nm}`.trim().slice(0, 30) || null, zone: i + 1, rot: s.rot, opp_rot: s.orot, serve: s.serve, point: null, score: `${s.us}:${s.op}`, t: scNow(), author: uid() }, null);
@@ -432,12 +432,12 @@ function ctLibSave(side, v) {
 async function ctUndo() {
   const S = sc(), m = scMatch(); if (!m) return;
   const all = ctEv(m).filter(e => e.action && e.set_no === (S.sel.set || 1)), l = all.filter(e => e._pending || ctMine.has(String(e.id))), e = l[l.length - 1];
-  if (!e) { if (all.length) toast("다른 기기에서 넣은 기록은 여기서 지울 수 없어요"); return; }
+  if (!e) { if (all.length) toast("다른 기기에서 넣은 기록은 여기서 지울 수 없음"); return; }
   if (!await confirmDel(`방금 기록을 지울까요?\n${ctLabel(e).replace(/<[^>]+>/g, "")}`, "네, 지울게요", true)) return;
   if (!(S.events[m.id] || []).includes(e)) return; // 그새 지워짐 (두 번 눌림)
   const qi = ctQ.list.findIndex(x => x.ev && x.ev.id === e.id);
   if (qi >= 0) {
-    if (qi === 0 && ctQ.busy) { toast("저장 중이에요. 잠깐 뒤에 다시 눌러 주세요"); return; }
+    if (qi === 0 && ctQ.busy) { toast("저장 중 · 잠깐 뒤에 다시 눌러 주세요"); return; }
     const it = ctQ.list.splice(qi, 1)[0]; ctDrop(it);
     if (!it.ev._done) { ctQSave(); state.dirty = false; return render(); } // 아직 서버에 안 간 것: 대기열에서 빼면 끝
   }
@@ -451,11 +451,11 @@ const ctOwn = e => !!e && (ctMine.has(String(e.id)) || (!!e.author && e.author =
 const CT_LIVE_MIN = 10;
 function ctLiveBy(m) { const l = (sc().events[m.id] || []).filter(e => !e._pending && !ctOwn(e)); if (!l.length) return null;
   const last = l.reduce((a, b) => ctT(a) >= ctT(b) ? a : b), ago = (Date.now() * 1000 - ctT(last)) / 6e7; return ago < CT_LIVE_MIN ? { ago: Math.max(0, Math.round(ago)), last } : null; }
-const ctLiveMsg = L => `지금 다른 기기에서 기록하는 중이라(마지막 기록 ${L.ago ? `${L.ago}분 전` : "방금"}) 다른 사람 기록은 못 고치고 못 지워요. 기록이 ${CT_LIVE_MIN}분 멈추면 돼요`;
+const ctLiveMsg = L => `지금 다른 기기에서 기록하는 중이라(마지막 기록 ${L.ago ? `${L.ago}분 전` : "방금"}) 다른 사람 기록 수정 · 삭제 불가 (${CT_LIVE_MIN}분 멈추면 가능)`;
 const ctCanEdit = e => !!e && !e._pending && (ctOwn(e) || can("analysis")); // 내 기록 · 전력분석 담당 이상은 모든 기록 (다른 기기에서 쓰는 중이면 남의 기록은 ctBlocked)
 const ctBlocked = (m, e) => !ctOwn(e) && ctLiveBy(m);
 function ctEditForm(id) {
-  const S = sc(), m = scMatch(), e = (S.events[m.id] || []).find(x => String(x.id) === String(id)); if (!ctCanEdit(e) || !CT_ACT[e.action]) return toast("고칠 수 없는 기록이에요"); { const L = ctBlocked(m, e); if (L) return toast(ctLiveMsg(L)); }
+  const S = sc(), m = scMatch(), e = (S.events[m.id] || []).find(x => String(x.id) === String(id)); if (!ctCanEdit(e) || !CT_ACT[e.action]) return toast("수정할 수 없는 기록"); { const L = ctBlocked(m, e); if (L) return toast(ctLiveMsg(L)); }
   const el = document.getElementById("sheet"), s = ctState(m, S.events[m.id] || [], e.set_no);
   const who = side => { const slots = side === "us" ? s.usSlots : s.opSlots, libs = ctLibs(ctLuAt(m, e.set_no), side), cur = side === e.side ? (e.player_id ?? e.opp_no) : null;
     const vals = [...new Set([...slots, ...libs, ...(S.events[m.id] || []).filter(x => x.side === side && CT_ACT[x.action]).map(x => x.player_id ?? x.opp_no), ...(cur != null ? [cur] : [])].filter(x => x != null && x !== "").map(String))];
@@ -479,7 +479,7 @@ function ctEditForm(id) {
   if (e.x != null && e.y != null) { form.dataset.x = e.x; form.dataset.y = e.y; }
   const drawSpot = () => { const has = form.dataset.x != null && form.dataset.x !== "";
     court.innerHTML = ctCourtSvg(has ? [{ x: Number(form.dataset.x), y: Number(form.dataset.y), c: "g" }] : [], true);
-    document.getElementById("cte-spotn").textContent = has ? (ctOut({ x: Number(form.dataset.x), y: Number(form.dataset.y) }) ? "코트 밖" : `${ctZone(Number(form.dataset.x), Number(form.dataset.y))}번 자리`) : "코트를 눌러 넣어요";
+    document.getElementById("cte-spotn").textContent = has ? (ctOut({ x: Number(form.dataset.x), y: Number(form.dataset.y) }) ? "코트 밖" : `${ctZone(Number(form.dataset.x), Number(form.dataset.y))}번 자리`) : "코트 자리 선택";
     document.getElementById("cte-spotclr").hidden = !has;
     const svg = court.querySelector("svg"); svg.addEventListener("click", ev => { const p = ctTapXY(svg, ev); form.dataset.x = p.x; form.dataset.y = p.y; drawSpot(); }); };
   document.getElementById("cte-spotclr").addEventListener("click", () => { delete form.dataset.x; delete form.dataset.y; drawSpot(); });
@@ -520,14 +520,14 @@ async function ctFixSet(m, setNo, extra) {
 async function ctEditSave(f) {
   const S = sc(), m = scMatch(), e = (S.events[m.id] || []).find(x => String(x.id) === String(f.dataset.id)); if (!ctCanEdit(e)) return;
   { const L = ctBlocked(m, e); if (L) return toast(ctLiveMsg(L)); }
-  if (!await ctWaitQ()) return toast("저장 중인 기록이 아직 안 올라갔어요. 인터넷을 확인하고 다시 눌러 주세요");
+  if (!await ctWaitQ()) return toast("저장 중인 기록 미업로드 · 인터넷을 확인하고 다시 눌러 주세요");
   const v = id => (document.getElementById(id) || {}).value || "", side = v("cte-side"), who = v("cte-who"), code = v("cte-act"), a = CT_ACT[code]; if (!a) return;
   const ros = ctRos(m, side), detail = a.det ? v("cte-det") || null : null, sp = (CT_SPOT(a) || ctOutAtk(code, detail)) && f.dataset.x != null && f.dataset.x !== "" ? { x: Number(f.dataset.x), y: Number(f.dataset.y) } : null;
   const patch = { side, player_id: ros ? who || null : null, opp_no: ros ? null : who === "" ? null : Number(who), action: code, skill: a.skill, grade: a.skill === "attack" && detail === "Blocked" ? "/" : a.grade, detail,
     kind: a.skill === "serve" ? (e.skill === "serve" ? e.kind || null : null) : a.skill === "attack" ? v("cte-at") || null : null, x: sp ? sp.x : null, y: sp ? sp.y : null, zone: sp ? ctSpotZone(sp) : CT_SPOT(a) && e.x == null ? e.zone : null };
   const before = (S.events[m.id] || []).map(x => ({ ...x }));
   Object.assign(e, patch);
-  try { const n = await ctFixSet(m, e.set_no, { [e.id]: patch }); toast(n ? `고쳤어요 · 뒤 기록 ${n}개 점수 · 로테도 맞춤` : "고쳤어요"); }
+  try { const n = await ctFixSet(m, e.set_no, { [e.id]: patch }); toast(n ? `수정됨 · 뒤 기록 ${n}개 점수 · 로테도 맞춤` : "수정됨"); }
   catch (err) { S.events[m.id] = before; toast(failMsg(err)); await scoutEvents(m.id); return; }
   closeSheet(); state.dirty = false; render();
 }
@@ -537,7 +537,7 @@ async function ctAutoFix(m) {
   const S = sc(); S.fixed = S.fixed || {}; if (S.fixed[m.id] || !can("analysis") || ctQ.busy || ctQ.list.length || ctLiveBy(m)) return;
   const ev = S.events[m.id]; if (!ev || !ev.length) return; S.fixed[m.id] = true;
   let n = 0; try { for (const set of [...new Set(ev.map(e => e.set_no))]) n += await ctFixSet(m, set); } catch (e) { S.fixed[m.id] = false; return; }
-  if (n) { toast(`저장된 점수 · 로테 칸 ${n}개를 맞췄어요`); if (state.view === "scout" && document.getElementById("sheet").hidden) { state.dirty = false; render(); } }
+  if (n) { toast(`저장된 점수 · 로테 칸 ${n}개 맞춤`); if (state.view === "scout" && document.getElementById("sheet").hidden) { state.dirty = false; render(); } }
 }
 // 기록 하나 누르면: 고치기 · 지우기 · 이 앞에 넣기 · 이 뒤에 넣기
 function ctRecSheet(id) {
@@ -553,7 +553,7 @@ function ctRecSheet(id) {
 function ctInsStart(id, where) {
   const S = sc(), m = scMatch(), all = ctSort((S.events[m.id] || []).slice()), i = all.findIndex(x => String(x.id) === String(id)); if (i < 0) return;
   const e = all[i], prev = all[i - 1], nx = all[i + 1];
-  { const L = ctLiveBy(m); if (L) return toast(ctLiveMsg(L).replace("다른 사람 기록은 못 고치고 못 지워요", "중간에 끼워 넣을 수 없어요")); } // 넣으면 쓰는 사람 기록 점수가 바뀜
+  { const L = ctLiveBy(m); if (L) return toast(ctLiveMsg(L).replace("다른 사람 기록 수정 · 삭제 불가", "중간에 끼워 넣을 수 없음")); } // 넣으면 쓰는 사람 기록 점수가 바뀜
   S.ins = where === "before" ? { mid: m.id, set: e.set_no, cur: prev ? ctT(prev) : ctT(e) - 3600e6, next: ctT(e), label: `${e.score || ""} ${ctLabel(e).replace(/<[^>]+>/g, "")} 앞` }
     : { mid: m.id, set: e.set_no, cur: ctT(e), next: nx ? ctT(nx) : Infinity, label: `${e.score || ""} ${ctLabel(e).replace(/<[^>]+>/g, "")} 뒤` };
   S.sel.set = e.set_no; S.recAll = false; closeSheet(); state.dirty = false; render(); window.scrollTo(0, 0);
@@ -561,8 +561,8 @@ function ctInsStart(id, where) {
 async function ctInsEnd() {
   const S = sc(), m = scMatch(), I = S.ins; S.ins = null; if (!I || !m) { state.dirty = false; return render(); }
   state.dirty = false; render();
-  if (!await ctWaitQ()) return toast("넣은 기록이 아직 안 올라갔어요. 인터넷이 되면 '전체 기록'에서 아무 기록이나 고쳐 저장하면 점수가 맞춰져요");
-  try { const n = await ctFixSet(m, I.set); toast(n ? `뒤 기록 ${n}개 점수 · 로테를 맞췄어요` : "넣기를 끝냈어요"); } catch (err) { toast(failMsg(err)); await scoutEvents(m.id); }
+  if (!await ctWaitQ()) return toast("넣은 기록 미업로드 · 연결 후 '전체 기록'에서 아무 기록이나 저장하면 점수 맞춤");
+  try { const n = await ctFixSet(m, I.set); toast(n ? `뒤 기록 ${n}개 점수 · 로테 맞춤` : "끼워 넣기 완료"); } catch (err) { toast(failMsg(err)); await scoutEvents(m.id); }
   state.dirty = false; render();
 }
 // 기록 지우기 (고칠 수 있는 기록): 화면에서 빼고 지우기는 대기열로, 다 올라가면 그 세트 점수 · 로테를 다시 맞춤
@@ -574,8 +574,8 @@ async function ctDelRec(id) {
   if (qi >= 0) { const it = ctQ.list.splice(qi, 1)[0]; ctDrop(it); ctQSave(); if (!it.ev._done) { closeSheet(); state.dirty = false; return render(); } }
   S.events[m.id] = (S.events[m.id] || []).filter(x => x.id !== e.id); S.points[m.id] = (S.points[m.id] || []).filter(p => p.event_id !== e.id);
   ctQ.list.push({ del: e.id, match_id: m.id }); ctQSave(); closeSheet(); state.dirty = false; render();
-  if (!await ctWaitQ()) return toast("지웠어요 · 인터넷이 되면 서버에서도 지워져요");
-  try { const n = await ctFixSet(m, e.set_no); toast(n ? `지웠어요 · 뒤 기록 ${n}개 점수 · 로테도 맞춤` : "지웠어요"); } catch (err) { toast(failMsg(err)); }
+  if (!await ctWaitQ()) return toast("삭제됨 · 연결되면 서버에서도 삭제");
+  try { const n = await ctFixSet(m, e.set_no); toast(n ? `삭제됨 · 뒤 기록 ${n}개 점수 · 로테도 맞춤` : "삭제됨"); } catch (err) { toast(failMsg(err)); }
   state.dirty = false; render();
 }
 // 라인업 · 세트 시작 로테 (전력분석 담당). 라인업 용지처럼 앞줄 4·3·2, 뒷줄 5·6·1 순서로 입력 (저장은 자리 1~6)
@@ -653,17 +653,17 @@ async function ctLineupSave(f) {
     L.sets = { ...(L.sets || {}), [setNo]: { serve: v("cts-serve") || "us" } };
     const old9 = ctLu(m);
     ok(await sb.from("scout_matches").update({ lineup: L }).eq("id", m.id));
-    m.lineup = L; closeSheet(); toast("라인업을 저장했어요"); state.dirty = false; render(); await ctLineupRename(m, old9, L); return false;
+    m.lineup = L; closeSheet(); toast("라인업 저장됨"); state.dirty = false; render(); await ctLineupRename(m, old9, L); return false;
   }
   const ros = !m.team, us = [0, 1, 2, 3, 4, 5].map(i => v(`${ros ? "ctu" : "ctn"}-${i}`)), op = [0, 1, 2, 3, 4, 5].map(i => v(`cto-${i}`));
   if (us.some(x => x === "") || new Set(us).size !== 6) { toast(ros ? "서울대배구부 선수 6명을 겹치지 않게 골라 주세요" : `${ctTA(m)} 등번호 6개를 겹치지 않게 넣어 주세요`); return false; }
   const libs = (ros ? [v("ctu-l0"), v("ctu-l1")] : [v("ctn-l1"), v("ctn-l2")]).filter(x => x !== "");
   if (new Set(libs).size !== libs.length) { toast("리베로 1·2를 다른 사람으로 골라 주세요"); return false; }
-  if (libs.some(x => us.includes(x))) { toast("코트 6명에 넣은 선수는 리베로로 고를 수 없어요"); return false; }
+  if (libs.some(x => us.includes(x))) { toast("코트 6명에 넣은 선수는 리베로로 고를 수 없음"); return false; }
   if (op.some(x => x === "")) { toast("상대 등번호 6개를 넣어 주세요"); return false; }
-  if (new Set(op).size !== 6) { toast("상대 등번호가 겹쳐요"); return false; }
+  if (new Set(op).size !== 6) { toast("상대 등번호 중복"); return false; }
   const olibs = [v("cto-l1"), v("cto-l2")].filter(x => x !== "");
-  if (olibs.some(x => op.includes(x))) { toast("상대 코트 6명 번호는 리베로로 넣을 수 없어요"); return false; }
+  if (olibs.some(x => op.includes(x))) { toast("상대 코트 6명 번호는 리베로로 넣을 수 없음"); return false; }
   // 교체 선수: 번호가 있는 줄만, 코트 · 리베로 번호와 겹치는 것 · 같은 번호 두 번은 뺌
   const benchGet = (side, taken) => { const out = []; document.querySelectorAll(`#ctb-${side} .ct-bench-r`).forEach(r => { const n = (r.querySelector(".ct-bno") || {}).value, p = (r.querySelector(".ct-bpos") || {}).value || "";
     if (n === "" || n == null) return; const x = Number(n); if (taken.some(t => ctSame(t, x)) || out.some(b => b.no === x)) return; out.push({ no: x, pos: p }); }); return out; };
@@ -681,7 +681,7 @@ async function ctLineupSave(f) {
   const hit = side => { const s0 = ctLuSrc(old, side, setNo); return n => v("cts-from") === "all" || (n >= (setNo === 1 ? 1 : setNo) && ctLuSrc(old, side, n) === s0); };
   const oldAt = ctLuAt(m, setNo);
   ok(await sb.from("scout_matches").update({ lineup: L }).eq("id", m.id));
-  m.lineup = L; closeSheet(); toast("라인업을 저장했어요"); state.dirty = false; render();
+  m.lineup = L; closeSheet(); toast("라인업 저장됨"); state.dirty = false; render();
   await ctLineupRename(m, oldAt, ctLuAt(m, setNo), { us: hit("us"), opp: hit("opp") });
   return false;
 }
@@ -700,11 +700,11 @@ async function ctLineupRename(m, oldL, newL, inSet) {
   const nm = (side, v) => { const x = ctName(side, v); return `${x.no ? "#" + x.no : ""} ${x.nm}`.trim() || String(v); };
   const desc = maps.map(x => `${ctTN(m, x.side)}: ${Object.entries(x.mp).map(([a, b]) => `${nm(x.side, a)} → ${nm(x.side, b)}`).join(", ")} (기록 ${x.hit.length}개)`).join("\n");
   if (!await confirmDel(`라인업에서 바꾼 번호로 이미 넣은 기록도 바꿀까요?\n${desc}\n\n잘못 적은 번호를 고친 거면 "네". 선수가 실제로 바뀐 거면 "아니요"`, "네, 기록도 바꿀게요")) return;
-  if (!await ctWaitQ()) return toast("보낼 기록이 남아 있어요. 잠깐 뒤에 라인업을 다시 저장해 주세요");
+  if (!await ctWaitQ()) return toast("보낼 기록 남음 · 잠깐 뒤에 라인업을 다시 저장해 주세요");
   try {
     for (const x of maps) { const by = {}; for (const e of x.hit) { const to = x.mp[String(e[x.key])]; (by[String(to)] = by[String(to)] || { to, ids: [] }).ids.push(e.id); }
       for (const g of Object.values(by)) { const val = x.key === "opp_no" ? Number(g.to) : g.to; ok(await sb.from("scout_events").update({ [x.key]: val }).in("id", g.ids)); for (const e of x.hit) if (g.ids.includes(e.id)) e[x.key] = val; } }
-    toast(`기록 ${maps.reduce((a, x) => a + x.hit.length, 0)}개의 번호를 바꿨어요`);
+    toast(`기록 ${maps.reduce((a, x) => a + x.hit.length, 0)}개의 번호 변경됨`);
   } catch (err) { toast(failMsg(err)); await scoutEvents(m.id); }
   state.dirty = false; render();
 }
@@ -725,7 +725,7 @@ async function ctPtsSave() {
   if (p === base) delete pts[setNo]; else pts[setNo] = p;
   const rules = { bo, to: R.to, pts };
   ok(await sb.from("scout_matches").update({ rules }).eq("id", m.id));
-  m.rules = rules; closeSheet(); toast("저장했어요"); state.dirty = false; render(); return false;
+  m.rules = rules; closeSheet(); toast("저장됨"); state.dirty = false; render(); return false;
 }
 // Settings (예전 프로그램 Game Settings): 세트 · 우리 로테 · 상대 로테 · 서브 팀 · 랠리
 function ctCfgForm() {
@@ -757,7 +757,7 @@ async function ctTrashLoad() {
 async function ctTrashRestore(i) {
   const x = (ctTrashLoad.groups || [])[i], m = scMatch(); if (!x || !m) return;
   if (!await confirmDel(`지운 기록 ${x.ids.length}개를 되살릴까요?`, "네, 되살릴게요")) return;
-  try { const r = await sb.rpc("scout_restore", { mid: m.id, ids: x.ids }); if (r.error) throw r.error; toast(`${r.data ?? x.ids.length}개를 되살렸어요`); } catch (e) { toast(failMsg(e)); return; }
+  try { const r = await sb.rpc("scout_restore", { mid: m.id, ids: x.ids }); if (r.error) throw r.error; toast(`${r.data ?? x.ids.length}개 복구됨`); } catch (e) { toast(failMsg(e)); return; }
   closeSheet(); await scoutEvents(m.id);
 }
 function ctCfgSave() {
@@ -772,9 +772,9 @@ function ctCfgSave() {
 // RESET: 이 세트 기록 모두 지우기 (선수는 그대로)
 async function ctReset() {
   const S = sc(), m = scMatch(), setNo = S.sel.set || 1;
-  { const L = ctLiveBy(m); if (L) return toast(ctLiveMsg(L).replace("다른 사람 기록은 못 고치고 못 지워요", "RESET 할 수 없어요")); }
+  { const L = ctLiveBy(m); if (L) return toast(ctLiveMsg(L).replace("다른 사람 기록 수정 · 삭제 불가", "RESET 불가")); }
   if (!await confirmDel(`${setNo}세트 기록을 모두 지울까요?`)) return;
-  if (ctQ.busy) { toast("저장 중이에요. 잠깐 뒤에 다시 눌러 주세요"); return; }
+  if (ctQ.busy) { toast("저장 중 · 잠깐 뒤에 다시 눌러 주세요"); return; }
   ctQ.list = ctQ.list.filter(x => x.del || !(x.ev.match_id === m.id && x.ev.set_no === setNo)); ctQSave();
   try {
     ok(await sb.from("scout_points").delete().eq("match_id", m.id).eq("set_no", setNo));
@@ -880,7 +880,7 @@ function ctSheetTable(l, side) {
   const r = ctReal(l).filter(e => e.side === side);
   const m = scMatch(), keys = ctRos(m, side) ? sortedPlayers().filter(p => r.some(e => e.player_id === p.id)).map(p => [p.id, p.number ?? "", p.name]) : [...new Set(r.map(e => e.opp_no))].sort((a, b) => (a ?? 999) - (b ?? 999)).map(n => [n, n ?? "", n == null ? "" : ctName(side, n).nm]);
   const evAll = sc().events[m.id] || [];
-  if (!keys.length) return emptyLine(`${ctTN(m, side)} 기록이 없어요.`);
+  if (!keys.length) return emptyLine(`${ctTN(m, side)} 기록 없음`);
   const d = v => v == null || v === 0 ? "—" : v, f2 = v => v == null ? "—" : v.toFixed(2), fr = (a, b) => b ? `${a}/${b}` : "—";
   const rows = ctStatRows(l, side, keys).map((x, i) => `<tr><td class="num">${esc(x.no)}</td><td><b>${esc(x.name)}</b></td><td class="ct-pos-c">${esc(keys[i][0] == null ? "" : ctPosOf(m, side, keys[i][0], evAll))}</td><td class="num">${d(x.득점)}</td><td class="num">${fr(x.s.ak, x.s.at)}</td>
     <td class="num ${x.성공률 != null && x.성공률 >= 25 ? "ct-hi" : ""}">${x.성공률 == null ? "—" : x.성공률}</td><td class="num ${x.효율 == null ? "" : x.효율 > 0 ? "ct-up" : x.효율 < 0 ? "ct-dn" : ""}">${x.효율 == null ? "—" : x.효율}</td><td class="num">${x.s.at ? x.점유율 : "—"}</td>
@@ -911,7 +911,7 @@ function ctRotCourt(m, side, r, mini) {
 // 상대 로테이션별: 상대가 서브 받을 때(사이드아웃) · 서브할 때(브레이크) 얼마나 따는지
 function ctOppRotTable(pts, m) {
   const l = pts.filter(p => p.opp_rot);
-  if (!l.length) return emptyLine("코트 입력으로 기록하면 상대 로테이션도 같이 쌓여요.");
+  if (!l.length) return emptyLine("기록 없음");
   const rows = [1, 2, 3, 4, 5, 6].map(r => { const x = l.filter(p => p.opp_rot === r), so = x.filter(p => p.serve === "us"), br = x.filter(p => p.serve === "opp"), w = x.filter(p => !p.won).length;
     return { r, so, br, w, n: x.length, d: w - (x.length - w) }; });
   const best = rows.filter(x => x.n >= 3).sort((a, b) => b.d - a.d)[0], worst = rows.filter(x => x.n >= 3).sort((a, b) => a.d - b.d)[0];
@@ -926,7 +926,7 @@ function ctSpotStats(l, skill = "attack") {
   const S = sc(), m = scMatch(), srv = skill === "serve", pk = srv ? "s:" : "", f = S.spotPick || {};
   const team = side => {
     const a = ctReal(l).filter(e => e.side === side && e.skill === skill && e.x != null);
-    if (!a.length) return `<div class="ct-spot-team"><h4>${esc(ctTN(m, side))}</h4>${emptyLine(srv ? "떨어진 자리를 넣은 서브가 없어요." : "떨어진 자리를 넣은 공격이 없어요.")}</div>`;
+    if (!a.length) return `<div class="ct-spot-team"><h4>${esc(ctTN(m, side))}</h4>${emptyLine(srv ? "낙구 위치 서브 기록 없음" : "낙구 위치 공격 기록 없음")}</div>`;
     const key = e => String(e.player_id != null ? e.player_id : e.opp_no), ks = [...new Set(a.map(key))];
     const nm = k => { const n = ctName(side, k); return `${n.no ? "#" + n.no : ""} ${n.nm}`.trim() || "?"; };
     const pick = f[pk + side] && ks.includes(f[pk + side]) ? f[pk + side] : "", sel = pick ? a.filter(e => key(e) === pick) : a;
@@ -947,7 +947,7 @@ function ctAtkTypes(l) {
       return `<tr><td><b>${esc(lab)}</b></td><td class="num">${x.length}</td><td class="num">${kk || "—"}</td><td class="num">${er || "—"}</td><td class="num">${Math.round(100 * (kk - er) / x.length)}%</td></tr>`; }).join("");
     return `<div><h4>${esc(ctTN(m, side))} <span class="small muted">${a.length}개 고름</span></h4><div class="tw"><table><thead><tr><th>종류</th><th>시도</th><th>득점</th><th>범실</th><th>효율</th></tr></thead><tbody>${rows}</tbody></table></div></div>`; };
   const h = team("us") + team("opp");
-  return h ? `<div class="ct-spots">${h}</div>` : emptyLine("공격 종류를 고른 기록이 없어요.");
+  return h ? `<div class="ct-spots">${h}</div>` : emptyLine("공격 종류를 고른 기록 없음");
 }
 // 분석 탭: 서브 종류별 (플로터 · 스파이크 · 안 고름) — 서브 수 · 에이스 · 범실 · 서브 점수(예전 기록지 셈과 같음)
 function ctServeTypes(l) {
@@ -956,5 +956,5 @@ function ctServeTypes(l) {
       const s = ctSum(x); return `<tr><td><b>${lab}</b></td><td class="num">${s.sv}</td><td class="num">${s.sa || "—"}</td><td class="num">${x.filter(e => CT_CNT.srv_err.includes(e.action)).length || "—"}</td><td class="num">${s.ss == null ? "—" : s.ss.toFixed(2)}</td></tr>`; }).join("");
     return `<div><h4>${esc(ctTN(m, side))}</h4><div class="tw"><table><thead><tr><th>종류</th><th>서브</th><th>에이스</th><th>범실</th><th>서브 점수</th></tr></thead><tbody>${rows}</tbody></table></div></div>`; };
   const h = team("us") + team("opp");
-  return h ? `<div class="ct-spots">${h}</div>` : emptyLine("서브 기록이 없어요.");
+  return h ? `<div class="ct-spots">${h}</div>` : emptyLine("서브 기록 없음");
 }

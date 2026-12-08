@@ -46,14 +46,14 @@ function rpIn(r, k, ph) { // 한 줄 짧은 칸 (목표값 · 이름)
 /* ---- 목록 ---- */
 function scoutReports() {
   const R = rpS(); if (R.list === undefined) { rpLoad(); return loaderHtml(true); } if (R.list === null) return loaderHtml(true);
-  if (!R.list.length) return emptyLine(rpCanEdit() ? "상대 팀과 기간을 골라 리포트를 만들어요. 숫자는 저절로 채워져요." : "아직 리포트가 없어요.");
+  if (!R.list.length) return emptyLine(rpCanEdit() ? "아직 리포트 없음" : "아직 리포트 없음");
   const per = r => [r.date_from ? md(parseD(r.date_from)) : "", r.date_to ? md(parseD(r.date_to)) : ""].join("~");
   return `<div class="sc-list">${R.list.map(r => `<button type="button" class="panel sc-card" data-act="rpopen" data-id="${esc(r.id)}"><b>${esc(r.title || r.opponent + " 분석")}</b><span class="small muted">${esc(r.opponent)} · ${per(r)} · ${(r.kinds || []).map(k => k === "friendly" ? "교류전" : "대회").join("+")} · ${rpMatches(r).length}경기</span><span class="go">›</span></button>`).join("")}</div>`;
 }
 // + 리포트: 상대 팀 · 기간 · 종류
 function rpNewForm() {
   const teams = rpTeams(), el = document.getElementById("sheet"), t = iso(today());
-  if (!teams.length) return toast("경기에 상대 팀 이름을 넣으면 리포트를 만들 수 있어요");
+  if (!teams.length) return toast("상대 팀 이름이 있는 경기 필요");
   el.querySelector(".sheet-body").innerHTML = `<div class="row between"><h3>상대 분석 리포트</h3><button class="btn link" type="button" data-act="sheetclose">닫기</button></div>
     <form class="f" id="rpNewForm"><div class="fields">
       <label class="fl wide">상대 팀<select id="rpn-opp">${teams.map(x => `<option>${esc(x)}</option>`).join("")}</select></label>
@@ -68,7 +68,7 @@ function rpNewCount() { const n = document.getElementById("rpn-n"); if (!n) retu
 document.addEventListener("change", e => { if (e.target && e.target.closest && e.target.closest("#rpNewForm")) rpNewCount(); });
 async function rpNewSave() {
   const d = rpNewDraft(); if (!d.kinds.length) return toast("대회 · 교류전 중 하나는 골라 주세요");
-  if (d.date_from && d.date_to && d.date_from > d.date_to) return toast("시작이 끝보다 뒤예요");
+  if (d.date_from && d.date_to && d.date_from > d.date_to) return toast("시작이 끝보다 늦음");
   const yy = (d.date_to || iso(today())).replace(/-/g, "").slice(2);
   try { const r = await sb.from("scout_reports").insert({ ...d, title: `${d.opponent} 분석_${yy}`, body: {} }).select().maybeSingle(); ok(r);
     const R = rpS(); R.list = [r.data, ...(R.list || [])]; R.open = r.data.id; closeSheet(); pushInner(); state.dirty = false; render(); window.scrollTo(0, 0);
@@ -123,7 +123,7 @@ function scoutReport() {
   const range = ed ? `<div class="rp-range"><label class="fl">시작<input type="date" data-rf="date_from" value="${esc(r.date_from || "")}"></label><label class="fl">끝<input type="date" data-rf="date_to" value="${esc(r.date_to || "")}"></label>
       <span class="row">${SC_KIND.map(([k, l]) => `<label class="rp-ck"><input type="checkbox" data-rf="kind" value="${k}" ${(r.kinds || []).includes(k) ? "checked" : ""}> ${l}</label>`).join("")}</span></div>` : `<p class="small muted">${per} · ${(r.kinds || []).map(k => k === "friendly" ? "교류전" : "대회").join(" · ")}</p>`;
   const mlist = msAll.length ? `<ul class="rp-ms">${msAll.map(m => { const on = !(r.excl || []).includes(m.id);
-      return `<li class="${on ? "" : "off"}">${ed ? `<label class="rp-ck"><input type="checkbox" data-rf="excl" value="${esc(m.id)}" ${on ? "checked" : ""}>` : ""} ${m.date ? md(parseD(m.date)) : ""} ${esc(m.title)}${m.stage ? ` · ${esc(m.stage)}` : ""} <span class="small muted">vs ${esc(rpSide(m, t) === "us" ? (m.opponent || "") : ctTA(m))}</span>${ed ? "</label>" : ""}</li>`; }).join("")}</ul>` : emptyLine("이 기간 · 종류에 이 팀 경기가 없어요. 기간을 넓혀 보세요.");
+      return `<li class="${on ? "" : "off"}">${ed ? `<label class="rp-ck"><input type="checkbox" data-rf="excl" value="${esc(m.id)}" ${on ? "checked" : ""}>` : ""} ${m.date ? md(parseD(m.date)) : ""} ${esc(m.title)}${m.stage ? ` · ${esc(m.stage)}` : ""} <span class="small muted">vs ${esc(rpSide(m, t) === "us" ? (m.opponent || "") : ctTA(m))}</span>${ed ? "</label>" : ""}</li>`; }).join("")}</ul>` : emptyLine("이 기간 · 종류에 이 팀 경기 없음");
   const top = `${head}<div class="rp-head">${title}<p class="small muted">${esc(t)} · ${per} · ${ms.length}경기 ${nSets}세트 · 마지막 수정 ${r.updated_at ? shortDate(new Date(r.updated_at)) : ""}</p></div>
     <p class="rp-principle">${RP_PRINCIPLE}</p>
     <section class="sec rp-sec"><h3>분석에 쓴 경기</h3>${range}${mlist}</section>`;
@@ -146,7 +146,7 @@ function scoutReport() {
     const dots = l.filter(e => e.x != null && e.y != null).map(e => ({ x: e.x, y: e.y, c: e.action === "ace" ? "gL" : "gE" }));
     return `<div class="rp-card"><div class="rp-ch"><b>#${n}</b> <span class="small muted">${esc(posOf(n))}</span><span class="rp-chs">${l.length}개 · 에이스 ${s.sa} · 범실 ${er} · 점수 ${rpF2(s.ss)}</span></div>
       <div class="rp-cb"><div class="rp-mini">${dots.length ? ctCourtSvg(dots) : `<span class="small muted">떨어진 자리 기록 없음</span>`}</div><div class="rp-cx"><p class="small">${ty}</p>${rpTx(r, "sv." + n, "서브 스타일 · 주의 포인트 (예: 엔드라인 기준 두 발, 긴 건 오버로)", true)}</div></div></div>`; };
-  const s3 = `<section class="sec rp-sec"><h3>3. 서브</h3><div class="rp-cards">${order.map(srow).join("") || emptyLine("서브 기록이 없어요.")}</div>
+  const s3 = `<section class="sec rp-sec"><h3>3. 서브</h3><div class="rp-cards">${order.map(srow).join("") || emptyLine("서브 기록 없음")}</div>
     <label class="rp-l">가장 주의해야 할 서브 ${svTop.length ? `<span class="small muted">서브 점수 높은 순: ${svTop.map(x => `#${x.n} ${rpF2(x.s.ss)}`).join(" · ")}</span>` : ""}</label>${rpTx(r, "sv_warn", "예) 20번 (범실 0개) / 3번 세터 서브")}
     <label class="rp-l">핀치 서버 ${pinch.length ? `<span class="small muted">라인업 밖에서 서브한 선수: ${pinch.map(n => "#" + n).join(" · ")}</span>` : ""}</label>${rpTx(r, "sv_pinch", "번호 · 투입 상황(누구랑 교체) · 서브 특징")}</section>`;
   // 4. 공격: 로테이션별 (서브 시 = T 서브 · 브레이크, 캐치 시 = T 리시브 · 사이드아웃)
@@ -160,10 +160,10 @@ function scoutReport() {
       const s = ctSum(l), ty = rpTop(l.map(e => CT_ATN[e.kind] || "").filter(Boolean), 3).map(([k, v]) => `${k} ${v}`).join(" · ") || "공격 종류 기록 없음";
       const dots = l.filter(e => e.x != null && e.y != null).map(e => ({ x: e.x, y: e.y, c: CT_CNT.att_pt.includes(e.action) ? "gL" : CT_CNT.att_err.includes(e.action) ? "gR" : "gE" }));
       return `<div class="rp-card"><div class="rp-ch"><b>#${n}</b> <span class="small muted">${esc(posOf(n))}</span><span class="rp-chs">${l.length}번 · 성공 ${rpP(rpPct(s.ak, s.at))} · 효율 ${rpP(rpPct(s.ak - s.ae, s.at))}</span></div>
-        <div class="rp-cb"><div class="rp-mini">${dots.length ? ctCourtSvg(dots) : `<span class="small muted">떨어진 자리 기록 없음</span>`}</div><div class="rp-cx"><p class="small">${ty}</p>${rpTx(r, "atk." + n, "주요 코스 · 버릇 · 블로킹 대응 · 수비 대응", true)}</div></div></div>`; }).join("") || emptyLine("공격 3번 이상인 선수가 없어요.")}</div></section>`;
+        <div class="rp-cb"><div class="rp-mini">${dots.length ? ctCourtSvg(dots) : `<span class="small muted">떨어진 자리 기록 없음</span>`}</div><div class="rp-cx"><p class="small">${ty}</p>${rpTx(r, "atk." + n, "주요 코스 · 버릇 · 블로킹 대응 · 수비 대응", true)}</div></div></div>`; }).join("") || emptyLine("공격 3번 이상인 선수 없음")}</div></section>`;
   // 5. 수비 (우리 서브 전략)
   const s5 = `<section class="sec rp-sec"><h3>5. 수비 · 우리 서브 전략</h3><h4>서브 타깃 (리시브 점수 낮은 순, 3번 이상 받은 선수)</h4>
-    ${rec.length ? `<div class="tw"><table class="rp-t"><thead><tr><th>순위</th><th>번호</th><th>포지션</th><th>리시브 점수</th><th>받은 수</th><th>노릴 코스 · 방향</th></tr></thead><tbody>${rec.map((o, i) => `<tr class="${i === rec.length - 1 && rec.length > 1 ? "rp-avoid" : ""}"><td>${i === rec.length - 1 && rec.length > 1 ? "피할 선수" : `${i + 1}순위`}</td><td class="num"><b>${o.n}</b></td><td>${esc(posOf(o.n))}</td><td class="num ${good(o.x.리시브점수, 2, 1.5)}">${rpF2(o.x.리시브점수)}</td><td class="num">${o.x.s.rc}</td><td class="rp-wide">${rpTx(r, "tgt." + o.n, "예) 10번과 20번 사이")}</td></tr>`).join("")}</tbody></table></div>` : emptyLine("리시브 기록이 부족해요.")}
+    ${rec.length ? `<div class="tw"><table class="rp-t"><thead><tr><th>순위</th><th>번호</th><th>포지션</th><th>리시브 점수</th><th>받은 수</th><th>노릴 코스 · 방향</th></tr></thead><tbody>${rec.map((o, i) => `<tr class="${i === rec.length - 1 && rec.length > 1 ? "rp-avoid" : ""}"><td>${i === rec.length - 1 && rec.length > 1 ? "피할 선수" : `${i + 1}순위`}</td><td class="num"><b>${o.n}</b></td><td>${esc(posOf(o.n))}</td><td class="num ${good(o.x.리시브점수, 2, 1.5)}">${rpF2(o.x.리시브점수)}</td><td class="num">${o.x.s.rc}</td><td class="rp-wide">${rpTx(r, "tgt." + o.n, "예) 10번과 20번 사이")}</td></tr>`).join("")}</tbody></table></div>` : emptyLine("리시브 기록 부족")}
     <h4>로테이션별 리시브 구멍</h4><div class="tw"><table class="rp-t"><thead><tr><th>로테</th><th>가장 약한 리시버</th><th>공략 방법</th></tr></thead><tbody>${[1, 2, 3, 4, 5, 6].map(rot => `<tr><td><b>R${rot}</b></td><td class="num">${hole(rot)}</td><td class="rp-wide">${rpTx(r, "hole." + rot, "")}</td></tr>`).join("")}</tbody></table></div>
     <label class="rp-l">상대 수비 · 강타 수비 특징</label>${rpTx(r, "def_feat", "예) 가운데 연타(3번 자리) 대처를 못함", true)}
     <label class="rp-l">블로킹 높이</label>${rpTx(r, "blk_h", "")}<label class="rp-l">빠른 공격 대응</label>${rpTx(r, "fast", "")}</section>`;
@@ -217,7 +217,7 @@ async function rpClick(b, act) {
   if (act === "rpback") { if (history.state && history.state.inner) return history.back(); R.open = null; state.dirty = false; render(); return; }
   if (act === "rpppt") return rpPptDownload();
   if (act === "rpprint") { document.querySelectorAll("#rpForm textarea").forEach(t => { t.style.height = "auto"; t.style.height = t.scrollHeight + 2 + "px"; }); return window.print(); }
-  if (act === "rpdel") { if (!await confirmDel("이 리포트를 지울까요?")) return; try { ok(await sb.from("scout_reports").delete().eq("id", b.dataset.id)); R.list = (R.list || []).filter(x => x.id !== b.dataset.id); R.open = null; state.dirty = false; render(); toast("지웠어요"); } catch (e) { toast(failMsg(e)); } }
+  if (act === "rpdel") { if (!await confirmDel("이 리포트를 지울까요?")) return; try { ok(await sb.from("scout_reports").delete().eq("id", b.dataset.id)); R.list = (R.list || []).filter(x => x.id !== b.dataset.id); R.open = null; state.dirty = false; render(); toast("삭제됨"); } catch (e) { toast(failMsg(e)); } }
 }
 // 그린 뒤 글 칸 높이를 글에 맞춤
 const rpFit = () => document.querySelectorAll("#rpForm textarea.rp-in").forEach(t => { if (t.value) { t.style.height = "auto"; t.style.height = t.scrollHeight + 2 + "px"; } });
@@ -342,7 +342,7 @@ async function rpPptx(r) {
   return pres;
 }
 async function rpPptDownload() {
-  const r = rpCur(); if (!r) return; if (!rpMatches(r).length) return toast("분석에 쓸 경기가 없어요");
+  const r = rpCur(); if (!r) return; if (!rpMatches(r).length) return toast("분석에 쓸 경기 없음");
   toast("PPT 만드는 중…");
   try { const p = await rpPptx(r); await p.writeFile({ fileName: `${(r.title || r.opponent + " 분석").replace(/[\\/:*?"<>|]/g, "_")}.pptx` }); }
   catch (e) { toast("PPT를 만들지 못했어요: " + (e && e.message || e)); }

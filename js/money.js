@@ -64,7 +64,7 @@ function stListView() {
     ${S.list.length ? `<div class="sc-list">${S.list.map(t => { const its = S.items[t.id] || [], c = stCalc(t, its), wait = its.filter(x => !x.ok).length, r = c.rows.find(x => x.pid === me);
       const mine = r ? r.net > 0 ? `받을 돈 ${stWon(r.net)}` : r.net < 0 ? `낼 돈 ${stWon(-r.net)}` : "" : "";
       return `<button type="button" class="panel sc-card" data-act="stopen" data-id="${esc(t.id)}"><b>${esc(t.title)}${t.closed ? ` <span class="chip">끝</span>` : ""}</b><span class="small muted">${esc([stPer(t), `${(t.members || []).length}명`, `비용 ${stWon(c.total)}`, mine ? `나: ${mine}${(t.done || {})[me] ? " ✓" : ""}` : "", stCan() && wait ? `확인 전 ${wait}건` : ""].filter(Boolean).join(" · "))}</span><span class="go">›</span></button>`; }).join("")}</div>`
-      : emptyLine(stCan() ? "대회 · 교류전을 다녀오면 정산을 만들어 비용을 모아요." : "아직 정산이 없어요.")}</section>`;
+      : emptyLine(stCan() ? "아직 정산 없음" : "아직 정산 없음")}</section>`;
 }
 const stTag = (t, p) => { const a = (t.adj || {})[p] || {}, l = []; if (a.drive) l.push("운전"); const ex = a.ex || [];
   if (ex.length) l.push(ex.length === ST_CAT.length ? "전부 면제" : ex.map(stCatKo).join("·") + " 면제"); if (a.fix != null && a.fix !== "") l.push(`정액 ${stWon(a.fix)}`); if (a.off) l.push(`${stWon(a.off)} 감면`); return l.join(" · "); };
@@ -81,9 +81,9 @@ function stTripView(t) {
     <p class="small muted">${esc([stPer(t), `${(t.members || []).length}명`, t.club ? `회비 지원 ${stWon(t.club)}` : ""].filter(Boolean).join(" · "))}</p>
     <div class="st-sum"><div><span class="small muted">총 비용</span><b>${stWon(c.total)}</b></div><div><span class="small muted">총무가 받을 돈</span><b>${stWon(get)}</b></div><div><span class="small muted">총무가 보낼 돈</span><b>${stWon(send)}</b></div></div>
     ${c.rows.length ? `<h3>사람별</h3><div class="tw"><table class="st-t"><thead><tr><th>이름</th><th>낼 돈 · 낸 돈</th><th>정산</th></tr></thead><tbody>${rows}</tbody></table></div>
-      <p class="small muted">${c.fromClub ? `공금으로 먼저 낸 ${stWon(c.fromClub)}은 모은 돈으로 공금에 채워요. ` : ""}보냄 = 총무에게 보낼 돈, 받음 = 먼저 낸 비용을 총무가 보내 줌.${mgr && !t.closed ? " 이름을 누르면 운전 · 면제 · 정액 · 감면." : ""}</p>` : ""}
+      <p class="small muted">${c.fromClub ? `공금 선지출 ${stWon(c.fromClub)} · 모은 돈으로 공금 충당. ` : ""}보냄 = 총무에게 보낼 돈, 받음 = 먼저 낸 비용을 총무가 보내 줌.${mgr && !t.closed ? " 이름을 누르면 운전 · 면제 · 정액 · 감면." : ""}</p>` : ""}
     <div class="sec-head"><h3>비용</h3>${!t.closed && (mgr || inTrip) ? `<button class="btn add small" type="button" data-act="stitem">＋ 비용</button>` : ""}</div>
-    ${items || emptyLine("같이 쓰려고 산 게 있으면 영수증과 함께 올려요. 운전자는 유류비 · 톨비를 적어요.")}
+    ${items || emptyLine("비용 없음")}
     ${mgr ? `<div class="row st-foot"><button class="btn small" type="button" data-act="stnotice">정산 공지</button><button class="btn small" type="button" data-act="stclose">${t.closed ? "다시 열기" : "정산 끝내기"}</button></div>` : ""}</section>`;
 }
 function stItemLine(x, t) {
@@ -148,13 +148,13 @@ async function stTripSave(f) {
   const row = { title: v("st-title").trim(), date_from: v("st-from") || null, date_to: v("st-to") || v("st-from") || null, club: Math.max(0, Math.round(Number(v("st-club")) || 0)),
     members: [...document.querySelectorAll('input[name="st-m"]:checked')].map(x => x.value), ref_kind: rk, ref_id: rid, updated_at: new Date().toISOString() };
   if (!row.title) return toast("이름을 넣어 주세요");
-  if (row.date_from && row.date_to && row.date_from > row.date_to) return toast("시작이 끝보다 뒤예요");
+  if (row.date_from && row.date_to && row.date_from > row.date_to) return toast("시작이 끝보다 늦음");
   const S = stS(), ntc = !f.dataset.id && (document.getElementById("st-ntc") || {}).checked;
   try {
     if (f.dataset.id) { ok(await sb.from("settle_trips").update(row).eq("id", f.dataset.id)); Object.assign(S.list.find(x => x.id === f.dataset.id) || {}, row); }
     else { const r = await sb.from("settle_trips").insert(row).select().maybeSingle(); ok(r); const t = { adj: {}, done: {}, closed: false, ...row, ...(r.data || {}) }; S.list = [t, ...(S.list || [])]; S.open = t.id; pushInner();
-      if (ntc && can("notice")) { try { ok(await sb.from("notices").insert({ ...stAskNotice(t), pinned: false, notify: true })); if (typeof loadAll === "function") loadAll(); } catch (e) { toast("공지는 못 올렸어요"); } } }
-    closeSheet(); state.dirty = false; render(); window.scrollTo(0, 0); toast(f.dataset.id ? "고쳤어요" : ntc ? "정산을 만들고 공지했어요" : "정산을 만들었어요");
+      if (ntc && can("notice")) { try { ok(await sb.from("notices").insert({ ...stAskNotice(t), pinned: false, notify: true })); if (typeof loadAll === "function") loadAll(); } catch (e) { toast("공지 등록 실패"); } } }
+    closeSheet(); state.dirty = false; render(); window.scrollTo(0, 0); toast(f.dataset.id ? "수정됨" : ntc ? "정산 생성 · 공지됨" : "정산 생성됨");
   } catch (e) { toast(failMsg(e)); }
 }
 // 만들 때 공지: 비용 올려 주세요
@@ -198,14 +198,14 @@ function stItemForm(id) {
   el.hidden = false; document.body.classList.add("noscroll"); stCarNote();
 }
 // 유류비 · 톨비: 차마다 달라서 운전자가 대략 적음(계산 안 함, 영수증 없어도 됨)
-function stCarNote() { const n = document.getElementById("st-carnote"), c = document.getElementById("st-cat"); if (n && c) n.textContent = c.value === "car" ? "주유 · 톨비를 합쳐 대략 적어요. 영수증은 없어도 돼요." : ""; }
+function stCarNote() { const n = document.getElementById("st-carnote"), c = document.getElementById("st-cat"); if (n && c) n.textContent = c.value === "car" ? "주유 · 톨비 합계" : ""; }
 async function stItemSave(f) {
   const S = stS(), mgr = stCan(), t = stCur(), old = f.dataset.id ? (S.items[t.id] || []).find(y => y.id === f.dataset.id) : null;
   const amt = Math.round(Number(document.getElementById("st-amt").value)); if (!(amt >= 0)) return toast("금액을 넣어 주세요");
   const cat = document.getElementById("st-cat").value, files = [...(document.getElementById("st-files").files || [])].slice(0, 6);
   const by = mgr ? document.getElementById("st-by").value : state.myPid, club = by === "__club";
   const row = { cat, amount: amt, title: document.getElementById("st-it").value.trim() || null, paid_by: club ? null : by, from_club: club };
-  if (!club && !row.paid_by) return toast("명단에 연결된 계정만 비용을 올릴 수 있어요");
+  if (!club && !row.paid_by) return toast("명단에 연결된 계정만 비용 등록 가능");
   const btn = f.querySelector('button[type="submit"]'); btn.disabled = true;
   try {
     const paths = [];
@@ -216,7 +216,7 @@ async function stItemSave(f) {
     row.approx = cat === "car" && !row.receipts.length;
     if (old) { ok(await sb.from("settle_items").update(row).eq("id", old.id)); Object.assign(old, row); }
     else { const r = await sb.from("settle_items").insert({ ...row, trip_id: t.id }).select().maybeSingle(); ok(r); (S.items[t.id] = S.items[t.id] || []).push({ ok: false, author: stUid(), ...row, trip_id: t.id, ...(r.data || {}) }); }
-    closeSheet(); state.dirty = false; render(); stSignUrls(); toast(old ? "고쳤어요" : "올렸어요");
+    closeSheet(); state.dirty = false; render(); stSignUrls(); toast(old ? "수정됨" : "등록됨");
   } catch (e) { toast(failMsg(e)); btn.disabled = false; }
 }
 
@@ -257,9 +257,9 @@ function stNoticeForm() {
 async function stNoticeSave(f) {
   const title = document.getElementById("sn-title").value.trim(), body = document.getElementById("sn-body").value.trim();
   if (!title) return toast("제목을 넣어 주세요");
-  if (/\(은행 · 계좌번호 · 이름을 적어 주세요\)/.test(body) && !await confirmDel("계좌를 아직 안 적었어요.\n그대로 올릴까요?", "그대로 올리기")) return;
+  if (/\(은행 · 계좌번호 · 이름을 적어 주세요\)/.test(body) && !await confirmDel("계좌 미기재\n그대로 올릴까요?", "그대로 올리기")) return;
   const btn = f.querySelector('button[type="submit"]'); btn.disabled = true;
-  try { ok(await sb.from("notices").insert({ title, body, pinned: document.getElementById("sn-pin").checked, notify: true })); closeSheet(); toast("공지를 올렸어요"); if (typeof loadAll === "function") loadAll(); }
+  try { ok(await sb.from("notices").insert({ title, body, pinned: document.getElementById("sn-pin").checked, notify: true })); closeSheet(); toast("공지 등록됨"); if (typeof loadAll === "function") loadAll(); }
   catch (e) { toast(failMsg(e)); btn.disabled = false; }
 }
 
@@ -271,7 +271,7 @@ async function stClick(b, act) {
   if (act === "stall") { const c = [...document.querySelectorAll('#st-cur input[name="st-m"]')], on = !c.every(x => x.checked); c.forEach(x => { x.checked = on; }); return stCountMem(); }
   if (act === "stitemdel") { const t = stCur(), x = (S.items[t.id] || []).find(y => y.id === b.dataset.id); if (!x || !await confirmDel("이 비용을 지울까요?")) return;
     try { ok(await sb.from("settle_items").delete().eq("id", x.id)); if ((x.receipts || []).length) { try { await sb.storage.from("receipts").remove(x.receipts); } catch (e) { /* 남아도 됨 */ } }
-      S.items[t.id] = S.items[t.id].filter(y => y.id !== x.id); closeSheet(); state.dirty = false; render(); toast("지웠어요"); } catch (e) { toast(failMsg(e)); } return; }
+      S.items[t.id] = S.items[t.id].filter(y => y.id !== x.id); closeSheet(); state.dirty = false; render(); toast("삭제됨"); } catch (e) { toast(failMsg(e)); } return; }
   if (!stCan()) return;
   if (act === "stnew") return stTripForm(null);
   const t = stCur(); if (!t) return;
@@ -286,9 +286,9 @@ async function stClick(b, act) {
     try { ok(await sb.from("settle_items").update({ ok: !x.ok }).eq("id", x.id)); x.ok = !x.ok; state.dirty = false; render(); } catch (e) { toast(failMsg(e)); } return; }
   if (act === "stdone") { const done = { ...(t.done || {}) }; if (done[b.dataset.p]) delete done[b.dataset.p]; else done[b.dataset.p] = new Date().toISOString();
     try { ok(await sb.from("settle_trips").update({ done }).eq("id", t.id)); t.done = done; state.dirty = false; render(); } catch (e) { toast(failMsg(e)); } return; }
-  if (act === "stclose") { try { ok(await sb.from("settle_trips").update({ closed: !t.closed, updated_at: new Date().toISOString() }).eq("id", t.id)); t.closed = !t.closed; state.dirty = false; render(); toast(t.closed ? "정산을 끝냈어요" : "다시 열었어요"); } catch (e) { toast(failMsg(e)); } return; }
-  if (act === "stcopy") { const ta = document.getElementById("sn-body"), s = ta ? ta.value : stNoticeText(t); try { await navigator.clipboard.writeText(s); toast("복사했어요"); } catch (e) { if (ta) { ta.select(); document.execCommand("copy"); toast("복사했어요"); } } return; }
-  if (act === "stdel") { if (!await confirmDel(`${t.title} 정산을 지울까요?\n비용 · 영수증 기록도 같이 지워져요.`)) return;
+  if (act === "stclose") { try { ok(await sb.from("settle_trips").update({ closed: !t.closed, updated_at: new Date().toISOString() }).eq("id", t.id)); t.closed = !t.closed; state.dirty = false; render(); toast(t.closed ? "정산 마감됨" : "정산 재개됨"); } catch (e) { toast(failMsg(e)); } return; }
+  if (act === "stcopy") { const ta = document.getElementById("sn-body"), s = ta ? ta.value : stNoticeText(t); try { await navigator.clipboard.writeText(s); toast("복사됨"); } catch (e) { if (ta) { ta.select(); document.execCommand("copy"); toast("복사됨"); } } return; }
+  if (act === "stdel") { if (!await confirmDel(`${t.title} 정산을 지울까요?\n비용 · 영수증 기록도 함께 삭제`)) return;
     try { const ps = (S.items[t.id] || []).flatMap(x => x.receipts || []); ok(await sb.from("settle_trips").delete().eq("id", t.id)); if (ps.length) { try { await sb.storage.from("receipts").remove(ps); } catch (e) { /* 사진은 남아도 됨 */ } }
-      S.list = S.list.filter(x => x.id !== t.id); delete S.items[t.id]; S.open = null; closeSheet(); state.dirty = false; render(); toast("지웠어요"); } catch (e) { toast(failMsg(e)); } return; }
+      S.list = S.list.filter(x => x.id !== t.id); delete S.items[t.id]; S.open = null; closeSheet(); state.dirty = false; render(); toast("삭제됨"); } catch (e) { toast(failMsg(e)); } return; }
 }

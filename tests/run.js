@@ -169,7 +169,7 @@ const SUITES = {
     await p.evaluate(NM => { const add = (id, name, pos) => { window.__db.players.push({ id, name, pos, adjust: {}, sort: 9 }); state.players[id] = { name, pos }; };
       for (const [id, name] of Object.entries(NM)) add(id, name, "OH"); for (let i = 3; i <= 11; i++) add("r" + i, "부원" + i, "MB"); }, NM);
     await a.go("money"); await p.waitForTimeout(300);
-    assert.match(await a.text("main"), /정산을 만들어/);
+    assert.match(await a.text("main"), /아직 정산 없음/);
     await p.evaluate(() => { state.events.push({ id: "evx", kind: "major", name: "투표배", start: "2026-10-20", end: "2026-10-21" }); state.evVotes["event:evx"] = { p2: { going: true }, d1: { going: false } }; });
     await p.click('[data-act="stnew"]'); await p.waitForTimeout(100);
     // 대회 고르면 참 투표한 사람 자동 체크 · 전체 / 전체 해제
@@ -193,7 +193,7 @@ const SUITES = {
       await p.fill("#st-amt", String(amt)); await p.fill("#st-it", title); await p.selectOption("#st-by", by); await p.click('#stItemForm button[type="submit"]'); await p.waitForTimeout(200); };
     await addItem("lodging", 150000, "p1", "숙소"); await addItem("food", 70000, "p2", "식비");
     await p.click('[data-act="stitem"]'); await p.waitForTimeout(100); await p.selectOption("#st-cat", "car"); await p.waitForTimeout(50);
-    assert.match(await a.text("#st-carnote"), /대략 적어요/); await p.click('[data-act="sheetclose"]');
+    assert.match(await a.text("#st-carnote"), /주유 · 톨비 합계/); await p.click('[data-act="sheetclose"]');
     for (const d of ["d1", "d2", "d3", "d4"]) await addItem("car", 60000, d, "유류비 · 톨비");
     const it = await p.evaluate(() => stS().items[stS().open].map(x => [x.cat, x.amount, x.approx]));
     assert.deepStrictEqual(it[2], ["car", 60000, true], "유류비 = 직접 적은 대략 금액");
@@ -466,7 +466,7 @@ const SUITES = {
     const run = async serverIso => p.evaluate(async iso => { sb.rpc = async n => n === "server_now" ? { data: iso, error: null } : { data: null, error: null }; clockDone = false; await clockCheck(); }, serverIso);
     // 브라우저 시계 = 2026-11-01 10:00 KST (01:00Z). 서버가 1분 차이면 괜찮음, 8시간 차이면 안내, 다시 맞으면 사라짐
     await run("2026-11-01T01:01:00Z"); assert.strictEqual(await p.$("#clockWarn"), null, "1분은 괜찮음");
-    await run("2026-10-31T17:00:00Z"); assert.match(await a.text("#clockWarn"), /8시간 빨라요/);
+    await run("2026-10-31T17:00:00Z"); assert.match(await a.text("#clockWarn"), /8시간 빠름/);
     await run("2026-11-01T01:00:00Z"); assert.strictEqual(await p.$("#clockWarn"), null, "맞으면 안내가 사라짐");
     clean(a); await a.ctx.close();
   },
@@ -873,7 +873,7 @@ const SUITES = {
     await p.click('[data-act="scltab"][data-k="live"]'); await p.waitForTimeout(400);
     const n = k => p.$eval(`[data-act="scmk"][data-v="${k}"] .sc-n-in`, e => e.textContent);
     assert.strictEqual(await n("friendly"), "1"); assert.strictEqual(await n("match"), "0");
-    assert.match(await a.text("main"), /실시간 기록한 대회 경기가 없어요/);
+    assert.match(await a.text("main"), /실시간 기록한 대회 경기 없음/);
     await p.click('[data-act="scmk"][data-v="friendly"]'); await p.waitForTimeout(150);
     assert.ok(await p.$('[data-act="sclive"]'), "교류전 칩 → 교류전 실시간 기록");
     assert.match(await a.text('[data-act="sclive"]'), /11\/8/, "목록에 교류전 날짜");
@@ -994,7 +994,7 @@ const SUITES = {
       for (let k = 0; k < 6; k++) db.scout_points.push({ id: "p" + k, match_id: "m1", set_no: 1, rot: 1, opp_rot: 1 + (k % 6), serve: k % 2 ? "us" : "opp", won: k % 3 === 0 }); });
     await a.go("scout"); await p.waitForTimeout(300);
     await p.click('[data-act="scltab"][data-k="report"]'); await p.waitForTimeout(400);
-    assert.match(await a.text("main"), /리포트를 만들어요/);
+    assert.match(await a.text("main"), /아직 리포트 없음/);
     await p.click('[data-act="rpnew"]'); await p.waitForTimeout(150);
     await p.selectOption("#rpn-opp", "B대"); await p.waitForTimeout(100);
     assert.match(await a.text("#rpn-n"), /B대 경기 1개/, "기간 안 경기 수");
@@ -1398,7 +1398,7 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     clean(a); await a.ctx.close();
     const c = await openApp(b, "coach"), q = c.page;
     await c.go("home");
-    assert.match(await c.text(".home-todo"), /^할 일 2 가입 승인 1명 기다려요 › 학사일정 2026 2학기 개강·종강 넣기 ›$/);
+    assert.match(await c.text(".home-todo"), /^할 일 2 가입 승인 1명 대기 › 학사일정 2026 2학기 개강·종강 넣기 ›$/);
     assert.match(await c.text(".notices .nt-vote"), /9인제 OO배/, "투표는 공지 안 맨 위");
     assert.strictEqual(await q.$(".pending-pill"), null, "회색 칸 없음");
     await q.click('.home-todo [data-act="view"][data-v="intake"]'); await q.waitForTimeout(300);
@@ -1735,7 +1735,7 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     // 블록을 빼면 빈 시간 알림
     await p.click('[data-act="predit"]'); await p.waitForTimeout(300);
     await p.evaluate(() => prSave(prDateNow(), x => { x.blocks.pop(); })); await p.waitForTimeout(300);
-    assert.match(await p.innerText(".pr-gap"), /20:50에 끝나요 · 21:00까지 10분 비어요/);
+    assert.match(await p.innerText(".pr-gap"), /20:50 종료 · 21:00까지 10분 남음/);
     await p.click('[data-act="prfit"]'); await p.waitForTimeout(300);
     assert.ok(!(await p.$(".pr-gap")), "채우면 알림 사라짐");
     assert.match(await p.innerText(".pr-list .pr-blk:last-child"), /게임형[\s\S]*55분/);
