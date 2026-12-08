@@ -34,7 +34,7 @@ function walk(o: any, out: V[], cont: { t: string | null }) {
 
 async function firstPage(src: any, tab = "videos") {
   const url = src.kind === "channel" ? `https://www.youtube.com/${encodeURI(src.ref)}/${tab}?hl=ja&gl=JP` : `https://www.youtube.com/playlist?list=${encodeURIComponent(src.ref)}&hl=ja&gl=JP`;
-  const html = await (await fetch(url, { headers: UA })).text();
+  const html = await (await fetch(url, { headers: UA })).text(); FIRST++;
   const key = (html.match(/"INNERTUBE_API_KEY":"([^"]+)"/) || [])[1];
   const ver = (html.match(/"INNERTUBE_CLIENT_VERSION":"([^"]+)"/) || [])[1];
   const visitor = (html.match(/"VISITOR_DATA":"([^"]+)"/) || [])[1] || "";
@@ -291,13 +291,18 @@ const roleOf = (src: { id: string; role?: string }) => src.id.startsWith("a-") ?
 async function upsert(src: any, vs: V[]) {
   if (!vs.length) return;
   const now = new Date().toISOString();
-  const rows = vs.filter((v) => v.id && v.title).map((v) => ({ id: v.id, source: src.id, title: v.title, published: v.published, seen_at: now, len: v.len, ...(v.ch ? { ch: v.ch } : {}), ...tag(v.title, v.published) })).filter((r) => keepRow(roleOf(src), r));
+  // 한 묶음에 같은 영상이 두 번 있으면 upsert 가 통째로 실패(ON CONFLICT … a second time) → id 로 한 번씩만
+  const uniq = [...new Map(vs.filter((v) => v.id && v.title).map((v) => [v.id, v])).values()];
+  const rows = uniq.map((v) => ({ id: v.id, source: src.id, title: v.title, published: v.published, seen_at: now, len: v.len, ...(v.ch ? { ch: v.ch } : {}), ...tag(v.title, v.published) })).filter((r) => keepRow(roleOf(src), r));
   // 채널 이름을 모르는 영상은 ch 를 덮어쓰지 않게 따로
   for (const part of [rows.filter((r: any) => r.ch), rows.filter((r: any) => !r.ch)])
     for (let i = 0; i < part.length; i += 200) { const r = await sb.from("jp_videos").upsert(part.slice(i, i + 200), { onConflict: "id" }); if (r.error) throw r.error; }
 }
 
-let PAGES = 0;
+let PAGES = 0, FIRST = 0;
+const NEW_PAGES = 3;
+// 채널 첫 쪽(큰 HTML)도 CPU 를 많이 씀: 한 번에 읽는 쪽이 모두 이만큼이면 멈추고 나머지 채널은 다음 번에 (오래된 것부터라 돌아가며 읽힘)
+const ALL_PAGES = 100;
 async function syncSource(src: any, mode: string, deadline: number) {
   const fp = await firstPage(src);
   let seen = 0, pages = 1, token: string | null;
@@ -312,13 +317,15 @@ async function syncSource(src: any, mode: string, deadline: number) {
     token = fp.cont;
   }
   // 한 번에 읽는 쪽 수를 제한 (CPU 한도). 다 못 읽으면 cursor 로 다음 번에 이어서
-  while (token && Date.now() < deadline && PAGES < 45) {
+  // 새 영상만 모드: 경기 영상이 아닌 게 많은 채널(방송국 등)은 첫 쪽에 아는 영상이 없어 끝까지 읽느라 뒤 채널이 밀림 → 채널마다 NEW_PAGES 쪽까지만
+  while (token && Date.now() < deadline && PAGES < 45 && (mode !== "new" || pages < NEW_PAGES)) {
     const np = await nextPage(fp.key, fp.ver, fp.visitor, token, fp.name); pages++; PAGES++;
     await upsert(src, np.out); seen += np.out.length;
     token = np.cont;
     if (!np.out.length) break;
   }
   const done = !token;
+  if (mode === "new") { await sb.from("jp_sources").update({ synced_at: new Date().toISOString() }).eq("id", src.id); return { id: src.id, seen, pages, done }; }
   await sb.from("jp_sources").update({ cursor: done ? null : token, full_done: src.full_done || done, synced_at: new Date().toISOString() }).eq("id", src.id);
   return { id: src.id, seen, pages, done };
 }
@@ -326,13 +333,13 @@ async function syncSource(src: any, mode: string, deadline: number) {
 async function syncStreams(src: any, deadline: number) {
   let fp;
   try { fp = await firstPage(src, "streams"); } catch (_) { return { id: src.id + ":live", seen: 0 }; }
-  let out = fp.out, token = fp.cont, seen = 0;
+  let out = fp.out, token = fp.cont, seen = 0, pages = 1;
   while (true) {
     const have = out.length ? await sb.from("jp_videos").select("id").in("id", out.map((v) => v.id)) : { data: [] };
     const known = new Set((have.data || []).map((r: any) => r.id));
     await upsert(src, out); seen += out.length;
-    if (!token || out.some((v) => known.has(v.id)) || Date.now() > deadline || PAGES >= 45) break;
-    const np = await nextPage(fp.key, fp.ver, fp.visitor, token, fp.name); out = np.out; token = np.cont; PAGES++;
+    if (!token || out.some((v) => known.has(v.id)) || Date.now() > deadline || PAGES >= 45 || pages >= NEW_PAGES) break;
+    const np = await nextPage(fp.key, fp.ver, fp.visitor, token, fp.name); out = np.out; token = np.cont; PAGES++; pages++;
     if (!out.length) break;
   }
   return { id: src.id + ":live", seen };
@@ -660,12 +667,13 @@ Deno.serve(async (req) => {
   if (mode.startsWith("fill")) return json({ mode, ...(await fill(deadline, mode.slice(5))) });
   if (mode === "schools") return json({ mode, ...(await schoolsFill(deadline)) });
   if (mode === "newschools") return json({ mode, ...(await newSchools(deadline)) });
-  const srcs = ((await sb.from("jp_sources").select("*")).data || []).filter((s: any) => s.kind !== "search");
+  // 오래 못 읽은 채널부터 (시간 · 쪽 한도에 걸려도 늘 같은 채널만 밀리지 않게)
+  const srcs = ((await sb.from("jp_sources").select("*").order("synced_at", { ascending: true, nullsFirst: true })).data || []).filter((s: any) => s.kind !== "search");
   const res = [];
   for (const s of srcs) {
     if (Date.now() > deadline) break;
     if (mode === "full" && s.full_done) continue;
-    if (PAGES >= 45) break;
+    if (PAGES >= 45 || PAGES + FIRST >= ALL_PAGES) break;
     try { res.push(await syncSource(s, mode, deadline)); } catch (e) { res.push({ id: s.id, error: String((e as Error).message || e).slice(0, 200) }); }
     if (s.kind === "channel" && Date.now() < deadline) { try { res.push(await syncStreams(s, deadline)); } catch (e) { res.push({ id: s.id + ":live", error: String((e as Error).message || e).slice(0, 200) }); } }
   }

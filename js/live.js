@@ -285,14 +285,14 @@ const lvEnd = (s, setNo, g = lvGame()) => Math.max(s.us, s.op) >= lvTarget(g, se
 const lvMine = mineLoad("snuvt-lvmine"); // 이 기기에서 넣은 기록 (되돌리기는 이것만)
 async function lvLoadGames(x) {
   const L = lv(), key = x.kind + ":" + x.id; L.games[key] = L.games[key] || null;
-  try { const r = await sb.from("live_games").select("*").eq("ref_kind", x.kind).eq("ref_id", String(x.id)).order("created_at"); L.games[key] = r.data || []; }
+  try { const r = await sb.from("live_games").select("*").eq("ref_kind", x.kind).eq("ref_id", String(x.id)).order("created_at"); L.games[key] = arRows(r.data || [], g => [g.date, g.created_at]); }
   catch (e) { L.games[key] = []; }
   if (lvView()) { state.dirty = false; render(); }
 }
 // 전력분석: 모든 실시간 경기 (대회 · 교류전에서 만든 것까지)
 async function lvLoadAll() {
   const L = lv(); L.games["scout:all"] = L.games["scout:all"] || null;
-  try { const r = await sb.from("live_games").select("*").order("created_at", { ascending: false }); L.games["scout:all"] = r.data || []; }
+  try { const r = await sb.from("live_games").select("*").order("created_at", { ascending: false }); L.games["scout:all"] = arRows(r.data || [], g => [g.date, g.created_at]); }
   catch (e) { L.games["scout:all"] = []; }
   if (state.view === "scout") { state.dirty = false; render(); }
 }

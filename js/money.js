@@ -22,7 +22,7 @@ const stMine = x => x.paid_by === state.myPid || x.author === stUid();
 async function stLoad() {
   const S = stS(); if (S.list === null) return; S.list = null;
   try { const [a, b] = await Promise.all([sb.from("settle_trips").select("*").order("created_at", { ascending: false }), sb.from("settle_items").select("*").order("created_at", { ascending: true })]);
-    S.list = a.error ? [] : a.data || []; S.items = {}; for (const it of (b.error ? [] : b.data || [])) (S.items[it.trip_id] = S.items[it.trip_id] || []).push(it);
+    S.list = a.error ? [] : arRows(a.data || [], t => [t.date_to, t.date_from, t.created_at]); S.items = {}; for (const it of (b.error ? [] : b.data || [])) (S.items[it.trip_id] = S.items[it.trip_id] || []).push(it);
   } catch (e) { S.list = []; }
   if (state.view === "money") { state.dirty = false; render(); }
 }
