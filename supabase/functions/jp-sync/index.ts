@@ -34,7 +34,7 @@ function walk(o: any, out: V[], cont: { t: string | null }) {
 
 async function firstPage(src: any, tab = "videos") {
   const url = src.kind === "channel" ? `https://www.youtube.com/${encodeURI(src.ref)}/${tab}?hl=ja&gl=JP` : `https://www.youtube.com/playlist?list=${encodeURIComponent(src.ref)}&hl=ja&gl=JP`;
-  const html = await (await fetch(url, { headers: UA })).text();
+  const html = await (await fetch(url, { headers: UA })).text(); FIRST++;
   const key = (html.match(/"INNERTUBE_API_KEY":"([^"]+)"/) || [])[1];
   const ver = (html.match(/"INNERTUBE_CLIENT_VERSION":"([^"]+)"/) || [])[1];
   const visitor = (html.match(/"VISITOR_DATA":"([^"]+)"/) || [])[1] || "";
@@ -299,8 +299,10 @@ async function upsert(src: any, vs: V[]) {
     for (let i = 0; i < part.length; i += 200) { const r = await sb.from("jp_videos").upsert(part.slice(i, i + 200), { onConflict: "id" }); if (r.error) throw r.error; }
 }
 
-let PAGES = 0;
+let PAGES = 0, FIRST = 0;
 const NEW_PAGES = 3;
+// 채널 첫 쪽(큰 HTML)도 CPU 를 많이 씀: 한 번에 읽는 쪽이 모두 이만큼이면 멈추고 나머지 채널은 다음 번에 (오래된 것부터라 돌아가며 읽힘)
+const ALL_PAGES = 100;
 async function syncSource(src: any, mode: string, deadline: number) {
   const fp = await firstPage(src);
   let seen = 0, pages = 1, token: string | null;
@@ -671,7 +673,7 @@ Deno.serve(async (req) => {
   for (const s of srcs) {
     if (Date.now() > deadline) break;
     if (mode === "full" && s.full_done) continue;
-    if (PAGES >= 45) break;
+    if (PAGES >= 45 || PAGES + FIRST >= ALL_PAGES) break;
     try { res.push(await syncSource(s, mode, deadline)); } catch (e) { res.push({ id: s.id, error: String((e as Error).message || e).slice(0, 200) }); }
     if (s.kind === "channel" && Date.now() < deadline) { try { res.push(await syncStreams(s, deadline)); } catch (e) { res.push({ id: s.id + ":live", error: String((e as Error).message || e).slice(0, 200) }); } }
   }
