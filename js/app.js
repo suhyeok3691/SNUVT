@@ -1308,7 +1308,7 @@ function viewHome() {
   // 큰 날짜 + 오늘 할 것 → 할 일(승인 대기 · 학사일정 · 미응답 투표 한 구역) → 공지 → 달력
   const jobs = [pendingHtml(), lateJob(), tm.length ? homeGo(`data-act="termedit" data-id="${tm[0]}"`, "학사일정", `${termLab(tm[0])} 개강·종강 넣기`) : ""].filter(Boolean);
   // 새 틀: 공지가 맨 위(관리자는 가입 승인 · 학사일정 '할 일' 다음), 투표는 공지 안에 같이
-  return `${homeHero(me)}<div class="home-cols"><div class="hc">${jobs.length ? `<section class="panel my-votes home-todo"><div class="mv-head"><h3>할 일</h3><span class="chip warn">${jobs.length}</span></div><ul class="mv-list">${jobs.map(h => `<li class="mv-row">${h}</li>`).join("")}</ul></section>` : ""}${noticesHtml(myVoteRows())}${upRailHtml()}<div id="pushNudge"></div></div><div class="hc"><section class="panel home-cal">${calHtml(me, true)}</section>${todayAbsHtml()}${can("full") || can("training") ? teamStatusHtml() : ""}</div></div>`; // 새 틀: 남녀부 똑같이 — 선수로 등록 안 된 팀(관리자만)이어도 아래 기능 타일 없음(메뉴가 있음)
+  return `${homeHero(me)}<div class="home-cols"><div class="hc">${jobs.length ? `<section class="panel my-votes home-todo"><div class="mv-head"><h3>할 일</h3><span class="chip warn">${jobs.length}</span></div><ul class="mv-list">${jobs.map(h => `<li class="mv-row">${h}</li>`).join("")}</ul></section>` : ""}${noticesHtml(myVoteRows())}${painAsk(me)}${upRailHtml()}<div id="pushNudge"></div></div><div class="hc"><section class="panel home-cal">${calHtml(me, true)}</section>${todayAbsHtml()}${can("full") || can("training") ? teamStatusHtml() : ""}</div></div>`; // 새 틀: 남녀부 똑같이 — 선수로 등록 안 된 팀(관리자만)이어도 아래 기능 타일 없음(메뉴가 있음)
 }
 // 다가오는 일정 카드 (가로로 넘김, 종류마다 다른 배경 그림 bg-major · minor · ob · fr · cup · try): 30일 안 대회 · 교류전 · 교내 대회 · OB전 · 트라이아웃
 function upRailHtml() {
@@ -1376,8 +1376,7 @@ function todoHtml(me, line) {
   // 팀 훈련 · 교류전 · 대회 날은 시작 시각이 지나면 홈에서 바로 RPE 한 번 탭
   let tap = "";
   if (plan && ["team", "match"].includes(plan.logType)) { const st = ((i.teamTime || "").match(/(\d{1,2}):(\d{2})/) || [0, 12, 0]), now = new Date(); if (now.getHours() * 60 + now.getMinutes() >= Number(st[1]) * 60 + Number(st[2])) tap = rpeTap(me, t, plan); }
-  const pc = painAsk(me);
-  return pr || phys || tap || pc ? `<div class="todo-card">${pr}${phys}${pc}${tap}</div>` : "";
+  return pr || phys || tap ? `<div class="todo-card">${pr}${phys}${tap}</div>` : "";
 }
 // 오늘 할 것: 권장가 표시되고, 눌러서 바꿈 (권장를 다시 누르면 원래대로)
 function picksHtml(plan, pid, date) {

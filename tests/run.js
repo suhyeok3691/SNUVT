@@ -1845,6 +1845,8 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     await p.evaluate(() => { window.__rpc = []; const o = sb.rpc.bind(sb); sb.rpc = (n, x) => { window.__rpc.push([n, x]); return o(n, x); }; });
     await a.go("home");
     assert.ok(await p.$(".td-pain"), "이번 달 기록 없으면 뜸");
+    await p.evaluate(() => { state.notices.unshift({ id: "nx", title: "12월 회식", body: "금요일 9시", created: new Date().toISOString(), pinned: false }); render(); }); await p.waitForTimeout(300);
+    assert.ok(await p.evaluate(() => { const n = document.querySelector(".hc .notice"), q = document.querySelector(".td-pain"); return !!n && !!(n.compareDocumentPosition(q) & Node.DOCUMENT_POSITION_FOLLOWING); }), "공지 · 투표 다음");
     if (process.env.SHOTDIR) await p.screenshot({ path: process.env.SHOTDIR + "/painmonth.png" });
     await p.click('[data-act="painmonth"]'); await p.waitForTimeout(200);
     assert.ok(await p.isVisible("#sheet #painMonthForm"), "지금 아픈 곳 칸");
