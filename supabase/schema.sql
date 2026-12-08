@@ -3298,3 +3298,7 @@ create policy "videos team write" on public.videos as restrictive for update to 
   using (team_id = (select private.my_team())) with check (team_id = (select private.my_team()));
 create policy "videos team delete" on public.videos as restrictive for delete to authenticated
   using (team_id = (select private.my_team()));
+
+-- 2026-12-09: 한 달에 한 번 통증 체크 — '없음'(area = 'none', 모든 부위 0) 허용
+alter table public.pain_checks drop constraint pain_checks_area_check;
+alter table public.pain_checks add constraint pain_checks_area_check check (area = any (array['knee','shoulder','ankle','back','wrist','finger','none']));

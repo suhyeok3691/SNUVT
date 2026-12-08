@@ -1838,6 +1838,26 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     await a.go("home"); assert.doesNotMatch(await a.text("main"), /쉴 때도 아픔|통증 늘어남/);
     clean(a); await a.ctx.close();
   },
+  // 한 달에 한 번 통증 체크: 이번 달 기록 없으면 홈에 · 없음 = area none · 모든 부위 0 · 있음 = 통증 기록 창
+  async painmonth(b) {
+    const DEC = new Date("2026-12-09T10:00:00+09:00");
+    const a = await openApp(b, "player", { now: DEC }), p = a.page;
+    await a.go("home");
+    assert.ok(await p.$(".td-pain"), "이번 달 기록 없으면 뜸");
+    if (process.env.SHOTDIR) await p.screenshot({ path: process.env.SHOTDIR + "/painmonth.png" });
+    await p.click('[data-act="painask"]'); await p.waitForTimeout(200);
+    assert.ok(await p.isVisible("#sheet #painForm"), "있음 → 통증 기록 창");
+    await p.click('#sheet [data-act="sheetclose"]');
+    await p.click('[data-act="painnone"]'); await p.waitForTimeout(600);
+    const w = (await a.writes("pain_checks")).find(x => x[1] === "insert");
+    assert.ok(w, "저장"); assert.strictEqual(w[2].area, "none"); assert.strictEqual(w[2].during, 0);
+    const r = await p.evaluate(() => effectiveModules({}, [], { knee: { d: 8, m: 8, r: true } }, [{ area: "knee", date: "2026-12-01", during: 8, morning: 8, rest: true }, { area: "none", date: "2026-12-09", during: 0, morning: 0, rest: false }]).length);
+    assert.strictEqual(r, 0, "없음이면 모든 부위 0");
+    clean(a); await a.ctx.close();
+    const c = await openApp(b, "player"); await c.go("home");
+    assert.ok(!(await c.page.$(".td-pain")), "이번 달 기록 있으면 안 뜸");
+    clean(c); await c.ctx.close();
+  },
   // 팀 영상 연도 · 남녀부 함께 (보이는 범위는 DB 정책)
   async vidyear(b) {
     const a = await openApp(b, "coach"), p = a.page;

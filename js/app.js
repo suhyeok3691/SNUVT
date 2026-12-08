@@ -6,7 +6,7 @@ const DEFAULT_EVENTS = [{ name: "서울대배", kind: "major", start: "2026-11-2
 const LOG_TYPES = { A: ["웨이트 A (플라이오메트릭·하체)", 75], B: ["웨이트 B (상체·코어)", 60], team: ["정규 훈련", 180], act: ["활성화", 30], match: ["경기", 90], other: ["맨몸·기타", 35] };
 // 세션 RPE (Foster 2001 CR-10) — 원 척도에 말이 없는 6·8·9는 앞뒤 사이 값
 const RPE = ["0 휴식", "1 아주 쉬움", "2 쉬움", "3 보통", "4 약간 힘듦", "5 힘듦", "6 힘듦+", "7 매우 힘듦", "8 매우 힘듦+", "9 거의 최대", "10 최대"];
-const AREA_KO = { knee: "무릎", shoulder: "어깨", ankle: "발목", back: "허리", wrist: "손목", finger: "손가락" };
+const AREA_KO = { knee: "무릎", shoulder: "어깨", ankle: "발목", back: "허리", wrist: "손목", finger: "손가락", none: "아픈 곳 없음" };
 // 통증은 두 시점(운동할 때 · 다음 날 아침)을 구간으로 고르고, 쉴 때·밤에도 아픈지 따로 체크 → painStage 로 단계 판정
 const PAIN_LEVELS = [[0, "0 없음"], [2, "1–3 살짝"], [5, "4–6 꽤 아픔"], [8, "7–10 많이 아픔"]];
 const painBucket = v => { v = Number(v) || 0; return v <= 0 ? 0 : v <= 3 ? 2 : v <= 6 ? 5 : 8; };
@@ -1345,6 +1345,13 @@ function todoActs(me) {
   return acts.length ? `<span class="hh-acts">${acts.join("")}</span>` : "";
 }
 // 오늘 할 것 ② 줄: 오늘 훈련 계획 ›(공개됐을 때) · 오늘 피지컬 › — 피지컬이 그날 팀 훈련·교류전·대회 그 자체면 안 보임
+// 한 달에 한 번 통증 체크: 이번 달 기록이 없으면 홈 오늘 칸에 (없음 = area 'none')
+function painAsk(me) {
+  if (!me || !canEditSelf(me)) return "";
+  const m = iso(today()).slice(0, 7);
+  if (checksOf(me.id).some(c => String(c.date).slice(0, 7) === m)) return "";
+  return `<div class="td-row td-pain"><span>이번 달 <b>통증 체크</b></span><span class="tp-acts"><button type="button" class="btn small" data-act="painnone" data-pid="${esc(me.id)}">없음</button><button type="button" class="btn small" data-act="painask" data-pid="${esc(me.id)}">있음</button></span></div>`;
+}
 function todoHtml(me, line) {
   const t = iso(today()), i = infoFor(me.id, t);
   let plan = null; try { plan = planOn(me, t); } catch (e) { /* 계산 실패 */ }
@@ -1353,7 +1360,8 @@ function todoHtml(me, line) {
   // 팀 훈련 · 교류전 · 대회 날은 시작 시각이 지나면 홈에서 바로 RPE 한 번 탭
   let tap = "";
   if (plan && ["team", "match"].includes(plan.logType)) { const st = ((i.teamTime || "").match(/(\d{1,2}):(\d{2})/) || [0, 12, 0]), now = new Date(); if (now.getHours() * 60 + now.getMinutes() >= Number(st[1]) * 60 + Number(st[2])) tap = rpeTap(me, t, plan); }
-  return pr || phys || tap ? `<div class="todo-card">${pr}${phys}${tap}</div>` : "";
+  const pc = painAsk(me);
+  return pr || phys || tap || pc ? `<div class="todo-card">${pr}${phys}${pc}${tap}</div>` : "";
 }
 // 오늘 할 것: 권장가 표시되고, 눌러서 바꿈 (권장를 다시 누르면 원래대로)
 function picksHtml(plan, pid, date) {
@@ -3636,6 +3644,13 @@ document.addEventListener("click", async ev => {
     const d = b.dataset, rpe = Number(d.rpe);
     b.closest(".rpe-row").querySelectorAll("button").forEach(x => { x.disabled = true; x.classList.toggle("on", x === b); });
     try { const w = await dbWrite("logs", "insert", { player_id: d.pid, date: d.date, type: d.t, minutes: Number(d.m) || 1, rpe, pain: 0, note: null, completion: "all" }); toast(w.queued ? "연결되면 저장" : `RPE ${rpe} 기록됨`); await loadAll(); }
+    catch (e) { toast(failMsg(e)); render(); }
+    return;
+  }
+  if (act === "painask") return openRecForm("pain", b.dataset.pid);
+  if (act === "painnone") {
+    b.closest(".tp-acts").querySelectorAll("button").forEach(x => { x.disabled = true; });
+    try { const w = await dbWrite("pain_checks", "insert", { player_id: b.dataset.pid, date: iso(today()), area: "none", during: 0, morning: 0, rest: false }); toast(w.queued ? "연결되면 저장" : "통증 없음 기록됨"); await loadAll(); }
     catch (e) { toast(failMsg(e)); render(); }
     return;
   }

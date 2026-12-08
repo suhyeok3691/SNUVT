@@ -428,7 +428,9 @@ function effectiveModules(adjust, rehab, pain, checks) {
   const a = adjust || {};
   const flagged = { knee: a.plyo === "iso", ankle: a.plyo === "hold", shoulder: !!a.overhead, back: !!a.back };
   const last = {};
-  for (const c of checks || []) if (!last[c.area] || String(c.date) >= String(last[c.area].date)) last[c.area] = c;
+  // 'none' = 그날 아픈 곳 없음 → 모든 부위 0
+  checks = (checks || []).flatMap(c => c.area === "none" ? PAIN_AREAS.map(area => ({ ...c, area, during: 0, morning: 0, rest: false })) : [c]);
+  for (const c of checks) if (!last[c.area] || String(c.date) >= String(last[c.area].date)) last[c.area] = c;
   for (const area of PAIN_AREAS) {
     const c = last[area];
     const src = c ? { d: c.during, m: c.morning, r: c.rest } : pain ? pain[area] : null;
