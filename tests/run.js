@@ -1814,6 +1814,33 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.strictEqual(await p.evaluate(() => [normNy("3년차"), normNy(""), normNy("12")].join()), "3,,");
     clean(a); await a.ctx.close();
   },
+  // 2027-01-01부터 2026(시험 운영) 기록은 안 보임 · 관리자만 설정에서 다시 봄 · 부원은 못 켬
+  async fresh(b) {
+    const NY = new Date("2027-01-04T10:00:00+09:00");
+    const a = await openApp(b, "coach", { now: NY }), p = a.page;
+    const seen = () => p.evaluate(async () => { await scoutLoad(); return { ev: (state.events || []).map(e => e.name), no: state.notices.length, ab: Object.keys(state.absences).length, sc: sc().matches.length }; });
+    let s = await seen();
+    assert.deepStrictEqual(s.ev, [], "2026 일정 숨김"); assert.strictEqual(s.no, 0, "2026 공지 숨김"); assert.strictEqual(s.ab, 0, "2026 불참 숨김"); assert.strictEqual(s.sc, 0, "2026 전력분석 숨김");
+    assert.ok((await p.evaluate(() => (lsGet(snapKey()) || {}).events || [])).length > 0, "저장본엔 그대로");
+    await p.evaluate(() => { openSettings(); });
+    assert.match(await a.text("#setpanel"), /지난 기록/);
+    await p.click('[data-act="arset"][data-v="1"]');
+    await p.waitForFunction(() => typeof state !== "undefined" && state.loaded, null, { timeout: 15000 }); await p.waitForTimeout(1200);
+    s = await seen();
+    assert.ok(s.ev.includes("서울대배"), "관리자 2026 보기"); assert.ok(s.sc > 0, "전력분석도");
+    await p.evaluate(() => openSettings()); await p.click('[data-act="arset"][data-v="0"]');
+    await p.waitForFunction(() => typeof state !== "undefined" && state.loaded, null, { timeout: 15000 }); await p.waitForTimeout(1200);
+    assert.deepStrictEqual((await seen()).ev, [], "다시 숨김");
+    clean(a); await a.ctx.close();
+    const m = await openApp(b, "player", { now: NY, init: () => localStorage.setItem("snuvt-ar2026", "true") }), q = m.page;
+    assert.deepStrictEqual(await q.evaluate(() => (state.events || []).map(e => e.name)), [], "부원은 2026 못 봄");
+    await q.evaluate(() => openSettings()); assert.doesNotMatch(await m.text("#setpanel"), /지난 기록/);
+    clean(m); await m.ctx.close();
+    const o = await openApp(b, "coach"), r = o.page; // 2026 안에서는 그대로
+    assert.ok((await r.evaluate(() => state.events.map(e => e.name))).includes("서울대배"));
+    await r.evaluate(() => openSettings()); assert.doesNotMatch(await o.text("#setpanel"), /지난 기록/);
+    clean(o); await o.ctx.close();
+  },
 };
 
 (async () => {
