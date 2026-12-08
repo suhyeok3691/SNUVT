@@ -3302,3 +3302,22 @@ create policy "videos team delete" on public.videos as restrictive for delete to
 -- 2026-12-09: 한 달에 한 번 통증 체크 — '없음'(area = 'none', 모든 부위 0) 허용
 alter table public.pain_checks drop constraint pain_checks_area_check;
 alter table public.pain_checks add constraint pain_checks_area_check check (area = any (array['knee','shoulder','ankle','back','wrist','finger','none']));
+
+-- 2026-12-09: 월 1회 통증 체크 — 부원이 '지금 아픈 곳'(health.pain)을 직접 갱신
+CREATE OR REPLACE FUNCTION public.update_my_pain(pain jsonb)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare pid uuid := private.my_player_id();
+begin
+  if pid is null or private.my_role() not in ('player', 'coach') then raise exception '권한이 없어요' using errcode = '42501'; end if;
+  if jsonb_typeof(pain) <> 'object' or length(pain::text) > 2000 then
+    raise exception '통증 정보를 확인해 주세요' using errcode = '23514';
+  end if;
+  insert into public.health (player_id, pain, updated_at) values (pid, pain, now())
+  on conflict (player_id) do update set pain = excluded.pain, updated_at = now();
+end $function$;
+revoke all on function public.update_my_pain(jsonb) from public, anon;
+grant execute on function public.update_my_pain(jsonb) to authenticated;

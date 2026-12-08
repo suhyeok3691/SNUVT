@@ -1048,7 +1048,6 @@ sub { font-size: 10px; color: var(--muted); }
 .todo-card h3 { margin: 0; }
 .td-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); font: inherit; font-size: 14px; color: var(--ink); text-align: left; width: 100%; }
 button.td-row { cursor: pointer; } button.td-row:hover { border-color: var(--blue); } .td-row .go { color: var(--muted); }
-.td-pain .tp-acts { display: flex; gap: 6px; } .td-pain .tp-acts .btn { min-height: 32px; padding: 4px 14px; }
 /* 다크: 달력의 대회 · 교류전 · 트라이아웃 · OB전 칸은 꽉 채우지 않고 옅게 + 글자 색 (밝은 바탕이 튀지 않게) */
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .cd.k-match { background: color-mix(in srgb, var(--c-match) 26%, var(--surface)); } :root:not([data-theme="light"]) .cd.k-fr, :root:not([data-theme="light"]) .cd.k-ob { background: color-mix(in srgb, var(--c-fr) 24%, var(--surface)); } :root:not([data-theme="light"]) .cd.k-try { background: color-mix(in srgb, var(--c-try) 24%, var(--surface)); }
   :root:not([data-theme="light"]) .cd.k-match .n, :root:not([data-theme="light"]) .cd.k-match .cl { color: var(--c-match); } :root:not([data-theme="light"]) .cd.k-fr .n, :root:not([data-theme="light"]) .cd.k-fr .cl, :root:not([data-theme="light"]) .cd.k-ob .n, :root:not([data-theme="light"]) .cd.k-ob .cl { color: var(--c-fr); } :root:not([data-theme="light"]) .cd.k-try .n, :root:not([data-theme="light"]) .cd.k-try .cl { color: var(--c-try); } }
@@ -2471,6 +2470,6 @@ svg.lk { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-wid
 <script src="js/live.js?v=254"></script>
 <script src="js/report.js?v=8"></script>
 <script src="js/money.js?v=8"></script>
-<script src="js/app.js?v=345"></script>
+<script src="js/app.js?v=346"></script>
 </body>
 </html>

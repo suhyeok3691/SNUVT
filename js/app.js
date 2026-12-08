@@ -1345,12 +1345,28 @@ function todoActs(me) {
   return acts.length ? `<span class="hh-acts">${acts.join("")}</span>` : "";
 }
 // 오늘 할 것 ② 줄: 오늘 훈련 계획 ›(공개됐을 때) · 오늘 피지컬 › — 피지컬이 그날 팀 훈련·교류전·대회 그 자체면 안 보임
-// 한 달에 한 번 통증 체크: 이번 달 기록이 없으면 홈 오늘 칸에 (없음 = area 'none')
+// 한 달에 한 번 통증 체크: 이번 달 기록이 없으면 홈 오늘 칸에 → 지금 아픈 곳 칸(지난 상태 채워 둠)을 고쳐 저장
 function painAsk(me) {
   if (!me || !canEditSelf(me)) return "";
   const m = iso(today()).slice(0, 7);
   if (checksOf(me.id).some(c => String(c.date).slice(0, 7) === m)) return "";
-  return `<div class="td-row td-pain"><span>이번 달 <b>통증 체크</b></span><span class="tp-acts"><button type="button" class="btn small" data-act="painnone" data-pid="${esc(me.id)}">없음</button><button type="button" class="btn small" data-act="painask" data-pid="${esc(me.id)}">있음</button></span></div>`;
+  return `<button type="button" class="td-row td-go td-pain" data-act="painmonth" data-pid="${esc(me.id)}"><span>이번 달 <b>통증 체크</b></span><span class="go" aria-hidden="true">›</span></button>`;
+}
+// 지금 상태 = 가입 · 내 정보 통증 위에 부위마다 가장 최근 체크
+function painNow(pid) {
+  const out = { ...((state.health[pid] || {}).pain || {}) };
+  for (const c of checksOf(pid)) {
+    if (c.area === "none") { for (const a of PAIN_AREAS) out[a] = { d: 0, m: 0, r: false }; }
+    else out[c.area] = { d: Number(c.during) || 0, m: Number(c.morning) || 0, r: !!c.rest };
+  }
+  return out;
+}
+function openPainMonth(pid) {
+  const p = playerOf(pid); if (!p || !canEditSelf(p)) return;
+  const el = document.getElementById("sheet");
+  el.querySelector(".sheet-body").innerHTML = `<div class="row between"><h3>통증 체크</h3><button class="btn link" type="button" data-act="sheetclose">닫기</button></div>
+    <form class="f" id="painMonthForm" data-pid="${esc(p.id)}" data-close="1"><h4 class="sub-h">지금 아픈 곳</h4>${painRows("pm", painNow(p.id))}<div class="row"><button class="btn primary" type="submit">저장</button></div></form>`;
+  el.hidden = false; document.body.classList.add("noscroll");
 }
 function todoHtml(me, line) {
   const t = iso(today()), i = infoFor(me.id, t);
@@ -3647,13 +3663,7 @@ document.addEventListener("click", async ev => {
     catch (e) { toast(failMsg(e)); render(); }
     return;
   }
-  if (act === "painask") return openRecForm("pain", b.dataset.pid);
-  if (act === "painnone") {
-    b.closest(".tp-acts").querySelectorAll("button").forEach(x => { x.disabled = true; });
-    try { const w = await dbWrite("pain_checks", "insert", { player_id: b.dataset.pid, date: iso(today()), area: "none", during: 0, morning: 0, rest: false }); toast(w.queued ? "연결되면 저장" : "통증 없음 기록됨"); await loadAll(); }
-    catch (e) { toast(failMsg(e)); render(); }
-    return;
-  }
+  if (act === "painmonth") return openPainMonth(b.dataset.pid);
   if (act === "rpepick") { const row = b.closest(".rpe-row"); row.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); document.getElementById(row.dataset.for).value = b.dataset.rpe; return; }
   if (act === "attper") { state.attPer = b.dataset.k; state.attOpen = null; return render(); }
   if (act === "attrow") { state.attOpen = state.attOpen === b.dataset.pid ? null : b.dataset.pid; return render(); }
@@ -4195,6 +4205,13 @@ document.addEventListener("submit", async ev => {
       closeSheet();
       if (await boxWrite("insert", { player_id: editCtx.pid, slot: editCtx.slot, block: f.dataset.b, op: "add", name, rx: txt("bx-rx") || null })) toast(`${name} 추가됨`);
       return;
+    } else if (f.id === "painMonthForm") {
+      const pain = readPain("pm"), d = iso(today()), on = PAIN_AREAS.filter(a => pain[a].d || pain[a].m || pain[a].r);
+      ok(await sb.rpc("update_my_pain", { pain }));
+      // 먼저 none(모든 부위 0) → 아픈 부위만 그 뒤에
+      const rows = [{ player_id: f.dataset.pid, date: d, area: "none", during: 0, morning: 0, rest: false }, ...on.map(a => ({ player_id: f.dataset.pid, date: d, area: a, during: pain[a].d, morning: pain[a].m, rest: pain[a].r }))];
+      let q = false; for (const r of rows) q = (await dbWrite("pain_checks", "insert", r)).queued || q;
+      toast(q ? "연결되면 저장" : "통증 체크 저장됨");
     } else if (f.id === "myInjForm") {
       ok(await sb.rpc("update_my_injuries", { injuries: readInjuries("mi") }));
       toast("부상 정보 저장됨 · 프로그램 조정됨"); state.dirty = false; await loadAll(); return refreshSettings();
