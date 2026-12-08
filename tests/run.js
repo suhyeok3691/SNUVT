@@ -1792,6 +1792,16 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
       assert.strictEqual(await p.$("#intro"), null, "다시 안 뜸");
       clean(a); await a.ctx.close();
     }
+    // 관리자는 다시 보지 않기 뒤에도 설정 → 소개 카드로 언제든, 부원은 버튼 없음
+    const k = await openApp(b, "coach"), kp = k.page;
+    assert.strictEqual(await kp.$("#intro"), null);
+    await kp.evaluate(() => openSettings()); await kp.waitForTimeout(200);
+    await kp.click('[data-act="introshow"]'); await kp.waitForTimeout(300);
+    assert.ok(await kp.isVisible("#intro .intro"), "관리자 소개 카드 다시 보기");
+    await kp.click("#intro .intro-skip"); await kp.waitForTimeout(300);
+    assert.strictEqual(await kp.$("#intro"), null); clean(k); await k.ctx.close();
+    const m2 = await openApp(b, "player"); await m2.page.evaluate(() => openSettings()); await m2.page.waitForTimeout(200);
+    assert.strictEqual(await m2.page.$('[data-act="introshow"]'), null, "부원은 없음"); clean(m2); await m2.ctx.close();
     // 저장본(이 기기 화면 자료)으로 먼저 그린 뒤 프로필을 받아도 뜸 — 화면이 같아 다시 그리기를 건너뛸 때
     const c = await openApp(b, "player", { init: () => { window.__intro = 1; } }), q = c.page;
     await q.evaluate(() => { introEnd(true); lsDel(INTRO_KEY()); state.introSeen = false; intro.on = false; render(true); });
