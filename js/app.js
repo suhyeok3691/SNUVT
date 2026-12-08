@@ -715,6 +715,8 @@ function openVidForm(id) {
       <label class="fl wide">제목<input id="vd-title" required maxlength="80" value="${esc(v.title || "")}" placeholder="예: 11/6 훈련 · 서브 리시브"></label>
       <label class="fl">분류<select id="vd-cat">${Object.entries(VID_CATS).map(([k, l]) => `<option value="${k}" ${v.cat === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
       <label class="fl">날짜<input id="vd-date" type="date" value="${esc(v.date || "")}"></label>
+      <label class="fl">연도<input id="vd-year" type="number" inputmode="numeric" min="2000" max="2100" value="${esc(v.year ?? "")}"></label>
+      <label class="check"><input type="checkbox" id="vd-both" ${v.both ? "checked" : ""}> 남녀부 함께</label>
       <label class="fl wide">메모<input id="vd-note" maxlength="200" value="${esc(v.note || "")}"></label>
     </div><div class="row"><button class="btn primary" type="submit">${id ? "저장" : "추가"}</button></div>
     </form>`;
@@ -4147,7 +4149,7 @@ document.addEventListener("submit", async ev => {
     } else if (f.id === "vidForm") {
       const y = parseYt(document.getElementById("vd-url").value);
       if (!y) { toast("유튜브 재생목록이나 영상 주소를 넣어 주세요."); return; }
-      const row = { ...y, category: document.getElementById("vd-cat").value, title: txt("vd-title"), date: txt("vd-date") || null, note: txt("vd-note") || null };
+      const row = { ...y, category: document.getElementById("vd-cat").value, title: txt("vd-title"), date: txt("vd-date") || null, note: txt("vd-note") || null, year: Number(txt("vd-year")) || null, both_teams: document.getElementById("vd-both").checked };
       if (f.dataset.id) ok(await sb.from("videos").update(row).eq("id", f.dataset.id)); else ok(await sb.from("videos").insert(row));
       state.ytUpd = null; toast(f.dataset.id ? "수정됨" : "영상 추가됨");
     } else if (f.id === "noteForm") {
@@ -4669,7 +4671,7 @@ function buildState(raw) {
   }
   state.contacts = Object.fromEntries((raw.player_contacts || []).map(r => [r.player_id, fmtPhone(r.phone || "")]));
   for (const r of raw.player_private || []) if (state.players[r.player_id]) Object.assign(state.players[r.player_id], { height: r.height == null ? null : Number(r.height), weight: r.weight == null ? null : Number(r.weight), weightPrivate: !!r.weight_private });
-  state.videos = (raw.videos || []).map(r => ({ id: r.id, kind: r.kind, cat: r.category, title: r.title, yt: r.yt, date: r.date, note: r.note || "" }));
+  state.videos = (raw.videos || []).map(r => ({ id: r.id, kind: r.kind, cat: r.category, title: r.title, yt: r.yt, date: r.date, note: r.note || "", year: r.year ?? null, both: !!r.both_teams }));
   state.notes = (raw.training_notes || []).map(r => ({ id: r.id, pid: r.player_id, date: r.date, good: r.good || "", fix: r.fix || "", next: r.next || "", body: r.body || "", shared: !!r.shared }));
   state.practice = Object.fromEntries((raw.practice_plans || []).map(r => [r.date, { title: r.title || "", goal: r.goal || "", blocks: Array.isArray(r.blocks) ? r.blocks : [], published: r.published !== false }]));
   state.edits = (raw.program_edits || []).map(r => ({ id: r.id, pid: r.player_id || null, slot: r.slot, block: r.block, op: r.op, name: r.name, rx: r.rx || "", cue: r.cue || "" }));

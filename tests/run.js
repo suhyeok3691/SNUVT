@@ -1824,6 +1824,17 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.strictEqual(await p.evaluate(() => [normNy("3년차"), normNy(""), normNy("12")].join()), "3,,");
     clean(a); await a.ctx.close();
   },
+  // 팀 영상 연도 · 남녀부 함께 (보이는 범위는 DB 정책)
+  async vidyear(b) {
+    const a = await openApp(b, "coach"), p = a.page;
+    await p.evaluate(() => openVidForm());
+    await p.fill("#vd-url", "https://www.youtube.com/playlist?list=PLtest000000000001"); await p.fill("#vd-title", "2025 경기");
+    await p.fill("#vd-year", "2025"); await p.check("#vd-both");
+    await p.click('#vidForm button[type="submit"]'); await p.waitForTimeout(500);
+    const w = (await a.writes("videos")).find(x => x[1] === "insert");
+    assert.ok(w, "저장"); assert.strictEqual(w[2].year, 2025); assert.strictEqual(w[2].both_teams, true);
+    clean(a); await a.ctx.close();
+  },
   // 2027-01-01부터 2026(시험 운영) 기록은 안 보임 · 관리자만 설정에서 다시 봄 · 부원은 못 켬
   async fresh(b) {
     const NY = new Date("2027-01-04T10:00:00+09:00");

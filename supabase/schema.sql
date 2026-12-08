@@ -3276,3 +3276,25 @@ revoke all on function private.year_archive_save(int) from public, anon, authent
 revoke all on function private.new_year_rollover() from public, anon, authenticated;
 select cron.schedule('new-year-rollover', '0 15 31 12 *', $$select private.new_year_rollover()$$);
 select cron.schedule('new-year-rollover-retry', '0 0 1 1 *', $$select private.new_year_rollover()$$);
+
+-- 2026-12-09 팀 영상: 연도(year) — 그해 뒤에 들어온 부원은 못 봄(들어온 해 = 올해 − 년차 + 1, 년차 비면 올해). 관리자 · 영상 권한은 다 봄
+--             남녀 함께(both_teams) — 섞인 재생목록은 두 팀 다 봄(쓰기는 올린 팀만)
+alter table public.videos add column if not exists year smallint check (year between 2000 and 2100);
+alter table public.videos add column if not exists both_teams boolean not null default false;
+comment on column public.videos.year is '영상 연도: 그해 뒤에 들어온 부원은 안 보임';
+comment on column public.videos.both_teams is '남녀부 둘 다 봄';
+create or replace function private.my_join_year() returns int language sql stable security definer set search_path = '' as $$
+  select extract(year from now() at time zone 'Asia/Seoul')::int - coalesce((
+    select pl.club_year from public.profiles p join public.players pl on pl.id = p.player_id where p.id = auth.uid()), 1) + 1
+$$;
+revoke all on function private.my_join_year() from public, anon;
+grant execute on function private.my_join_year() to authenticated;
+alter policy "team scope" on public.videos
+  using (team_id = (select private.my_team()) or both_teams)
+  with check (team_id = (select private.my_team()));
+alter policy "videos read" on public.videos
+  using (private.is_member() and (year is null or private.can('video') or year >= (select private.my_join_year())));
+create policy "videos team write" on public.videos as restrictive for update to authenticated
+  using (team_id = (select private.my_team())) with check (team_id = (select private.my_team()));
+create policy "videos team delete" on public.videos as restrictive for delete to authenticated
+  using (team_id = (select private.my_team()));
