@@ -3242,3 +3242,37 @@ begin
   return new;
 end $$;
 create trigger vote_late_push after insert on public.vote_late for each row execute function private.vote_late_push();
+
+-- 2026-12-09 새해 넘김: 1월 1일 0시(KST)에 지난해 팀 데이터 보관본(private.year_archive) → 년차 · 배구 경력 +1 (해마다 한 번)
+create table if not exists private.year_archive (
+  year int not null, tbl text not null, n int not null, data jsonb not null,
+  taken_at timestamptz default now() not null, primary key (year, tbl));
+create table if not exists private.year_rollover (year int primary key, n int, at timestamptz default now() not null);
+create or replace function private.year_archive_save(y int default null) returns integer language plpgsql security definer set search_path = '' as $$
+declare t text; k int := 0;
+begin
+  y := coalesce(y, extract(year from now() at time zone 'Asia/Seoul')::int - 1);
+  for t in select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+           where n.nspname = 'public' and c.relkind = 'r' and c.relname not like 'jp\_%' and c.relname not in ('push_subs', 'client_errors') order by 1 loop
+    execute format('insert into private.year_archive (year, tbl, n, data) select %s, %L, count(*), coalesce(jsonb_agg(to_jsonb(x)), ''[]''::jsonb) from public.%I x on conflict (year, tbl) do nothing', y, t, t);
+    k := k + 1;
+  end loop;
+  return k;
+end $$;
+create or replace function private.new_year_rollover() returns integer language plpgsql security definer set search_path = '' as $$
+declare y int := extract(year from now() at time zone 'Asia/Seoul')::int; k int;
+begin
+  if extract(month from now() at time zone 'Asia/Seoul') <> 1 or exists (select 1 from private.year_rollover where year = y) then return 0; end if;
+  perform private.year_archive_save(y - 1);
+  update public.players set
+    club_year = case when club_year is null then null else least(club_year + 1, 10) end,
+    exp = case when exp is null or military then exp else least(exp + 1, 20) end
+  where not coalesce(alumni, false) and (club_year is not null or exp is not null);
+  get diagnostics k = row_count;
+  insert into private.year_rollover (year, n) values (y, k);
+  return k;
+end $$;
+revoke all on function private.year_archive_save(int) from public, anon, authenticated;
+revoke all on function private.new_year_rollover() from public, anon, authenticated;
+select cron.schedule('new-year-rollover', '0 15 31 12 *', $$select private.new_year_rollover()$$);
+select cron.schedule('new-year-rollover-retry', '0 0 1 1 *', $$select private.new_year_rollover()$$);

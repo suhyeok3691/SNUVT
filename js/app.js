@@ -171,6 +171,20 @@ const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 const md = d => `${d.getMonth() + 1}/${d.getDate()}`;
 const today = () => parseD(iso(new Date()));
+// 2026 = 시험 운영 → 2027-01-01부터 그 전 기록은 화면에서 뺌(DB엔 그대로 · 관리자는 설정에서 다시 봄)
+const AR_FROM = "2027-01-01", AR_KEY = "snuvt-ar2026";
+const arOn = () => iso(today()) >= AR_FROM;
+const arHide = () => arOn() && !(state.coach && lsGet(AR_KEY) === true);
+const arDay = v => !v ? "" : String(v).length > 10 ? iso(new Date(v)) : String(v);
+const arKeep = (...vs) => { if (!arHide()) return true; const v = vs.find(x => x); return !v || arDay(v) >= AR_FROM; };
+const arRows = (rows, f) => Array.isArray(rows) ? rows.filter(r => arKeep(...f(r))) : rows;
+function arCut(raw) {
+  if (!raw || !arHide()) return raw;
+  const out = { ...raw }, by = (k, f) => { if (out[k]) out[k] = arRows(out[k], f); };
+  for (const k of ["tests", "logs", "pain_checks", "lift_sets", "day_picks", "friendlies", "absences", "team_off", "practice_plans", "training_notes", "open_sessions", "guest_votes", "vote_late"]) by(k, r => [r.date]);
+  by("events", r => [r.end_date, r.start_date]); by("notices", r => [r.created_at]); by("cups", r => [r.end_date, r.start_date]);
+  return out;
+}
 const daysBetween = (a, b) => Math.round((parseD(iso(a)) - parseD(iso(b))) / 86400000);
 // 일정 = 팀 일정 + 학사일정(남녀 함께 쓰는 terms: 개강 · 종강(보강 끝))
 const termEvents = () => (state.terms || []).flatMap(t => { const [y, n] = t.id.split("-"), lab = `${y} ${n}학기`;
@@ -1246,6 +1260,9 @@ function viewSettings() {
     <section class="panel set-sec"><h3>화면</h3>
       <div class="seg fill" role="radiogroup" aria-label="화면 밝기">${[["light", "밝게"], ["dark", "어둡게"], ["auto", "기기 따라"]].map(([v, l]) => `<button type="button" class="seg-tab ${theme === v ? "on solid" : ""}" data-act="themeset" data-t="${v}" aria-pressed="${theme === v}">${l}</button>`).join("")}</div>
     </section>
+    ${state.coach && arOn() ? `<section class="panel set-sec"><h3>지난 기록</h3>
+      <div class="seg fill" role="radiogroup" aria-label="2026 기록">${[[false, "숨김"], [true, "2026 보기"]].map(([v, l]) => `<button type="button" class="seg-tab ${(lsGet(AR_KEY) === true) === v ? "on solid" : ""}" data-act="arset" data-v="${v ? 1 : 0}" aria-pressed="${(lsGet(AR_KEY) === true) === v}">${l}</button>`).join("")}</div>
+    </section>` : ""}
     <section class="panel set-sec"><h3>계정</h3>
       ${email ? `<div class="kv"><span>이메일</span><b>${esc(email)}</b></div>` : ""}
       ${canSwitchTeam() ? `<div class="kv"><span>팀</span><div class="seg-pick team-switch" role="radiogroup" aria-label="팀 바꾸기">${[["men", "남자부"], ["women", "여자부"]].map(([v, l]) => `<label><input type="radio" name="teamsw" value="${v}" ${TEAM.id === v ? "checked" : ""}><span>${l}</span></label>`).join("")}</div></div>` : ""}
@@ -2387,7 +2404,7 @@ const scMk = () => sc().mk === "friendly" ? "friendly" : "match"; // '비교'(cm
 const scMs = () => sc().matches.filter(m => scKindOf(m) === scMk());
 async function scoutLoad() {
   const S = sc();
-  try { const r = await sb.from("scout_matches").select("*").order("date", { ascending: false }); if (!r.error) S.matches = r.data || []; } catch (e) { /* 연결 없음 */ }
+  try { const r = await sb.from("scout_matches").select("*").order("date", { ascending: false }); if (!r.error) S.matches = arRows(r.data || [], m => [m.date, m.created_at]); } catch (e) { /* 연결 없음 */ }
   S.loaded = true; if (state.view === "scout") render();
 }
 // 1000줄씩 끊어서 전부 가져오기 (PostgREST 기본 한도)
@@ -3717,6 +3734,7 @@ document.addEventListener("click", async ev => {
   if (act === "settings") { closeDrawer(); return openSettings(); }
   if (act === "setclose") return closeSettings();
   if (act === "drawerclose") return closeDrawer();
+  if (act === "arset") { if (b.dataset.v === "1") lsSet(AR_KEY, true); else try { localStorage.removeItem(AR_KEY); } catch (e) {} location.reload(); return; }
   if (act === "themeset") {
     const r = document.documentElement, v = b.dataset.t;
     r.setAttribute("data-theme-transition", ""); setTimeout(() => r.removeAttribute("data-theme-transition"), 350);
@@ -4595,7 +4613,7 @@ async function loadAll(soft) {
     if (!raw) { state.offline = true; render(); return; }
     state.net = false;
   }
-  buildState(withQueued(raw));
+  buildState(arCut(withQueued(raw)));
   state.loaded = true; state.offline = false;
   render(soft === true);
   if (state.net && queue().length) flushQueue();
@@ -4771,14 +4789,14 @@ async function pushNudge() {
 }
 // 소개 카드: 앱을 열 때마다 뜨고, '다시 보지 않기'를 누르면 다시 안 뜸(profiles.intro_seen + 이 기기)
 const INTRO = [
-  ["home", "홈", [["오늘", "오늘 일정과 불참"], ["할 일", "답하지 않은 투표"], ["달력", "날짜별 일정"]]],
-  ["schedule", "일정", [["다가오는", "2주 안 일정"], ["투표", "대회 · 교류전 참석"], ["전체 일정", "학기 일정 한눈에"]]],
-  ["record", "훈련", [["훈련 계획", "시간대별 훈련 흐름"], ["훈련 노트", "오늘 훈련 돌아보기"]]],
-  ["physical", "피지컬", [["이번 주", "요일별 운동 처방"], ["운동 시작", "세트 · 휴식 타이머"], ["기록", "운동 강도 · 웨이트 · 점프"]]],
-  ["video", "영상", [["팀 영상", "우리 경기 다시 보기"], ["일본 고교", "일본 고교 배구 영상"]]],
-  ["trophy", "대회", [["엔트리", "라인업 · 서브 순서"], ["실시간 기록", "경기 중 플레이 기록"], ["정산", "대회 비용 나누기"]]],
-  ["chart", "전력분석", [["경기", "영상 보며 플레이 기록"], ["시즌", "팀 · 선수 지표"], ["리포트", "상대 팀 분석"]]],
-  ["gear", "설정", [["내 정보", "연락처 · 년차 · 목표"], ["알림", "운동 · 공지 알림"]]],
+  ["home", "홈", [["오늘", "당일 일정 · 불참 신청"], ["할 일", "미응답 투표"], ["달력", "날짜별 일정"]]],
+  ["schedule", "일정", [["다가오는", "2주 내 일정"], ["투표", "대회 · 교류전 참석 투표"], ["전체 일정", "학기 일정"]]],
+  ["record", "훈련", [["훈련 계획", "시간대별 훈련 구성"], ["훈련 노트", "훈련 회고"]]],
+  ["physical", "피지컬", [["이번 주", "요일별 운동 처방"], ["운동 시작", "세트 · 휴식 타이머"], ["기록", "운동 강도 · 웨이트 · 점프 기록"]]],
+  ["video", "영상", [["팀 영상", "경기 영상"], ["일본 고교", "일본 고교 배구 영상"]]],
+  ["trophy", "대회", [["엔트리", "라인업 · 서브 순서"], ["실시간 기록", "경기 기록"], ["정산", "대회 비용 정산"]]],
+  ["chart", "전력분석", [["경기", "영상 분석 기록"], ["시즌", "팀 · 선수 지표"], ["리포트", "상대 팀 분석"]]],
+  ["gear", "설정", [["내 정보", "연락처 · 년차 · 목표"], ["알림", "운동 · 공지 알림 설정"]]],
 ];
 const INTRO_KEY = () => "snuvt-intro2-" + uid(), intro = { i: 0, on: false };
 function introCheck(force) {

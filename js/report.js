@@ -9,7 +9,7 @@ const rpS = () => { const S = sc(); return S.rp || (S.rp = { list: undefined, op
 const rpCanEdit = () => can("analysis");
 async function rpLoad() {
   const R = rpS(); if (R.list === null) return; R.list = null;
-  try { const r = await sb.from("scout_reports").select("*").order("updated_at", { ascending: false }); R.list = r.error ? [] : r.data || []; } catch (e) { R.list = []; }
+  try { const r = await sb.from("scout_reports").select("*").order("updated_at", { ascending: false }); R.list = r.error ? [] : arRows(r.data || [], x => [x.date_to, x.created_at]); } catch (e) { R.list = []; }
   if (state.view === "scout") { state.dirty = false; render(); }
 }
 const rpCur = () => { const R = rpS(); return (R.list || []).find(x => x.id === R.open) || null; };
