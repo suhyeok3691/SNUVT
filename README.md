@@ -149,7 +149,7 @@ CLAUDE.md               Claude Code 작업 규칙 (말투 · 고칠 때 순서 �
 | `push` | 예약 작업 · 공지 트리거 | 휴대폰 알림. 알림 키는 vault에 처음 한 번 만들어 둠 |
 | `yt-latest` | 앱(로그인) | 팀 재생목록의 '마지막 업데이트' 날짜 · 영상 수 · 안 영상 목록(id · 제목) → 최근 것을 위로. 유튜브 페이지를 1분 캐시 |
 | `jp-yosen` | 예약 작업 | 현 예선 결승 · 준결승 · 3위전 영상을 경기마다 유튜브에서 찾기(일본어 · 로마자, 예선 철에만) |
-| `jp-sync` | 예약 작업 | 일본 고교 영상 모으기·태그 (mode `new` · `full` · `retag` · `fill` · `schools` · `ch` · `newschools` · `chans`) |
+| `jp-sync` | 예약 작업 | 일본 고교 영상 모으기·태그 (mode `new` · `full` · `retag` · `fill` · `schools` · `ch` · `newschools` · `chans`). 배포본은 이 저장소 파일을 커밋에 고정해 import(2026-12-08) |
 | `jp-block` | 예약 작업 | 지역 대회 결과 모으기 (koko-volley.com 지역 카테고리) |
 | `jp-roster` | 예약 작업 | 하루코 출전 명단 모으기 (春高バレー.online 명단 페이지) |
 | `jp-pref` | 예약 작업 | 현 대회 결과 모으기 (koko-volley.com 현별 글) |
