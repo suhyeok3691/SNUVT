@@ -1266,6 +1266,7 @@ function viewSettings() {
     <section class="panel set-sec"><h3>계정</h3>
       ${email ? `<div class="kv"><span>이메일</span><b>${esc(email)}</b></div>` : ""}
       ${canSwitchTeam() ? `<div class="kv"><span>팀</span><div class="seg-pick team-switch" role="radiogroup" aria-label="팀 바꾸기">${[["men", "남자부"], ["women", "여자부"]].map(([v, l]) => `<label><input type="radio" name="teamsw" value="${v}" ${TEAM.id === v ? "checked" : ""}><span>${l}</span></label>`).join("")}</div></div>` : ""}
+      ${state.coach ? `<button type="button" class="menu-item" data-act="introshow"><span>소개 카드</span><span></span><span class="go">›</span></button>` : ""}
       ${state.staff ? `<button type="button" class="menu-item" data-act="rolepick"><span>화면 보기</span><span class="small muted">${VIEW_LABEL(state.viewAs)}</span><span class="go">›</span></button>` : ""}
       <button type="button" class="menu-item" data-act="pwchange"><span>비밀번호 바꾸기</span><span></span><span class="go">›</span></button>
       <button type="button" class="menu-item danger" data-act="logout"><span>로그아웃</span><span></span><span class="go">›</span></button>
@@ -3907,6 +3908,7 @@ document.addEventListener("click", async ev => {
   if (act === "introdot") return introGo(+b.dataset.i);
   if (act === "introend") return introEnd();
   if (act === "intronever") return introEnd(true);
+  if (act === "introshow") { closeSettings(); return introCheck(true); } // 관리자: 설정 → 계정 → 소개 카드
   if (act === "nudgeon") return pushOn({ e: true, nt: true, eh: 22 });
   if (act === "nudgeoff") { lsSet(NUDGE_KEY(), 1); return pushNudge(); }
   if (act === "pushoff") return pushOff();
@@ -4797,8 +4799,10 @@ const INTRO = [
   ["gear", "설정", [["내 정보", "연락처 · 년차 · 목표"], ["알림", "운동 · 공지 알림"]]],
 ];
 const INTRO_KEY = () => "snuvt-intro2-" + uid(), intro = { i: 0, on: false };
-function introCheck() {
-  if (intro.on || state.introSeen !== false || !state.loaded || state.booting || state.recovery || !state.role || state.role === "pending" || needsSelfReg() || lsGet(INTRO_KEY())) return;
+function introCheck(force) {
+  if (document.querySelector("#intro:not(.out)")) return;
+  document.querySelectorAll("#intro.out").forEach(e => e.remove());
+  if (!force && (intro.on || state.introSeen !== false || !state.loaded || state.booting || state.recovery || !state.role || state.role === "pending" || needsSelfReg() || lsGet(INTRO_KEY()))) return;
   intro.on = true; intro.i = 0;
   document.body.insertAdjacentHTML("beforeend", `<div class="intro-bg" id="intro"><div class="intro" role="dialog" aria-modal="true" aria-label="SNUVT">
     <button class="intro-skip" type="button" data-act="introend">닫기</button>
@@ -4822,7 +4826,7 @@ function introGo(i) {
 }
 // 닫기 · 시작 = 이번만 닫음(앱을 다시 열면 또 뜸), 다시 보지 않기 = profiles.intro_seen + 이 기기
 function introEnd(never) {
-  const bg = document.getElementById("intro");
+  const bg = document.querySelector("#intro:not(.out)");
   if (never) { lsSet(INTRO_KEY(), 1); state.introSeen = true; if (sb) sb.rpc("intro_done").then(() => {}, () => {}); }
   if (!bg) return;
   document.body.classList.remove("noscroll");
