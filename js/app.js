@@ -686,11 +686,19 @@ function loadYtApi() {
 // 재생목록마다 유튜브 '마지막 업데이트' 날짜 (서버 함수 yt-latest) → 최근에 올라온 재생목록이 위로
 // 영상 화면을 열 때마다(1분 넘었으면) · 앱으로 돌아올 때 다시 받음 — 예전엔 앱을 켤 때 한 번뿐이라 켜 둔 앱엔 새 영상이 안 보였음
 let ytUpdAt = 0, ytUpdBusy = false;
+// 연도: 입력 → 제목 맨 앞 해 → 유튜브 업데이트 날짜의 해. 제목은 연도로 시작
+const vidYearFix = (title, year) => { const y = year || Number((String(title).match(/^(20\d\d)/) || [])[1]) || null; return { title: y && !String(title).startsWith(String(y)) ? `${y} ${title}`.slice(0, 80) : title, year: y }; };
+async function vidAutoYear() {
+  if (!can("video")) return;
+  for (const v of state.videos) { const u = (state.ytUpd || {})[v.id]; if (v.year || !u || !u.updated) continue;
+    const x = vidYearFix(v.title, Number(u.updated.slice(0, 4)));
+    try { ok(await sb.from("videos").update({ year: x.year, title: x.title }).eq("id", v.id)); v.year = x.year; v.title = x.title; } catch (e) { /* 다음에 다시 */ } }
+}
 async function loadYtUpd(force) {
   if (ytUpdBusy || (!force && state.ytUpd && Date.now() - ytUpdAt < 60000)) return;
   ytUpdBusy = true; ytUpdAt = Date.now(); if (!state.ytUpd) state.ytUpd = {};
   try { const r = await sb.functions.invoke("yt-latest", { body: {} });
-    if (r.data && r.data.playlists) { const same = JSON.stringify(r.data.playlists) === JSON.stringify(state.ytUpd); state.ytUpd = r.data.playlists;
+    if (r.data && r.data.playlists) { const same = JSON.stringify(r.data.playlists) === JSON.stringify(state.ytUpd); state.ytUpd = r.data.playlists; vidAutoYear();
       if (!same && state.view === "video") { if (state.vidOpen) { // 보는 영상은 그대로 두고 글자만 바꿈
           for (const h of document.querySelectorAll(".vid-head[data-id]")) { const v = state.videos.find(x => x.id === h.dataset.id), t = h.querySelector(".vid-t .small"); if (v && t) t.innerHTML = vidMeta(v); }
           const l = document.querySelector(".vid.open .vid-items"), fr = document.querySelector(".vid.open .vid-frame"), v = state.videos.find(x => x.id === state.vidOpen);
@@ -4149,7 +4157,7 @@ document.addEventListener("submit", async ev => {
     } else if (f.id === "vidForm") {
       const y = parseYt(document.getElementById("vd-url").value);
       if (!y) { toast("유튜브 재생목록이나 영상 주소를 넣어 주세요."); return; }
-      const row = { ...y, category: document.getElementById("vd-cat").value, title: txt("vd-title"), date: txt("vd-date") || null, note: txt("vd-note") || null, year: Number(txt("vd-year")) || null, both_teams: document.getElementById("vd-both").checked };
+      const row = { ...y, category: document.getElementById("vd-cat").value, title: txt("vd-title"), date: txt("vd-date") || null, note: txt("vd-note") || null, ...vidYearFix(txt("vd-title"), Number(txt("vd-year")) || null), both_teams: document.getElementById("vd-both").checked };
       if (f.dataset.id) ok(await sb.from("videos").update(row).eq("id", f.dataset.id)); else ok(await sb.from("videos").insert(row));
       state.ytUpd = null; toast(f.dataset.id ? "수정됨" : "영상 추가됨");
     } else if (f.id === "noteForm") {

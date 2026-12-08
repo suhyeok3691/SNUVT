@@ -1838,6 +1838,11 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
       state.ytUpd = { a: { updated: "2026-11-30" }, b: { updated: "2026-10-01" }, c: { updated: "2026-11-20" } }; ytUpdAt = Date.now(); state.vidCat = "all"; state.dirty = false; location.hash = "#video"; render();
       return [...document.querySelectorAll(".vid-head[data-id]")].map(h => h.dataset.id).join(); });
     assert.strictEqual(order, "c,b,a");
+    // 연도 없으면 제목 맨 앞 해 · 그것도 없으면 유튜브 업데이트 날짜의 해, 제목은 연도로 시작
+    assert.deepStrictEqual(await p.evaluate(() => [vidYearFix("경기", 2024), vidYearFix("2025 교류전", null), vidYearFix("훈련", null)]), [{ title: "2024 경기", year: 2024 }, { title: "2025 교류전", year: 2025 }, { title: "훈련", year: null }]);
+    await p.evaluate(async () => { state.videos = [{ id: "n", kind: "playlist", cat: "camp", title: "전지훈련", yt: "PLn", year: null }]; state.ytUpd = { n: { updated: "2025-07-01" } }; await vidAutoYear(); });
+    const u = (await a.writes("videos")).filter(x => x[1] === "update").at(-1);
+    assert.ok(u && u[2].year === 2025 && u[2].title === "2025 전지훈련", "업데이트 날짜로 연도");
     clean(a); await a.ctx.close();
   },
   // 2027-01-01부터 2026(시험 운영) 기록은 안 보임 · 관리자만 설정에서 다시 봄 · 부원은 못 켬
