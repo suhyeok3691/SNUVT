@@ -3212,3 +3212,33 @@ begin
   delete from public.push_subs where player_id = pid or user_id in (select id from public.profiles where player_id = pid);
   update public.players set height = null, weight = null, adjust = '{}'::jsonb where id = pid;
 end $function$;
+
+-- 2026-12-08 마감 후 변경 → 그 팀 attend(훈련 담당 · 부주장 · 관리자 · 주장) 휴대폰 알림 (push 서버 함수 kind 'late')
+CREATE OR REPLACE FUNCTION public.push_targets(kind text)
+ RETURNS TABLE(endpoint text, p256dh text, auth text)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  with t as (select (now() at time zone 'Asia/Seoul')::date as d, extract(hour from now() at time zone 'Asia/Seoul')::int as h)
+  select s.endpoint, s.p256dh, s.auth from public.push_subs s, t
+  where case kind
+    when 'evening' then s.player_id is not null and s.evening and s.evening_at = t.h and t.d = any(s.train_days)
+      and not exists (select 1 from public.logs l where l.player_id = s.player_id and l.date = t.d)
+    when 'notice' then s.notice
+    when 'late' then exists (select 1 from public.profiles p left join public.players pl on pl.id = p.player_id
+      where p.id = s.user_id and (p.role = 'coach' or (p.role = 'player' and pl.titles && array['ops', 'vice'])))
+    else false end
+$function$;
+
+create or replace function private.vote_late_push() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare nm text;
+begin
+  select name into nm from public.players where id = new.player_id;
+  perform private.push_call('late', jsonb_build_object('team', new.team_id, 'title',
+    coalesce(nm, '') || ' · ' || to_char(new.date, 'FMMM/FMDD') || ' ' || case new.kind when 'abs' then '정규 훈련' else '자율 훈련' end
+    || ' ' || case new.what when 'out' then '불참' when 'in' then '참석' else '수정' end || ' · ' || new.reason));
+  return new;
+end $$;
+create trigger vote_late_push after insert on public.vote_late for each row execute function private.vote_late_push();
