@@ -1824,6 +1824,20 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.strictEqual(await p.evaluate(() => [normNy("3년차"), normNy(""), normNy("12")].join()), "3,,");
     clean(a); await a.ctx.close();
   },
+  // 통증 · 부상은 홈 팀 현황 · 지난주 요약에 안 뜸, 본인 피지컬엔 그대로 반영
+  async painhide(b) {
+    const a = await openApp(b, "coach"), p = a.page;
+    const r = await p.evaluate(() => {
+      const pid = activePlayers()[0].id, d = iso(today());
+      (state.painChecks[pid] = state.painChecks[pid] || []).push({ id: "pcx", player_id: pid, date: d, area: "knee", during: 8, morning: 8, rest: true });
+      return { ts: teamStatusHtml(), ws: weekSummaryHtml(), mods: modsFor(activePlayers()[0]).length };
+    });
+    assert.doesNotMatch(r.ts, /아픔|통증|재활|무릎/, "팀 현황에 통증 없음");
+    assert.doesNotMatch(r.ws, /통증/, "지난주 요약에 통증 없음");
+    assert.ok(r.mods > 0, "피지컬엔 반영");
+    await a.go("home"); assert.doesNotMatch(await a.text("main"), /쉴 때도 아픔|통증 늘어남/);
+    clean(a); await a.ctx.close();
+  },
   // 팀 영상 연도 · 남녀부 함께 (보이는 범위는 DB 정책)
   async vidyear(b) {
     const a = await openApp(b, "coach"), p = a.page;

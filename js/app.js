@@ -1396,14 +1396,9 @@ const dayHead = (date, title, right = "", sub = "") => `<div class="dv-head"><di
 function teamStatusHtml() {
   const ps = activePlayers(), t = iso(today()), mon = thisMon();
   const loggedToday = ps.filter(p => logsOf(p.id).some(e => e.date === t)).length;
-  const recent = iso(addDays(today(), -3));
-  const watch = [];
+  const watch = []; // 통증 · 부상은 본인 피지컬에만 반영(팀 현황엔 안 보임)
   for (const p of ps) {
     const why = [];
-    const pc = checksOf(p.id).filter(c => c.date >= recent && painStage({ d: c.during, m: c.morning, r: c.rest }) && painStage({ d: c.during, m: c.morning, r: c.rest }) <= 2);
-    if (pc.length) { const c = pc.at(-1), st = painStage({ d: c.during, m: c.morning, r: c.rest }); why.push([st === 1 ? "crit" : "warn", `${AREA_KO[c.area]} ${c.rest ? "쉴 때도 아픔" : `운동 ${c.during ?? "—"} · 아침 ${c.morning ?? "—"}`} (${md(parseD(c.date))})`]); }
-    for (const m of modsFor(p)) if (m.stage <= 2) why.push([m.stage === 1 ? "crit" : "warn", painLabel(m) + (m.fromCheck ? " · 체크" : "")]);
-    for (const x of (state.health[p.id] || {}).injuries || []) if (x.status === "rehab") why.push(["", `${injName(x)} 재활 중`]);
     const rw = readiness(lastRpeBefore(p.id, t));
     if (rw.length) why.push(["warn", rw.join(" · ")]);
     const sum = m => logsOf(p.id).filter(e => mondayOf(e.date) === m).reduce((s, e) => s + (Number(e.rpe) || 0) * (Number(e.minutes) || 0), 0);
@@ -1498,30 +1493,26 @@ function attendHtml() {
     <div class="rec-stats">${st("팀 평균", n ? Math.round(100 * go / n) : null, "%")}${st("정규 훈련", cnt("team"), "회")}${st("교류전", cnt("friendly"), "회")}${st("대회", cnt("event"), "회")}</div>
     ${rows.length && ss.length ? `<ul class="rlist att-list">${rows.map(row).join("")}</ul>` : emptyLine("이 기간엔 훈련 · 경기 없음")}</section>`;
 }
-// 지난주 요약 (관리 → 주간 요약): 기록 · 완료율 · 통증 변화
+// 지난주 요약 (관리 → 주간 요약): 기록 · 완료율
 function weekSummaryHtml() {
-  const ps = activePlayers(), mon = dAdd(thisMon(), -7), end = dAdd(mon, 6), pm = dAdd(mon, -7);
+  const ps = activePlayers(), mon = dAdd(thisMon(), -7), end = dAdd(mon, 6);
   const inW = (d, a, b) => d >= a && d <= b;
   const rows = ps.map(p => {
     let plan = 0;
     for (let i = 0; i < 7; i++) { try { const x = planOn(p, dAdd(mon, i)); if (x.slot !== "rest" && !x.optional) plan++; } catch (e) { /* 건너뜀 */ } }
     const lg = logsOf(p.id).filter(e => inW(e.date, mon, end)), days = new Set(lg.map(e => e.date)).size;
     const cl = lg.filter(e => e.completion), done = cl.length ? Math.round(100 * cl.reduce((a, e) => a + doneVal(e.completion), 0) / cl.length) : null;
-    const peak = (a, b) => { const m = {}; for (const c of checksOf(p.id)) if (inW(c.date, a, b)) m[c.area] = Math.max(m[c.area] ?? 0, Number(c.during) || 0, Number(c.morning) || 0, c.rest ? 7 : 0); return m; };
-    const now = peak(mon, end), before = peak(pm, dAdd(mon, -1));
-    const up = Object.entries(now).filter(([a, v]) => v >= 3 && v - (before[a] ?? 0) >= 2).map(([a, v]) => `${AREA_KO[a] || a} ${before[a] ?? 0}→${v}`);
-    const flag = { log: plan > 0 && days < plan - 1, done: done != null && done < 70, pain: up.length > 0 };
-    return { p, plan, days, done, up, flag, n: Object.values(flag).filter(Boolean).length };
+    const flag = { log: plan > 0 && days < plan - 1, done: done != null && done < 70 };
+    return { p, plan, days, done, flag, n: Object.values(flag).filter(Boolean).length };
   }).sort((a, b) => b.n - a.n);
   const c = (f, t) => `<td class="num ${f ? "cell-warn" : ""}">${t}</td>`;
   const tr = r => `<tr><td><button type="button" class="btn link" data-act="open" data-pid="${esc(r.p.id)}">${esc(r.p.name)}</button></td>
-    ${c(r.flag.log, `${r.days}/${r.plan}`)}${c(r.flag.done, r.done != null ? r.done + "%" : "—")}
-    ${c(r.flag.pain, r.up.length ? `<span class="small">${esc(r.up.join(", "))}</span>` : "—")}</tr>`;
-  const head = `<thead><tr><th>선수</th><th>기록</th><th>완료율</th><th>통증↑</th></tr></thead>`;
+    ${c(r.flag.log, `${r.days}/${r.plan}`)}${c(r.flag.done, r.done != null ? r.done + "%" : "—")}</tr>`;
+  const head = `<thead><tr><th>선수</th><th>기록</th><th>완료율</th></tr></thead>`;
   const hot = rows.filter(r => r.n), rest = rows.filter(r => !r.n);
   return `<section class="panel wk-sum">
     <div class="row between"><h3>지난주 요약</h3><span class="small muted">${md(parseD(mon))} – ${md(parseD(end))}</span></div>
-    <div class="row small"><span class="chip ${rows.some(r => r.flag.log) ? "warn" : ""}">기록 부족 ${rows.filter(r => r.flag.log).length}</span><span class="chip ${rows.some(r => r.flag.pain) ? "crit" : ""}">통증 늘어남 ${rows.filter(r => r.flag.pain).length}</span></div>
+    <div class="row small"><span class="chip ${rows.some(r => r.flag.log) ? "warn" : ""}">기록 부족 ${rows.filter(r => r.flag.log).length}</span></div>
     ${hot.length ? `<div class="tw"><table>${head}<tbody>${hot.map(tr).join("")}</tbody></table></div>` : `<p class="small muted">걸리는 선수 없음</p>`}
     ${rest.length ? `<details><summary class="small muted">나머지 ${rest.length}명</summary><div class="tw"><table>${head}<tbody>${rest.map(tr).join("")}</tbody></table></div></details>` : ""}
     
