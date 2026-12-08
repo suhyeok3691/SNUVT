@@ -1833,6 +1833,11 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     await p.click('#vidForm button[type="submit"]'); await p.waitForTimeout(500);
     const w = (await a.writes("videos")).find(x => x[1] === "insert");
     assert.ok(w, "저장"); assert.strictEqual(w[2].year, 2025); assert.strictEqual(w[2].both_teams, true);
+    // 연도 먼저 · 같은 해는 최근 업데이트 순(옛 재생목록이 최근에 업데이트돼도 아래)
+    const order = await p.evaluate(() => { state.videos = [{ id: "a", kind: "playlist", cat: "match", title: "2024 옛날", yt: "PLa", year: 2024 }, { id: "b", kind: "playlist", cat: "match", title: "2026 대회", yt: "PLb", year: 2026 }, { id: "c", kind: "playlist", cat: "practice", title: "2026 훈련", yt: "PLc", year: 2026 }];
+      state.ytUpd = { a: { updated: "2026-11-30" }, b: { updated: "2026-10-01" }, c: { updated: "2026-11-20" } }; ytUpdAt = Date.now(); state.vidCat = "all"; state.dirty = false; location.hash = "#video"; render();
+      return [...document.querySelectorAll(".vid-head[data-id]")].map(h => h.dataset.id).join(); });
+    assert.strictEqual(order, "c,b,a");
     clean(a); await a.ctx.close();
   },
   // 2027-01-01부터 2026(시험 운영) 기록은 안 보임 · 관리자만 설정에서 다시 봄 · 부원은 못 켬

@@ -698,7 +698,7 @@ async function loadYtUpd(force) {
   } catch (e) { /* 못 읽으면 추가한 순서 */ } finally { ytUpdBusy = false; }
 }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && state.view === "video") loadYtUpd(); });
-const vidKey = v => { const u = (state.ytUpd || {})[v.id]; return (u && u.updated) || v.date || ""; };
+const vidKey = v => { const u = (state.ytUpd || {})[v.id], d = (u && u.updated) || v.date || ""; return (v.year ? String(v.year) : d.slice(0, 4) || "0000") + d; }; // 연도 먼저(옛 재생목록에 영상이 새로 붙어도 아래), 그다음 최근 업데이트
 function viewVideo() {
   loadYtUpd();
   const cat = state.vidCat || "all", list = state.videos.filter(v => cat === "all" || v.cat === cat).map((v, i) => [v, i]).sort((a, b) => vidKey(b[0]).localeCompare(vidKey(a[0])) || a[1] - b[1]).map(x => x[0]);
