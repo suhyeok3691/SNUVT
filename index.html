@@ -2485,6 +2485,11 @@ svg.lk { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-wid
 :root[data-ui="soft"] .sheet form > .row:last-child:has(> button[type="submit"]) { position: sticky; bottom: -18px; z-index: 3; background: var(--surface); margin: 4px -18px -18px; padding: 10px 18px 18px; border-top: 1px solid var(--line); }
 :root[data-ui="soft"] .sheet form > .row:last-child > button[type="submit"].primary { flex: 1; min-height: 46px; }
 :root[data-ui="soft"] .sheet form > button[type="submit"]:last-child { position: sticky; bottom: 0; z-index: 3; width: 100%; min-height: 48px; box-shadow: 0 0 0 14px var(--surface); }
+/* 참석 인원 칩 = 누르면 명단 · 확인 사항(마감 후 변경) 카드 */
+button.chip-btn { font: inherit; font-size: 12px; cursor: pointer; border: 0; }
+button.chip-btn:hover { filter: brightness(.95); }
+.late-box .late-list { margin: 4px 0 10px; }
+.late-box .late-list li:last-child { border-bottom: 0; }
 </style>
 </head>
 <body>
@@ -2515,6 +2520,6 @@ svg.lk { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-wid
 <script src="js/live.js?v=255"></script>
 <script src="js/report.js?v=10"></script>
 <script src="js/money.js?v=9"></script>
-<script src="js/app.js?v=366"></script>
+<script src="js/app.js?v=367"></script>
 </body>
 </html>
