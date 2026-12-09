@@ -423,12 +423,20 @@ function header() {
   }
 }
 
+// 홈 큰 날짜가 위로 사라지면 머리띠에 작게 (큰 제목 접힘)
+function heroTitle() {
+  const t = document.getElementById("ltitle"); if (!t) return;
+  if (state.view !== "home") { document.documentElement.classList.remove("hero-gone"); return; }
+  const h = document.querySelector("main .hh-d"), gone = !!h && h.getBoundingClientRect().bottom < 56, v = gone ? h.textContent : "";
+  if (t.textContent !== v) t.textContent = v;
+  document.documentElement.classList.toggle("hero-gone", gone);
+}
 // 새 틀: 머리띠 큰 제목(섹션 이름, 스크롤하면 작아짐) · 설정 대신 내 등번호(없으면 이름 첫 글자) 동그라미
 function softHead(sec) {
   const brand = document.querySelector("header.top .brand"); if (!brand) return;
   let t = document.getElementById("ltitle");
   if (!t) { t = document.createElement("h2"); t.id = "ltitle"; brand.querySelector(".home-link").after(t);
-    addEventListener("scroll", () => document.documentElement.classList.toggle("scrolled", scrollY > 8), { passive: true }); }
+    addEventListener("scroll", () => { document.documentElement.classList.toggle("scrolled", scrollY > 8); heroTitle(); }, { passive: true }); }
   t.textContent = state.view === "home" ? "" : sec ? sec.label : "";
   document.documentElement.dataset.sec = SECTION_OF[state.view] || "home"; // 메뉴마다 색 포인트(--sec)
   // 동그라미: 등번호가 있으면 등번호(등번호 글꼴), 없으면(매니저 등) 이름 첫 글자
@@ -2092,8 +2100,8 @@ const addBtn = (form, label) => `<button class="btn add" type="button" data-act=
 function viewSeason() {
   // 새 틀: 달력을 크게 먼저, 다가오는 일정은 1주만 짧게 (2주 목록이 화면을 너무 차지해서)
   const n = 7, wk = "1주";
-  const { t } = seasonRange(), me = playerOf(state.myPid), l = upcomingAll(t, n, me);
-  const list = `<section class="sec sched-list"><h3>다가오는 일정 <span class="small muted">${wk}</span></h3>${l ? `<ul class="attend">${l}</ul>` : emptyLine(`${wk} 안에 일정 없음`)}</section>`, cal = `<section class="sec sched-cal">${calHtml(me)}</section>`;
+  const { t } = seasonRange(), me = playerOf(state.myPid), l = upcomingAll(t, n, me, true);
+  const list = `<section class="sec sched-list"><h3>다가오는 일정 <span class="small muted">${wk}</span></h3>${l.length ? agendaHtml(l) : emptyLine(`${wk} 안에 일정 없음`)}</section>`, cal = `<section class="sec sched-cal">${calHtml(me)}</section>`;
   return `<div class="sched-cols">${cal + list}</div>`;
 }
 // 달력: 정규 훈련 · 자율 훈련 · 교류전 · 대회 색을 나눠서 한 달을 한눈에
@@ -2342,7 +2350,7 @@ const frTime = f => f.start ? `${f.start}${f.end ? "–" + f.end : ""}` : "";
 const tdLabel = i => i.slot === "friendly" ? [frName(i.friendly.opponent), frTime(i.friendly)].filter(Boolean).join(" · ") : `정규 훈련 · ${i.teamTime || "18:00–21:00"}`;
 const openLabel = o => ["자율 훈련", o.start ? `${o.start}${o.end ? "–" + o.end : ""}` : "", o.place].filter(Boolean).join(" · ");
 // 2주 안 전체 일정: 훈련·자율·교류전·OB전 + 대회·트라이아웃 + 교내 대회 (날짜순)
-function upcomingAll(from, n, me) {
+function upcomingAll(from, n, me, raw) {
   const to = dAdd(from, n - 1), out = upcoming(from, n).map(x => ({ d: x.date, o: 1, html: attendLi(x, me) }));
   const row = (d, k, label, sub, side) => `<li><div class="at-when"><b>${longDate(parseD(d))}</b><span class="small"><i class="dot k-${k}"></i>${esc(label)}${sub ? ` <span class="muted">${esc(sub)}</span>` : ""}</span></div><div class="at-side">${side || ""}</div></li>`;
   for (const e of normEvents(events())) if (e.id && ["major", "minor", "tryout"].includes(e.kind) && e.end >= from && e.start <= to) {
@@ -2353,7 +2361,14 @@ function upcomingAll(from, n, me) {
     const ms = c.matches.filter(m => m.date === d), r = myRefs(c).find(x => x.m.date === d);
     out.push({ d, o: 0, html: row(d, "cup", c.name, ms.length ? `${ms.length}경기` : "", `${r ? `<span class="chip warn">내 ${r.role}</span>` : ""}${me ? availBtns(c, d) : ""}<button class="btn link small" type="button" data-act="view" data-v="campus">›</button>`) });
   }
-  return out.sort((a, b) => a.d.localeCompare(b.d) || a.o - b.o).map(x => x.html).join("");
+  out.sort((a, b) => a.d.localeCompare(b.d) || a.o - b.o);
+  return raw ? out : out.map(x => x.html).join("");
+}
+// 일정 목록(아젠다): 날짜는 왼쪽 열에 한 번(스크롤해도 붙어 있음), 그날 일정은 오른쪽에 차례로
+function agendaHtml(rows) {
+  const t = iso(today()), days = [];
+  for (const r of rows) { const g = days.at(-1); if (g && g.d === r.d) g.l.push(r.html); else days.push({ d: r.d, l: [r.html] }); }
+  return `<ul class="agenda">${days.map(({ d, l }) => { const x = parseD(d); return `<li class="ag-day${d === t ? " today" : ""}"><div class="ag-d" aria-label="${longDate(x)}"><b>${x.getDate()}</b><span>${d === t ? "오늘" : DOW_KO[x.getDay()]}</span></div><ul class="attend">${l.join("")}</ul></li>`; }).join("")}</ul>`;
 }
 // 부원용 불참 명단(사유 없음)
 const absNames = ps => ps.length ? `<p class="at-names small"><span class="chip warn">불참 ${ps.length}</span> ${ps.map(p => esc(p.name)).join(" · ")}</p>` : "";
@@ -3041,6 +3056,16 @@ function todayAbsHtml() {
 // 투표 버튼: 누르면 가운데 창에서 참가 / 불참 (불참은 사유)
 const voteBtn = (type, id, cur) => { const o = type === "open" ? openById(id) : null, lk = o && voteLate(o.date, o);
   return `<button type="button" class="btn small vote-btn ${cur ? "voted " + cur : "primary"}${lk ? " locked" : ""}" data-act="voteopen" data-type="${type}" data-id="${esc(id)}">${lk ? LOCK_SVG : ""}${cur === "go" ? "참" : cur === "no" ? "불참" : "투표"}</button>`; };
+// 홈 투표 줄: 참 · 불참 두 칸 바로 누름 (참 = 바로 저장, 불참 = 사유 창). 마감 지난 자율 훈련은 예전 버튼
+const voteSeg = (type, id, cur) => { const o = type === "open" ? openById(id) : null; if (o && voteLate(o.date, o)) return voteBtn(type, id, cur);
+  const b = (go, l) => `<button type="button" class="${cur === go ? "on " + go : ""}" data-act="votequick" data-go="${go === "go" ? 1 : 0}" data-type="${type}" data-id="${esc(id)}" aria-pressed="${cur === go}">${l}</button>`;
+  return `<span class="vote-seg" role="group" aria-label="참 · 불참">${b("go", "참")}${b("no", "불참")}</span>`; };
+function voteQuick(type, id, go) {
+  openVote(type, id);
+  const box = document.getElementById("confirmBox"), f = box.querySelector("#voteForm"), r = f && f.querySelector(`input[name="vt-go"][value="${go ? 1 : 0}"]`); if (!r) return;
+  r.checked = true; r.dispatchEvent(new Event("change", { bubbles: true }));
+  if (go) { box.hidden = true; f.requestSubmit(); }
+}
 function openVote(type, id) {
   let title = "", when = "", cur = null, withReason = type !== "open";
   if (type === "cup") { const [cid, d] = id.split("|"), c = cupById(cid) || {}; title = c.name || "교내 대회"; when = d ? dayKo(d) : ""; const v = c.id ? availOf(c, d)[state.myPid] : null; cur = v ? { going: v.going, reason: v.reason, note: v.note } : null; }
@@ -3448,6 +3473,16 @@ function runFinishHtml() {
       <label class="fl">시간 (분)<input type="number" id="rn-min" inputmode="numeric" min="1" max="400" value="${mins < 10 ? r.minutes : mins}"></label>
     </div><div class="row"><button class="btn primary" type="submit">세션 기록 저장</button><button class="btn link" type="button" data-act="runback">운동으로 돌아가기</button></div></form>`;
 }
+// 아래 창: 맨 위(손잡이 · 제목 줄)를 잡아 아래로 끌면 닫힘 (휴대폰)
+function sheetDrag(sh) {
+  if (!sh) return;
+  let y0 = null, dy = 0;
+  sh.addEventListener("touchstart", e => { const t = e.touches[0]; y0 = innerWidth < 700 && t.clientY - sh.getBoundingClientRect().top < 64 && !e.target.closest("input, select, textarea, button") ? t.clientY : null; dy = 0; }, { passive: true });
+  sh.addEventListener("touchmove", e => { if (y0 == null) return; dy = Math.max(0, e.touches[0].clientY - y0); sh.style.transition = "none"; sh.style.transform = `translateY(${dy}px)`; }, { passive: true });
+  const end = () => { if (y0 == null) return; y0 = null; sh.style.transition = "transform .2s ease"; sh.style.transform = "";
+    if (dy > 90) closeSheet(); setTimeout(() => { sh.style.transition = ""; }, 220); };
+  sh.addEventListener("touchend", end, { passive: true }); sh.addEventListener("touchcancel", end, { passive: true });
+}
 function closeSheet() { clearInterval(timer.h); timer.running = false; document.getElementById("sheet").hidden = true; document.body.classList.remove("noscroll"); }
 document.addEventListener("keydown", ev => {
   if (ev.key === "Escape") closeSheet();
@@ -3518,6 +3553,7 @@ function render(soft) {
     else smLd.forEach(p => { const e = lvAt(main, p); if (e && !e.querySelector(".loader")) reveal([e]); });
   }
   dupTitle(main);
+  heroTitle();
   navSave();
   refreshSettings();
   scoutDock();
@@ -3784,6 +3820,7 @@ document.addEventListener("click", async ev => {
     return;
   }
   if (act === "voteopen") { ev.preventDefault(); return openVote(b.dataset.type, b.dataset.id); }
+  if (act === "votequick") { ev.preventDefault(); if (b.dataset.go === "1" && b.classList.contains("on")) return; return voteQuick(b.dataset.type, b.dataset.id, b.dataset.go === "1"); }
   if (act.startsWith("jp")) {
     const J = jp(), v = b.dataset.v;
     if (act === "jpplay") J.open = J.open === b.dataset.id && !b.dataset.keep ? null : b.dataset.id;
@@ -4940,6 +4977,7 @@ function boot() {
 }
 if (typeof document !== "undefined" && document.getElementById("main")) {
   document.body.insertAdjacentHTML("beforeend", `<div class="sheet-bg" id="sheet" hidden><div class="sheet" role="dialog" aria-modal="true" data-act="noop"><div class="sheet-body"></div></div></div>`);
+  sheetDrag(document.querySelector("#sheet .sheet"));
   document.body.insertAdjacentHTML("beforeend", `<div class="setpanel-bg" id="setpanel" hidden><aside class="setpanel" aria-label="설정" data-act="noop"><div class="setpanel-body"></div></aside></div>`);
   document.body.insertAdjacentHTML("beforeend", `<div class="drawer-bg" id="drawer" hidden data-act="drawerclose"><aside class="drawer" aria-label="전체 메뉴" data-act="noop"><div class="drawer-body"></div></aside></div>`);
   boot();

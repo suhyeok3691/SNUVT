@@ -2456,6 +2456,35 @@ svg.lk { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-wid
 :root[data-ui="soft"] .cd.today { background: var(--fill); }
 :root[data-ui="soft"] .cd.today .n, :root[data-ui="soft"] .cd.today .cl { color: #fff; }
 :root[data-ui="soft"] .up-dd { background: #fff; color: #0f0f70; }
+/* 모빈 참고 업그레이드 (2026-12-09) */
+/* ① 홈 투표: 참 · 불참 두 칸 바로 누름 */
+:root[data-ui="soft"] .vote-seg { display: inline-flex; flex: none; padding: 3px; gap: 2px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); }
+:root[data-ui="soft"] .vote-seg button { border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 13.5px; font-weight: 700; min-width: 52px; min-height: 32px; padding: 0 12px; border-radius: 999px; cursor: pointer; transition: background .15s, color .15s; }
+:root[data-ui="soft"] .vote-seg button.on.go { background: var(--fill); color: #fff; }
+:root[data-ui="soft"] .vote-seg button.on.no { background: var(--crit-soft); color: var(--crit); }
+:root[data-ui="soft"] .vote-seg:has(.on) button:not(.on) { color: var(--muted); font-weight: 600; }
+/* ② 홈 큰 날짜 접힘: 위로 사라지면 머리띠에 작게 */
+:root[data-ui="soft"][data-view="home"].hero-gone #ltitle { animation: ltIn .22s ease; }
+:root[data-ui="soft"][data-view="home"].hero-gone header.top .home-link h1 { display: none; }
+@keyframes ltIn { from { opacity: 0; transform: translateY(6px); } }
+/* ③ 아래 창: 제목 줄 위에 붙음 · 저장 버튼 바닥에 붙음(넓게) */
+:root[data-ui="soft"] .sheet-body > .row.between:first-child { position: sticky; top: -18px; z-index: 3; background: var(--surface); margin: -8px -18px 0; padding: 8px 18px 8px; }
+/* ④ 일정 목록(아젠다): 날짜는 왼쪽 열 한 번 · 휴대폰에선 스크롤해도 붙어 있음 */
+:root[data-ui="soft"] .agenda { list-style: none; margin: 0; padding: 0; }
+:root[data-ui="soft"] .ag-day { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 14px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+:root[data-ui="soft"] .ag-day:last-child { border-bottom: 0; }
+:root[data-ui="soft"] .ag-d { align-self: start; display: grid; justify-items: center; gap: 3px; padding: 12px 0 8px; background: var(--bg); }
+:root[data-ui="soft"] .ag-d b { font-family: var(--f-data); font-size: 26px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+:root[data-ui="soft"] .ag-d span { font-size: 12px; font-weight: 600; color: var(--muted); }
+:root[data-ui="soft"] .ag-day.today .ag-d b, :root[data-ui="soft"] .ag-day.today .ag-d span { color: var(--fill); }
+:root[data-ui="soft"] .agenda .attend > li { border-bottom: 1px solid var(--line); }
+:root[data-ui="soft"] .agenda .attend > li:last-child { border-bottom: 0; }
+:root[data-ui="soft"] .agenda .at-when > b { display: none; }
+:root[data-ui="soft"] .agenda .at-when .small { font-size: 15px; font-weight: 600; color: var(--ink); }
+@media (max-width: 699px) { :root[data-ui="soft"] .ag-d { position: sticky; top: calc(116px + env(safe-area-inset-top, 0px)); } }
+:root[data-ui="soft"] .sheet form > .row:last-child:has(> button[type="submit"]) { position: sticky; bottom: -18px; z-index: 3; background: var(--surface); margin: 4px -18px -18px; padding: 10px 18px 18px; border-top: 1px solid var(--line); }
+:root[data-ui="soft"] .sheet form > .row:last-child > button[type="submit"].primary { flex: 1; min-height: 46px; }
+:root[data-ui="soft"] .sheet form > button[type="submit"]:last-child { position: sticky; bottom: 0; z-index: 3; width: 100%; min-height: 48px; box-shadow: 0 0 0 14px var(--surface); }
 </style>
 </head>
 <body>
@@ -2481,11 +2510,11 @@ svg.lk { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-wid
 <script src="js/guide.js?v=199"></script>
 <script src="js/motion.js?v=7"></script>
 <script src="js/library.js?v=200"></script>
-<script src="js/campus.js?v=204"></script>
+<script src="js/campus.js?v=209"></script>
 <script src="js/court.js?v=259"></script>
 <script src="js/live.js?v=255"></script>
 <script src="js/report.js?v=10"></script>
 <script src="js/money.js?v=9"></script>
-<script src="js/app.js?v=360"></script>
+<script src="js/app.js?v=365"></script>
 </body>
 </html>
