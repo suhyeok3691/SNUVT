@@ -1186,6 +1186,38 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     clean(a); await a.ctx.close();
   },
   // 시즌 화면: 팀 카드(효율 .300 · 리시브 0~3 · 서브 0~4 · 세트당) · 예전 선수 × 경기 표 · 로테 · 공격 종류 · 패스 (번호로 넣은 서울대 경기 포함)
+  // 분석 대상 팀 · 빠진 기록 감지: 대충 본 팀 기록은 팀별 · 시즌 · 리포트 통계에서 뺌
+  async scfocus(b) {
+    const a = await openApp(b, "coach"), p = a.page;
+    await a.go("scout"); await p.waitForTimeout(200);
+    await p.evaluate(() => { const S = sc(), ev = [];
+      S.matches.push({ id: "mx", title: "KUSF FINAL", date: "2026-10-31", team: "경희대", opponent: "경북대", division: "6", kind: "match", lineup: {} });
+      for (let r = 1; r <= 20; r++) { const t = "2026-10-31T10:" + String(r).padStart(2, "0") + ":0";
+        ev.push({ id: "s" + r, match_id: "mx", set_no: 1, rally: r, side: "us", opp_no: 1, skill: "serve", action: "s2", grade: "+", created_at: t + "0Z" });
+        const opPt = r % 4 === 0;
+        ev.push({ id: "a" + r, match_id: "mx", set_no: 1, rally: r, side: opPt ? "opp" : "us", opp_no: opPt ? 9 : 2, skill: "attack", action: "kill", grade: "#", point: opPt ? "opp" : "us", created_at: t + "5Z" }); }
+      S.events.mx = ev; S.points.mx = []; S.all = true; state.dirty = false; render(); });
+    const cov = () => p.evaluate(() => { const m = sc().matches.find(x => x.id === "mx"); return [ctCover(m, sc().events.mx, "us"), ctCover(m, sc().events.mx, "opp")]; });
+    assert.deepStrictEqual(await cov(), ["", "low"], "득점 랠리 중 경북대 기록 25% → 기록 부족");
+    await p.click('[data-act="scltab"][data-k="opp"]'); await p.waitForTimeout(150);
+    await p.selectOption("#scOppSel", "경북대"); await p.waitForTimeout(150);
+    { const t = await a.text("main"); assert.match(t, /제외 1경기/); assert.match(t, /상대 입력 없음/, "경북대 선수 기록 안 셈"); assert.match(t, /기록 부족/); }
+    await p.selectOption("#scOppSel", "경희대"); await p.waitForTimeout(150);
+    { const t = await a.text("main"); assert.doesNotMatch(t, /제외/); assert.match(t, /#2/); }
+    // 분석 대상 = 분석 팀만 → 상대는 대상 아님, 분석 탭에서 흐리게
+    await p.evaluate(() => { sc().matches.find(x => x.id === "mx").focus = "us"; });
+    assert.deepStrictEqual(await cov(), ["", "out"]);
+    await p.click('[data-act="scopen"][data-id="mx"]'); await p.waitForTimeout(200);
+    await p.click('[data-act="sctab"][data-k="stats"]'); await p.waitForTimeout(200);
+    assert.strictEqual(await p.$$eval("section.ct-ref", l => l.length), 1); assert.match(await a.text("section.ct-ref h3"), /경북대.*대상 아님/);
+    // Match Setup: 분석 대상 칸 저장
+    await p.evaluate(() => openScoutForm("mx")); await p.waitForTimeout(100);
+    assert.strictEqual(await p.$eval("#scf-focus", e => e.value), "us");
+    await p.selectOption("#scf-focus", "opp"); await p.click('#scForm button[type="submit"]'); await p.waitForTimeout(400);
+    const w = await p.evaluate(() => (window.__w || []).filter(x => x[0] === "scout_matches").map(x => x[2] && x[2].focus));
+    assert.ok(w.includes("opp"), "focus 저장");
+    clean(a); await a.ctx.close();
+  },
   async seasonview(b) {
     const a = await openApp(b, "coach", { width: Number(process.env.W || 390) }), p = a.page;
     await a.go("scout"); await p.waitForTimeout(300);

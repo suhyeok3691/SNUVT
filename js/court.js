@@ -850,6 +850,23 @@ document.addEventListener("keydown", ev => {
 
 /* ---------- 분석: 기록지 (예전 프로그램 엑셀 요약과 같은 항목) · 상대 로테이션별 ---------- */
 const ctReal = l => l.filter(e => e.action !== CT_PT && e.action !== CT_SUB && e.action !== CT_LIB && e.action !== CT_CFG);
+// 분석 대상 팀(scout_matches.focus: null 양 팀 · us · opp) + 빠진 기록 감지 → 그 팀 기록을 통계에 쓸지
+// "out" = 대상 아님, "low" = 득점 랠리 중 그 팀 기록이 있는 랠리 80% 밑 또는 공격 수가 상대의 60% 밑(상대 20개 이상), "" = 씀
+const CT_FOCUS = [["", "양 팀"], ["us", "분석 팀만"], ["opp", "상대 팀만"]];
+function ctCover(m, ev, side) {
+  if (!m) return "";
+  if (m.focus && m.focus !== side) return "out";
+  ev = ev || []; const keys = new Set(), hit = new Set();
+  for (const e of ev) if (e.point && e.rally != null) keys.add(e.set_no + ":" + e.rally);
+  if (keys.size < 10) return "";
+  const real = ctReal(ev);
+  for (const e of real) { const k = e.set_no + ":" + e.rally; if (e.side === side && keys.has(k)) hit.add(k); }
+  if (hit.size / keys.size < .8) return "low";
+  const atk = s => real.filter(e => e.side === s && e.skill === "attack").length, mine = atk(side), oth = atk(ctOther(side));
+  return oth >= 20 && mine < oth * .6 ? "low" : "";
+}
+const ctUse = (m, side) => !ctCover(m, (sc().events || {})[m.id], side);
+const ctCoverChip = c => c === "out" ? `<span class="chip ct-cov">대상 아님</span>` : c === "low" ? `<span class="chip warn ct-cov">기록 부족</span>` : "";
 // 예전 프로그램 calculate_team_stats 그대로 (동작 이름으로 셈)
 // bout = Block Out Kill: 공격이 블록 맞고 나감 → 공격수 득점 (2026-11-02 더함)
 const CT_CNT = { att_pt: ["kill", "tip", "dump", "down", "opk", "bout"], att_err: ["aerr", "tiperr", "dumperr", "downerr", "backrow"], att_in: ["inplay"],
