@@ -1308,7 +1308,7 @@ function viewHome() {
   // 큰 날짜 + 오늘 할 것 → 할 일(승인 대기 · 학사일정 · 미응답 투표 한 구역) → 공지 → 달력
   const jobs = [pendingHtml(), lateJob(), tm.length ? homeGo(`data-act="termedit" data-id="${tm[0]}"`, "학사일정", `${termLab(tm[0])} 개강·종강 넣기`) : ""].filter(Boolean);
   // 새 틀: 공지가 맨 위(관리자는 가입 승인 · 학사일정 '할 일' 다음), 투표는 공지 안에 같이
-  return `${homeHero(me)}<div class="home-cols"><div class="hc">${jobs.length ? `<section class="panel my-votes home-todo"><div class="mv-head"><h3>할 일</h3><span class="chip warn">${jobs.length}</span></div><ul class="mv-list">${jobs.map(h => `<li class="mv-row">${h}</li>`).join("")}</ul></section>` : ""}${homeVotesHtml(myVoteRows())}${noticesHtml()}${painAsk(me)}${upRailHtml()}<div id="pushNudge"></div></div><div class="hc"><section class="panel home-cal">${calHtml(me, true)}</section>${todayAbsHtml()}${can("full") || can("training") ? teamStatusHtml() : ""}</div></div>`; // 새 틀: 남녀부 똑같이 — 선수로 등록 안 된 팀(관리자만)이어도 아래 기능 타일 없음(메뉴가 있음)
+  return `${homeHero(me)}<div class="home-cols"><div class="hc">${jobs.length ? `<section class="panel my-votes home-todo"><div class="mv-head"><h3>할 일</h3><span class="chip warn">${jobs.length}</span></div><ul class="mv-list">${jobs.map(h => `<li class="mv-row">${h}</li>`).join("")}</ul></section>` : ""}${noticesHtml()}${homeVotesHtml(myVoteRows())}${painAsk(me)}${upRailHtml()}<div id="pushNudge"></div></div><div class="hc"><section class="panel home-cal">${calHtml(me, true)}</section>${todayAbsHtml()}${can("full") || can("training") ? teamStatusHtml() : ""}</div></div>`; // 새 틀: 남녀부 똑같이 — 선수로 등록 안 된 팀(관리자만)이어도 아래 기능 타일 없음(메뉴가 있음)
 }
 // 다가오는 일정 카드 (가로로 넘김, 종류마다 다른 배경 그림 bg-major · minor · ob · fr · cup · try): 30일 안 대회 · 교류전 · 교내 대회 · OB전 · 트라이아웃
 function upRailHtml() {
@@ -2397,7 +2397,7 @@ const sortedNotices = () => [...state.notices].sort((a, b) => (b.pinned - a.pinn
 const SEEN_KEY = () => "snuvt-notice-seen-" + uid();
 // 공지는 홈 맨 위: 고정 + 최근 2주, 나머지는 '지난 공지'로 접어 둠. 관리자는 여기서 올리고 고정·삭제
 // votes(새 틀): 내 투표 줄을 공지 맨 위에 같이 띄움 — 안 한 투표는 공지처럼, 응답한 건 접어 둠
-// 홈 투표: 공지와 따로 한 카드 — 안 한 투표 먼저, 응답한 투표도 접지 않고 그대로(내 답 보이고 바로 바꿈)
+// 홈 투표: 공지 다음 따로 한 카드 — 안 한 투표 먼저, 응답한 투표도 접지 않고 그대로(내 답 보이고 바로 바꿈)
 function homeVotesHtml(votes) {
   const vt = votes ? votes.todo : [], vd = votes ? votes.done : [];
   if (!vt.length && !vd.length) return "";

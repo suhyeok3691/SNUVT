@@ -1378,7 +1378,7 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     await a.go("season"); await p.mouse.wheel(0, 300); await p.waitForTimeout(300);
     assert.ok(await p.$eval("#amBtn", e => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && getComputedStyle(e).visibility !== "hidden"; }), "스크롤해도 메뉴 버튼 그대로");
     await a.go("home");
-    assert.ok(await p.evaluate(() => { const v = document.querySelector("main .home-votes"), n = document.querySelector("main .notices:not(.home-votes)"); return v && n && v.getBoundingClientRect().top < n.getBoundingClientRect().top; }), "투표가 공지 위 따로");
+    assert.ok(await p.evaluate(() => { const v = document.querySelector("main .home-votes"), n = document.querySelector("main .notices:not(.home-votes)"); return v && n && n.getBoundingClientRect().top < v.getBoundingClientRect().top; }), "투표는 공지 다음 따로");
     await a.go("scout"); await p.click('[data-act="scopen"][data-id="m1"]'); await p.waitForTimeout(400);
     assert.deepStrictEqual(await p.$$eval(".ct-btns .btn", l => l.map(x => x.textContent.trim())), ["Undo", "Settings", "Change Court", "Edit Lineup", "Export Excel"]);
     await p.click('[data-act="ctcfg"]'); await p.waitForTimeout(300);
@@ -1399,7 +1399,7 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     const c = await openApp(b, "coach"), q = c.page;
     await c.go("home");
     assert.match(await c.text(".home-todo"), /^할 일 2 가입 승인 1명 대기 › 학사일정 2026 2학기 개강·종강 넣기 ›$/);
-    assert.match(await c.text(".home-votes .nt-vote"), /9인제 OO배/, "투표는 공지 위 따로");
+    assert.match(await c.text(".home-votes .nt-vote"), /9인제 OO배/, "투표는 공지 다음 따로");
     assert.strictEqual(await q.$(".pending-pill"), null, "회색 칸 없음");
     await q.click('.home-todo [data-act="view"][data-v="intake"]'); await q.waitForTimeout(300);
     assert.strictEqual(await q.evaluate(() => state.view), "intake");
@@ -1870,7 +1870,7 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.ok(!(await c.page.$(".td-pain")), "이번 달 기록 있으면 안 뜸");
     clean(c); await c.ctx.close();
   },
-  // 홈 투표: 공지와 따로 한 카드 · 공지보다 위 · 응답한 투표도 접지 않고 그대로(내 답 보임)
+  // 홈 투표: 공지와 따로 한 카드 · 공지 다음 · 응답한 투표도 접지 않고 그대로(내 답 보임)
   async homevotes(b) {
     const a = await openApp(b, "coach"), p = a.page;
     await a.go("home");
