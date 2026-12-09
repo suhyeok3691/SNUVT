@@ -1508,6 +1508,7 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.match(await c.text("#sheet .late-list"), /홍길동 불참 11\/4 \(수\) 정규 훈련 병원 예약/);
     await q.click('#sheet [data-act="lateseen"]'); await q.waitForTimeout(300);
     assert.doesNotMatch(await c.text("main"), /마감 후 변경/);
+    await c.go("season"); assert.match(await c.text("main"), /정규 훈련[^]*참석 \d+/, "일정에 참석 인원");
     clean(c); await c.ctx.close();
   },
   // 새 스타일(하나뿐): 예전 화면 고르기 없음 · 홈 '다가오는 일정' 가로 카드 → 누르면 그 대회

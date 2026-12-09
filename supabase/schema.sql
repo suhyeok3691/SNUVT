@@ -3359,3 +3359,26 @@ alter policy "mine read" on public.settle_items using ((author = (select auth.ui
 create index if not exists settle_items_paid_by on public.settle_items (paid_by);
 create index if not exists settle_items_team on public.settle_items (team_id);
 create index if not exists vote_late_seen_by on public.vote_late (seen_by);
+
+-- 2026-12-09 고침: 마감 뒤 불참이 저장 안 되던 문제. absences 에서 new.going 을 읽어 42703 (plpgsql 의 and 는 끝까지 계산) → open_votes 일 때만 비교
+create or replace function private.vote_late_guard() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare r record; d date; sid uuid;
+begin
+  if tg_op = 'DELETE' then r := old; else r := new; end if;
+  if r.player_id is distinct from private.my_player_id() then return r; end if;
+  if tg_table_name = 'absences' then d := r.date;
+  else
+    sid := r.session_id;
+    if tg_op = 'UPDATE' then
+      if new.going = old.going then return r; end if;
+    end if;
+    select o.date into d from public.open_sessions o where o.id = sid;
+  end if;
+  if d is null or d < (now() at time zone 'Asia/Seoul')::date or now() < private.vote_due(d, sid) then return r; end if;
+  if not exists (select 1 from public.vote_late l where l.player_id = r.player_id and l.date = d and l.ref_id is not distinct from sid
+    and l.kind = case when tg_table_name = 'absences' then 'abs' else 'open' end and l.created_at > now() - interval '10 minutes') then
+    raise exception 'vote_late' using errcode = 'P0001';
+  end if;
+  return r;
+end $$;
