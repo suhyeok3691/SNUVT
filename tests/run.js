@@ -1574,6 +1574,9 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     // 검토(2026-12-05): 어느 순간에도 손 · 발 · 머리가 바닥을 뚫지 않음
     const under = await p.evaluate(() => Object.keys(MO_LIB).filter(k => !MO_LIB[k].draw && moFrames(MO_LIB[k]).frames.some(f => { const J = moJoints(f, MO_LIB[k]); return [...J.leg.flat(), ...J.arm.flat(), J.hc].some(q => q[1] < -1.6); })));
     assert.deepStrictEqual(under, [], "바닥 뚫는 동작");
+    // 미는 · 당기는 동작: 팔을 굽히면 팔꿈치는 어깨보다 뒤(발 쪽) — 머리 쪽으로 가면 틀린 자세
+    const elbow = await p.evaluate(() => ["pushup", "kneepush", "clappush", "pikepush", "invrow"].filter(k => moFrames(MO_LIB[k]).frames.some(f => moJoints(f, MO_LIB[k]).arm.some(a => Math.hypot(a[2][0] - a[0][0], a[2][1] - a[0][1]) < 29 && a[1][0] > a[0][0] + 0.5))));
+    assert.deepStrictEqual(elbow, [], "팔꿈치가 머리 쪽으로 가는 동작");
     // 검수(2026-11-29): 1년 동안 포지션 · 웨이트 경험마다 나오는 운동 + program.js 의 모든 운동 이름에 움짤과 하는 법이 다 있음
     const src = require("fs").readFileSync(ROOT + "js/program.js", "utf8"), stat = [...src.matchAll(/name:\s*"([^"]+)"/g)].map(x => x[1]);
     const miss = await p.evaluate(stat => { const out = new Set(stat), d0 = new Date("2026-02-23T12:00:00"), ps = [];
