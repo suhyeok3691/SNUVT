@@ -852,7 +852,7 @@ const SLOT_FN = {
     h.add({ key: "team", title: "정규 훈련", items: [{ name: "정규 훈련", rx: o.teamTime || "18:00–21:00" }] });
     if (o.teamTimeNote) out.notes.push(`오늘 훈련 시간 ${o.teamTime} · ${o.teamTimeNote}`);
     h.add(hokyo(c, w, o));
-    h.add({ key: "after", title: "훈련 후", items: [{ name: "통증 체크", rx: "아픈 곳 있으면" }, { name: "세션 RPE 기록", rx: "30분 안에" }] });
+    h.add({ key: "after", title: "훈련 후", items: [{ name: "통증 체크", rx: "" }, { name: "세션 RPE 기록", rx: "" }] });
     h.add(prevBlock(c, "team"));
     out.notes.push(...teamNotes(c));
   },
@@ -871,7 +871,7 @@ const SLOT_FN = {
       { name: "교류전", rx: time || "—" },
       { name: "세트 사이 체온 유지 · 물", rx: "세트마다" },
     ] });
-    h.add({ key: "after", title: "끝나고", items: [{ name: "통증 체크", rx: "아픈 곳 있으면" }, { name: "세션 RPE 기록", rx: "30분 안에" }] });
+    h.add({ key: "after", title: "끝나고", items: [{ name: "통증 체크", rx: "" }, { name: "세션 RPE 기록", rx: "" }] });
     if (f.place) out.notes.push(f.place);
     if (f.note) out.notes.push(f.note);
     if (nine) out.notes.push("9인제");
@@ -898,7 +898,7 @@ const SLOT_FN = {
       { name: "다음 경기 10분 전 다시 데우기", rx: c.fx.noJumps ? "스킵 · 동적 스트레칭 (점프 없이)" : c.fx.tierMax < 3 || c.p.pos === "S" ? "스킵 · 한 발 홉" : "스킵 · 한 발 홉 · 어프로치 점프 3회", cue: c.p.pos === "S" && !c.fx.noJumps ? "세터는 추가 점프 없이" : "" },
       { name: "물·탄수화물 간식", rx: "경기 사이마다", cue: "경기가 많은 날은 미리 챙기기" },
     ] });
-    h.add({ key: "after", title: "끝나고", items: [{ name: "통증 체크", rx: "아픈 곳 있으면" }, { name: "세션 RPE 기록", rx: "그날 안에" }] });
+    h.add({ key: "after", title: "끝나고", items: [{ name: "통증 체크", rx: "" }, { name: "세션 RPE 기록", rx: "" }] });
     if (o.days > 1 && o.dayNo < o.days) out.notes.push("일찍 자기");
   },
   // ---- 회복 (대회 다음 날들 · 비시즌 첫 주)
@@ -907,7 +907,7 @@ const SLOT_FN = {
     h.add({ key: "rest", title: "오늘", items: [
       { name: "가볍게 걷기 · 자전거 (유산소)", rx: "20분", cue: "대화할 수 있는 강도" },
       { name: "가동성 스트레칭", rx: "10분" },
-      { name: "통증 체크", rx: "아픈 곳 있으면" }] });
+      { name: "통증 체크", rx: "" }] });
     h.add(h.rehabBlock("재활 운동", m => m.stage <= 2, REHAB_CAP_LIGHT));
   },
   // ---- 트라이아웃 (측정)
@@ -1302,7 +1302,7 @@ function planForDay(ctx, info) {
   const shoulderRehab = (out.mods || []).some(m => m.area === "shoulder" && m.stage <= 2);
   if (!shoulderRehab && !["match", "prep", "tryout"].includes(out.slot)) {
     if (info.d === 1) out.blocks.push({ key: "band", title: "어깨 밴드", items: BAND_SHOULDER.map(x => ({ ...x })) });
-    else if (info.d === 6) out.blocks.push({ key: "band", title: "어깨 밴드 (화요일에 못 했으면)", items: BAND_SHOULDER.map(x => ({ ...x })) });
+    else if (info.d === 6) out.blocks.push({ key: "band", title: "어깨 밴드", items: BAND_SHOULDER.map(x => ({ ...x })) });
   }
   out.season = info;
   return out;

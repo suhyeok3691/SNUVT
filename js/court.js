@@ -190,7 +190,7 @@ setInterval(async () => {
 // 코트 화면
 function ctPad(m, ev) {
   const S = sc(), setNo = S.sel.set || 1, L = ctLuAt(m, setNo);
-  if (!ctReady(m)) return `<div class="panel ct-empty"><b>라인업 아직 없음</b>${can("analysis") ? `<button class="btn primary" type="button" data-act="ctlineup">라인업 넣기</button>` : ""}</div>`;
+  if (!ctReady(m)) return `<div class="panel ct-empty"><b>라인업 없음</b>${can("analysis") ? `<button class="btn primary" type="button" data-act="ctlineup">라인업 넣기</button>` : ""}</div>`;
   if (!S.ins) ctAutoFix(m);
   ev = ctEv(m);
   if (ctLuNeed(m, ev, setNo)) return `<div class="panel ct-bar"><div class="sc-row"><span class="sc-k">세트</span>${ctSetNos(ev, m, true).map(n => scChip("scset", n, setNo, n)).join("")}</div></div>
