@@ -3345,3 +3345,8 @@ grant execute on function public.team_votes() to authenticated;
 
 -- event_votes 표 자체(사유 포함)는 본인('votes mine') · attend만 읽음
 alter policy "votes read" on public.event_votes using (private.can('attend'));
+
+-- 2026-12-09 전력분석 분석 대상 팀 (null = 양 팀, us = 분석 팀만, opp = 상대 팀만)
+alter table public.scout_matches add column if not exists focus text;
+alter table public.scout_matches drop constraint if exists scout_matches_focus_check;
+alter table public.scout_matches add constraint scout_matches_focus_check check (focus is null or focus in ('us','opp'));

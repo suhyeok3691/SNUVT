@@ -77,8 +77,9 @@ async function rpNewSave() {
 // 리포트 숫자 (화면 · PPT 같이 씀)
 function rpData(r) {
   const t = r.opponent, msAll = rpMatches(r, true), ms = msAll.filter(m => !(r.excl || []).includes(m.id)), N = ms.map(m => rpNorm(m, t));
-  const ev = N.flatMap(x => ctReal(x.ev)), te = ev.filter(e => e.side === "opp"), pts = N.flatMap(x => x.pts);
-  const nSets = new Set(N.flatMap(x => x.ev.filter(e => e.action).map(e => x.m.id + ":" + e.set_no))).size;
+  const NE = N.filter(x => ctUse(x.m, x.side)); // 그 팀이 분석 대상 아님 · 기록 부족인 경기는 개인 기록에서 뺌 (로테 득실은 점수라 그대로)
+  const ev = NE.flatMap(x => ctReal(x.ev)), te = ev.filter(e => e.side === "opp"), pts = N.flatMap(x => x.pts);
+  const nSets = new Set(NE.flatMap(x => x.ev.filter(e => e.action).map(e => x.m.id + ":" + e.set_no))).size;
   // 선수 번호 · 포지션 (경기마다 라인업 포지션 → 가장 많이 나온 것)
   const posVotes = {};
   for (const x of N) { const L = ctLuAll(x.m), T = L[x.side] || {}; (T.slots || []).forEach((n, i) => { if (n == null || n === "") return; (posVotes[n] = posVotes[n] || []).push((T.pos || [])[i] || ""); }); (T.libero || []).forEach(n => (posVotes[n] = posVotes[n] || []).push("L"));
@@ -107,7 +108,7 @@ function rpData(r) {
   const rec = nos.map(n => ({ n, x: rowOf(n) })).filter(o => o.x && o.x.s.rc >= 3 && !isS(o.n)).sort((a, b) => a.x.리시브점수 - b.x.리시브점수);
   const hole = rot => { const l = te.filter(e => e.skill === "receive" && e.opp_rot === rot && e.opp_no != null && !isS(e.opp_no)), by = {}; for (const e of l) (by[e.opp_no] = by[e.opp_no] || []).push(e);
     const w = Object.entries(by).filter(([, a]) => a.length >= 2).map(([n, a]) => ({ n, s: ctSum(a) })).sort((a, b) => a.s.rs - b.s.rs)[0]; return w ? `#${w.n} <small>${rpF2(w.s.rs)} · ${w.s.rc}번</small>` : "—"; };
-  const our = (() => { const sm = sc().matches.filter(m => !ctNine(m) && scSnuSide(m) && rpInRange(r, m) && (r.kinds || ["match"]).includes(scKindOf(m))), A = sm.map(scAsSnu), e = A.flatMap(x => ctReal(x.ev)).filter(x => x.side === "us"), p = A.flatMap(x => x.pts);
+  const our = (() => { const sm = sc().matches.filter(m => !ctNine(m) && scSnuSide(m) && rpInRange(r, m) && (r.kinds || ["match"]).includes(scKindOf(m)) && ctUse(m, scSnuSide(m))), A = sm.map(scAsSnu), e = A.flatMap(x => ctReal(x.ev)).filter(x => x.side === "us"), p = A.flatMap(x => x.pts);
     const ns = new Set(A.flatMap((x, i) => x.ev.filter(y => y.action).map(y => sm[i].id + ":" + y.set_no))).size, s = ctSum(e), so = p.filter(x => x.serve === "opp"), br = p.filter(x => x.serve === "us");
     return { n: sm.length, s, ns, se: e.filter(x => CT_CNT.srv_err.includes(x.action)).length, so: rpPct(so.filter(x => x.won).length, so.length), br: rpPct(br.filter(x => x.won).length, br.length) }; })();
   return { t, msAll, ms, N, ev, te, pts, nSets, posVotes, posOf, nos, rows, rowOf, team, lm, lside, setter, ace, order, svTop, lmSlots, pinch, rstat, gS, gC, starts, stS, stC, opts, rec, hole, our };
@@ -123,7 +124,7 @@ function scoutReport() {
   const range = ed ? `<div class="rp-range"><label class="fl">시작<input type="date" data-rf="date_from" value="${esc(r.date_from || "")}"></label><label class="fl">끝<input type="date" data-rf="date_to" value="${esc(r.date_to || "")}"></label>
       <span class="row">${SC_KIND.map(([k, l]) => `<label class="rp-ck"><input type="checkbox" data-rf="kind" value="${k}" ${(r.kinds || []).includes(k) ? "checked" : ""}> ${l}</label>`).join("")}</span></div>` : `<p class="small muted">${per} · ${(r.kinds || []).map(k => k === "friendly" ? "교류전" : "대회").join(" · ")}</p>`;
   const mlist = msAll.length ? `<ul class="rp-ms">${msAll.map(m => { const on = !(r.excl || []).includes(m.id);
-      return `<li class="${on ? "" : "off"}">${ed ? `<label class="rp-ck"><input type="checkbox" data-rf="excl" value="${esc(m.id)}" ${on ? "checked" : ""}>` : ""} ${m.date ? md(parseD(m.date)) : ""} ${esc(m.title)}${m.stage ? ` · ${esc(m.stage)}` : ""} <span class="small muted">vs ${esc(rpSide(m, t) === "us" ? (m.opponent || "") : ctTA(m))}</span>${ed ? "</label>" : ""}</li>`; }).join("")}</ul>` : emptyLine("이 기간 · 종류에 이 팀 경기 없음");
+      return `<li class="${on ? "" : "off"}">${ed ? `<label class="rp-ck"><input type="checkbox" data-rf="excl" value="${esc(m.id)}" ${on ? "checked" : ""}>` : ""} ${m.date ? md(parseD(m.date)) : ""} ${esc(m.title)}${m.stage ? ` · ${esc(m.stage)}` : ""} <span class="small muted">vs ${esc(rpSide(m, t) === "us" ? (m.opponent || "") : ctTA(m))}</span> ${ctCoverChip(ctCover(m, sc().events[m.id], rpSide(m, t)))}${ed ? "</label>" : ""}</li>`; }).join("")}</ul>` : emptyLine("이 기간 · 종류에 이 팀 경기 없음");
   const top = `${head}<div class="rp-head">${title}<p class="small muted">${esc(t)} · ${per} · ${ms.length}경기 ${nSets}세트 · 마지막 수정 ${r.updated_at ? shortDate(new Date(r.updated_at)) : ""}</p></div>
     <p class="rp-principle">${RP_PRINCIPLE}</p>
     <section class="sec rp-sec"><h3>분석에 쓴 경기</h3>${range}${mlist}</section>`;
@@ -275,7 +276,7 @@ async function rpPptx(r) {
     return y + h + 0.18; };
   const maps = (s, imgs, x0, y0, wAll) => { const n = Math.min(3, imgs.length); if (!n) return; const gap = 0.2, w = Math.min(3.4, (wAll - gap * (n - 1)) / n);
     imgs.slice(0, 3).forEach((im, i) => { const h = w / im.ratio, x = x0 + i * (w + gap); s.addImage({ data: im.data, x, y: y0, w, h }); s.addText(im.cap, { x, y: y0 + h + 0.03, w, h: 0.28, fontFace: F, fontSize: 9, color: RP_C.muted, align: "center" }); }); };
-  const perMatch = (n, skill) => N.map(x => { const l = ctReal(x.ev).filter(e => e.side === "opp" && e.opp_no === n && e.skill === skill && e.x != null && e.y != null); if (!l.length) return null;
+  const perMatch = (n, skill) => N.filter(x => ctUse(x.m, x.side)).map(x => { const l = ctReal(x.ev).filter(e => e.side === "opp" && e.opp_no === n && e.skill === skill && e.x != null && e.y != null); if (!l.length) return null;
     const res = e => skill === "serve" ? (e.action === "ace" ? "pt" : CT_CNT.srv_err.includes(e.action) ? "err" : "") : CT_CNT.att_pt.includes(e.action) ? "pt" : CT_CNT.att_err.includes(e.action) ? "err" : "";
     return { ...rpCourtPng(l.map(e => ({ x: e.x, y: e.y, k: res(e) }))), cap: mname(x.m) }; }).filter(Boolean);
   // 1. 표지

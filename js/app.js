@@ -2504,7 +2504,7 @@ function scKindN(k) {
   if (sc().ltab === "live") return (lv().games["scout:all"] || []).filter(g => lvKindOf(g) === k).length;
   const S = sc(), ms = S.matches.filter(m => scKindOf(m) === k);
   if (S.ltab !== "season") return ms.length;
-  return ms.filter(m => scSnuSide(m) && (!S.sy || (m.date && syOf(m.date) === S.sy)) && (!S.events[m.id] || ctReal(S.events[m.id]).length)).length;
+  return ms.filter(m => scSnuSide(m) && (!S.sy || (m.date && syOf(m.date) === S.sy)) && (!S.events[m.id] || ctReal(S.events[m.id]).length && ctUse(m, scSnuSide(m)))).length;
 }
 function scoutList() {
   const S = sc(), head = `<div class="sec-head"><h2 class="vh">전력분석</h2>${S.matches.length ? `<button class="btn link small" type="button" data-act="scxlsx" data-id="">엑셀</button>` : ""}${S.ltab === "report" ? (can("analysis") ? `<button class="btn add" type="button" data-act="rpnew">+ 리포트</button>` : "") : S.ltab === "live" ? (lvCan() ? `<button class="btn add" type="button" data-act="scnewlv">+ 경기</button>` : "") : can("analysis") ? `<button class="btn add" type="button" data-act="scnew">+ 경기</button>` : ""}</div>`;
@@ -2587,8 +2587,7 @@ function scRotTable(pts, m, side = "us") {
 function scoutStats(ev, pts) {
   const S = sc(), m = scMatch(), all = S.fset ? ev.filter(e => e.set_no === S.fset) : ev, pl = S.fset ? pts.filter(p => p.set_no === S.fset) : pts;
   return `<div class="sc-row"><span class="sc-k">세트</span>${[0, ...ctSetNos(ev)].map(n => scChip("scfset", n, S.fset, n || "전체")).join("")}</div>
-    <section class="sec"><h3>${esc(ctTA(m))}</h3>${ctSheetTable(all, "us")}</section>
-    <section class="sec"><h3>${esc((m && m.opponent) || "상대")}</h3>${ctSheetTable(all, "opp")}</section>
+    ${["us", "opp"].map(sd => { const c = ctCover(m, ev, sd); return `<section class="sec${c ? " ct-ref" : ""}"><h3>${esc(sd === "us" ? ctTA(m) : (m && m.opponent) || "상대")} ${ctCoverChip(c)}</h3>${ctSheetTable(all, sd)}</section>`; }).join("")}
     <section class="sec"><h3>서브 종류</h3>${ctServeTypes(all)}</section>
     <section class="sec"><h3>공격 종류</h3>${ctAtkTypes(all)}</section>
     <section class="sec"><h3>공격이 떨어진 자리</h3>${ctSpotStats(all)}</section>
@@ -2640,7 +2639,7 @@ function scoutCompare() {
   const S = sc(), all = S.matches.filter(m => scSnuSide(m)), sys = [...new Set(all.filter(m => m.date).map(m => syOf(m.date)))].sort((a, b) => b - a);
   if (S.sy && !sys.includes(S.sy)) S.sy = 0;
   const syRow = sys.length > 1 ? `<select id="scSy" class="sm-select" aria-label="시즌"><option value="0">전체</option>${sys.map(y => `<option value="${y}" ${S.sy === y ? "selected" : ""}>${y} 시즌</option>`).join("")}</select>` : "";
-  const pick = k => all.filter(m => scKindOf(m) === k && (!S.sy || (m.date && syOf(m.date) === S.sy))).map(scAsSnu).map(x => x.ev.filter(e => e.side === "us"));
+  const pick = k => all.filter(m => scKindOf(m) === k && (!S.sy || (m.date && syOf(m.date) === S.sy)) && ctUse(m, scSnuSide(m))).map(scAsSnu).map(x => x.ev.filter(e => e.side === "us"));
   const M = pick("match"), F = pick("friendly"), evM = M.flat(), evF = F.flat();
   if (!ctReal(evM).length || !ctReal(evF).length) return `<div class="sc-row">${syRow}</div>${emptyLine("비교할 기록 없음")}`;
   const nSets = l => new Set(ctReal(l).map(e => e.match_id + ":" + e.set_no)).size;
@@ -2666,7 +2665,8 @@ function scoutCompare() {
 function scoutSeason() {
   const S = sc(), sys = [...new Set(scMs().filter(m => m.date).map(m => syOf(m.date)))].sort((a, b) => b - a);
   if (S.sy && !sys.includes(S.sy)) S.sy = 0;
-  const ms = scMs().filter(m => scSnuSide(m) && (!S.sy || (m.date && syOf(m.date) === S.sy))).slice().sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
+  const msAll = scMs().filter(m => scSnuSide(m) && (!S.sy || (m.date && syOf(m.date) === S.sy))).slice().sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
+  const ms = msAll.filter(m => ctUse(m, scSnuSide(m))), cut = msAll.filter(m => !ctUse(m, scSnuSide(m)) && ctReal(sc().events[m.id] || []).length).length;
   const as = ms.map(scAsSnu), evs = as.map(x => x.ev.filter(e => e.side === "us")), allUs = evs.flat();
   const syRow = sys.length > 1 ? `<select id="scSy" class="sm-select" aria-label="시즌"><option value="0">전체</option>${sys.map(y => `<option value="${y}" ${S.sy === y ? "selected" : ""}>${y} 시즌</option>`).join("")}</select>` : "";
   if (!ms.length || !ctReal(allUs).length) return `<div class="sc-row">${syRow}</div>${emptyLine("우리 팀 입력 없음")}`;
@@ -2692,11 +2692,11 @@ function scoutSeason() {
   const team = `<tr class="sc-team"><td><b>팀</b></td>${evs.map((l, i) => `<td class="num">${cell(l, setsOf[i])}</td>`).join("")}<td class="num"><b>${cell(allUs, sets)}</b></td></tr>`;
   const rows = ps.map(p => `<tr><td><b>${pNo(p)}${esc(p.name)}</b></td>${evs.map((l, i) => `<td class="num">${cell(l.filter(e => e.player_id === p.id), setsOf[i])}</td>`).join("")}<td class="num"><b>${cell(allUs.filter(e => e.player_id === p.id), sets)}</b></td></tr>`).join("");
   const evAll = as.flatMap(x => x.ev);
-  return `<div class="sc-row">${syRow}<span class="small muted">${ms.length}경기 · ${sets}세트</span></div>
+  return `<div class="sc-row">${syRow}<span class="small muted">${ms.length}경기 · ${sets}세트${cut ? ` · 제외 ${cut}경기` : ""}</span></div>
     <div class="ss-kpis">${cards}</div>
     <section class="sec"><div class="sc-row">${SC_METRICS.map(([k, l]) => scChip("scmetric", k, met[0], l)).join("")}</div>
       <div class="tw"><table class="sc-season"><thead><tr><th>선수</th>${ms.map(m => `<th><button type="button" class="btn link small" data-act="scopen" data-id="${esc(m.id)}">${m.date ? md(parseD(m.date)) : ""}<br>${esc(vs(m))}</button></th>`).join("")}<th>누적</th></tr></thead><tbody>${team}${rows}</tbody></table></div></section>
-    <section class="sec"><h3>로테이션별 득실 (누적)</h3>${(() => { const lm = ms.slice().reverse().find(x => ctReady(x) && !ctNine(x)); return scRotTable(as.flatMap(x => x.pts), lm, lm ? scSnuSide(lm) : "us"); })()}</section>
+    <section class="sec"><h3>로테이션별 득실 (누적)</h3>${(() => { const lm = msAll.slice().reverse().find(x => ctReady(x) && !ctNine(x)); return scRotTable(msAll.map(scAsSnu).flatMap(x => x.pts), lm, lm ? scSnuSide(lm) : "us"); })()}</section>
     <div class="cols"><div class="col"><section class="sec"><h3>공격 종류별</h3>${scAtkTypeTable(evAll)}</section></div>
       <div class="col"><section class="sec"><h3>패스에 따른 공격</h3>${scPassTable(evAll)}</section></div></div>`;
 }
@@ -2707,13 +2707,13 @@ function scoutOpp() {
   if (!opps.includes(S.oppSel)) S.oppSel = opps[0];
   // 그 팀이 분석 팀(us)이었던 경기 · 상대(opp)였던 경기를 같이 모음 (둘 다 등번호)
   const sideIn = m => (m.team || "").trim() === S.oppSel ? "us" : (m.opponent || "").trim() === S.oppSel ? "opp" : null;
-  const ms = scMs().filter(m => sideIn(m)), opp = ms.flatMap(m => (S.events[m.id] || []).filter(e => e.side === sideIn(m)));
+  const ms = scMs().filter(m => sideIn(m)), use = ms.filter(m => ctUse(m, sideIn(m))), opp = use.flatMap(m => (S.events[m.id] || []).filter(e => e.side === sideIn(m)));
   const nos = [...new Set(opp.map(e => e.opp_no))].sort((a, b) => (a ?? 999) - (b ?? 999));
   const prow = n => { const l = opp.filter(e => e.opp_no === n), s = scPlayerSum(l); if (!s.at && !s.sv && !s.bk) return "";
     const top = (() => { const c = {}; for (const e of l.filter(e => e.skill === "attack" && e.zone)) c[e.zone] = (c[e.zone] || 0) + 1; const k = Object.entries(c).sort((a, b) => b[1] - a[1])[0]; return k ? k[0] : "—"; })();
     return `<tr><td><b>${n == null ? "번호 없음" : "#" + n}</b></td><td class="num">${s.at ? `${s.at} · ${scPct(s.ak, s.at)}` : "—"}</td><td class="num">${s.at ? scPct(s.ak - s.ae, s.at) : "—"}</td><td class="num">${top}</td><td class="num">${s.sv ? `${s.sv} · ${s.sa}/${s.se}` : "—"}</td><td class="num">${s.bk || "—"}</td></tr>`; };
   const body = nos.map(prow).join("");
-  return `<div class="sc-row"><select id="scOppSel" class="sm-select" aria-label="상대">${opps.map(o => `<option ${o === S.oppSel ? "selected" : ""}>${esc(o)}</option>`).join("")}</select><span class="small muted">${ms.length}경기 · ${opp.length}플레이</span></div>
+  return `<div class="sc-row"><select id="scOppSel" class="sm-select" aria-label="상대">${opps.map(o => `<option ${o === S.oppSel ? "selected" : ""}>${esc(o)}</option>`).join("")}</select><span class="small muted">${ms.length}경기 · ${opp.length}플레이${ms.length > use.length ? ` · 제외 ${ms.length - use.length}경기` : ""}</span></div>
     <section class="sec"><h3>선수</h3>${body ? `<div class="tw"><table><thead><tr><th>번호</th><th>공격</th><th>효율</th><th>주 코스</th><th>서브</th><th>블록</th></tr></thead><tbody>${body}</tbody></table></div>` : emptyLine("상대 입력 없음")}</section>
     ${(() => { // 시작 로테 · 로테별 득실 (이 팀)
       const sr = ms.flatMap(scStartRows).filter(r => r.Team === S.oppSel), rr = ms.flatMap(scRotRows).filter(r => r.Team === S.oppSel); if (!sr.length && !rr.length) return "";
@@ -2726,7 +2726,7 @@ function scoutOpp() {
     <section class="sec"><h3>서브</h3>${scServeTable(opp)}</section>
     <div class="cols"><div class="col"><section class="sec"><h3>공격 코스</h3>${scZoneMap(opp.filter(e => e.skill === "attack"))}</section></div>
       <div class="col"><section class="sec"><h3>서브 코스</h3>${scZoneMap(opp.filter(e => e.skill === "serve"))}</section></div></div>
-    <section class="sec"><h3>경기</h3><div class="sc-list">${ms.map(x => `<button type="button" class="panel sc-card" data-act="scopen" data-id="${esc(x.id)}"><b>${esc(x.title)}</b><span class="small muted">${scMeta(x)}</span><span class="go">›</span></button>`).join("")}</div></section>`;
+    <section class="sec"><h3>경기</h3><div class="sc-list">${ms.map(x => `<button type="button" class="panel sc-card" data-act="scopen" data-id="${esc(x.id)}"><b>${esc(x.title)} ${ctCoverChip(ctCover(x, S.events[x.id], sideIn(x)))}</b><span class="small muted">${scMeta(x)}</span><span class="go">›</span></button>`).join("")}</div></section>`;
 }
 /* ---- 시작 로테 · 로테별 득실 (상대 전략 보기용, 엑셀 · 팀별 탭) ---- */
 // 세트마다 두 팀 시작 로테 번호 + 자리 1~6 선수(등번호 · 포지션) + 리베로 + 첫 서브
@@ -2971,6 +2971,7 @@ function openScoutForm(id) {
       <label class="fl">분석 팀<input id="scf-team" maxlength="60" value="${esc(m.team || "")}" placeholder="서울대배구부"></label>
       <label class="fl">상대 팀<input id="scf-opp" maxlength="60" value="${esc(m.opponent || "")}"></label>
       <label class="fl">날짜<input type="date" id="scf-date" value="${esc(m.date || iso(today()))}"></label>
+      <label class="fl">분석 대상<select id="scf-focus">${CT_FOCUS.map(([v, l]) => `<option value="${v}" ${(m.focus || "") === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
       <label class="fl">기록자<input id="scf-rec" maxlength="30" value="${esc(m.recorder || (me ? me.name : ""))}"></label>
       <label class="fl">인원<select id="scf-div">${[["6", "6인제"], ["9", "9인제"]].map(([v, l]) => `<option value="${v}" ${div === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
       ${(R => `<label class="fl">세트 방식<select id="scf-bo"><option value="1" ${R.bo ? "selected" : ""}>3판 2선승</option><option value="0" ${R.bo ? "" : "selected"}>세트 수 자유</option></select></label>
@@ -4381,7 +4382,7 @@ document.addEventListener("submit", async ev => {
       if (old && !!old.team !== !!team && (ctReady(old) || (sc().events[old.id] || []).length)) { toast("라인업·기록이 있어서 서울대배구부 ↔ 다른 팀은 바꿀 수 없음"); return; }
       const R0 = old ? ctRules(old) : { pts: {} }, to = Math.round(Number(txt("scf-to"))) || 21;
       const rules = { bo: txt("scf-bo") !== "0", to: to >= 1 && to <= 99 ? to : 21, pts: R0.pts || {} };
-      const row = { rules, title: txt("scf-title"), stage: txt("scf-stage") || null, date: txt("scf-date") || null, team, opponent: teamNorm(txt("scf-opp")) || null, recorder: txt("scf-rec") || null, division: txt("scf-div") === "9" ? "9" : "6", yt: yt || null, vod, kind: txt("scf-kind") === "friendly" ? "friendly" : "match" };
+      const row = { rules, title: txt("scf-title"), stage: txt("scf-stage") || null, date: txt("scf-date") || null, team, opponent: teamNorm(txt("scf-opp")) || null, recorder: txt("scf-rec") || null, division: txt("scf-div") === "9" ? "9" : "6", yt: yt || null, vod, kind: txt("scf-kind") === "friendly" ? "friendly" : "match", focus: ["us", "opp"].includes(txt("scf-focus")) ? txt("scf-focus") : null };
       sc().mk = row.kind; // 저장한 종류 목록으로
       const r = f.dataset.id ? await sb.from("scout_matches").update(row).eq("id", f.dataset.id).select().maybeSingle() : await sb.from("scout_matches").insert(row).select().maybeSingle(); ok(r);
       closeSheet(); toast("저장됨"); await scoutLoad();
