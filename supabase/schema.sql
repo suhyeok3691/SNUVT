@@ -3321,3 +3321,27 @@ begin
 end $function$;
 revoke all on function public.update_my_pain(jsonb) from public, anon;
 grant execute on function public.update_my_pain(jsonb) to authenticated;
+
+-- 2026-12-09 불참 명단은 팀 모두, 사유(reason · note)는 본인 · attend(관리자 · 주장 · 부주장 · 훈련 담당)만
+create or replace function public.team_absent(since date)
+returns table (player_id uuid, date date)
+language sql stable security definer set search_path = '' as $$
+  select a.player_id, a.date from public.absences a
+  where private.is_member() and a.date >= since
+    and private.player_team(a.player_id) = private.my_team()
+$$;
+revoke all on function public.team_absent(date) from public, anon;
+grant execute on function public.team_absent(date) to authenticated;
+
+create or replace function public.team_votes()
+returns table (kind text, ref_id uuid, player_id uuid, going boolean, updated_at timestamptz)
+language sql stable security definer set search_path = '' as $$
+  select v.kind, v.ref_id, v.player_id, v.going, v.updated_at from public.event_votes v
+  where private.is_member()
+    and private.player_team(v.player_id) = private.my_team()
+$$;
+revoke all on function public.team_votes() from public, anon;
+grant execute on function public.team_votes() to authenticated;
+
+-- event_votes 표 자체(사유 포함)는 본인('votes mine') · attend만 읽음
+alter policy "votes read" on public.event_votes using (private.can('attend'));

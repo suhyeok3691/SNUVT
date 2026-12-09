@@ -945,6 +945,25 @@ const SUITES = {
     clean(a); await a.ctx.close();
   },
   // 상대 분석 리포트: 리포트 탭 → + 리포트(팀 · 기간 · 종류) → 숫자 칸 자동(선수 · 서브 순서 · 로테 강약 · 서브 타깃) · 글 칸 저장 · 경기 빼기
+  // 불참 명단은 부원도 봄(이름만), 사유는 attend만 — 서버 RPC team_absent · team_votes(사유 없음) + 본인 · attend 표
+  async absnames(b) {
+    const a = await openApp(b, "player"), p = a.page;
+    const r = await p.evaluate(async () => { const db = window.__db, x = upcoming(iso(today()), 14).find(u => !u.open && !u.guest && u.i.slot !== "friendly");
+      db.absences = []; db.team_absent = [{ player_id: "p1", date: x.date }];
+      db.event_votes = []; db.team_votes = [{ kind: "event", ref_id: "e1", player_id: "p1", going: false }];
+      state.dirty = false; await loadAll();
+      return { li: attendLi(upcoming(iso(today()), 14).find(u => u.date === x.date && !u.open && !u.guest), playerOf("p2")), who: voteWhoHtml("event", "e1"), v: evVotesOf("event", "e1").p1 }; });
+    assert.match(r.li, /불참 1/); assert.match(r.li, /최수혁/); assert.ok(!/수업|기타|null/.test(r.li), r.li);
+    assert.match(r.who, /최수혁/); assert.deepStrictEqual(r.v, { going: false, reason: "", note: "" });
+    clean(a); await a.ctx.close();
+    const c = await openApp(b, "coach"), q = c.page;
+    const h = await q.evaluate(async () => { const db = window.__db, x = upcoming(iso(today()), 14).find(u => !u.open && !u.guest && u.i.slot !== "friendly");
+      db.absences = [{ id: "ab1", player_id: "p2", date: x.date, reason: "class", note: "" }];
+      state.dirty = false; await loadAll();
+      return attendLi(upcoming(iso(today()), 14).find(u => u.date === x.date && !u.open && !u.guest), playerOf("p1")); });
+    assert.match(h, /홍길동/); assert.match(h, /수업·시험/);
+    clean(c); await c.ctx.close();
+  },
   // 출석률(관리 → 리포트): 정규 훈련 = 불참 안 냈으면 참 · 대회 · 교류전 = 투표(사유 있어도 불참, 미응답도 전체) · 이번 달 / 지난달 / 시즌 · 누르면 빠진 날 · attend 권한만
   async attrate(b) {
     const a = await openApp(b, "coach", { width: 390, height: 844 }), p = a.page;
