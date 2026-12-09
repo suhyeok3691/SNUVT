@@ -283,11 +283,39 @@ const SUITES = {
     clean(a); await a.ctx.close();
   },
   // 다른 팀(여자부) 훈련 합류: 월·목만, 그 팀 교류전(11/5)·훈련 없음(11/9) 빠짐, 바뀐 시간(11/12 19:00) 반영, 시간 남기기
+  // 모빈 참고(2026-12-09): 홈 투표 참 · 불참 바로 누름(참 = 바로 저장, 불참 = 사유 창) · 큰 날짜 접힘 · 일정 아젠다 · 아래 창 끌어내려 닫기
+  async mobbin(b) {
+    const a = await openApp(b, "player"), p = a.page;
+    await p.click('.home-votes [data-act="votequick"][data-go="1"]'); await p.waitForTimeout(800);
+    const w = (await a.writes("event_votes")).at(-1);
+    assert.deepStrictEqual([w[2].ref_id, w[2].going], ["e2", true], "참 한 번에 저장");
+    assert.ok(await p.$('.home-votes .vote-seg button.on.go'), "참 칸 켜짐");
+    await p.click('.home-votes .mv-row:nth-child(1) [data-act="votequick"][data-go="0"]'); await p.waitForTimeout(300);
+    assert.ok(await p.$eval('#voteForm input[name="vt-go"][value="0"]', x => x.checked), "불참은 사유 창");
+    assert.ok(!(await p.$eval("#confirmBox", x => x.hidden)), "창 열림");
+    await p.click('#voteForm [data-cf="0"]');
+    assert.strictEqual(await p.$eval("#ltitle", x => x.textContent), "", "처음엔 위 띠 제목 없음");
+    await p.evaluate(() => scrollTo(0, 400)); await p.waitForTimeout(200);
+    assert.strictEqual(await p.$eval("#ltitle", x => x.textContent), "11.01", "큰 날짜가 위 띠로");
+    await a.go("season"); await p.waitForTimeout(200);
+    assert.strictEqual(await p.evaluate(() => document.documentElement.classList.contains("hero-gone")), false, "다른 화면은 섹션 제목");
+    const days = await p.$$eval(".sched-list .ag-day", l => l.map(x => x.querySelector(".ag-d").innerText.replace(/\s+/g, " ")));
+    assert.deepStrictEqual(days, ["2 월", "4 수", "6 금", "7 토"], "날짜 왼쪽 열 한 번씩");
+    clean(a); await a.ctx.close();
+    const c = await openApp(b, "coach"), q = c.page;
+    await c.go("comps"); await q.click('[data-act="addform"][data-f="event"]'); await q.waitForTimeout(300);
+    assert.strictEqual(await q.$eval("#eventForm > .row:last-child", x => getComputedStyle(x).position), "sticky", "저장 버튼 바닥 고정");
+    await q.evaluate(() => { const sh = document.querySelector("#sheet .sheet"), r = sh.getBoundingClientRect(), T = (type, y) => { const t = new Touch({ identifier: 1, target: sh, clientX: 100, clientY: y }); sh.dispatchEvent(new TouchEvent(type, { touches: type === "touchend" ? [] : [t], changedTouches: [t], bubbles: true })); };
+      T("touchstart", r.top + 10); T("touchmove", r.top + 150); T("touchend", r.top + 150); });
+    await q.waitForTimeout(300);
+    assert.ok(await q.$eval("#sheet", x => x.hidden), "끌어내려 닫힘");
+    clean(c); await c.ctx.close();
+  },
   async guest(b) {
     const a = await openApp(b, "player"), p = a.page;
     await a.go("season");
-    const rows = await p.evaluate(() => [...document.querySelectorAll("li.guest")].map(l => l.innerText.replace(/\s+/g, " ")));
-    assert.strictEqual(rows.length, 1, rows.join(" / ")); // 다가오는 일정은 1주만(11/12 여자부 훈련은 달력에)
+    const rows = await p.evaluate(() => [...document.querySelectorAll("li.guest")].map(l => (l.closest(".ag-day").querySelector(".ag-d").getAttribute("aria-label") + " " + l.innerText).replace(/\s+/g, " ")));
+    assert.strictEqual(rows.length, 1, rows.join(" / ")); // 다가오는 일정은 1주만(날짜는 왼쪽 열)(11/12 여자부 훈련은 달력에)
     assert.match(rows[0], /11월 2일 \(월\) 여자부 정규 훈련 · 18:00–21:00/);
     await p.click("li.guest button[data-act=guestgo]");
     await p.evaluate(() => { document.getElementById("gs-s").value = "19:00"; });
