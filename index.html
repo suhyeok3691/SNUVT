@@ -430,7 +430,7 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .role-opt:active { transform: scale(.98); }
 /* 설정 창 (오른쪽에서) */
 .setpanel-bg { position: fixed; inset: 0; z-index: 40; background: rgba(10, 16, 30, .45); }
-.setpanel { position: absolute; top: 0; bottom: 0; right: 0; width: min(480px, 100vw); background: var(--bg); overflow-y: auto; padding: calc(12px + env(safe-area-inset-top, 0px)) 16px calc(24px + env(safe-area-inset-bottom, 0px)); box-shadow: -4px 0 24px rgba(0, 0, 0, .18); }
+.setpanel { position: absolute; top: 0; bottom: 0; right: 0; width: min(480px, 100%); background: var(--bg); overflow-y: auto; padding: calc(12px + env(safe-area-inset-top, 0px)) 16px calc(24px + env(safe-area-inset-bottom, 0px)); box-shadow: -4px 0 24px rgba(0, 0, 0, .18); }
 .setpanel-body { display: grid; gap: 12px; }
 .set-head { display: flex; align-items: center; justify-content: space-between; position: sticky; top: calc(-12px - env(safe-area-inset-top, 0px)); background: var(--bg); padding: 4px 0 8px; z-index: 1; }
 .set-head h2 { margin: 0; }
@@ -598,8 +598,6 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scrollbar-gutter:
 .cd.today { border-color: var(--ink); }
 .cd.sel { box-shadow: 0 0 0 2px var(--yellow); }
 .cd .abs { position: absolute; top: 3px; right: 3px; width: 6px; height: 6px; border-radius: 50%; background: var(--crit); box-shadow: 0 0 0 1.5px var(--surface); }
-.cal-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 10px; font-size: 12px; color: var(--muted); }
-.cal-legend span { display: inline-flex; align-items: center; gap: 5px; }
 i.dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
 i.dot.k-team { background: color-mix(in srgb, var(--c-team) 30%, transparent); border: 1px solid var(--c-team); }
 i.dot.k-fr { background: var(--c-fr); } i.dot.k-match { background: var(--c-match); } i.dot.k-try { background: var(--c-try); }
@@ -2126,7 +2124,6 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
 }
 }
 :root[data-ui="soft"] .rest-card { padding: 28px 18px; margin-bottom: 10px; border-radius: var(--rc, 20px); background: var(--card); text-align: center; font-size: 15px; font-weight: 600; color: var(--muted); }
-:root[data-ui="soft"] .rest-line { margin: -4px 0 12px; font-size: 13.5px; color: var(--muted); }
 /* 권장: 탭 안 글자 옆 작은 글씨 (탭 위로 튀어나오지 않게) */
 :root[data-ui="soft"] .pick em { position: static; transform: none; padding: 0; margin-left: 2px; background: none; box-shadow: none; font-size: 11px; font-weight: 700; line-height: 1; color: var(--blue); }
 :root[data-ui="soft"] .pick[aria-pressed="true"] em { color: rgba(255, 255, 255, .72); }
@@ -2241,7 +2238,6 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
 :root[data-ui="soft"] .rpe-b:nth-child(n+8) { background: color-mix(in srgb, var(--blue) 16%, var(--surface)); }
 :root[data-ui="soft"] .rpe-b.on, :root[data-ui="soft"] .rpe-b:active { background: var(--blue); color: #fff; }
 :root[data-ui="soft"] .sheet .rpe-b { background: var(--surface-2); }
-:root[data-ui="soft"] .rpe-ends { display: flex; justify-content: space-between; margin-top: 5px; font-size: 11px; color: var(--muted); }
 :root[data-ui="soft"] .rpe-tap.done { display: flex; align-items: center; gap: 10px; padding: 12px 16px; }
 :root[data-ui="soft"] .rpe-tap.done span { flex: 1; font-size: 14px; color: var(--muted); }
 :root[data-ui="soft"] .rpe-tap.done b { font-family: var(--f-data); font-size: 16px; }
@@ -2463,15 +2459,15 @@ svg.lk { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-wid
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="js/config.js"></script>
 <script src="js/picker.js?v=3"></script>
-<script src="js/program.js?v=219"></script>
+<script src="js/program.js?v=220"></script>
 <script src="js/guide.js?v=199"></script>
 <script src="js/motion.js?v=7"></script>
 <script src="js/library.js?v=200"></script>
-<script src="js/campus.js?v=202"></script>
-<script src="js/court.js?v=258"></script>
-<script src="js/live.js?v=254"></script>
-<script src="js/report.js?v=9"></script>
-<script src="js/money.js?v=8"></script>
-<script src="js/app.js?v=351"></script>
+<script src="js/campus.js?v=203"></script>
+<script src="js/court.js?v=259"></script>
+<script src="js/live.js?v=255"></script>
+<script src="js/report.js?v=10"></script>
+<script src="js/money.js?v=9"></script>
+<script src="js/app.js?v=352"></script>
 </body>
 </html>

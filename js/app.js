@@ -33,9 +33,9 @@ const WEXP = [
   ["oly", "상급 · 파워 클린·행 클린·푸시 저크 등 역도 동작 가능"],
 ];
 const wexpNorm = v => v === "lt6" ? "machine" : v === "gte6" ? "free" : v;
-// 웨이트 경험: 고르는 칸에는 입문·초급·중급·상급만, 고르면 아래에 설명
+// 웨이트 경험: 고르는 칸에 단계 · 뜻을 한 줄로(아래 설명 줄 없음)
 const wexpLabel = l => l.split(" · ")[0], wexpDesc = v => { const x = WEXP.find(w => w[0] === v); return x ? x[1].split(" · ").slice(1).join(" · ") : ""; };
-const wexpSelect = (id, cur, required, blank = "고르기") => `<label class="fl wide">웨이트 경험<select id="${id}" class="wexp-sel" ${required ? "required" : ""}>${!cur || blank !== "—" ? `<option value="">${blank}</option>` : ""}${WEXP.map(([v, l]) => `<option value="${v}" ${wexpNorm(cur) === v ? "selected" : ""}>${wexpLabel(l)}</option>`).join("")}</select><span class="small muted wexp-desc" id="${id}-desc">${esc(wexpDesc(wexpNorm(cur)))}</span></label>`;
+const wexpSelect = (id, cur, required, blank = "고르기") => `<label class="fl wide">웨이트 경험<select id="${id}" class="wexp-sel" ${required ? "required" : ""}>${!cur || blank !== "—" ? `<option value="">${blank}</option>` : ""}${WEXP.map(([v, l]) => `<option value="${v}" ${wexpNorm(cur) === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>`;
 // 부상 이력: 부위 → 운동하다 흔히 다치는 종류
 const INJ_PARTS = [
   ["shoulder", "어깨", ["회전근개 손상 (힘줄염·부분파열)", "회전근개 파열", "와순 파열 (SLAP 등)", "어깨 탈구·불안정", "충돌증후군", "견봉쇄골(AC) 관절 손상", "쇄골 골절"]],
@@ -557,7 +557,7 @@ function viewPractice() {
   const right = canEd && plan ? `${edit ? `<label class="check"><input type="checkbox" data-act="prpub" ${plan.published ? "checked" : ""}> 선수에게 공개</label>` : ""}<button class="btn ${edit ? "primary" : ""} small" type="button" data-act="predit">${edit ? "완료" : "편집"}</button>` : "";
   const head = dayHead(date, (plan && plan.title) || "훈련 계획", right, tdLabel(info));
   if (!plan) return `${chips}<section class="sec dayv">${head}
-    ${canEd ? `<div class="panel pr-empty"><p>아직 이날 훈련 계획 없음</p><div class="row"><button class="btn primary" type="button" data-act="prnew" data-k="tpl">기본 틀로 시작</button>${Object.keys(state.practice).some(d => d < date) ? `<button class="btn" type="button" data-act="prnew" data-k="copy">지난 훈련 복사</button>` : ""}<button class="btn" type="button" data-act="prnew" data-k="blank">빈 계획</button></div>
+    ${canEd ? `<div class="panel pr-empty"><p>훈련 계획 없음</p><div class="row"><button class="btn primary" type="button" data-act="prnew" data-k="tpl">기본 틀로 시작</button>${Object.keys(state.practice).some(d => d < date) ? `<button class="btn" type="button" data-act="prnew" data-k="copy">지난 훈련 복사</button>` : ""}<button class="btn" type="button" data-act="prnew" data-k="blank">빈 계획</button></div>
       </div>` : emptyLine("훈련 계획 미공개")}</section>`;
   const total = plan.blocks.reduce((a, b) => a + (Number(b.minutes) || prMin(b)), 0);
   // 보기: 시작 시각이 붙은 흐름(18:00 → 18:20 …)
@@ -713,7 +713,7 @@ function viewVideo() {
   const cats = ["all", ...Object.keys(VID_CATS).filter(k => state.videos.some(v => v.cat === k))];
   return `<section class="sec"><div class="sec-head"><h2>영상</h2>${can("video") ? `<button class="btn add" type="button" data-act="videdit" data-id="">＋ 영상 추가</button>` : ""}</div>
     ${cats.length < 3 ? "" : `<div class="lib-cats">${cats.map(k => `<button type="button" class="chip ${k === cat ? "on" : ""}" data-act="vidcat" data-c="${k}">${k === "all" ? "전체" : VID_CATS[k]}</button>`).join("")}</div>`}
-    <div class="vid-list">${list.length ? list.map(v => vidCard(v, state.vidOpen === v.id)).join("") : emptyLine("아직 올라온 영상 없음")}</div></section>`;
+    <div class="vid-list">${list.length ? list.map(v => vidCard(v, state.vidOpen === v.id)).join("") : emptyLine("영상 없음")}</div></section>`;
 }
 function openVidForm(id) {
   const v = state.videos.find(x => x.id === id) || {}, el = document.getElementById("sheet");
@@ -1068,7 +1068,7 @@ function viewJp() {
     if (J.pref && JP_PREF[J.pref]) {
       const l = inPref(J.pref), reg = JP_PREF[J.pref][1];
       inner = `<div class="row">${back("jpreg", reg, JP_REGIONS[reg])}</div><div class="jp-head"><h3>${JP_PREF[J.pref][0]} <span class="jp-ja">${J.pref}</span></h3><span class="small muted">${l.length}개교</span></div>
-        ${l.length ? `<div class="boxes box-cols">${l.map(s => jpSchoolRow(s, cnt)).join("")}</div>` : emptyLine("이 현의 학교 아직 없음")}`;
+        ${l.length ? `<div class="boxes box-cols">${l.map(s => jpSchoolRow(s, cnt)).join("")}</div>` : emptyLine("이 현의 학교 없음")}`;
     } else if (J.reg != null && JP_REGIONS[J.reg]) {
       inner = `<div class="row">${back("jpreg", "", "전체 지역")}</div><div class="jp-head"><h3>${JP_REGIONS[J.reg]}</h3></div>
         <div class="boxes box-cols">${prefsOf(J.reg).map(pf => { const l = inPref(pf); return `<button type="button" class="panel jp-box ${l.length ? "" : "jp-zero"}" data-act="jppref" data-v="${pf}"><b>${JP_PREF[pf][0]} <span class="jp-ja">${pf}</span></b><span class="small muted">${l.length ? `${l.length}개교 · ${top(l)}` : "학교 없음"}</span></button>`; }).join("")}</div>`;
@@ -1206,8 +1206,8 @@ function viewNotes() {
   const noteCard = n => `<article class="panel note" ${n.pid === state.myPid ? `data-act="noteedit" data-d="${n.date}" role="button" tabindex="0"` : ""}><div class="nt-h"><b>${longDate(parseD(n.date))}${n.pid !== state.myPid ? ` · ${esc((playerOf(n.pid) || {}).name || "")}` : ""}</b>${n.shared && n.pid === state.myPid ? `<span class="chip">공유</span>` : ""}</div>
     ${n.good ? `<p><span class="nk">잘된 것</span>${esc(n.good)}</p>` : ""}${n.fix ? `<p><span class="nk">고칠 것</span>${esc(n.fix)}</p>` : ""}${n.next ? `<p><span class="nk">다음 목표</span>${esc(n.next)}</p>` : ""}${n.body ? `<p class="nbody">${esc(n.body)}</p>` : ""}</article>`;
   return `<section class="sec"><div class="sec-head"><h2>훈련 노트</h2>${me ? `<button class="btn add primary" type="button" data-act="noteopen" data-d="${t}">${has ? "오늘 노트 고치기" : "+ 오늘 노트"}</button>` : ""}</div>
-    ${me ? `<p class="small muted nt-count">이번 달 ${month}개 · 전체 ${mine.length}개</p>` : ""}
-    ${mine.length ? `<div class="notes-list">${mine.slice(0, 30).map(noteCard).join("")}</div>` : me ? `<div class="panel empty"><strong>아직 쓴 노트 없음</strong></div>` : ""}
+    ${me && mine.length ? `<p class="small muted nt-count">이번 달 ${month}개 · 전체 ${mine.length}개</p>` : ""}
+    ${mine.length ? `<div class="notes-list">${mine.slice(0, 30).map(noteCard).join("")}</div>` : me ? emptyLine("노트 없음") : ""}
     ${shared.length ? `<h3 class="sub-h">공유받은 노트</h3><div class="notes-list">${shared.slice(0, 40).map(noteCard).join("")}</div>` : ""}
   </section>`;
 }
@@ -1250,22 +1250,20 @@ function viewSettings() {
   const me = playerOf(state.myPid), email = (state.session && state.session.user && state.session.user.email) || "";
   const theme = document.documentElement.dataset.theme || "auto";
   return `<div class="set-head"><h2>설정</h2><button class="btn link" type="button" data-act="setclose">닫기</button></div>
-    ${me ? `<section class="panel set-sec"><h3>내 정보</h3>
+    ${me ? `<form class="f" id="profileForm"><section class="panel set-sec"><h3>내 정보</h3>
       <div class="kv"><span>이름</span><b>${esc(me.name)}</b></div><div class="kv"><span>포지션</span><b>${esc(POS[me.pos] || me.pos)}</b></div>
       <div class="kv"><span>등번호</span><b>${me.number ?? "—"}</b></div>${me.titles.length ? `<div class="kv"><span>직책</span><b>${esc(titlesOf(me).map(k => TITLES[k]).join(" · "))}</b></div>` : ""}
-      <form class="f" id="profileForm"><div class="fields">
+      <div class="fields">
         <label class="fl">전화번호<input id="pr-phone" type="tel" inputmode="tel" maxlength="20" placeholder="010-0000-0000" value="${esc((state.contacts || {})[me.id] || "")}"></label>
         <label class="fl">년차<input id="pr-ny" type="number" inputmode="numeric" min="1" max="10" value="${esc(me.ny ?? "")}"></label>
         <label class="fl">키 (cm)<input id="pr-h" type="number" inputmode="decimal" min="140" max="220" step="0.1" value="${esc(me.height ?? "")}"></label>
         ${weightField("pr-w", me.weight, me.weightPrivate)}
         <label class="fl">배구 경력 (년)<input id="pr-exp" type="number" inputmode="decimal" min="0" max="20" step="0.5" value="${esc(me.exp ?? "")}"></label>
         ${wexpSelect("pr-wexp", me.weightExp, false, "—")}
-      </div><div class="row"><button class="btn primary" type="submit">저장</button></div></form>
+      </div>
     </section>
-    <section class="panel set-sec"><h3>부상 · 지금 상태</h3>
-      <form class="f" id="myInjForm">${injuryEditor("mi", (state.health[me.id] || {}).injuries || [])}
-        <div class="row"><button class="btn primary" type="submit">저장</button></div></form>
-    </section>` : ""}
+    <section class="panel set-sec"><h3>부상 · 지금 상태</h3>${injuryEditor("mi", (state.health[me.id] || {}).injuries || [])}</section>
+    <div class="row set-save"><button class="btn primary" type="submit">저장</button></div></form>` : ""}
     <section class="panel set-sec"><h3>알림</h3><div id="pushBox">${loaderHtml(true)}</div></section>
     <section class="panel set-sec"><h3>화면</h3>
       <div class="seg fill" role="radiogroup" aria-label="화면 밝기">${[["light", "밝게"], ["dark", "어둡게"], ["auto", "기기 따라"]].map(([v, l]) => `<button type="button" class="seg-tab ${theme === v ? "on solid" : ""}" data-act="themeset" data-t="${v}" aria-pressed="${theme === v}">${l}</button>`).join("")}</div>
@@ -1400,8 +1398,7 @@ function rpeTap(p, date, plan) {
   const type = plan.logType || "other", got = LOG_RPE(p.id, date, type), lab = (LOG_TYPES[type] || ["운동"])[0].replace(/ \(.*\)$/, "");
   if (got) return `<div class="rpe-tap done"><span>${esc(lab)} 기록함</span><b class="num">RPE ${esc(got.rpe)}</b><button class="btn link small" type="button" data-act="gorec" data-focus="log">기록 ›</button></div>`;
   return `<div class="rpe-tap"><div class="rpe-q"><b>${date === t ? "오늘" : md(parseD(date))} ${esc(lab)} · 운동 강도(RPE)</b><span>${esc(plan.minutes)}분</span></div>
-    <div class="rpe-row" role="group" aria-label="힘든 정도 1~10">${Array.from({ length: 10 }, (_, i) => `<button type="button" class="rpe-b" data-act="rpetap" data-pid="${esc(p.id)}" data-date="${date}" data-t="${type}" data-m="${esc(plan.minutes)}" data-rpe="${i + 1}" title="${esc(RPE[i + 1])}">${i + 1}</button>`).join("")}</div>
-    <div class="rpe-ends"><span>쉬움</span><span>보통</span><span>최대</span></div></div>`;
+    <div class="rpe-row" role="group" aria-label="힘든 정도 1~10">${Array.from({ length: 10 }, (_, i) => `<button type="button" class="rpe-b" data-act="rpetap" data-pid="${esc(p.id)}" data-date="${date}" data-t="${type}" data-m="${esc(plan.minutes)}" data-rpe="${i + 1}" title="${esc(RPE[i + 1])}">${i + 1}</button>`).join("")}</div></div>`;
 }
 // 아래에 붙는 '운동 시작' (스크롤해도 보임)
 // 넓은 화면 왼쪽: 오늘 흐름 — 블록 순서 · 분 · 운동 수, 누르면 그 블록으로
@@ -1448,7 +1445,7 @@ function viewRoster() {
       return `<div class="tw"><table class="roster"><thead><tr><th class="num">번호</th><th>이름</th><th>포지션</th><th>년차</th>${hasT ? `<th class="c-title">직책</th>` : ""}<th>전화</th></tr></thead><tbody>
       ${ps.map(p => `<tr><td class="num">${p.number ?? ""}</td><td><b>${esc(p.name)}</b>${titleChips(p, " t-inline")}${p.military ? `<span class="chip mil t-inline">군</span>` : ""}</td><td><span class="chip pos">${esc(p.pos)}</span></td><td>${p.ny ?? ""}</td>${hasT ? `<td class="c-title">${titleChips(p)}${p.military ? `<span class="chip mil">군 복무</span>` : ""}</td>` : ""}<td>${tel(p)}</td></tr>`).join("")}
       </tbody></table></div>`; })()}</section>
-    <section class="sec"><h3>운영진</h3>${staff.length ? `<ul class="watch">${staff.map(p => `<li><b>${esc(p.name)}</b>${titleChips(p)}</li>`).join("")}</ul>` : emptyLine("아직 정해진 직책 없음")}</section>`;
+    <section class="sec"><h3>운영진</h3>${staff.length ? `<ul class="watch">${staff.map(p => `<li><b>${esc(p.name)}</b>${titleChips(p)}</li>`).join("")}</ul>` : emptyLine("직책 없음")}</section>`;
 }
 // 리포트: 지난주 요약 + 선수별 리포트(최근 4주) + 엑셀
 // 시즌 = 3월 → 다음 해 2월. 기록이 있는 첫 시즌부터 이번 시즌까지
@@ -1561,10 +1558,10 @@ function blockHtml(b, edit) {
       : `<div class="box ${x.edit ? "added" : ""}"><span class="bn">${esc(x.name)}${x.mod ? ` <span class="mod">${esc(x.mod)}</span>` : ""}</span><span class="br">${esc(rxMain(x.rx))}</span><button type="button" class="bx" data-act="boxdel" data-b="${esc(b.key)}" data-n="${esc(x.name)}" ${x.edit ? `data-e="${esc(x.edit)}"` : ""} aria-label="${esc(x.name)} 빼기">✕</button></div>`).join("");
     return `<section class="blk b-${esc(b.key)} editing"><h4>${esc(b.title)}</h4><div class="boxes">${boxes}<button type="button" class="box add-box" data-act="boxadd" data-b="${esc(b.key)}">＋ 운동 추가</button></div></section>`;
   }
-  const [bt, bm] = blkTitle(b);
-  return `<section class="blk b-${esc(b.key)}" id="blk-${esc(b.key)}"><h4>${esc(bt)}${bm ? ` <span class="bmin">${bm}분</span>` : ""}</h4><ul class="rows">${b.items.map(x => {
+  const [bt, bm] = blkTitle(b), solo = b.items.length === 1 && b.items[0].name === bt; // 블록 제목 = 그 안 한 줄(정규 훈련 · 18:00–21:00)이면 제목은 생략
+  return `<section class="blk b-${esc(b.key)}" id="blk-${esc(b.key)}">${solo ? "" : `<h4>${esc(bt)}${bm ? ` <span class="bmin">${bm}분</span>` : ""}</h4>`}<ul class="rows">${b.items.map(x => {
     const rec = x.name === "통증 체크" ? "pain" : x.name === "세션 RPE 기록" ? "log" : "";
-    if (rec) return `<li class="tap" data-act="gorec" data-focus="${rec}" role="button" tabindex="0"><div class="nm">${esc(x.name)} <span class="mod">기록 ›</span></div><div class="rx">${esc(fmtRx(x.rx))}</div></li>`;
+    if (rec) return `<li class="tap" data-act="gorec" data-focus="${rec}" role="button" tabindex="0"><div class="nm">${esc(x.name)}</div>${x.rx ? `<div class="rx">${esc(fmtRx(x.rx))}</div>` : ""}</li>`;
     const tap = exGuide(x.name) || exSeconds(x.rx) || moKey(x.name);
     return `<li${tap ? ` class="tap" data-act="ex" data-n="${esc(x.name)}" data-r="${esc(x.rx ?? "")}" data-c="${esc(x.cue || "")}" role="button" tabindex="0"` : ""}>
     <div class="nm">${esc(x.name)}${x.mod ? ` <span class="mod">${esc(x.mod)}</span>` : ""}</div>${x.cue ? `<div class="cue-w">${esc(x.cue)}</div>` : ""}${rxCell(x)}${rxRest(x.rx, x) ? `<div class="sub">${rxRest(x.rx, x)}</div>` : ""}</li>`; }).join("")}</ul>
@@ -1611,7 +1608,9 @@ function viewPlan() {
     : `<div class="panel empty"><strong>선수 미연결 계정</strong><span>관리자에게 연결 요청</span></div>`;
   const p = playerOf(pid);
   const mon = selMon(), d = selDay(), date = dAdd(mon, d);
-  const plan = planOn(p, date);
+  const plan0 = planOn(p, date), rpe = rpeTap(p, date, plan0);
+  // 아래 RPE 카드가 있으면 '세션 RPE 기록' 줄은 뺌(같은 일 두 번)
+  const plan = rpe && !state.boxEdit ? { ...plan0, blocks: plan0.blocks.map(b => ({ ...b, items: b.items.filter(x => x.name !== "세션 RPE 기록") })).filter(b => b.items.length || b.note) } : plan0;
   const notes = [...plan.notes], tr = can("training");
   state.planCtx = canEditSelf(p) ? { pid, date } : null; // 운동 창에서 무게 기록
   editCtx.slot = plan.slot; editCtx.pid = state.editScope === "team" ? null : pid;
@@ -1629,7 +1628,7 @@ function viewPlan() {
     ${picksHtml(plan, pid, date)}${state.boxEdit ? "" : dayIndex(plan) + runHead(p, date, plan)}
     </aside>
     <div class="dv-main">${scopedBlocks(plan, false, tr && state.boxEdit && !!SLOT_KO[plan.slot])}
-    ${state.boxEdit ? "" : rpeTap(p, date, plan) + runDock(p, date, plan)}</div>
+    ${state.boxEdit ? "" : rpe + runDock(p, date, plan)}</div>
   </section>`;
 }
 // 공통(모두 같은 처방, 각자 해도 됨) / 개인(포지션 · 재활 · 예방)으로 나눠 보여 주기
@@ -1639,7 +1638,7 @@ function scopedBlocks(plan, teamOnly, edit) {
   // 보기: '휴식 —' 줄은 빼고 쉬는 날 카드로
   const blocks = edit ? plan.blocks : plan.blocks.map(b => ({ ...b, items: b.items.filter(x => x.name !== "휴식") })).filter(b => b.items.length || b.note);
   const team = blocks.filter(b => b.scope !== "me"), me = teamOnly ? [] : blocks.filter(b => b.scope === "me");
-  const rest = !edit && plan.slot === "rest" ? (team.length ? `<p class="rest-line">푹 쉬는 날</p>` : `<div class="rest-card">휴식 · 회복</div>`) : "";
+  const rest = !edit && plan.slot === "rest" ? (team.length ? "" : `<div class="rest-card">휴식 · 회복</div>`) : "";
   if (!edit && !me.length) return rest + (team.length ? `${plan.optional && plan.slot !== "rest" ? `<h3 class="scope-h">자율</h3>` : ""}<div class="blocks">${team.map(bh).join("")}</div>` : "");
   if (["rest", "recover", "match", "prep"].includes(plan.slot) && !me.length) return `<div class="blocks">${team.map(bh).join("")}</div>`;
   const teamH = plan.optional ? "자율" : "공통";
@@ -1715,7 +1714,7 @@ function logForm(p) {
 }
 function logHtml(p) {
   const entries = logsOf(p.id).slice().sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 20);
-  if (!entries.length) return `<section class="sec">${emptyLine("아직 세션 기록 없음")}</section>`;
+  if (!entries.length) return `<section class="sec">${emptyLine("세션 기록 없음")}</section>`;
   return `<section class="sec"><ul class="rlist">${entries.map(e => recRow(e.date, esc((LOG_TYPES[e.type] || ["기타"])[0]),
     [`${esc(e.minutes)}분 · RPE ${esc(e.rpe)}`, e.completion && e.completion !== "all" ? `완료 ${doneTxt(e.completion)}` : "", e.painArea ? `<span class="chip ${Number(e.pain) >= 3 ? "crit" : ""}">${esc(AREA_KO[e.painArea] || "")} ${esc(e.pain)}</span>` : "", e.note ? esc(e.note) : ""].filter(Boolean).join(" · "),
     Number(e.rpe) * Number(e.minutes), "부하", can("full") ? recDel("dellog", e._id) : "")).join("")}</ul></section>`;
@@ -1743,7 +1742,7 @@ function measForm(p) {
 function testsHtml(p) {
   const r = runs(p.id).filter(isMeas), nm = nextMeasure(iso(today()), events());
   return `<section class="sec">${nm ? `<p class="rec-note">${nm.mon === thisMon() ? `<span class="chip warn">이번 주 측정 주</span>` : `다음 측정 ${md(parseD(nm.mon))} 주`}</p>` : ""}
-    ${r.length ? measTable(r) : emptyLine("아직 측정 없음")}
+    ${r.length ? measTable(r) : emptyLine("측정 없음")}
   </section>`;
 }
 // 측정 방법 (매번 같은 방법으로 재야 비교가 돼요)
@@ -1764,7 +1763,7 @@ function liftHtml(p) {
   return `<section class="sec">
     ${liftCards(p, list)}
     ${list.length ? `<ul class="rlist">${list.slice(0, 20).map(l => recRow(l.date, esc(l.name || LIFT_KO[l.lift] || ""), `${esc(l.kg)}kg × ${esc(l.reps)}회 · RIR ${esc(l.rir)}`, Math.round(e1rmOf(l.kg, l.reps, l.rir)), "추정 1RM", mine(l) ? recDel("dellift", l.id) : "")).join("")}</ul>`
-      : emptyLine("아직 기록 없음")}
+      : emptyLine("기록 없음")}
   </section>`;
 }
 
@@ -1848,7 +1847,7 @@ function painHtml(p) {
   return `<section class="sec">
     ${list.length ? `<ul class="rlist">${list.map(c => { const st = painStage({ d: c.during, m: c.morning, r: c.rest });
       return recRow(c.date, esc(AREA_KO[c.area]), `운동할 때 ${esc(lv(c.during))} · 아침 ${esc(lv(c.morning))}${c.rest ? ' · <span class="chip crit">쉴 때도</span>' : ""}`, null, "",
-        `<span class="rl-v">${st ? `<span class="chip ${st === 1 ? "crit" : st === 2 ? "warn" : ""}">${PAIN_SEV[st - 1]}</span>` : `<span class="small muted">없음</span>`}</span>${recDel("delpain", c.id)}`); }).join("")}</ul>` : emptyLine("아직 통증 기록 없음")}
+        `<span class="rl-v">${st ? `<span class="chip ${st === 1 ? "crit" : st === 2 ? "warn" : ""}">${PAIN_SEV[st - 1]}</span>` : `<span class="small muted">없음</span>`}</span>${recDel("delpain", c.id)}`); }).join("")}</ul>` : emptyLine("통증 기록 없음")}
   </section>`;
 }
 /* ---------- 로그인 · 승인 대기 · 가입 정보 ---------- */
@@ -1916,7 +1915,7 @@ function viewSelfReg() {
           ${wexpSelect("sf-wexp", p.weightExp, true)}
         </div>
       </fieldset>
-      <fieldset><legend>부상·통증 <span class="private">본인·관리자만</span></legend>
+      <fieldset><legend>부상·통증 </legend>
         <h4 class="sub-h">지금 아픈 곳</h4>
         ${painRows("sf", pain)}
         <h4 class="sub-h">부상 이력</h4>
@@ -1985,7 +1984,7 @@ function viewIntake() {
             ${wexpSelect("pf-wexp", p.weightExp, false)}
           </div>
         </fieldset>
-        <fieldset><legend>통증 · 부상 이력 <span class="private">본인·관리자만</span></legend>
+        <fieldset><legend>통증 · 부상 이력 </legend>
           <h4 class="sub-h">지금 아픈 곳</h4>
           ${painRows("hf", pain)}
           <h4 class="sub-h">부상 이력</h4>
@@ -2007,7 +2006,7 @@ function viewIntake() {
 function testFormHtml(pid) {
   const r = runs(pid).filter(isMeas);
   return `<section class="panel"><h3>측정 기록</h3>
-    ${r.length ? measTable(r, { reach: true }) : emptyLine("아직 측정 없음")}</section>`;
+    ${r.length ? measTable(r, { reach: true }) : emptyLine("측정 없음")}</section>`;
 }
 function openTestEdit(id) {
   let t = null, pid = null;
@@ -2124,8 +2123,7 @@ function calHtml(me, home) {
   }
   const prev = new Date(y, m - 2, 1), next = new Date(y, m, 1), ymOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
   return `<div class="cal-head"><button class="btn link" type="button" data-act="calmonth" data-m="${ymOf(prev)}" aria-label="이전 달">‹</button><h3>${y}년 ${m}월</h3><button class="btn link" type="button" data-act="calmonth" data-m="${ymOf(next)}" aria-label="다음 달">›</button>${ym !== t.slice(0, 7) ? `<button class="btn link small" type="button" data-act="calmonth" data-m="${t.slice(0, 7)}">오늘</button>` : ""}</div>
-    <div class="cal">${DOW_KO.map((w, k) => `<span class="cw ${k === 0 ? "sun" : k === 6 ? "sat" : ""}">${w}</span>`).join("")}${cells.join("")}</div>
-    <div class="cal-legend">${["team", "open", "fr", "match", ...((state.cups || []).length ? ["cup"] : []), ...(state.guestMine && state.guestMine.size ? ["guest"] : [])].map(k => `<span><i class="dot k-${k}"></i>${CAL_LABEL[k]}</span>`).join("")}${me ? `<span><i class="abs-l"></i>불참</span>` : ""}</div>${detail}`;
+    <div class="cal">${DOW_KO.map((w, k) => `<span class="cw ${k === 0 ? "sun" : k === 6 ? "sat" : ""}">${w}</span>`).join("")}${cells.join("")}</div>${detail}`;
 }
 function viewComps() {
   const { t, sy, from, to } = seasonRange();
@@ -2422,7 +2420,7 @@ function noticesHtml(votes) {
       ${can("notice") ? `<div class="row"><button class="btn link small" type="button" data-act="ntpin" data-id="${esc(n.id)}" data-p="${n.pinned ? "0" : "1"}">${n.pinned ? "고정 풀기" : "고정"}</button><button class="btn link small danger" type="button" data-act="ntdel" data-id="${esc(n.id)}">삭제</button></div>` : ""}
     </article>`;
   return `<section class="panel notices"><div class="row between"><h3>공지</h3>${can("notice") ? `<button class="btn add" type="button" data-act="addform" data-f="notice">+ 공지</button>` : ""}</div>
-    ${vHtml}${recent.length ? recent.map(card).join("") : vt.length ? "" : `<p class="small muted">${list.length ? "최근 공지 없음" : "아직 공지 없음"}</p>`}${vDone}
+    ${vHtml}${recent.length ? recent.map(card).join("") : vt.length ? "" : `<p class="small muted">${list.length ? "최근 공지 없음" : "공지 없음"}</p>`}${vDone}
     ${old.length ? `<details data-keep="old-notices" ${keepOpen("old-notices", false)}><summary class="small muted">지난 공지 ${old.length}</summary>${old.map(card).join("")}</details>` : ""}
   </section>`;
 }
@@ -2509,13 +2507,13 @@ function scKindN(k) {
   return ms.filter(m => scSnuSide(m) && (!S.sy || (m.date && syOf(m.date) === S.sy)) && (!S.events[m.id] || ctReal(S.events[m.id]).length && ctUse(m, scSnuSide(m)))).length;
 }
 function scoutList() {
-  const S = sc(), head = `<div class="sec-head"><h2>전력분석</h2><span class="row nowrap">${S.matches.length ? `<button class="btn link small" type="button" data-act="scxlsx" data-id="">엑셀</button>` : ""}${S.ltab === "report" ? (can("analysis") ? `<button class="btn add" type="button" data-act="rpnew">+ 리포트</button>` : "") : S.ltab === "live" ? (lvCan() ? `<button class="btn add" type="button" data-act="scnewlv">+ 경기</button>` : "") : can("analysis") ? `<button class="btn add" type="button" data-act="scnew">+ 경기</button>` : ""}</span></div>`;
+  const S = sc(), head = `<div class="sec-head"><h2 class="vh">전력분석</h2><span class="row nowrap">${S.matches.length ? `<button class="btn link small" type="button" data-act="scxlsx" data-id="">엑셀</button>` : ""}${S.ltab === "report" ? (can("analysis") ? `<button class="btn add" type="button" data-act="rpnew">+ 리포트</button>` : "") : S.ltab === "live" ? (lvCan() ? `<button class="btn add" type="button" data-act="scnewlv">+ 경기</button>` : "") : can("analysis") ? `<button class="btn add" type="button" data-act="scnew">+ 경기</button>` : ""}</span></div>`;
   const tabs = scSeg("scltab", [["match", "경기"], ["live", "실시간"], ["season", "시즌"], ["opp", "팀별"], ["report", "리포트"]], S.ltab)
     + (S.ltab === "report" || !(S.ltab === "live" ? (lv().games["scout:all"] || []).length : S.matches.length) ? "" : `<div class="sc-row sc-kind">${SC_KIND.map(([k, l]) => scChip("scmk", k, S.ltab === "season" && S.mk === "cmp" ? "cmp" : scMk(), `${l} <span class="sc-n-in">${scKindN(k)}</span>`)).join("")}${S.ltab === "season" ? scChip("scmk", "cmp", S.mk, "대회 vs 교류전") : ""}</div>`);
   let body;
   if (S.ltab === "live") body = scoutLiveList();
   else if (S.ltab === "report") body = S.all !== true ? (scoutAll(), loaderHtml(true)) : scoutReports();
-  else if (!S.matches.length) body = emptyLine(can("analysis") ? "분석할 경기 없음" : "아직 분석할 경기 없음");
+  else if (!S.matches.length) body = emptyLine(can("analysis") ? "분석할 경기 없음" : "분석할 경기 없음");
   else if (S.ltab === "match") body = !scMs().length ? emptyLine(scMk() === "friendly" ? "영상으로 분석한 교류전 없음" : "영상으로 분석한 대회 경기 없음") : `<div class="sc-list">${scMs().map(x => `<button type="button" class="panel sc-card" data-act="scopen" data-id="${esc(x.id)}"><b>${esc(x.title)}</b><span class="small muted">${scMeta(x)}</span><span class="go">›</span></button>`).join("")}</div>`;
   else if (S.all !== true) { scoutAll(); body = loaderHtml(true); }
   else body = S.ltab === "season" ? (S.mk === "cmp" ? scoutCompare() : scoutSeason()) : scoutOpp();
@@ -2671,7 +2669,7 @@ function scoutSeason() {
   const ms = msAll.filter(m => ctUse(m, scSnuSide(m))), cut = msAll.filter(m => !ctUse(m, scSnuSide(m)) && ctReal(sc().events[m.id] || []).length).length;
   const as = ms.map(scAsSnu), evs = as.map(x => x.ev.filter(e => e.side === "us")), allUs = evs.flat();
   const syRow = sys.length > 1 ? `<select id="scSy" class="sm-select" aria-label="시즌"><option value="0">전체</option>${sys.map(y => `<option value="${y}" ${S.sy === y ? "selected" : ""}>${y} 시즌</option>`).join("")}</select>` : "";
-  if (!ms.length || !ctReal(allUs).length) return `<div class="sc-row">${syRow}</div>${emptyLine("아직 우리 팀 입력 없음")}`;
+  if (!ms.length || !ctReal(allUs).length) return `<div class="sc-row">${syRow}</div>${emptyLine("우리 팀 입력 없음")}`;
   const nSets = l => new Set(ctReal(l).map(e => e.match_id + ":" + e.set_no)).size;
   const T = scSum(allUs), sets = nSets(allUs);
   // 팀 한눈에: 값 + 실제 개수 한 줄
@@ -3014,7 +3012,7 @@ function voteWhoHtml(type, id) {
   const me = (playerOf(state.myPid) || {}).name;
   const chip = x => `<span class="who-c ${x.n === me ? "me" : ""}">${x.t === "women" ? "<em>여</em>" : x.t === "men" && type === "cup" ? "<em>남</em>" : ""}${esc(x.n)}${x.r ? `<small>${esc(x.r)}</small>` : ""}</span>`;
   const grp = (cls, lab, l) => l.length ? `<div class="who-g ${cls}"><b>${lab} ${l.length}</b><div>${l.map(chip).join("")}</div></div>` : "";
-  return `<div class="vote-who">${grp("go", "참", go)}${grp("no", "불참", no)}${grp("none", "미응답", none)}${!go.length && !no.length && !none.length ? `<p class="small muted">아직 투표 없음</p>` : ""}</div>`;
+  return `<div class="vote-who">${grp("go", "참", go)}${grp("no", "불참", no)}${grp("none", "미응답", none)}${!go.length && !no.length && !none.length ? `<p class="small muted">투표 없음</p>` : ""}</div>`;
 }
 // 관리자: 승인 대기는 홈 맨 위에 작게
 function pendingHtml() {
@@ -3074,7 +3072,7 @@ function openEntry(kind, id) {
     <p class="small">${esc(title)}${date ? ` · ${longDate(parseD(date))}` : ""}</p>
     ${can("schedule") ? `<form class="f" id="entryForm" data-kind="${kind}" data-id="${esc(id)}"><div class="checks entry-list">${ps.map(p => `<label class="check"><input type="checkbox" value="${esc(p.id)}" ${set.has(p.id) ? "checked" : ""}> ${esc(p.name)} <span class="chip pos">${esc(p.pos)}</span>${absOf(p.id, date) ? ` <span class="chip warn">불참</span>` : ""}</label>`).join("")}</div>
       <div class="row"><button class="btn primary" type="submit">저장</button><span class="small muted" id="en-n">${set.size}명</span></div></form>`
-    : set.size ? `<ul class="entry-names">${ps.filter(p => set.has(p.id)).map(p => `<li class="${p.id === state.myPid ? "me" : ""}">${esc(p.name)} <span class="chip pos">${esc(p.pos)}</span></li>`).join("")}</ul>` : emptyLine("아직 엔트리 없음")}`;
+    : set.size ? `<ul class="entry-names">${ps.filter(p => set.has(p.id)).map(p => `<li class="${p.id === state.myPid ? "me" : ""}">${esc(p.name)} <span class="chip pos">${esc(p.pos)}</span></li>`).join("")}</ul>` : emptyLine("엔트리 없음")}`;
   el.hidden = false; document.body.classList.add("noscroll");
 }
 /* ---------- 대회: 대회·교류전마다 엔트리(주전·후보) · 9인제 서브 타순표 ---------- */
@@ -3113,7 +3111,7 @@ function cupPage(x) {
       <div class="row"><button class="btn primary" type="submit">저장</button>${qpBtn()}<button class="btn danger" type="button" data-act="cupedit">취소</button></div></form>`
     : en.size ? `<div class="cup-en"><p><span class="cup-k">주전</span>${[...st].map(id => playerOf(id)).filter(Boolean).map(p => `<span class="chip cup-p ${p.id === state.myPid ? "me" : ""}">${pNo(p)}${esc(p.name)}</span>`).join("") || `<span class="small muted">미정</span>`}</p>
         <p><span class="cup-k">후보</span>${[...en].filter(id => !st.has(id)).map(id => playerOf(id)).filter(Boolean).map(p => `<span class="chip cup-p ${p.id === state.myPid ? "me" : ""}">${pNo(p)}${esc(p.name)}</span>`).join("") || `<span class="small muted">없음</span>`}</p></div>`
-    : emptyLine("아직 엔트리 없음");
+    : emptyLine("엔트리 없음");
   // 세트별 출전(교류전) · 서브 타순(9인제 대회) · 라인업(6인제 대회: 로테이션 시작 위치 + 교체 명단): 세트마다 따로
   const six = x.kind === "event" && x.fmt !== "9", needSets = x.kind === "friendly" || x.fmt === "9" || six;
   const nSets = SET_MAX; // 아마추어 경기는 3세트까지
@@ -4104,7 +4102,7 @@ document.addEventListener("submit", async ev => {
     try {
       if (a !== b2) { toast("두 비밀번호가 다름"); return; }
       const r = await sb.auth.updateUser({ password: a });
-      if (r.error) { toast(/different|same/i.test(r.error.message) ? "지금 비밀번호와 다르게 정해 주세요." : "바꾸지 못했어요: " + r.error.message); return; }
+      if (r.error) { toast(/different|same/i.test(r.error.message) ? "지금 비밀번호와 다르게 정해 주세요." : "변경 실패: " + r.error.message); return; }
       state.recovery = false; state.dirty = false; toast("비밀번호 변경됨"); render();
     } finally { if (btn) btn.disabled = false; }
     return;
@@ -4117,12 +4115,12 @@ document.addEventListener("submit", async ev => {
         if (r.error) {
           const m = r.error.message || "";
           state.authErr = true;
-          state.authMsg = /confirm/i.test(m) ? "가입 확인 메일의 링크를 먼저 눌러 주세요." : /invalid/i.test(m) ? "이메일 또는 비밀번호 불일치" : "로그인하지 못했어요: " + m;
+          state.authMsg = /confirm/i.test(m) ? "가입 확인 메일의 링크를 먼저 눌러 주세요." : /invalid/i.test(m) ? "이메일 또는 비밀번호 불일치" : "로그인 실패: " + m;
         } else { state.authMsg = ""; }
       } else {
         const tm = (document.querySelector('input[name="au-team"]:checked') || {}).value || "men";
         const r = await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname, data: { team: tm } } });
-        if (r.error) { state.authErr = true; state.authMsg = "가입하지 못했어요: " + r.error.message; }
+        if (r.error) { state.authErr = true; state.authMsg = "가입 실패: " + r.error.message; }
         else if (!r.data.session) { // 이메일 확인이 켜져 있으면 세션이 없다 → 바로 로그인 시도
           const li = await sb.auth.signInWithPassword({ email, password });
           state.authMode = "login"; state.authErr = !!li.error;
@@ -4222,15 +4220,18 @@ document.addEventListener("submit", async ev => {
       const rows = [{ player_id: f.dataset.pid, date: d, area: "none", during: 0, morning: 0, rest: false }, ...on.map(a => ({ player_id: f.dataset.pid, date: d, area: a, during: pain[a].d, morning: pain[a].m, rest: pain[a].r }))];
       let q = false; for (const r of rows) q = (await dbWrite("pain_checks", "insert", r)).queued || q;
       toast(q ? "연결되면 저장" : "통증 체크 저장됨");
-    } else if (f.id === "myInjForm") {
-      ok(await sb.rpc("update_my_injuries", { injuries: readInjuries("mi") }));
-      toast("부상 정보 저장됨 · 프로그램 조정됨"); state.dirty = false; await loadAll(); return refreshSettings();
     } else if (f.id === "profileForm") {
       const phone = fmtPhone(txt("pr-phone"));
       if (phone && !/^[0-9+ -]{7,20}$/.test(phone)) { toast("전화번호를 확인해 주세요."); return; }
       ok(await sb.rpc("update_my_profile", { info: { club_year: normNy(txt("pr-ny")), height: txt("pr-h"), weight: wPrivOn("pr-w") ? "" : txt("pr-w"), exp: txt("pr-exp"), weight_exp: document.getElementById("pr-wexp").value } }));
       if (wPrivOn("pr-w") != null) ok(await sb.rpc("set_weight_private", { on_: wPrivOn("pr-w") }));
       if (phone !== ((state.contacts || {})[state.myPid] || "")) ok(await sb.from("player_contacts").upsert({ player_id: state.myPid, phone: phone || null, updated_at: new Date().toISOString() }));
+      // 설정 저장 하나로: 부상 칸이 바뀌었으면 같이 저장(프로그램 다시 계산)
+      const inj = document.getElementById("mi-inj") ? readInjuries("mi") : null;
+      if (inj && JSON.stringify(inj) !== JSON.stringify((state.health[state.myPid] || {}).injuries || [])) {
+        ok(await sb.rpc("update_my_injuries", { injuries: inj }));
+        toast("저장됨 · 프로그램 조정됨"); state.dirty = false; await loadAll(); return refreshSettings();
+      }
       toast("내 정보 저장됨");
     } else if (f.id === "hsForm") {
       const st = Number(document.getElementById("hs-st").value);

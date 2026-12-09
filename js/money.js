@@ -64,7 +64,7 @@ function stListView() {
     ${S.list.length ? `<div class="sc-list">${S.list.map(t => { const its = S.items[t.id] || [], c = stCalc(t, its), wait = its.filter(x => !x.ok).length, r = c.rows.find(x => x.pid === me);
       const mine = r ? r.net > 0 ? `받을 돈 ${stWon(r.net)}` : r.net < 0 ? `낼 돈 ${stWon(-r.net)}` : "" : "";
       return `<button type="button" class="panel sc-card" data-act="stopen" data-id="${esc(t.id)}"><b>${esc(t.title)}${t.closed ? ` <span class="chip">끝</span>` : ""}</b><span class="small muted">${esc([stPer(t), `${(t.members || []).length}명`, `비용 ${stWon(c.total)}`, mine ? `나: ${mine}${(t.done || {})[me] ? " ✓" : ""}` : "", stCan() && wait ? `확인 전 ${wait}건` : ""].filter(Boolean).join(" · "))}</span><span class="go">›</span></button>`; }).join("")}</div>`
-      : emptyLine(stCan() ? "아직 정산 없음" : "아직 정산 없음")}</section>`;
+      : emptyLine(stCan() ? "정산 없음" : "정산 없음")}</section>`;
 }
 const stTag = (t, p) => { const a = (t.adj || {})[p] || {}, l = []; if (a.drive) l.push("운전"); const ex = a.ex || [];
   if (ex.length) l.push(ex.length === ST_CAT.length ? "전부 면제" : ex.map(stCatKo).join("·") + " 면제"); if (a.fix != null && a.fix !== "") l.push(`정액 ${stWon(a.fix)}`); if (a.off) l.push(`${stWon(a.off)} 감면`); return l.join(" · "); };

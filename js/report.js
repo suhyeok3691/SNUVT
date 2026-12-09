@@ -46,7 +46,7 @@ function rpIn(r, k, ph) { // 한 줄 짧은 칸 (목표값 · 이름)
 /* ---- 목록 ---- */
 function scoutReports() {
   const R = rpS(); if (R.list === undefined) { rpLoad(); return loaderHtml(true); } if (R.list === null) return loaderHtml(true);
-  if (!R.list.length) return emptyLine(rpCanEdit() ? "아직 리포트 없음" : "아직 리포트 없음");
+  if (!R.list.length) return emptyLine(rpCanEdit() ? "리포트 없음" : "리포트 없음");
   const per = r => [r.date_from ? md(parseD(r.date_from)) : "", r.date_to ? md(parseD(r.date_to)) : ""].join("~");
   return `<div class="sc-list">${R.list.map(r => `<button type="button" class="panel sc-card" data-act="rpopen" data-id="${esc(r.id)}"><b>${esc(r.title || r.opponent + " 분석")}</b><span class="small muted">${esc(r.opponent)} · ${per(r)} · ${(r.kinds || []).map(k => k === "friendly" ? "교류전" : "대회").join("+")} · ${rpMatches(r).length}경기</span><span class="go">›</span></button>`).join("")}</div>`;
 }
@@ -199,7 +199,7 @@ async function rpSaveField(k, v) {
     if (k === "__title") { const t = v.trim() || `${r.opponent} 분석`; ok(await sb.from("scout_reports").update({ title: t, updated_at: new Date().toISOString() }).eq("id", r.id)); r.title = t; return; }
     const res = await sb.rpc("report_set", { rid: r.id, k, v }); if (res.error) throw res.error;
     r.body = { ...(r.body || {}) }; if (v) r.body[k] = v; else delete r.body[k]; if (res.data) r.updated_at = res.data;
-  } catch (e) { toast("저장 못 했어요: " + failMsg(e)); }
+  } catch (e) { toast("저장 실패: " + failMsg(e)); }
 }
 // 기간 · 종류 · 경기 빼기: 바로 저장하고 다시 그림
 document.addEventListener("change", async e => {
@@ -346,5 +346,5 @@ async function rpPptDownload() {
   const r = rpCur(); if (!r) return; if (!rpMatches(r).length) return toast("분석에 쓸 경기 없음");
   toast("PPT 만드는 중…");
   try { const p = await rpPptx(r); await p.writeFile({ fileName: `${(r.title || r.opponent + " 분석").replace(/[\\/:*?"<>|]/g, "_")}.pptx` }); }
-  catch (e) { toast("PPT를 만들지 못했어요: " + (e && e.message || e)); }
+  catch (e) { toast("PPT 만들기 실패: " + (e && e.message || e)); }
 }

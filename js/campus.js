@@ -148,7 +148,7 @@ function matchesHtml(c) {
   const days = Object.keys(byD).sort().map(d => `<ul class="cmp-cards all"><li class="cmp-dh">${dayKo(d)}</li>${byD[d].map(m => { const w = winnerOf(c, m), nm = sd => { const id = sideId(c, m, sd), n = esc(cmpSide(c, m, sd)); return id && w === id ? `<b>${n}</b>` : n; };
       return `<li><div class="cmp-mh"><span class="num">${m.start}${m.end ? `<small>~${m.end}</small>` : ""}</span>${m.stage !== "group" || m.label ? `<span class="small muted">${esc(m.label || STAGE_KO[m.stage])}</span>` : ""}${scoreHtml(m)}</div>
         <div class="cmp-mrow"><p class="cmp-mv">${nm("a")} <span class="muted">vs</span> ${nm("b")}</p><span class="cmp-acts">${acts(m)}</span></div>${refList(m)}</li>`; }).join("")}</ul>`).join("");
-  return `<section class="sec"><div class="sec-head"><h3>경기 · 심판</h3>${adm ? `<button class="btn add" type="button" data-act="cmpform" data-f="match">+ 경기</button>` : ""}</div>${days || emptyLine("아직 경기 일정 없음")}</section>`;
+  return `<section class="sec"><div class="sec-head"><h3>경기 · 심판</h3>${adm ? `<button class="btn add" type="button" data-act="cmpform" data-f="match">+ 경기</button>` : ""}</div>${days || emptyLine("경기 일정 없음")}</section>`;
 }
 // 조편성 + 조별 순위 (점수 "2-1" = 세트)
 function groupsHtml(c) {
@@ -157,7 +157,7 @@ function groupsHtml(c) {
   const box = g => { const ts = c.teams.filter(t => (t.grp || "-") === g).sort((a, b) => played ? (a.withdrawn - b.withdrawn) || (st[b.id].w - st[a.id].w) || ((st[b.id].sw - st[b.id].sl) - (st[a.id].sw - st[a.id].sl)) || a.sort - b.sort : a.sort - b.sort);
     return `<div class="panel cmp-grp"><h4>${g === "-" ? "조 없음" : esc(g) + "조"}</h4><ol>${ts.map(t => `<li class="${t.withdrawn ? "wd" : ""}"><span>${esc(t.name)}${t.withdrawn ? ` <span class="chip warn">기권</span>` : t.koOut ? ` <span class="chip warn">본선 기권</span>` : ""}</span>${st[t.id].n && !t.withdrawn ? `<span class="num small">${st[t.id].w}승 ${st[t.id].l}패${st[t.id].sw || st[t.id].sl ? ` · ${st[t.id].sw}:${st[t.id].sl}` : ""}</span>` : ""}${adm ? `<button class="btn link small" type="button" data-act="cmpform" data-f="team" data-id="${t.id}">수정</button>` : ""}</li>`).join("")}</ol></div>`; };
   const live = c.teams.filter(t => !t.withdrawn).length;
-  return `<section class="sec"><div class="sec-head"><h3>조편성 <span class="small muted">${live}팀 · 조 ${c.adv}위까지 본선</span></h3>${adm ? `<span class="row"><button class="btn add" type="button" data-act="cmpform" data-f="draw">조 추첨</button><button class="btn add" type="button" data-act="cmpform" data-f="team">+ 팀</button></span>` : ""}</div>${c.teams.length ? `<div class="cmp-grps">${grps.map(box).join("")}</div>` : emptyLine("아직 참가 팀 없음")}</section>`;
+  return `<section class="sec"><div class="sec-head"><h3>조편성 <span class="small muted">${live}팀 · 조 ${c.adv}위까지 본선</span></h3>${adm ? `<span class="row"><button class="btn add" type="button" data-act="cmpform" data-f="draw">조 추첨</button><button class="btn add" type="button" data-act="cmpform" data-f="team">+ 팀</button></span>` : ""}</div>${c.teams.length ? `<div class="cmp-grps">${grps.map(box).join("")}</div>` : emptyLine("참가 팀 없음")}</section>`;
 }
 // 본선 대진표 (토너먼트 나무): 왼쪽에 자리(A1위 · B선택 · C2위 …)를 세로로, 경기마다 선을 모아 오른쪽으로 → 우승
 // 경기의 자리 이름이 "○○ 승자"면 그 경기가 아래 가지. 3·4위전은 아래에 따로
@@ -443,7 +443,7 @@ async function campusSubmit(f) {
     const G = "ABCDEFGH".slice(0, k);
     for (let i = 0; i < ts.length; i++) ok(await sb.from("cup_teams").update({ grp: G[i % k], sort: Math.floor(i / k) + 1 }).eq("id", ts[i].id));
     await loadAll(); const n = await syncCup(cupById(c.id));
-    toast(`${k}개 조로 나눴어요${n ? ` · 경기 ${n}개 맞춤` : ""}`);
+    toast(`${k}개 조 편성됨${n ? ` · 경기 ${n}개 맞춤` : ""}`);
   } else if (f.id === "cmpMatchForm") {
     const s = v("cm-s") || null, e = v("cm-e") || null;
     if (s && e && e <= s) { toast("끝 시간이 시작보다 빠름"); return false; }

@@ -169,7 +169,7 @@ const SUITES = {
     await p.evaluate(NM => { const add = (id, name, pos) => { window.__db.players.push({ id, name, pos, adjust: {}, sort: 9 }); state.players[id] = { name, pos }; };
       for (const [id, name] of Object.entries(NM)) add(id, name, "OH"); for (let i = 3; i <= 11; i++) add("r" + i, "부원" + i, "MB"); }, NM);
     await a.go("money"); await p.waitForTimeout(300);
-    assert.match(await a.text("main"), /아직 정산 없음/);
+    assert.match(await a.text("main"), /정산 없음/);
     await p.evaluate(() => { state.events.push({ id: "evx", kind: "major", name: "투표배", start: "2026-10-20", end: "2026-10-21" }); state.evVotes["event:evx"] = { p2: { going: true }, d1: { going: false } }; });
     await p.click('[data-act="stnew"]'); await p.waitForTimeout(100);
     // 대회 고르면 참 투표한 사람 자동 체크 · 전체 / 전체 해제
@@ -295,7 +295,7 @@ const SUITES = {
     assert.deepStrictEqual((await a.writes("guest_votes"))[0][2], { host_team: "women", date: "2026-11-02", player_id: "p2", start_time: "19:00", end_time: "21:00" });
     assert.match(await a.text("li.guest"), /참가 19:00–21:00/);
     assert.strictEqual(await p.evaluate(() => document.querySelectorAll(".cd.k-guest").length), 1, "달력에 합류 표시");
-    assert.match(await a.text(".cal-legend"), /여자부 훈련 참가/, "이름: 여자부 훈련 참가");
+    assert.match(await p.$eval(".cd.k-guest", x => x.getAttribute("aria-label")), /여자부 훈련 참가/, "이름: 여자부 훈련 참가");
     clean(a); await a.ctx.close();
     // 받는 쪽(관리자)은 우리 정규 훈련 줄에 누가 몇 시에 오는지
     const c = await openApp(b, "coach"); await c.go("season");
@@ -1013,7 +1013,7 @@ const SUITES = {
       for (let k = 0; k < 6; k++) db.scout_points.push({ id: "p" + k, match_id: "m1", set_no: 1, rot: 1, opp_rot: 1 + (k % 6), serve: k % 2 ? "us" : "opp", won: k % 3 === 0 }); });
     await a.go("scout"); await p.waitForTimeout(300);
     await p.click('[data-act="scltab"][data-k="report"]'); await p.waitForTimeout(400);
-    assert.match(await a.text("main"), /아직 리포트 없음/);
+    assert.match(await a.text("main"), /리포트 없음/);
     await p.click('[data-act="rpnew"]'); await p.waitForTimeout(150);
     await p.selectOption("#rpn-opp", "B대"); await p.waitForTimeout(100);
     assert.match(await a.text("#rpn-n"), /B대 경기 1개/, "기간 안 경기 수");
