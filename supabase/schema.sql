@@ -3350,3 +3350,12 @@ alter policy "votes read" on public.event_votes using (private.can('attend'));
 alter table public.scout_matches add column if not exists focus text;
 alter table public.scout_matches drop constraint if exists scout_matches_focus_check;
 alter table public.scout_matches add constraint scout_matches_focus_check check (focus is null or focus in ('us','opp'));
+
+-- 2026-12-09 완성도 점검: settle_items 정책에서 auth.uid()를 한 번만 계산 + 빠진 외래키 색인
+alter policy "mine add" on public.settle_items with check ((author = (select auth.uid())) and (paid_by = (select private.my_player_id())) and private.settle_open_member(trip_id));
+alter policy "mine delete" on public.settle_items using ((author = (select auth.uid())) and (not ok) and private.settle_open_member(trip_id));
+alter policy "mine edit" on public.settle_items using ((author = (select auth.uid())) and (not ok) and private.settle_open_member(trip_id)) with check ((author = (select auth.uid())) and (paid_by = (select private.my_player_id())) and private.settle_open_member(trip_id));
+alter policy "mine read" on public.settle_items using ((author = (select auth.uid())) or (paid_by = (select private.my_player_id())));
+create index if not exists settle_items_paid_by on public.settle_items (paid_by);
+create index if not exists settle_items_team on public.settle_items (team_id);
+create index if not exists vote_late_seen_by on public.vote_late (seen_by);

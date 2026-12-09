@@ -2446,6 +2446,11 @@ svg.lk { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-wid
 :root[data-ui="soft"] .pf-health > summary::-webkit-details-marker { display: none; }
 :root[data-ui="soft"] .pf-health > summary::after { content: "›"; margin-left: auto; color: var(--muted); transition: transform .15s; }
 :root[data-ui="soft"] .pf-health[open] > summary::after { transform: rotate(90deg); }
+/* 넓은 화면: 밑줄 탭(세션 · 웨이트 …, 경기 · 실시간 …, 이번 달 · 지난달 …)이 화면 끝까지 늘어나지 않게 (2026-12-09) */
+@media (min-width: 1024px) {
+  :root[data-ui="soft"] main .sc-tabs { max-width: 560px; }
+  :root[data-ui="soft"] .rec-bar { justify-content: space-between; }
+}
 </style>
 </head>
 <body>
