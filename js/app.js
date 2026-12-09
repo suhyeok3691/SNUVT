@@ -2429,14 +2429,14 @@ function noticesHtml(votes) {
   const vli = r => `<li class="mv-row">${r.html}</li>`;
   const vHtml = vt.length ? `<article class="notice nt-vote"><div class="nt-head"><b><span class="chip new">투표</span> 응답해 주세요</b><span class="small muted">${vt.length}개</span></div><ul class="mv-list">${vt.map(vli).join("")}</ul></article>` : "";
   const vDone = vd.length ? `<details class="mv-done" data-keep="mv-done" ${keepOpen("mv-done", false)}><summary class="small muted">응답한 투표 ${vd.length}</summary><ul class="mv-list">${vd.map(vli).join("")}</ul></details>` : "";
-  const card = n => `<article class="notice ${n.pinned ? "pinned" : ""} ${String(n.created) > seen ? "new" : ""}">
-      <div class="nt-head"><b>${n.pinned ? `<span class="chip">고정</span> ` : String(n.created) > seen ? `<span class="chip new">NEW</span> ` : ""}${esc(n.title)}</b><span class="small muted">${md(new Date(n.created))}</span></div>
+  const isNew = n => !n.pinned && String(n.created) > seen;
+  const card = n => `<article class="notice ${n.pinned ? "pinned" : ""} ${isNew(n) ? "new" : ""}">
+      <div class="nt-head"><b>${n.pinned ? `${PIN_SVG}` : isNew(n) ? `<i class="nt-dot" aria-label="새 공지"></i>` : ""}${esc(n.title)}</b><span class="nt-meta"><span class="small muted">${md(new Date(n.created))}</span>${can("notice") ? `<button class="nt-more" type="button" data-act="ntmore" data-id="${esc(n.id)}" aria-label="공지 관리">${MORE_SVG}</button>` : ""}</span></div>
       ${n.body ? `<p class="nbody">${esc(n.body)}</p>` : ""}
-      ${can("notice") ? `<div class="row"><button class="btn link small" type="button" data-act="ntpin" data-id="${esc(n.id)}" data-p="${n.pinned ? "0" : "1"}">${n.pinned ? "고정 풀기" : "고정"}</button><button class="btn link small danger" type="button" data-act="ntdel" data-id="${esc(n.id)}">삭제</button></div>` : ""}
     </article>`;
   return `<section class="panel notices"><div class="row between"><h3>공지</h3>${can("notice") ? `<button class="btn add" type="button" data-act="addform" data-f="notice">+ 공지</button>` : ""}</div>
-    ${vHtml}${recent.length ? recent.map(card).join("") : vt.length ? "" : `<p class="small muted">${list.length ? "최근 공지 없음" : "공지 없음"}</p>`}${vDone}
-    ${old.length ? `<details data-keep="old-notices" ${keepOpen("old-notices", false)}><summary class="small muted">지난 공지 ${old.length}</summary>${old.map(card).join("")}</details>` : ""}
+    ${vHtml}${recent.length ? `<div class="nt-list">${recent.map(card).join("")}</div>` : vt.length ? "" : `<p class="small muted">${list.length ? "최근 공지 없음" : "공지 없음"}</p>`}${vDone}
+    ${old.length ? `<details data-keep="old-notices" ${keepOpen("old-notices", false)}><summary class="small muted">지난 공지 ${old.length}</summary><div class="nt-list">${old.map(card).join("")}</div></details>` : ""}
   </section>`;
 }
 /* ---------- 전력분석: 경기 영상을 보면서 플레이를 입력 → 선수별·상대 서브 분석 ----------
@@ -3269,6 +3269,16 @@ function voteDue(date, open) {
 }
 const voteLate = (date, open) => date >= iso(today()) && Date.now() >= voteDue(date, open).getTime();
 const dueTxt = (date, open) => { const d = new Date(voteDue(date, open).getTime() - 6e4); return `마감 ${d.getMonth() + 1}/${d.getDate()} (${DOW_KO[d.getDay()]}) ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const PIN_SVG = '<svg class="nt-pin" viewBox="0 0 24 24" role="img" aria-label="고정"><path d="M9 3h6l-1 6 4 4v2h-5v6l-1 1-1-1v-6H6v-2l4-4z"/></svg>';
+const MORE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
+// 공지 ⋯ → 아래 창(고정 · 삭제)
+function openNoticeMenu(id) {
+  const n = state.notices.find(x => String(x.id) === String(id)); if (!n) return;
+  const el = document.getElementById("sheet");
+  el.querySelector(".sheet-body").innerHTML = `<div class="row between"><h3>${esc(n.title)}</h3><button class="btn link" type="button" data-act="sheetclose">닫기</button></div>
+    <div class="act-list"><button type="button" data-act="ntpin" data-id="${esc(n.id)}" data-p="${n.pinned ? "0" : "1"}">${n.pinned ? "고정 풀기" : "맨 위에 고정"}</button><button type="button" class="danger" data-act="ntdel" data-id="${esc(n.id)}">삭제</button></div>`;
+  el.hidden = false; document.body.classList.add("noscroll");
+}
 const LOCK_SVG = '<svg class="lk" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 // 창 안: 마감 시각 한 줄, 마감 뒤엔 사유 칸(필수)
 const dueHtml = (date, open, id) => voteLate(date, open)
@@ -3955,7 +3965,9 @@ document.addEventListener("click", async ev => {
   }
   if (act === "libcat") { document.querySelectorAll(".lib-cats .chip").forEach(x => x.classList.toggle("on", x === b)); document.getElementById("bx-q").value = ""; document.getElementById("lib").innerHTML = libList(b.dataset.c, ""); return; }
   if (act === "libpick") { document.getElementById("bx-name").value = b.dataset.n; document.getElementById("bx-rx").value = b.dataset.r || ""; document.querySelectorAll(".lib-box").forEach(x => x.classList.toggle("on", x === b)); document.getElementById("bx-rx").focus(); return; }
+  if (act === "ntmore") return openNoticeMenu(b.dataset.id);
   if (act === "ntpin" || act === "ntdel" || act === "ptdel") {
+    if (act !== "ptdel") closeSheet();
     try {
       if (act === "ntpin") ok(await sb.from("notices").update({ pinned: b.dataset.p === "1" }).eq("id", b.dataset.id));
       if (act === "ntdel") { if (!await confirmDel("이 공지를 지울까요?")) return; ok(await sb.from("notices").delete().eq("id", b.dataset.id)); toast("삭제됨"); }

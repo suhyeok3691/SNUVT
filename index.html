@@ -2490,6 +2490,24 @@ button.chip-btn { font: inherit; font-size: 12px; cursor: pointer; border: 0; }
 button.chip-btn:hover { filter: brightness(.95); }
 .late-box .late-list { margin: 4px 0 10px; }
 .late-box .late-list li:last-child { border-bottom: 0; }
+/* ⑤ 공지(2026-12-09): 한 카드에 줄로 · 고정은 핀 아이콘 · 새 공지는 파란 점 · 관리는 ⋯ → 아래 창 */
+:root[data-ui="soft"] .nt-list { background: var(--card); border-radius: var(--r-card); padding: 0 18px; }
+:root[data-ui="soft"] .nt-list .notice, :root[data-ui="soft"] .nt-list .notice.pinned { background: transparent; box-shadow: none; border: 0; border-radius: 0; padding: 14px 0; gap: 6px; }
+:root[data-ui="soft"] .nt-list .notice + .notice { border-top: 1px solid var(--line); }
+:root[data-ui="soft"] .nt-list .nt-head { align-items: center; }
+:root[data-ui="soft"] .nt-list .nt-head > b { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 16px; }
+:root[data-ui="soft"] .nt-pin { width: 15px; height: 15px; flex: none; fill: var(--fill); transform: rotate(35deg); }
+:root[data-ui="soft"] .nt-dot { width: 7px; height: 7px; flex: none; border-radius: 999px; background: var(--fill); }
+:root[data-ui="soft"] .nt-meta { display: inline-flex; align-items: center; gap: 2px; flex: none; }
+:root[data-ui="soft"] .nt-more { display: grid; place-items: center; width: 32px; height: 32px; margin: -6px -8px -6px 0; border: 0; border-radius: 999px; background: transparent; color: var(--muted); cursor: pointer; }
+:root[data-ui="soft"] .nt-more:hover { background: var(--surface-2); }
+:root[data-ui="soft"] .nt-more svg { width: 18px; height: 18px; fill: currentColor; }
+:root[data-ui="soft"] .nt-list .nbody { color: var(--ink); font-size: 14.5px; line-height: 1.55; }
+:root[data-ui="soft"] .notices details .nt-list { margin-top: 8px; }
+:root[data-ui="soft"] .act-list { display: grid; background: var(--surface-2); border-radius: var(--r-in); overflow: hidden; }
+:root[data-ui="soft"] .act-list button { border: 0; background: transparent; font: inherit; font-size: 16px; font-weight: 600; color: var(--ink); text-align: left; padding: 15px 16px; cursor: pointer; }
+:root[data-ui="soft"] .act-list button + button { border-top: 1px solid var(--line); }
+:root[data-ui="soft"] .act-list button.danger { color: var(--crit); }
 </style>
 </head>
 <body>
@@ -2520,6 +2538,6 @@ button.chip-btn:hover { filter: brightness(.95); }
 <script src="js/live.js?v=255"></script>
 <script src="js/report.js?v=10"></script>
 <script src="js/money.js?v=9"></script>
-<script src="js/app.js?v=367"></script>
+<script src="js/app.js?v=371"></script>
 </body>
 </html>

@@ -283,7 +283,7 @@ const SUITES = {
     clean(a); await a.ctx.close();
   },
   // 다른 팀(여자부) 훈련 합류: 월·목만, 그 팀 교류전(11/5)·훈련 없음(11/9) 빠짐, 바뀐 시간(11/12 19:00) 반영, 시간 남기기
-  // 모빈 참고(2026-12-09): 홈 투표 참 · 불참 바로 누름(참 = 바로 저장, 불참 = 사유 창) · 큰 날짜 접힘 · 일정 아젠다 · 아래 창 끌어내려 닫기
+  // 모빈 참고(2026-12-09): 공지 ⋯ 관리 · 홈 투표 참 · 불참 바로 누름(참 = 바로 저장, 불참 = 사유 창) · 큰 날짜 접힘 · 일정 아젠다 · 아래 창 끌어내려 닫기
   async mobbin(b) {
     const a = await openApp(b, "player"), p = a.page;
     await p.click('.home-votes [data-act="votequick"][data-go="1"]'); await p.waitForTimeout(800);
@@ -303,6 +303,15 @@ const SUITES = {
     assert.deepStrictEqual(days, ["2 월", "4 수", "6 금", "7 토"], "날짜 왼쪽 열 한 번씩");
     clean(a); await a.ctx.close();
     const c = await openApp(b, "coach"), q = c.page;
+    // 공지: 고정은 핀 · 고정/삭제 글자 버튼 없음 · ⋯ → 아래 창
+    await q.evaluate(() => { state.notices = [{ id: "n1", title: "TEST", body: "", created: new Date().toISOString(), pinned: true }]; render(); }); await q.waitForTimeout(200);
+    assert.ok(await q.$(".nt-list .notice.pinned .nt-pin"), "핀 아이콘");
+    assert.strictEqual(await q.$('.nt-list [data-act="ntpin"]'), null, "카드에 고정 버튼 없음");
+    await q.click('[data-act="ntmore"][data-id="n1"]'); await q.waitForTimeout(200);
+    assert.deepStrictEqual(await q.$$eval("#sheet .act-list button", l => l.map(x => x.textContent)), ["고정 풀기", "삭제"]);
+    await q.click('#sheet [data-act="ntpin"]'); await q.waitForTimeout(400);
+    assert.ok((await c.writes("notices")).some(x => x[1] === "update" && x[2].pinned === false), "고정 풀기 저장");
+    assert.ok(await q.$eval("#sheet", x => x.hidden), "창 닫힘");
     await c.go("comps"); await q.click('[data-act="addform"][data-f="event"]'); await q.waitForTimeout(300);
     assert.strictEqual(await q.$eval("#eventForm > .row:last-child", x => getComputedStyle(x).position), "sticky", "저장 버튼 바닥 고정");
     await q.evaluate(() => { const sh = document.querySelector("#sheet .sheet"), r = sh.getBoundingClientRect(), T = (type, y) => { const t = new Touch({ identifier: 1, target: sh, clientX: 100, clientY: y }); sh.dispatchEvent(new TouchEvent(type, { touches: type === "touchend" ? [] : [t], changedTouches: [t], bubbles: true })); };
