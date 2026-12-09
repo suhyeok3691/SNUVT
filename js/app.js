@@ -1984,7 +1984,7 @@ function viewIntake() {
             ${wexpSelect("pf-wexp", p.weightExp, false)}
           </div>
         </fieldset>
-        <fieldset><legend>통증 · 부상 이력 </legend>
+        <details class="pf-health" data-keep="pf-health" ${keepOpen("pf-health", isNew)}><summary><b>통증 · 부상</b> <span class="small muted">${[PAIN_AREAS.filter(a => { const v = normPain(pain[a]); return v && (v.d > 0 || v.m > 0 || v.r); }).length ? `아픈 곳 ${PAIN_AREAS.filter(a => { const v = normPain(pain[a]); return v && (v.d > 0 || v.m > 0 || v.r); }).length}` : "", (h.injuries || []).length ? `부상 ${(h.injuries || []).length}` : ""].filter(Boolean).join(" · ") || "없음"}</span></summary>
           <h4 class="sub-h">지금 아픈 곳</h4>
           ${painRows("hf", pain)}
           <h4 class="sub-h">부상 이력</h4>
@@ -1994,7 +1994,7 @@ function viewIntake() {
             <label class="fl">발목 다친 횟수 (오른)<input id="hf-ar" type="number" inputmode="numeric" min="0" max="30" value="${esc(h.ankleR ?? 0)}"></label>
             <label class="fl wide">기타<input id="hf-note" maxlength="200" value="${esc(h.note || "")}"></label>
           </div>
-        </fieldset>
+        </details>
         <label class="check"><input type="checkbox" id="hf-consent" ${h.consent ? "checked" : ""} required> 선수가 프로그램 목적의 정보 사용에 동의함</label>
         <div class="row"><button class="btn primary" type="submit">${pid ? "저장" : "선수 추가"}</button></div>
         ${pid && pid !== state.myPid ? delZone(`data-act="retireall" data-pid="${esc(pid)}"`, "선수 삭제") : ""}
