@@ -1019,7 +1019,14 @@ const SUITES = {
     assert.deepStrictEqual([p1.go, p1.no, p1.none, p1.pct], [nTeam + 1, 0, 0, 100], "최수혁 전부 참");
     assert.deepStrictEqual([p2.go, p2.no, p2.none], [nTeam - 2, 3, 0], "홍길동 불참 3(사유 상관없이)");
     assert.strictEqual(r.rows[0].p.id, "p1", "높은 순");
-    const t = await a.text(".att"); assert.ok(/팀 평균/.test(t) && /100%/.test(t) && new RegExp(`참 ${nTeam - 2}/${nTeam + 1}`).test(t), t);
+    const t = await a.text(".att"); assert.ok(/전체/.test(t) && /훈련/.test(t) && /교류전·대회/.test(t) && /100%/.test(t) && new RegExp(`참 ${nTeam - 2}/${nTeam + 1}`).test(t), t);
+    // 종류 나눠 보기: 훈련만 = 정규 훈련 불참 2, 교류전 · 대회만 = 대회 불참 1
+    const kinds = await p.evaluate(() => ["team", "match"].map(k => { const x = attRows("last", k).rows.find(y => y.p.id === "p2"); return [x.no, x.n]; }));
+    assert.deepStrictEqual(kinds.map(x => x[0]), [2, 1], "종류별 불참");
+    assert.strictEqual(kinds[0][1] + kinds[1][1], nTeam + 1, "종류 합 = 전체");
+    await p.click('[data-act="attkind"][data-k="match"]'); await p.waitForTimeout(200);
+    assert.match(await a.text(".att-list"), new RegExp("홍길동 참 0/1 · 불참 1"));
+    await p.click('[data-act="attkind"][data-k="all"]'); await p.waitForTimeout(200);
     await p.click('[data-act="attrow"][data-pid="p2"]'); await p.waitForTimeout(200);
     assert.strictEqual(await p.$$eval(".att-miss > div", l => l.length), 3, "빠진 날 3줄");
     assert.ok(/가을배/.test(await a.text(".att-miss")) && /수업·시험/.test(await a.text(".att-miss")), "빠진 날 이름 · 사유");

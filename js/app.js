@@ -1475,6 +1475,9 @@ function viewReport() {
    정규 훈련 = 불참을 안 냈으면 참 · 교류전 · 대회 = 참 · 불참 투표. 사유가 있어도 불참, 미응답도 전체에 넣음.
    지난 날(오늘까지)만, 명단에 들어온 날(players.created_at)부터. 자율 훈련 · OB전은 안 셈 */
 const ATT_PER = [["month", "이번 달"], ["last", "지난달"], ["season", "시즌"]];
+// 출석률 종류: 전체 · 훈련(정규 훈련) · 교류전 · 대회
+const ATT_KIND = [["all", "전체"], ["team", "훈련"], ["match", "교류전·대회"]];
+const attIn = (s, kind) => kind === "all" || (kind === "team" ? s.k === "team" : s.k !== "team");
 function attRange(k) {
   const t = iso(today()), y = Number(t.slice(0, 4)), m = Number(t.slice(5, 7));
   if (k === "last") return { from: iso(new Date(y, m - 2, 1)), to: iso(new Date(y, m - 1, 0)) };
@@ -1491,8 +1494,8 @@ function attSessions(from, to) {
   for (const e of events()) if (e.id && (e.kind === "major" || e.kind === "minor") && e.start >= from && e.start <= to) out.push({ d: e.start, k: "event", id: e.id, name: e.name });
   return out.sort((a, b) => a.d.localeCompare(b.d));
 }
-function attRows(k) {
-  const { from, to } = attRange(k), ss = attSessions(from, to);
+function attRows(k, kind = "all") {
+  const { from, to } = attRange(k), ss = attSessions(from, to).filter(s => attIn(s, kind));
   const rows = activePlayers().map(p => {
     const r = { p, go: 0, no: 0, none: 0, miss: [] };
     for (const s of ss) {
@@ -1510,15 +1513,16 @@ function attRows(k) {
 }
 function attendHtml() {
   if (!can("attend")) return "";
-  const k = ATT_PER.some(x => x[0] === state.attPer) ? state.attPer : "month", { rows, ss, from, to } = attRows(k);
-  const go = rows.reduce((a, r) => a + r.go, 0), n = rows.reduce((a, r) => a + r.n, 0), cnt = kk => ss.filter(s => s.k === kk).length;
+  const k = ATT_PER.some(x => x[0] === state.attPer) ? state.attPer : "month", kind = ATT_KIND.some(x => x[0] === state.attKind) ? state.attKind : "all", { rows, ss, from, to } = attRows(k, kind);
+  const avg = kk => { const r = kk === kind ? rows : attRows(k, kk).rows, g = r.reduce((a, x) => a + x.go, 0), n = r.reduce((a, x) => a + x.n, 0); return n ? Math.round(100 * g / n) : null; };
   const st = (l, v, u) => `<div class="rs"><span>${l}</span><b class="num">${v == null ? "—" : v}${v == null ? "" : `<small>${u}</small>`}</b></div>`;
   const row = r => { const open = state.attOpen === r.p.id && r.miss.length;
     return `<li class="att-r${open ? " open" : ""}" data-act="attrow" data-pid="${esc(r.p.id)}" role="button" tabindex="0"><div class="rl-m"><b>${esc(r.p.name)}</b><span>참 ${r.go}/${r.n}${r.no ? ` · 불참 ${r.no}` : ""}${r.none ? ` · 미응답 ${r.none}` : ""}</span><i class="att-bar"><i style="width:${r.pct ?? 0}%"></i></i></div><div class="rl-v"><b class="num">${r.pct == null ? "—" : r.pct + "%"}</b></div></li>
     ${open ? `<li class="att-miss">${r.miss.map(m => `<div><span class="num">${shortDate(parseD(m.d))}</span><b>${esc(m.name)}</b><em class="${m.v}">${m.v === "no" ? "불참" : "미응답"}</em>${m.why ? `<small>${esc(m.why)}</small>` : ""}</div>`).join("")}</li>` : ""}`; };
   return `<section class="sec att"><div class="row between"><h3>출석률</h3><span class="small muted">${md(parseD(from))} – ${md(parseD(to))}</span></div>
     ${scSeg("attper", ATT_PER, k)}
-    <div class="rec-stats">${st("팀 평균", n ? Math.round(100 * go / n) : null, "%")}${st("정규 훈련", cnt("team"), "회")}${st("교류전", cnt("friendly"), "회")}${st("대회", cnt("event"), "회")}</div>
+    <div class="rec-stats att-stats">${st("전체", avg("all"), "%")}${st("훈련", avg("team"), "%")}${st("교류전·대회", avg("match"), "%")}</div>
+    ${scSeg("attkind", ATT_KIND, kind)}
     ${rows.length && ss.length ? `<ul class="rlist att-list">${rows.map(row).join("")}</ul>` : emptyLine("이 기간엔 훈련 · 경기 없음")}</section>`;
 }
 // 지난주 요약 (관리 → 주간 요약): 기록 · 완료율
@@ -3727,6 +3731,7 @@ document.addEventListener("click", async ev => {
   if (act === "painmonth") return openPainMonth(b.dataset.pid);
   if (act === "rpepick") { const row = b.closest(".rpe-row"); row.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); document.getElementById(row.dataset.for).value = b.dataset.rpe; return; }
   if (act === "attper") { state.attPer = b.dataset.k; state.attOpen = null; return render(); }
+  if (act === "attkind") { state.attKind = b.dataset.k; state.attOpen = null; return render(); }
   if (act === "attrow") { state.attOpen = state.attOpen === b.dataset.pid ? null : b.dataset.pid; return render(); }
   if (act === "rectab") { state.recTab = b.dataset.k; state.dirty = false; return render(); }
   if (act === "recadd") return openRecForm(b.dataset.k, b.dataset.pid);
