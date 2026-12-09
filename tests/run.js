@@ -308,10 +308,10 @@ const SUITES = {
     await a.go("season");
     assert.match(await a.text(".sched-list"), /연세대와 교류전 · 14:00–17:00 지정 1명 대상 아님/);
     await a.go("home");
-    assert.doesNotMatch(await a.text(".notices .nt-vote"), /연세대/);
+    assert.doesNotMatch(await a.text(".home-votes .nt-vote"), /연세대/);
     clean(a); await a.ctx.close();
     const c = await openApp(b, "coach"), q = c.page;
-    await c.go("home"); assert.match(await c.text(".notices .nt-vote"), /연세대/);
+    await c.go("home"); assert.match(await c.text(".home-votes .nt-vote"), /연세대/);
     await q.evaluate(() => openForm("friendly")); await q.waitForTimeout(300);
     await q.check('input[name="fr-to"][value="pick"]');
     assert.ok(await q.isVisible("#fr-to-list"));
@@ -1378,7 +1378,7 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     await a.go("season"); await p.mouse.wheel(0, 300); await p.waitForTimeout(300);
     assert.ok(await p.$eval("#amBtn", e => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && getComputedStyle(e).visibility !== "hidden"; }), "스크롤해도 메뉴 버튼 그대로");
     await a.go("home");
-    assert.ok(await p.$eval("main .notices", e => e.firstElementChild && e.querySelector(".nt-vote") && e.querySelector(".nt-vote").getBoundingClientRect().top <= (e.querySelector(".nt-item, .notice, li") || e.querySelector(".nt-vote")).getBoundingClientRect().top), "미응답 투표가 공지 맨 위");
+    assert.ok(await p.evaluate(() => { const v = document.querySelector("main .home-votes"), n = document.querySelector("main .notices:not(.home-votes)"); return v && n && v.getBoundingClientRect().top < n.getBoundingClientRect().top; }), "투표가 공지 위 따로");
     await a.go("scout"); await p.click('[data-act="scopen"][data-id="m1"]'); await p.waitForTimeout(400);
     assert.deepStrictEqual(await p.$$eval(".ct-btns .btn", l => l.map(x => x.textContent.trim())), ["Undo", "Settings", "Change Court", "Edit Lineup", "Export Excel"]);
     await p.click('[data-act="ctcfg"]'); await p.waitForTimeout(300);
@@ -1399,7 +1399,7 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     const c = await openApp(b, "coach"), q = c.page;
     await c.go("home");
     assert.match(await c.text(".home-todo"), /^할 일 2 가입 승인 1명 대기 › 학사일정 2026 2학기 개강·종강 넣기 ›$/);
-    assert.match(await c.text(".notices .nt-vote"), /9인제 OO배/, "투표는 공지 안 맨 위");
+    assert.match(await c.text(".home-votes .nt-vote"), /9인제 OO배/, "투표는 공지 위 따로");
     assert.strictEqual(await q.$(".pending-pill"), null, "회색 칸 없음");
     await q.click('.home-todo [data-act="view"][data-v="intake"]'); await q.waitForTimeout(300);
     assert.strictEqual(await q.evaluate(() => state.view), "intake");
@@ -1445,7 +1445,7 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     const kinds = bgs.map(x => x[0]); assert.ok(["minor", "fr", "major"].every(k => kinds.includes(k)), kinds.join());
     assert.ok(bgs.every(x => /svg/.test(x[1]) && /gradient/.test(x[1])), "배경 그림 없음"); assert.strictEqual(new Set(bgs.map(x => x[1])).size, new Set(kinds).size);
     // 새 틀 홈: 안 한 투표는 공지 안 맨 위 카드로 (따로 '할 일'에 섞지 않음)
-    assert.match(await a.text(".notices .nt-vote"), /9인제 OO배/);
+    assert.match(await a.text(".home-votes .nt-vote"), /9인제 OO배/);
     assert.doesNotMatch(await a.text(".home-todo").catch(() => ""), /9인제 OO배/);
     // 휴대폰 = apple.com처럼: 아래 탭 바 없음 · 오른쪽 위 두 줄 버튼 → 전체 화면 큰 글씨 메뉴(예전 메뉴 순서 그대로)
     assert.ok(await p.$eval("#tabbar", e => getComputedStyle(e).display === "none"), "아래 탭 바 없음");
@@ -1869,6 +1869,17 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     const c = await openApp(b, "player"); await c.go("home");
     assert.ok(!(await c.page.$(".td-pain")), "이번 달 기록 있으면 안 뜸");
     clean(c); await c.ctx.close();
+  },
+  // 홈 투표: 공지와 따로 한 카드 · 공지보다 위 · 응답한 투표도 접지 않고 그대로(내 답 보임)
+  async homevotes(b) {
+    const a = await openApp(b, "coach"), p = a.page;
+    await a.go("home");
+    const h = await p.evaluate(() => homeVotesHtml({ todo: [{ d: "2026-11-07", todo: true, html: "<b>가</b>" }], done: [{ d: "2026-11-08", todo: false, html: "<b>나</b> 참" }] }));
+    assert.ok(/가[\s\S]*나[\s\S]*참/.test(h) && !/details/.test(h), "응답한 투표도 펼쳐서");
+    assert.strictEqual(await p.$(".notices .mv-done"), null, "접는 칸 없음");
+    assert.strictEqual(await p.$$eval(".home-votes .nt-vote .mv-row", l => l.length), 3, "투표 카드");
+    if (process.env.SHOTDIR) await p.screenshot({ path: process.env.SHOTDIR + "/homevotes.png", fullPage: true });
+    clean(a); await a.ctx.close();
   },
   // 팀 영상 연도 · 남녀부 함께 (보이는 범위는 DB 정책)
   async vidyear(b) {
