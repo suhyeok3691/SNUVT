@@ -448,16 +448,18 @@ function header() {
   }
   navDd(bar);
   bar.hidden = false; document.body.classList.add("has-bar");
-  const vs = sec ? secViews(sec) : [];
+  // 전력분석 목록(경기 · 시즌 · 리포트)도 다른 메뉴처럼 위 화면 탭으로(2026-12-11, 본문 밑줄 탭과 두 줄로 겹치지 않게). 경기 안에 들어가면 없음
+  const scList = secKey === "analysis" && state.view === "scout" && !state.scoutId && !sc().live;
+  const vs = scList ? SC_NAV : sec ? secViews(sec) : [], curK = scList ? ({ live: "match", opp: "report" }[sc().ltab] || sc().ltab || "match") : tabOf(state.view);
   if (!sec || vs.length < 2) { setHtml(nav, ""); nav._key = ""; nav.hidden = true; return; }
   nav.hidden = false;
   const key = secKey + "|" + vs.map(v => v[0] + v[1]).join(",");
   if (nav._key === key) {
     // 같은 섹션: 버튼은 그대로 두고 고른 탭만 바꿈 → 흰 칸이 부드럽게 미끄러짐
-    for (const b of nav.querySelectorAll(".seg-tab")) { const on = b.dataset.v === tabOf(state.view); b.classList.toggle("on", on); b.setAttribute("aria-selected", on); }
+    for (const b of nav.querySelectorAll(".seg-tab")) { const on = (b.dataset.v || b.dataset.k) === curK; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); }
     placeThumb(nav, true);
   } else {
-    nav.innerHTML = `<div class="seg" role="tablist"><span class="seg-thumb"></span>${vs.map(([k, l]) => `<button type="button" class="seg-tab ${tabOf(state.view) === k ? "on" : ""}" role="tab" aria-selected="${tabOf(state.view) === k}" data-act="view" data-v="${k}">${l}</button>`).join("")}</div>`;
+    nav.innerHTML = `<div class="seg" role="tablist"><span class="seg-thumb"></span>${vs.map(([k, l]) => `<button type="button" class="seg-tab ${curK === k ? "on" : ""}" role="tab" aria-selected="${curK === k}" ${scList ? `data-act="scltab" data-k="${k}"` : `data-act="view" data-v="${k}"`}>${l}</button>`).join("")}</div>`;
     nav._key = key; nav._h = null;
     placeThumb(nav, false);
   }
@@ -1771,7 +1773,7 @@ function viewIntake() {
   const h = (pid && state.health[pid]) || {};
   const pain = h.pain || {};
   const opt = (v, cur) => `value="${v}" ${String(cur ?? "") === String(v) ? "selected" : ""}`;
-  return `<section class="sec"><div class="row"><button class="btn link small" type="button" data-act="view" data-v="roster">‹ 부원</button></div><h2 class="dyn">${pid ? esc(p.name) : "새 선수"}</h2></section>
+  return `<div class="intake-wrap"><section class="sec"><div class="row"><button class="btn link small" type="button" data-act="view" data-v="roster">‹ 부원</button></div><h2 class="dyn">${pid ? esc(p.name) : "새 선수"}</h2></section>
   <section class="intake-one">
     <div class="sec">
       <form class="f panel" id="playerForm" data-pid="${esc(pid || "")}">
@@ -1805,7 +1807,7 @@ function viewIntake() {
         ${pid && pid !== state.myPid ? delZone(`data-act="retireall" data-pid="${esc(pid)}"`, "선수 삭제") : ""}
       </form>
     </div>
-  </section>`;
+  </section></div>`;
 }
 function openTestEdit(id) {
   let t = null, pid = null;
@@ -2346,7 +2348,7 @@ function scoutList() {
   const addM = canV && canL ? `<button class="btn add" type="button" data-act="scadd">+ 경기</button>` : canV ? `<button class="btn add" type="button" data-act="scnew">+ 경기</button>` : canL ? `<button class="btn add" type="button" data-act="scnewlv">+ 경기</button>` : "";
   const head = `<div class="sec-head"><h2 class="vh">전력분석</h2>${S.matches.length ? `<button class="btn link small" type="button" data-act="scxlsx" data-id="">엑셀</button>` : ""}${S.ltab === "report" ? (canV ? `<button class="btn add" type="button" data-act="rpnew">+ 리포트</button>` : "") : S.ltab === "match" ? addM : ""}</div>`;
   const chips = () => `<div class="sc-row sc-kind">${SC_KIND.map(([k, l]) => scChip("scmk", k, S.ltab === "season" && S.mk === "cmp" ? "cmp" : scMk(), `${l} <span class="sc-n-in">${scKindN(k)}</span>`)).join("")}${S.ltab === "season" ? scChip("scmk", "cmp", S.mk, "대회 vs 교류전") : ""}</div>`;
-  const tabs = scSeg("scltab", SC_NAV, S.ltab) + (S.ltab === "report" || !(S.matches.length || (S.ltab === "match" && (lvAll || []).length)) ? "" : chips());
+  const tabs = (S.ltab === "report" || !(S.matches.length || (S.ltab === "match" && (lvAll || []).length)) ? "" : chips());
   let body;
   if (S.ltab === "match") body = scoutMatchList();
   else if (S.ltab === "report") body = `${scoutReports()}${S.matches.length ? `<section class="sec sc-opp-sec"><h3>팀별 기록</h3>${chips()}${S.all !== true ? (scoutAll(), loaderHtml(true)) : scoutOpp()}</section>` : ""}`;

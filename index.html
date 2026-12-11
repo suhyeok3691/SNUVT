@@ -2566,13 +2566,25 @@ button.chip-btn:hover { filter: brightness(.95); }
 /* 2026-12-11 합치기: 부원 목록 이름 = 고치기 버튼, 부원 고치기 한 칸 */
 :root[data-ui="soft"] table.roster .r-name { padding: 0; min-height: 0; background: none; color: var(--ink); font: inherit; text-align: left; }
 :root[data-ui="soft"] table.roster .r-name:hover b { text-decoration: underline; }
-:root[data-ui="soft"] .intake-one { max-width: 760px; }
 :root[data-ui="soft"] .sc-opp-sec { margin-top: 28px; }
 /* 탭 정렬 통일(2026-12-11): 위 화면 탭 · 밑줄 탭(경기 · 시즌 · 리포트, 이번 달 · 지난달 …) 모두 가운데, 칸은 글자 폭만큼(늘이지 않음) — 휴대폰 · 웹 같게 */
 :root[data-ui="soft"] header.top nav.tabs .seg { justify-content: safe center; width: 100%; }
 :root[data-ui="soft"] .seg.fill.sc-tabs { justify-content: safe center; gap: 4px; max-width: none; overflow-x: auto; scrollbar-width: none; }
 :root[data-ui="soft"] .seg.fill.sc-tabs::-webkit-scrollbar { display: none; }
 :root[data-ui="soft"] .seg.fill.sc-tabs .seg-tab { flex: none; padding-inline: 18px; white-space: nowrap; }
+/* 정렬 통일 2(2026-12-11): 날짜 띠도 가운데 · 훈련 계획 편집 머리(제목 · 목표 · 저장 · 계획 지우기) 한 줄 · 부원 고치기는 가운데 한 칸 */
+:root[data-ui="soft"] .pr-days { justify-content: safe center; }
+:root[data-ui="soft"] .pr-meta { padding: 0; background: none; box-shadow: none; }
+:root[data-ui="soft"] .pr-meta .fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+:root[data-ui="soft"] .pr-meta .fl, :root[data-ui="soft"] .pr-meta .fl.wide { width: auto; max-width: none; grid-column: auto; }
+:root[data-ui="soft"] .pr-meta .row { justify-content: flex-start; align-items: center; gap: 12px; margin-top: 12px; }
+:root[data-ui="soft"] .pr-meta .row > * { margin: 0; }
+@media (min-width: 1024px) {
+  :root[data-ui="soft"] .pr-meta { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 12px; }
+  :root[data-ui="soft"] .pr-meta .fields { grid-template-columns: minmax(200px, 1fr) minmax(0, 2fr); }
+  :root[data-ui="soft"] .pr-meta .row { margin-top: 0; }
+}
+:root[data-ui="soft"] .intake-wrap { width: 100%; max-width: 760px; margin-inline: auto; }
 </style>
 </head>
 <body>
@@ -2603,6 +2615,6 @@ button.chip-btn:hover { filter: brightness(.95); }
 <script src="js/live.js?v=255"></script>
 <script src="js/report.js?v=10"></script>
 <script src="js/money.js?v=9"></script>
-<script src="js/app.js?v=401"></script>
+<script src="js/app.js?v=403"></script>
 </body>
 </html>

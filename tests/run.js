@@ -51,6 +51,17 @@ const SUITES = {
       await a.ctx.close();
     }
   },
+  // 웹 편집 화면 사진 (SHOTDIR 있을 때만): 훈련 계획 편집 · 부원 고치기 · 일정 관리 · 정산
+  async shotsedit(b) {
+    const dir = process.env.SHOTDIR; if (!dir) return;
+    const a = await openApp(b, "coach", { width: Number(process.env.W || 1440), height: 900, fonts: true }), p = a.page;
+    await a.go("practice"); await p.click('[data-act="prnew"][data-k="tpl"]'); await p.waitForTimeout(400);
+    await p.screenshot({ path: `${dir}/edit-practice.png` });
+    await p.click('[data-act="predit"]'); await p.waitForTimeout(300); await p.screenshot({ path: `${dir}/view-practice.png` });
+    await a.go("roster"); await p.click('[data-act="pedit"][data-pid="p2"]'); await p.waitForTimeout(300); await p.screenshot({ path: `${dir}/edit-intake.png`, fullPage: true });
+    for (const v of ["sched", "money", "notes", "train", "season", "cup"]) { await a.go(v); await p.waitForTimeout(300); await p.screenshot({ path: `${dir}/w-${v}.png` }); }
+    await a.ctx.close();
+  },
   // 모든 화면을 코치·부원으로 열어 보고, 새로고침(저장본으로 먼저 그리기)까지
   async smoke(b) {
     for (const role of ["coach", "player"]) {
