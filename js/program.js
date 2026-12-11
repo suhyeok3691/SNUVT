@@ -541,7 +541,7 @@ function measBlock(c, slot) {
 }
 // 무게 추천: 추정 1RM(Epley + RIR)에서 처방 반복·RIR에 맞는 무게
 const LIFT_OF = { "백스쿼트": "squat", "데드리프트 (바벨)": "rdl", "루마니안 데드리프트 (바벨)": "rdl", "바벨 힙 쓰러스트": "hip", "덤벨 벤치프레스": "bench", "행 파워 클린": "clean" };
-const e1rmOf = (kg, reps, rir) => kg * (1 + (Number(reps) + Number(rir || 0)) / 30);
+const e1rmOf = (kg, reps, rir) => { const n = Number(reps) + Number(rir || 0); return n <= 1 ? Number(kg) : kg * (1 + n / 30); }; // 1회 = 1RM 그대로
 // 운동마다 그 선수의 최근 8주 세트 기록(추정 1RM)으로 처방 반복·RIR에 맞는 무게 (예전에 잰 5RM이 있으면 그것도 씀)
 function loadFor(c, name, rx, w) {
   const lift = LIFT_OF[name];
@@ -852,7 +852,6 @@ const SLOT_FN = {
     h.add({ key: "team", title: "정규 훈련", items: [{ name: "정규 훈련", rx: o.teamTime || "18:00–22:00" }] });
     if (o.teamTimeNote) out.notes.push(`오늘 훈련 시간 ${o.teamTime} · ${o.teamTimeNote}`);
     h.add(hokyo(c, w, o));
-    h.add({ key: "after", title: "훈련 후", items: [{ name: "통증 체크", rx: "" }, { name: "세션 RPE 기록", rx: "" }] });
     h.add(prevBlock(c, "team"));
     out.notes.push(...teamNotes(c));
   },
@@ -871,7 +870,6 @@ const SLOT_FN = {
       { name: "교류전", rx: time || "—" },
       { name: "세트 사이 체온 유지 · 물", rx: "세트마다" },
     ] });
-    h.add({ key: "after", title: "끝나고", items: [{ name: "통증 체크", rx: "" }, { name: "세션 RPE 기록", rx: "" }] });
     if (f.place) out.notes.push(f.place);
     if (f.note) out.notes.push(f.note);
     if (nine) out.notes.push("9인제");
@@ -898,7 +896,6 @@ const SLOT_FN = {
       { name: "다음 경기 10분 전 다시 데우기", rx: c.fx.noJumps ? "스킵 · 동적 스트레칭 (점프 없이)" : c.fx.tierMax < 3 || c.p.pos === "S" ? "스킵 · 한 발 홉" : "스킵 · 한 발 홉 · 어프로치 점프 3회", cue: c.p.pos === "S" && !c.fx.noJumps ? "세터는 추가 점프 없이" : "" },
       { name: "물·탄수화물 간식", rx: "경기 사이마다", cue: "경기가 많은 날은 미리 챙기기" },
     ] });
-    h.add({ key: "after", title: "끝나고", items: [{ name: "통증 체크", rx: "" }, { name: "세션 RPE 기록", rx: "" }] });
     if (o.days > 1 && o.dayNo < o.days) out.notes.push("일찍 자기");
   },
   // ---- 회복 (대회 다음 날들 · 비시즌 첫 주)
@@ -906,8 +903,7 @@ const SLOT_FN = {
     out.kind = "회복"; out.title = "회복"; out.minutes = 30;
     h.add({ key: "rest", title: "오늘", items: [
       { name: "가볍게 걷기 · 자전거 (유산소)", rx: "20분", cue: "대화할 수 있는 강도" },
-      { name: "가동성 스트레칭", rx: "10분" },
-      { name: "통증 체크", rx: "" }] });
+      { name: "가동성 스트레칭", rx: "10분" }] });
     h.add(h.rehabBlock("재활 운동", m => m.stage <= 2, REHAB_CAP_LIGHT));
   },
   // ---- 트라이아웃 (측정)
@@ -1117,7 +1113,7 @@ function seasonDayRaw(date, events) {
   const comps = evs.filter(e => (e.kind === "major" || e.kind === "minor") && e.start <= sun && e.end >= mon);
   const weekEvent = comps.find(e => e.kind === "major") || comps[0] || null;
   const sem = semesterOf(mon);
-  const info = { date, mon, d, sem, slot: weekOf(sem)[d], w: 1, event: null, weekEvent, optional: false, label: "", nordicHere: false, noNordic: false, measure: measureWeeks(mon, evs).get(mon) || false, phase: 0 };
+  const info = { date, mon, d, sem, slot: weekOf(sem)[d], w: 1, event: null, weekEvent, optional: false, label: "", nordicHere: false, noNordic: false, measure: false, phase: 0 }; // 2026-12-11: 측정 없앰
   const wp = weekPhase(mon, evs);
   info.w = wp.w; info.postMajor = wp.postMajor;
   info.label = sem === "S1" ? "1학기" : "2학기";
@@ -1311,7 +1307,7 @@ function planForDay(ctx, info) {
 // 예전 방식(2학기, 서울대배가 4주차 토·일) — 엔진 시험용
 function dayPlan(ctx, w0, d) {
   const w = [PH.INTRO, PH.BASE, PH.POWER, PH.TAPER][w0];
-  const o = { measure: w0 === 0 ? "full" : false };
+  const o = { measure: false };
   let slot = SLOT_WEEK.S2[d];
   if (w === PH.TAPER) {
     if (d >= 5) return slotPlan(ctx, "match", w, { event: { name: "서울대배", kind: "major" }, dayNo: d - 4, days: 2, weekEvent: { kind: "major" } });

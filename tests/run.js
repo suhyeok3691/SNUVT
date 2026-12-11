@@ -8,7 +8,7 @@ const fs = require("fs"), path = require("path"), assert = require("assert");
 const { mockScript } = require("./mock.js");
 const ROOT = path.join(__dirname, "..") + path.sep;
 const NOW = new Date("2026-11-01T10:00:00+09:00");
-const VIEWS = ["home", "practice", "notes", "video", "jp", "scout", "train", "plan", "rec", "season", "comps", "cup", "fr", "campus", "money", "sched", "report", "roster", "intake"];
+const VIEWS = ["home", "practice", "notes", "video", "jp", "scout", "train", "plan", "season", "comps", "cup", "fr", "campus", "money", "sched", "report", "roster", "intake"];
 const TYPES = { js: "text/javascript", html: "text/html", css: "text/css", png: "image/png", webmanifest: "application/manifest+json", json: "application/json" };
 
 async function openApp(browser, role, { width = 390, height = 844, now = NOW, fonts = false, init = null } = {}) {
@@ -1168,7 +1168,7 @@ const SUITES = {
     await p.evaluate(() => { state.viewAs = "ops"; render(); }); await a.go("report");
     assert.ok(await p.$(".att") && !(await p.$('[data-act="xlsx"]')), "훈련 담당: 출석률만");
     await p.evaluate(() => { state.viewAs = "trainer"; render(); }); await a.go("report");
-    assert.ok(!(await p.$(".att")) && await p.$('[data-act="xlsx"]'), "피지컬 담당: 출석률 없음");
+    assert.ok(!(await p.$(".att")) && !(await p.$('[data-act="xlsx"]')), "피지컬 담당: 리포트 없음");
     clean(a); await a.ctx.close();
     const m = await openApp(b, "player"); await m.go("report");
     assert.ok(!(await m.page.$(".att")) && /관리자 전용/.test(await m.text("main")), "부원은 못 봄");
@@ -1676,10 +1676,10 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     // 휴대폰 = apple.com처럼: 아래 탭 바 없음 · 오른쪽 위 두 줄 버튼 → 전체 화면 큰 글씨 메뉴(예전 메뉴 순서 그대로)
     assert.ok(await p.$eval("#tabbar", e => getComputedStyle(e).display === "none"), "아래 탭 바 없음");
     await p.click("#amBtn"); await p.waitForTimeout(300);
-    assert.deepStrictEqual(await p.$$eval("#amenu .am-it", l => l.map(x => x.firstChild.textContent.trim())), ["홈", "일정", "훈련", "피지컬", "영상", "대회", "전력분석", "관리"]);
+    assert.deepStrictEqual(await p.$$eval("#amenu .am-it", l => l.map(x => x.firstChild.textContent.trim())), ["홈", "일정", "훈련", "영상", "대회", "전력분석", "관리"]);
     // 화면이 여럿인 메뉴는 옆으로 하위 메뉴(‹ 뒤로) → 고르면 이동하고 닫힘
     await p.click('#amenu .am-it[data-s="practice"]'); await p.waitForTimeout(300);
-    assert.deepStrictEqual(await p.$$eval("#amenu .am-sub .am-it", l => l.map(x => x.textContent.trim())), ["훈련 계획", "훈련 노트"]);
+    assert.deepStrictEqual(await p.$$eval("#amenu .am-sub .am-it", l => l.map(x => x.textContent.trim())), ["훈련 계획", "훈련 노트", "피지컬"]);
     await p.click("#amenu .am-back"); await p.waitForTimeout(200);
     assert.strictEqual(await p.$eval("#amenu", e => e.dataset.lv), "0", "뒤로 = 첫 메뉴");
     await p.click('#amenu .am-it[data-s="practice"]'); await p.waitForTimeout(300);
@@ -1701,8 +1701,8 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.ok(await p.$eval('#amenu .am-it[data-s="video"]', e => e.classList.contains("on")), "메뉴에 지금 칸 표시");
     await p.click("#amBtn"); await p.waitForTimeout(200);
     await a.go("plan");
-    assert.match(await a.text("#tabs"), /이번 주 기록/);
-    assert.strictEqual(await a.text("#ltitle"), "피지컬");
+    assert.match(await a.text("#tabs"), /훈련 계획 훈련 노트 피지컬/);
+    assert.strictEqual(await a.text("#ltitle"), "훈련");
     // 휴대폰 목록 화면: '+ 일정'은 빈 줄 없이 오른쪽 아래 둥근 버튼
     await a.go("cup");
     assert.strictEqual(await p.$eval("main .sec-head > .btn.add", e => getComputedStyle(e).position), "fixed");
@@ -1714,9 +1714,9 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     // 웹(넓은 화면): 위 메뉴 한 줄 · 예전 배치 그대로(피지컬 · 전력분석 따로)
     const w = await openApp(b, "coach", { width: 1280, height: 800 }), q = w.page;
     await w.go("home");
-    assert.deepStrictEqual(await q.$$eval("#tabbar .bt", l => l.map(x => x.textContent.trim())), ["홈", "일정", "훈련", "피지컬", "영상", "대회", "전력분석", "관리"]);
+    assert.deepStrictEqual(await q.$$eval("#tabbar .bt", l => l.map(x => x.textContent.trim())), ["홈", "일정", "훈련", "영상", "대회", "전력분석", "관리"]);
     await w.go("plan");
-    assert.match(await w.text("#tabs"), /이번 주 기록/);
+    assert.match(await w.text("#tabs"), /훈련 계획 훈련 노트 피지컬/);
     assert.ok(await q.$eval("#tabbar", e => e.getBoundingClientRect().top < 80), "메뉴는 위");
     // 웹: 숨은 제목 줄의 추가 버튼은 위 칩 줄 오른쪽으로 · 홈은 두 칸 · 피지컬 오늘엔 내 지표 · 통증 칸 없음
     await w.go("video"); assert.match(await w.text("#tabAct"), /영상 추가/);
@@ -1863,10 +1863,34 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.strictEqual(await p.evaluate(() => moParts("견갑 · 몸통 (캣앤도그 · 밴드 Y·T, 통증 없는 범위)", exGuide("견갑 · 몸통")).length), 2, "이름에 있는 운동만");
     clean(a); await a.ctx.close();
   },
+  // 무게 기준(2026-12-11): 피지컬은 훈련 안 탭 · '무게' → 2주 처방의 무게 운동 목록 → 운동 창에서 평소 무게 × 회 / 1RM · 처방 무게에 반영
+  async wtbase(b) {
+    for (const [w, tag] of [[390, "m"], [1280, "d"]]) {
+      const a = await openApp(b, "player", { width: w, height: w === 390 ? 844 : 900, now: new Date("2026-10-26T10:00:00+09:00") }), p = a.page;
+      if (process.env.DARK) await p.emulateMedia({ colorScheme: "dark" });
+      await a.go("train"); await p.waitForTimeout(300);
+      if (process.env.SHOTDIR) await p.screenshot({ path: `${process.env.SHOTDIR}/${tag}-train.png` });
+      await p.click('[data-act="wtopen"]'); await p.waitForTimeout(300);
+      const names = await p.$$eval("#sheet .wt-list .nm", l => l.map(x => x.textContent));
+      assert.ok(names.length >= 2, "무게 운동 목록 " + names);
+      if (process.env.SHOTDIR) await p.screenshot({ path: `${process.env.SHOTDIR}/${tag}-weights.png` });
+      const i = names.indexOf("덤벨 벤치프레스"); assert.ok(i >= 0, "기준 있는 운동"); 
+      assert.match(await p.$$eval("#sheet .wt-list .rx", (l, i) => l[i].textContent, i), /1RM 약 27kg/);
+      await p.click(`#sheet .wt-list li:nth-child(${i + 1})`); await p.waitForTimeout(300);
+      assert.deepStrictEqual(await p.evaluate(() => [document.getElementById("bw-kg").value, document.getElementById("bw-reps").value]), ["20", "8"], "지난 기준 채워 둠");
+      const fit = await p.$eval("#baseForm", f => { const r = f.getBoundingClientRect(); return [...f.querySelectorAll("input,button")].every(e => { const q = e.getBoundingClientRect(); return q.right <= r.right + 1 && q.left >= r.left - 1; }); });
+      assert.ok(fit, "입력 칸이 창 안에");
+      if (process.env.SHOTDIR) { await p.$eval("#baseForm", e => e.scrollIntoView({ block: "center" })); await p.screenshot({ path: `${process.env.SHOTDIR}/${tag}-base.png` }); }
+      await p.fill("#bw-kg", "24"); await p.fill("#bw-reps", "8"); await p.click('#baseForm button[type="submit"]'); await p.waitForTimeout(400);
+      const row = (await a.writes("lift_sets")).at(-1)[2]; assert.deepStrictEqual([row.name, row.kg, row.reps, row.rir], ["덤벨 벤치프레스", 24, 8, 0]);
+      assert.strictEqual(await p.evaluate(() => Math.round(e1rmNameMap("p2", "2026-10-26")["덤벨 벤치프레스"])), 30, "새 기준이 바로 반영");
+      clean(a); await a.ctx.close();
+    }
+  },
   async physrec(b) {
     const a = await openApp(b, "coach", { now: new Date("2026-10-27T10:00:00+09:00") }), p = a.page;
     await a.go("train");
-    assert.deepStrictEqual(await p.$$eval("#tabs .seg-tab", l => l.map(x => x.textContent.trim())), ["이번 주", "기록"]);
+    assert.deepStrictEqual(await p.$$eval("#tabs .seg-tab", l => l.map(x => x.textContent.trim())), ["훈련 계획", "훈련 노트", "피지컬"], "피지컬은 훈련 안 탭");
     assert.strictEqual(await a.text(".dv-title"), "맨몸 상체"); assert.match(await a.text(".dv-date"), /10월 27일 \(화\) 오늘/);
     assert.ok(await p.$(".run-dock [data-act='runstart']"), "운동 시작은 아래 붙음");
     assert.ok(await p.$eval(".dv-title", e => getComputedStyle(e).fontWeight === "700"), "날짜 머리 굵기");
@@ -1876,31 +1900,30 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     // 처방 손보기(2026-11-29): 정규 훈련 없는 수요일(10/28)에 하체 웨이트 또 안 함(월요일과 48시간 안) · 블록마다 분 · 하체 날 75분 안 · 근력·파워 주 맨몸 상체 날 컨디셔닝
     const wk = await p.evaluate(() => { const pl = playerOf("p1"), f = d => planOn(pl, d); return { wed: f("2026-10-28").slot, mon: f("2026-10-26").minutes, mins: f("2026-10-26").blocks.every(b => b.min > 0), cond: f("2026-10-27").blocks.some(b => b.key === "cond"), drop: f("2026-10-26").blocks.flatMap(b => b.items).some(x => /드롭 점프/.test(x.name)) }; });
     assert.notStrictEqual(wk.wed, "gymA"); assert.ok(wk.mon <= 75 && wk.mins, JSON.stringify(wk)); assert.ok(wk.cond, "컨디셔닝"); assert.ok(!wk.drop, "포지션 점프 있는 날 드롭 점프 없음");
-    // 기록 한 번 탭: 1~10 중 하나 → 그날 처방 종류 · 시간으로 세션 기록, 기록하면 '기록함'
-    await p.click('[data-act="rpetap"][data-rpe="6"]'); await p.waitForTimeout(500);
-    const lw = (await a.writes("logs")).at(-1); assert.deepStrictEqual([lw[2].date, lw[2].rpe, lw[2].completion], ["2026-10-27", 6, "all"]);
-    assert.match(await a.text(".rpe-tap.done"), /RPE 6/);
+    // 기록 없앰(2026-12-11): RPE 탭 · 훈련 후 통증 체크 · 세션 RPE 줄 없음
+    assert.strictEqual(await p.$(".rpe-tap"), null, "RPE 탭 없음");
+    assert.ok(await p.evaluate(() => { const pl = playerOf("p1"); return [...Array(14)].every((_, i) => planOn(pl, dAdd("2026-10-26", i)).blocks.every(b => b.items.every(x => !/^(통증 체크|세션 RPE)/.test(x.name)))); }), "기록 줄 없음");
+    // 무게 기준: 평소 무게 × 회 → 추정 1RM, 2주마다 자동 증량(상체 +2.5% · 하체 +4%, 6번까지)
+    const pr = await p.evaluate(() => [26, 27, 41].map(n => Math.round(e1rmNameMap("p2", dAdd("2026-10-24", n))["덤벨 벤치프레스"] * 100) / 100));
+    assert.deepStrictEqual(pr, [27.33, 27.33, 28], "2주마다 덤벨 벤치 +2.5%");
+    assert.strictEqual(await p.evaluate(() => Math.round(e1rmNameMap("p2", "2027-12-01")["덤벨 벤치프레스"] * 100) / 100), 30.67, "12주 뒤엔 멈춤");
+    assert.strictEqual(await p.evaluate(() => e1rmOf(100, 1, 0)), 100, "1RM은 그대로");
+    await p.click('[data-act="wtopen"]'); await p.waitForTimeout(300);
+    assert.match(await a.text("#sheet .wt-list"), /백스쿼트|고블릿/, "무게 기준 목록");
+    await p.click("#sheet .wt-list li"); await p.waitForTimeout(300);
+    assert.ok(await p.$("#sheet #baseForm"), "운동 창에 무게 기준");
+    await p.click('#baseForm input[value="one"]'); assert.ok(await p.$eval("#baseForm .bw-reps", e => getComputedStyle(e).visibility === "hidden"), "1RM이면 회 숨김");
+    await p.fill("#bw-kg", "100"); await p.click('#baseForm button[type="submit"]'); await p.waitForTimeout(400);
+    const bw = (await a.writes("lift_sets")).at(-1)[2]; assert.deepStrictEqual([bw.date, bw.kg, bw.reps, bw.rir], ["2026-10-27", 100, 1, 0]);
+    assert.ok(await p.$eval("#sheet", e => e.hidden), "저장하면 닫힘");
     await p.click('.day[data-d="6"]'); await p.waitForTimeout(200);
-    assert.strictEqual(await p.$(".rpe-tap"), null, "쉬는 날엔 없음");
     assert.strictEqual(await a.text(".dv-title"), "휴식"); assert.doesNotMatch(await a.text(".dayv .blocks"), /^휴식/, "'휴식 —' 줄 없음");
-    await a.go("home"); await a.go("plan"); assert.strictEqual(await p.evaluate(() => document.querySelector("#tabs .seg-tab.on").textContent.trim()), "이번 주", "예전 plan 주소도 같은 화면");
+    await a.go("home"); await a.go("plan"); assert.strictEqual(await p.evaluate(() => document.querySelector("#tabs .seg-tab.on").textContent.trim()), "피지컬", "예전 plan 주소도 같은 화면");
     await p.click('.day[data-d="6"]'); await a.go("home"); await p.evaluate(() => go("train")); await p.waitForTimeout(200); assert.match(await a.text(".dv-date"), /10월 27일/, "메뉴로 다시 들어오면 오늘");
-    // 기록: 요약 숫자 · 칩 · '+ 기록' → 아래 창 → 저장하면 닫힘
-    await a.go("rec");
-    assert.match(await a.text(".rec-stats"), /4주 세션.*완료율.*1RM.*맥스 버티컬/);
-    assert.deepStrictEqual(await p.$$eval(".rec-bar .seg-tab", l => l.map(x => x.textContent.trim())), ["세션", "웨이트", "측정", "통증"]);
-    assert.strictEqual(await p.$("main #logForm"), null, "입력 칸은 처음에 안 보임");
-    await p.click('[data-act="recadd"]'); await p.waitForTimeout(200);
-    assert.ok(await p.$("#sheet:not([hidden]) #logForm"));
-    await p.click('#logForm button[type="submit"]'); await p.waitForTimeout(500);
-    assert.ok((await a.writes("logs")).some(x => x[1] === "insert"), "세션 저장"); assert.ok(await p.$eval("#sheet", e => e.hidden), "저장하면 창 닫힘");
-    await p.click('[data-act="rectab"][data-k="lift"]'); await p.waitForTimeout(200);
-    assert.match(await a.text(".lift-cards .lc"), /백스쿼트.*108.*처음보다 \+3kg/, "웨이트 추이 카드");
-    assert.ok(await p.$(".lc svg.spark polyline"));
-    await p.click('[data-act="rectab"][data-k="meas"]'); await p.waitForTimeout(200);
-    assert.match(await a.text("main"), /성장/);
-    await p.click('[data-act="rectab"][data-k="pain"]'); await p.waitForTimeout(200);
-    assert.match(await a.text("main"), /어깨/);
+    // 예전 기록 주소(#rec)는 피지컬로
+    await p.evaluate(() => { location.hash = "rec"; }); await p.waitForTimeout(300);
+    assert.notStrictEqual(await p.evaluate(() => state.view), "rec");
+    assert.strictEqual(await p.evaluate(() => typeof viewRec), "undefined", "기록 화면 없음");
     clean(a); await a.ctx.close();
     // 훈련 계획: 보기 = 시작 시각 흐름, 편집은 따로 · 훈련 노트: 목록 먼저, 쓰기는 아래 창
     const c = await openApp(b, "coach"), q = c.page;
@@ -1932,16 +1955,13 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
         busy: busy.notes.join("|"), calm: calm.notes.join("|"), bs: sets(busy), cs: sets(calm), rsi: rsiLow && rsiLow.mod, warm: WARMUP.map(x => x.name).join("|") };
     });
     assert.match(r.hok, /補強 · 훈련 끝나고 10분/); assert.match(r.hokT, /5분/, "대회 주 補強 5분");
-    assert.ok(r.order.indexOf("team") < r.order.indexOf("hokyo") && r.order.indexOf("hokyo") < r.order.indexOf("after"), "정규 훈련 → 補強 → 훈련 후");
+    assert.ok(r.order.indexOf("team") < r.order.indexOf("hokyo") && !r.order.includes("after"), "정규 훈련 → 補強 (훈련 후 기록 줄 없음)");
     assert.ok(/발목 (보호대|테이핑)/.test(r.brace), "발목 보호대 권장"); assert.ok(!/보호대/.test(r.liBrace), "리베로는 보호대 안내 없음");
     assert.deepStrictEqual(r.flex, [true, true, true, true], "피지컬 날마다 유연성 5분");
     assert.ok(r.agil, "맨몸 하체 민첩성");
     assert.match(r.busy, /볼 연습 많은 주/); assert.ok(!/볼 연습 많은 주/.test(r.calm)); assert.notStrictEqual(r.bs, r.cs, "볼 많은 주 점프 세트 줄임");
     assert.strictEqual(r.rsi, "탄성 보완");
     assert.match(r.warm, /고관절 스윙/); assert.match(r.warm, /견갑 · 몸통/);
-    // 측정 창에 연속 점프 RSI 칸
-    await p.evaluate(() => openRecForm("meas", "p1")); await p.waitForTimeout(300);
-    assert.ok(await p.$("#ms-rsi"), "RSI 입력 칸");
     clean(a); await a.ctx.close();
   },
   async practice(b) {
@@ -1991,14 +2011,14 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
       const a = await openApp(b, "player", { width: w, height: h, init: () => { window.__intro = 1; } }), p = a.page;
       await p.evaluate(() => { window.__rpc = []; const o = sb.rpc.bind(sb); sb.rpc = (n, x) => { window.__rpc.push(n); return o(n, x); }; });
       assert.ok(await p.isVisible("#intro .intro"), "소개 카드");
-      assert.deepStrictEqual(await p.$$eval("#intro .intro-s h2", l => l.map(x => x.textContent)), ["홈", "일정", "훈련", "피지컬", "영상", "대회", "전력분석", "설정"]);
+      assert.deepStrictEqual(await p.$$eval("#intro .intro-s h2", l => l.map(x => x.textContent)), ["홈", "일정", "훈련", "영상", "대회", "전력분석", "설정"]);
       assert.ok(await p.$$eval("#intro .intro-l li", l => l.length) >= 16, "기능마다 설명 줄");
       const box = await p.$eval("#intro .intro", e => { const r = e.getBoundingClientRect(); return [r.width, r.height]; });
       if (w === 390) assert.ok(box[0] >= 370 && box[1] === 844, "휴대폰은 화면 전체 " + box); else assert.ok(box[0] === 480 && box[1] < 900, "웹은 가운데 카드");
       if (process.env.DARK) await p.emulateMedia({ colorScheme: "dark" });
       const shot = async n => { if (process.env.SHOTDIR) await p.screenshot({ path: path.join(process.env.SHOTDIR, `intro-${w === 390 ? "phone" : "web"}-${n}${process.env.DARK ? "-dark" : ""}.png`) }); };
       await p.waitForTimeout(400); await shot(1);
-      for (let i = 0; i < 7; i++) { await p.click("#intro .intro-next"); await p.waitForTimeout(350); if (i === 2) await shot(4); if (i === 6) await shot(8); }
+      for (let i = 0; i < 6; i++) { await p.click("#intro .intro-next"); await p.waitForTimeout(350); if (i === 2) await shot(4); if (i === 5) await shot(7); }
       assert.strictEqual(await p.textContent("#intro .intro-next"), "시작");
       assert.strictEqual(await p.$$eval("#intro .intro-dots .on", l => l.length), 1);
       const vis = await p.$eval('#intro .intro-s[aria-hidden="false"]', e => { const r = e.getBoundingClientRect(); return Math.round(r.left); });
@@ -2059,10 +2079,9 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     const r = await p.evaluate(() => {
       const pid = activePlayers()[0].id, d = iso(today());
       (state.painChecks[pid] = state.painChecks[pid] || []).push({ id: "pcx", player_id: pid, date: d, area: "knee", during: 8, morning: 8, rest: true });
-      return { ts: teamStatusHtml(), ws: weekSummaryHtml(), mods: modsFor(activePlayers()[0]).length };
+      return { gone: typeof teamStatusHtml + typeof weekSummaryHtml, mods: modsFor(activePlayers()[0]).length };
     });
-    assert.doesNotMatch(r.ts, /아픔|통증|재활|무릎/, "팀 현황에 통증 없음");
-    assert.doesNotMatch(r.ws, /통증/, "지난주 요약에 통증 없음");
+    assert.strictEqual(r.gone, "undefinedundefined", "팀 현황 · 지난주 요약 없음(기록 안 함)");
     assert.ok(r.mods > 0, "피지컬엔 반영");
     await a.go("home"); assert.doesNotMatch(await a.text("main"), /쉴 때도 아픔|통증 늘어남/);
     clean(a); await a.ctx.close();

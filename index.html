@@ -509,11 +509,21 @@ table.roster td a { color: var(--blue); text-decoration: none; }
 .proto dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 8px 0 0; font-size: 13px; }
 .proto dt { font-weight: 700; }
 .proto dd { margin: 0; color: var(--muted); }
-.setlog { margin: 10px 0; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
-.setlog-row { display: grid; grid-template-columns: 1fr 1fr 0.8fr auto; gap: 8px; align-items: end; }
-.setlog-row label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
-.setlog-row input, .setlog-row select { width: 100%; min-width: 0; }
-.setlog p { margin: 6px 0 0; }
+.bw-form { display: grid; gap: 10px; margin: 14px 0; padding-top: 12px; border-top: 1px solid var(--line); }
+.bw-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.bw-head span { font-size: 13px; color: var(--muted); }
+.bw-kind { display: inline-flex; justify-self: start; padding: 2px; border: 1px solid var(--line); border-radius: 999px; }
+.bw-kind label { position: relative; cursor: pointer; }
+.bw-kind input { position: absolute; opacity: 0; inset: 0; margin: 0; }
+.bw-kind span { display: block; padding: 6px 14px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.bw-kind input:checked + span { background: var(--fill); color: #fff; }
+.bw-kind input:focus-visible + span { outline: 2px solid var(--blue); outline-offset: 1px; }
+.bw-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: end; }
+.bw-row label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+.bw-row input { width: 100%; min-width: 0; }
+.bw-form:has(input[value="one"]:checked) .bw-reps { visibility: hidden; }
+.wt-list .rx { color: var(--muted); }
+.run-sum { margin: 6px 0 14px; font-size: 15px; color: var(--muted); }
 .report .stats { margin-bottom: 8px; }
 body.noscroll { overflow: hidden; }
 .pain-rows { display: grid; gap: 4px; }
@@ -567,8 +577,6 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scrollbar-gutter:
 .runnav { margin-top: 10px; }
 .runrow { margin-bottom: 4px; }
 .run-how summary { cursor: pointer; color: var(--muted); }
-.run .setlog button[type="submit"] { display: none; }
-.run .setlog-row { grid-template-columns: 1fr 1fr 0.8fr; }
 /* 일정 달력 */
 :root { --c-match: #c2410c; --c-fr: #1f7a4d; --c-team: #173f8f; --c-try: #7c3aed; --c-open: #0e7490; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --c-match: #ff9a5a; --c-fr: #5fd09a; --c-team: #8fb0ff; --c-try: #c4a5ff; --c-open: #5fd3e6; } }
@@ -1484,7 +1492,7 @@ i.dot.k-team { background: var(--c-team); } i.dot.k-open { background: var(--c-o
 .pending-pill { border: 0; border-left: 3px solid var(--yellow); border-radius: 0; background: var(--surface-2); }
 .mv-list { gap: 0; } .mv-row { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding-left: 0; background: transparent; }
 .mv-row:last-child { border-bottom: 0; }
-.td-row, .cmp-cards > li:not(.cmp-dh), .setlog, .mem-list, .tw, .jp-v, .ss-k, .role-opt, .seg-pick, fieldset, .cp-prev, .lv-cmp, .box, .pr-day, .tile-btn { border-radius: 4px; }
+.td-row, .cmp-cards > li:not(.cmp-dh), .mem-list, .tw, .jp-v, .ss-k, .role-opt, .seg-pick, fieldset, .cp-prev, .lv-cmp, .box, .pr-day, .tile-btn { border-radius: 4px; }
 .tile-btn .ic { border-radius: 4px; }
 /* 홈 맨 위: 큰 날짜 */
 .home-hero { display: flex; align-items: flex-end; gap: 12px; padding: 2px 0 0; }
@@ -2577,7 +2585,7 @@ button.chip-btn:hover { filter: brightness(.95); }
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="js/config.js"></script>
 <script src="js/picker.js?v=4"></script>
-<script src="js/program.js?v=222"></script>
+<script src="js/program.js?v=223"></script>
 <script src="js/guide.js?v=199"></script>
 <script src="js/motion.js?v=7"></script>
 <script src="js/library.js?v=201"></script>
@@ -2586,6 +2594,6 @@ button.chip-btn:hover { filter: brightness(.95); }
 <script src="js/live.js?v=255"></script>
 <script src="js/report.js?v=10"></script>
 <script src="js/money.js?v=9"></script>
-<script src="js/app.js?v=380"></script>
+<script src="js/app.js?v=382"></script>
 </body>
 </html>
