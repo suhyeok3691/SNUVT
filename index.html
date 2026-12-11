@@ -748,6 +748,10 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) { outline: none; }
   table.roster th { white-space: nowrap; }
   table.roster th, table.roster td { padding: 9px 6px; }
   table.roster td.num, table.roster th.num { width: 32px; padding-left: 2px; padding-right: 2px; }
+  /* 전화번호가 칸 밖으로 안 나가게: 번호는 한 줄 그대로, 이름 칸이 줄어들고 직책 칩은 아래로 줄바꿈 */
+  .tw table.roster td:nth-child(2) { width: 100%; white-space: normal; }
+  .r-tel { white-space: nowrap; font-size: 12.5px; letter-spacing: -.3px; }
+  table.roster td:last-child, table.roster th:last-child { padding-right: 2px; }
 }
 .ev-vote { margin-top: 6px; width: 100%; }
 .ev-vote > summary { display: flex; align-items: center; gap: 8px; list-style: none; cursor: pointer; }
