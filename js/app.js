@@ -1469,11 +1469,12 @@ function viewReport() {
 }
 /* ---------- 출석률 (관리 → 리포트, 관리자 · 주장 · 부주장 · 훈련 담당 = attend) ----------
    정규 훈련 = 불참을 안 냈으면 참 · 교류전 · 대회 = 참 · 불참 투표. 사유가 있어도 불참, 미응답도 전체에 넣음.
-   지난 날(오늘까지)만, 명단에 들어온 날(players.created_at)부터. 자율 훈련 · OB전은 안 셈 */
+   지난 날(오늘까지)만, 명단에 들어온 날(players.created_at)부터. OB전은 안 셈.
+   자율 훈련은 따로(전체에 안 넣음): 참 투표한 횟수 / 열린 횟수, 안 간 날은 빠진 날로 안 침 */
 const ATT_PER = [["month", "이번 달"], ["last", "지난달"], ["season", "시즌"]];
-// 출석률 종류: 전체 · 훈련(정규 훈련) · 교류전 · 대회
-const ATT_KIND = [["all", "전체"], ["team", "훈련"], ["match", "교류전·대회"]];
-const attIn = (s, kind) => kind === "all" || (kind === "team" ? s.k === "team" : s.k !== "team");
+// 출석률 종류: 전체(정규 훈련 + 교류전 · 대회) · 정규 훈련 · 교류전 · 대회 · 자율 훈련(따로)
+const ATT_KIND = [["all", "전체"], ["team", "정규 훈련"], ["match", "교류전·대회"], ["open", "자율 훈련"]];
+const attIn = (s, kind) => kind === "open" ? s.k === "open" : s.k !== "open" && (kind === "all" || (kind === "team" ? s.k === "team" : s.k !== "team"));
 function attRange(k) {
   const t = iso(today()), y = Number(t.slice(0, 4)), m = Number(t.slice(5, 7));
   if (k === "last") return { from: iso(new Date(y, m - 2, 1)), to: iso(new Date(y, m - 1, 0)) };
@@ -1491,23 +1492,25 @@ function attSessions(from, to) {
     if (evPerDay(e)) { for (const d of evDays(e)) if (d >= from && d <= to) out.push({ d, k: "event", id: e.id, day: d, name: e.name }); }
     else if (e.start >= from && e.start <= to) out.push({ d: e.start, k: "event", id: e.id, name: e.name });
   }
+  for (const [d, os] of Object.entries(state.opens || {})) if (d >= from && d <= to) for (const o of os) out.push({ d, k: "open", o, name: "자율 훈련" });
   return out.sort((a, b) => a.d.localeCompare(b.d));
 }
 function attRows(k, kind = "all") {
   const { from, to } = attRange(k), ss = attSessions(from, to).filter(s => attIn(s, kind));
   const rows = activePlayers().map(p => {
-    const r = { p, go: 0, no: 0, none: 0, late: 0, early: 0, miss: [] };
+    const r = { p, go: 0, no: 0, none: 0, skip: 0, late: 0, early: 0, miss: [] };
     for (const s of ss) {
       if (p.joined && s.d < p.joined) continue;
       let v, x = null;
-      if (s.k === "team") { x = absOf(p.id, s.d); v = x ? "no" : "go"; if (!x) x = partOf(p.id, s.d); }
+      if (s.k === "open") { if (s.o.votes[p.id] !== true) { r.skip++; continue; } v = "go"; x = (s.o.part || {})[p.id] || null; }
+      else if (s.k === "team") { x = absOf(p.id, s.d); v = x ? "no" : "go"; if (!x) x = partOf(p.id, s.d); }
       else { if (s.k === "friendly" && !frIn(s.f, p.id)) continue; x = evVotesOf(s.k, s.k === "friendly" ? s.f.id : s.id)[p.id]; v = x ? (x.going && (!s.day || !x.days || x.days.includes(s.day)) ? "go" : "no") : "none"; }
       r[v]++;
       const pm = v === "go" && x && PART[x.mode] ? x.mode : "";
       if (pm) r[pm]++;
       if (v !== "go" || pm) r.miss.push({ d: s.d, name: s.name, v: pm || v, at: pm ? partTxt(x) : "", why: x && x.reason ? ABS_REASONS[x.reason] || "" : "" });
     }
-    r.n = r.go + r.no + r.none; r.pct = r.n ? Math.round(100 * r.go / r.n) : null;
+    r.n = r.go + r.no + r.none + r.skip; r.pct = r.n ? Math.round(100 * r.go / r.n) : null;
     return r;
   }).sort((a, b) => (b.pct ?? -1) - (a.pct ?? -1) || a.p.name.localeCompare(b.p.name, "ko"));
   return { rows, ss, from, to };
@@ -1518,11 +1521,11 @@ function attendHtml() {
   const avg = kk => { const r = kk === kind ? rows : attRows(k, kk).rows, g = r.reduce((a, x) => a + x.go, 0), n = r.reduce((a, x) => a + x.n, 0); return n ? Math.round(100 * g / n) : null; };
   const st = (l, v, u) => `<div class="rs"><span>${l}</span><b class="num">${v == null ? "—" : v}${v == null ? "" : `<small>${u}</small>`}</b></div>`;
   const row = r => { const open = state.attOpen === r.p.id && r.miss.length;
-    return `<li class="att-r${open ? " open" : ""}" data-act="attrow" data-pid="${esc(r.p.id)}" role="button" tabindex="0"><div class="rl-m"><b>${esc(r.p.name)}</b><span>참 ${r.go}/${r.n}${r.late ? ` · 늦참 ${r.late}` : ""}${r.early ? ` · 조퇴 ${r.early}` : ""}${r.no ? ` · 불참 ${r.no}` : ""}${r.none ? ` · 미응답 ${r.none}` : ""}</span><i class="att-bar"><i style="width:${r.pct ?? 0}%"></i></i></div><div class="rl-v"><b class="num">${r.pct == null ? "—" : r.pct + "%"}</b></div></li>
+    return `<li class="att-r${open ? " open" : ""}" data-act="attrow" data-pid="${esc(r.p.id)}" role="button" tabindex="0"><div class="rl-m"><b>${esc(r.p.name)}</b><span>${kind === "open" ? "참여" : "참"} ${r.go}/${r.n}${r.late ? ` · 늦참 ${r.late}` : ""}${r.early ? ` · 조퇴 ${r.early}` : ""}${r.no ? ` · 불참 ${r.no}` : ""}${r.none ? ` · 미응답 ${r.none}` : ""}</span><i class="att-bar"><i style="width:${r.pct ?? 0}%"></i></i></div><div class="rl-v"><b class="num">${r.pct == null ? "—" : r.pct + "%"}</b></div></li>
     ${open ? `<li class="att-miss">${r.miss.map(m => `<div><span class="num">${shortDate(parseD(m.d))}</span><b>${esc(m.name)}</b><em class="${m.v}">${m.v === "no" ? "불참" : PART[m.v] ? esc(m.at) : "미응답"}</em>${m.why ? `<small>${esc(m.why)}</small>` : ""}</div>`).join("")}</li>` : ""}`; };
   return `<section class="sec att"><div class="row between"><h3>출석률</h3><span class="small muted">${md(parseD(from))} – ${md(parseD(to))}</span></div>
     ${scSeg("attper", ATT_PER, k)}
-    <div class="rec-stats att-stats">${st("전체", avg("all"), "%")}${st("훈련", avg("team"), "%")}${st("교류전·대회", avg("match"), "%")}</div>
+    <div class="rec-stats att-stats">${st("전체", avg("all"), "%")}${st("정규 훈련", avg("team"), "%")}${st("교류전·대회", avg("match"), "%")}${st("자율 훈련", avg("open"), "%")}</div>
     ${scSeg("attkind", ATT_KIND, kind)}
     ${rows.length && ss.length ? `<ul class="rlist att-list">${rows.map(row).join("")}</ul>` : emptyLine("이 기간엔 훈련 · 경기 없음")}</section>`;
 }
@@ -4516,7 +4519,7 @@ async function loadAll(soft) {
       sb.from("practice_plans").select("*"),
       sb.from("videos").select("*").order("sort").order("created_at", { ascending: false }),
       sb.from("training_notes").select("*").order("date", { ascending: false }).limit(200),
-      sb.from("open_sessions").select("*").gte("date", iso(addDays(today(), -60))).order("date"),
+      sb.from("open_sessions").select("*").gte("date", [iso(addDays(today(), -60)), seasonRange().from].sort()[0]).order("date"), // 출석률(시즌) 자율 훈련도
       sb.from("open_votes").select("*"),
       sb.from("event_votes").select("*"),
       sb.from("cups").select("*"),

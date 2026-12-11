@@ -1160,6 +1160,15 @@ const SUITES = {
     assert.strictEqual(await p.$$eval(".att-miss > div", l => l.length), 3, "빠진 날 3줄");
     assert.ok(/가을배/.test(await a.text(".att-miss")) && /수업·시험/.test(await a.text(".att-miss")), "빠진 날 이름 · 사유");
     if (process.env.SHOTDIR) await p.screenshot({ path: path.join(process.env.SHOTDIR, "attrate.png"), fullPage: true });
+    // 자율 훈련은 따로: 전체 · 정규 훈련에 안 들어감 · 참여 횟수 / 열린 횟수 · 안 간 날은 빠진 날 아님
+    await p.evaluate(async () => { const db = window.__db; db.open_sessions = [{ id: "o8", date: "2026-10-06", start_time: "19:00", end_time: "21:00" }, { id: "o9", date: "2026-10-13", start_time: "19:00", end_time: "21:00" }];
+      db.open_votes = [{ session_id: "o8", player_id: "p2", going: true }, { session_id: "o9", player_id: "p2", going: false }]; await loadAll(); });
+    { const o = await p.evaluate(() => { const x = attRows("last", "open").rows.find(y => y.p.id === "p2"), al = attRows("last").rows.find(y => y.p.id === "p2"); return [x.go, x.n, x.pct, x.miss.length, al.n]; });
+      assert.deepStrictEqual(o, [1, 2, 50, 0, nTeam + 1], "자율 훈련 1/2 · 전체엔 안 셈"); }
+    await p.click('[data-act="attkind"][data-k="open"]'); await p.waitForTimeout(200);
+    assert.match(await a.text(".att-list"), /홍길동 참여 1\/2/);
+    assert.match(await a.text(".att-stats"), /자율 훈련 25%/);
+    await p.click('[data-act="attkind"][data-k="all"]'); await p.waitForTimeout(200);
     // 미응답: 투표 안 하면 전체에 들어감
     await p.evaluate(async () => { window.__db.event_votes = [{ kind: "event", ref_id: "e9", player_id: "p1", going: true }]; await loadAll(); });
     const q = await p.evaluate(() => attRows("last").rows.find(x => x.p.id === "p2"));
