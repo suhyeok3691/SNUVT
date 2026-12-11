@@ -990,7 +990,7 @@ const TEAM_DAYS = { S1: "월·목", S2: "수·금" };
 const flipSem = sem => sem === "S1" ? "S2" : sem === "S2" ? "S1" : sem;
 const weekOf = sem => SLOT_WEEK[TEAM.swap ? flipSem(sem) : sem];
 const teamDaysOf = sem => TEAM_DAYS[TEAM.swap ? flipSem(sem) : sem];
-const EVENT_KINDS = { major: "주요 대회", minor: "9인제·기타 대회", tryout: "트라이아웃", termend: "종강 (보강 끝)", off: "비시즌·방학", ob: "OB전", semstart: "개강" };
+const EVENT_KINDS = { major: "주요 대회", minor: "기타 대회", tryout: "트라이아웃", termend: "종강 (보강 끝)", off: "비시즌·방학", ob: "OB전", semstart: "개강" };
 const DAY_MS = 864e5;
 const dParse = s => { const [y, m, d] = String(s).slice(0, 10).split("-").map(Number); return Date.UTC(y, m - 1, d); };
 const dIso = t => new Date(t).toISOString().slice(0, 10);

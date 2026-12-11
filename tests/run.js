@@ -65,7 +65,7 @@ const SUITES = {
   // 띄엄띄엄 대회(삼육대배: 2주간 일요일만 12/13 · 12/20): 일정 창에서 날짜 고르기 → dates 저장, 그 날만 대회 · 사이 날은 평소 · 시작 · 끝 시간
   async evdays(b) {
     const a = await openApp(b, "coach"), p = a.page;
-    await a.go("comps"); await p.click('[data-act="addform"][data-f="event"]'); await p.waitForTimeout(200);
+    await a.go("comps"); await p.click('[data-act="addform"][data-f="tour"]'); await p.waitForTimeout(200);
     await p.fill("#ev-name", "삼육대배");
     await p.evaluate(() => { for (const [i, v] of [["ev-start", "2026-12-13"], ["ev-end", "2026-12-20"]]) { const x = document.getElementById(i); x.value = v; x.dispatchEvent(new Event("change", { bubbles: true })); } });
     assert.ok(await p.$eval("#ev-days", x => x.hidden), "처음엔 접혀 있음");
@@ -312,7 +312,7 @@ const SUITES = {
     await q.click('#sheet [data-act="ntpin"]'); await q.waitForTimeout(400);
     assert.ok((await c.writes("notices")).some(x => x[1] === "update" && x[2].pinned === false), "고정 풀기 저장");
     assert.ok(await q.$eval("#sheet", x => x.hidden), "창 닫힘");
-    await c.go("comps"); await q.click('[data-act="addform"][data-f="event"]'); await q.waitForTimeout(300);
+    await c.go("comps"); await q.click('[data-act="addform"][data-f="tour"]'); await q.waitForTimeout(300);
     assert.strictEqual(await q.$eval("#eventForm > .row:last-child", x => getComputedStyle(x).position), "sticky", "저장 버튼 바닥 고정");
     await q.evaluate(() => { const sh = document.querySelector("#sheet .sheet"), r = sh.getBoundingClientRect(), T = (type, y) => { const t = new Touch({ identifier: 1, target: sh, clientX: 100, clientY: y }); sh.dispatchEvent(new TouchEvent(type, { touches: type === "touchend" ? [] : [t], changedTouches: [t], bubbles: true })); };
       T("touchstart", r.top + 10); T("touchmove", r.top + 150); T("touchend", r.top + 150); });
@@ -1007,15 +1007,20 @@ const SUITES = {
     // 출석률: 날짜별 대회는 날마다 한 번씩 · 부원은 RPC로 날짜만
     const c = await openApp(b, "coach", { now: new Date("2026-11-04T10:00:00+09:00") }), q = c.page;
     // 배구구 다가오는 대회 목록 → 고르면 이름 · 날짜 · 지역 · 방식 채움
-    await q.evaluate(() => { sb.functions.invoke = async (n, o) => { window.__bg = [n, o.body]; return { data: { list: [{ name: "제5회 경인교육대학교 배구부배 전국 6인제 배구대회", start: "2026-12-12", end: "2026-12-13", dates: [], region: "경기", format: "6" }, { name: "영주 선비배", start: "2026-12-19", end: "2026-12-20", dates: [], region: "경북", format: "9" }] }, error: null }; }; openForm("event"); }); await q.waitForTimeout(200);
+    await q.evaluate(() => { sb.functions.invoke = async (n, o) => { window.__bg = [n, o.body]; return { data: { list: [{ name: "제5회 경인교육대학교 배구부배 전국 6인제 배구대회", start: "2026-12-12", end: "2026-12-13", dates: [], region: "경기", format: "6" }, { name: "영주 선비배", start: "2026-12-19", end: "2026-12-20", dates: [], region: "경북", format: "9" }] }, error: null }; }; openForm("tour"); }); await q.waitForTimeout(200);
     await q.click('[data-act="bglist"]'); await q.waitForTimeout(300);
     assert.match(await c.text("#bg-list"), /12\/12–12\/13 제5회 경인교육대학교[^]*경기 · 6인제[^]*영주 선비배 경북 · 9인제/);
     await q.click('[data-act="bgpick"][data-i="0"]'); await q.waitForTimeout(200);
     assert.deepStrictEqual(await q.evaluate(() => [window.__bg[0], window.__bg[1].list, document.getElementById("bg-list").hidden, ...["ev-name", "ev-start", "ev-end", "ev-region", "ev-fmt"].map(i => document.getElementById(i).value)]), ["bg-event", true, true, "제5회 경인교육대학교 배구부배 전국 6인제 배구대회".slice(0, 40), "2026-12-12", "2026-12-13", "경기", "6"]);
     await q.evaluate(() => closeSheet());
+    // 대회 추가 · 일정 추가 따로: 일정 창엔 배구구 · 방식 · 지역 · 대회 종류 없음
+    await q.evaluate(() => openForm("event")); await q.waitForTimeout(200);
+    assert.deepStrictEqual(await q.evaluate(() => [!!document.querySelector('[data-act="bglist"]'), !!document.getElementById("ev-fmt"), !!document.getElementById("ev-region"), [...document.querySelectorAll("#ev-kind option")].map(o => o.value)]), [false, false, false, ["tryout", "off", "ob"]]);
+    await q.fill("#ev-name", "트라이아웃"); await q.evaluate(() => { document.getElementById("ev-start").value = "2026-11-28"; }); await q.click('#eventForm button[type="submit"]'); await q.waitForTimeout(300);
+    { const w = (await c.writes("events")).at(-1)[2]; assert.deepStrictEqual([w.kind, w.format, w.region, w.trip], ["tryout", null, null, null]); }
     // 일정 창 지역: 서울 · 경기 = 당일, 그 외 = 숙박
     for (const [rg, tr] of [["경기", "day"], ["경북", "stay"]]) {
-      await q.evaluate(() => openForm("event")); await q.waitForTimeout(200);
+      await q.evaluate(() => openForm("tour")); await q.waitForTimeout(200);
       await q.fill("#ev-name", "지역 테스트배"); await q.selectOption("#ev-kind", "minor"); await q.selectOption("#ev-region", rg);
       await q.evaluate(() => { document.getElementById("ev-start").value = "2026-11-28"; document.getElementById("ev-end").value = "2026-11-29"; });
       await q.click('#eventForm button[type="submit"]'); await q.waitForTimeout(300);
