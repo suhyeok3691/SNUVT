@@ -3517,3 +3517,61 @@ end $$;
 drop trigger if exists drop_private_body on public.player_private;
 create trigger drop_private_body before insert or update on public.player_private for each row execute function private.drop_private_body();
 update public.player_private set height = case when height_private then null else height end, weight = case when weight_private then null else weight end where (height_private and height is not null) or (weight_private and weight is not null);
+
+-- 2026-12-11 방학 합동 자율 훈련(남녀부 함께, 월 · 수 · 목 · 금) + 대회 전 필참 주(events.must_weeks, 기본 2)
+alter table public.events add column if not exists must_weeks smallint;
+alter table public.events add constraint events_must_weeks_check check (must_weeks is null or must_weeks between 0 and 4);
+alter table public.open_sessions add column if not exists joint boolean not null default false;
+alter table public.open_sessions add column if not exists canceled boolean not null default false;
+create unique index if not exists open_sessions_joint on public.open_sessions (team_id, date) where joint;
+
+create or replace function public.joint_ensure(ds date[])
+returns setof public.open_sessions
+language plpgsql security definer set search_path = '' as $$
+declare t text := private.my_team();
+begin
+  if t is null or not private.is_member() or coalesce(array_length(ds, 1), 0) > 60 then return; end if;
+  return query
+  insert into public.open_sessions (team_id, date, start_time, end_time, joint, canceled, created_by)
+  select t, d, coalesce(o.start_time, '18:00'), coalesce(o.end_time, '22:00'), true, coalesce(o.canceled, false), auth.uid()
+  from unnest(ds) as d
+  left join lateral (select x.start_time, x.end_time, x.canceled from public.open_sessions x where x.joint and x.date = d and x.team_id <> t limit 1) o on true
+  where extract(isodow from d) in (1, 3, 4, 5) and d between (now() at time zone 'Asia/Seoul')::date - 1 and (now() at time zone 'Asia/Seoul')::date + 70
+  on conflict (team_id, date) where joint do nothing
+  returning *;
+end $$;
+revoke all on function public.joint_ensure(date[]) from public, anon;
+grant execute on function public.joint_ensure(date[]) to authenticated;
+
+create or replace function public.joint_set(d date, st text, en text, cancel boolean)
+returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not private.can('attend') then raise exception 'forbidden' using errcode = '42501'; end if;
+  update public.open_sessions set start_time = coalesce(st, start_time), end_time = coalesce(en, end_time), canceled = coalesce(cancel, canceled)
+  where joint and date = d;
+end $$;
+revoke all on function public.joint_set(date, text, text, boolean) from public, anon;
+grant execute on function public.joint_set(date, text, text, boolean) to authenticated;
+
+create or replace function public.joint_votes(d1 date, d2 date)
+returns table (date date, team_id text, name text, going boolean, mode text, at_time time)
+language sql stable security definer set search_path = '' as $$
+  select o.date, o.team_id, p.name, v.going, v.mode, v.at_time
+  from public.open_sessions o join public.open_votes v on v.session_id = o.id join public.players p on p.id = v.player_id
+  where private.is_member() and o.joint and not o.canceled and o.date between d1 and d2 and o.team_id <> private.my_team()
+    and not coalesce(p.military, false) and not coalesce(p.alumni, false)
+$$;
+revoke all on function public.joint_votes(date, date) from public, anon;
+grant execute on function public.joint_votes(date, date) to authenticated;
+
+create or replace function private.vote_due(d date, sid uuid default null) returns timestamptz
+language sql stable security definer set search_path = '' as $$
+  with w as (select ((d - (extract(isodow from d)::int - 1))::timestamp at time zone 'Asia/Seoul') as due)
+  select case when sid is null then w.due else coalesce((
+    select case when o.joint or o.created_at < w.due then w.due
+      else least(o.created_at + interval '24 hours',
+        (o.date + case when o.start_time ~ '^\d{1,2}:\d{2}' then substring(o.start_time from '^\d{1,2}:\d{2}')::time else time '23:59' end)::timestamp at time zone 'Asia/Seoul') end
+    from public.open_sessions o where o.id = sid), w.due) end
+  from w
+$$;

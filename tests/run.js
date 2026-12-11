@@ -2222,6 +2222,54 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     clean(a); await a.ctx.close();
   },
   // 2027-01-01부터 2026(시험 운영) 기록은 안 보임 · 관리자만 설정에서 다시 봄 · 부원은 못 켬
+  async vacjoint(b) { // 방학 합동 자율 훈련(남녀부 함께 · 월 수 목 금) + 대회 전 필참
+    const a = await openApp(b, "coach", { now: new Date("2026-12-16T10:00:00+09:00"), }), p = a.page;
+    await p.evaluate(async () => { __db.joint_votes = [{ date: "2026-12-16", team_id: "women", name: "김여울", going: true, mode: null, at_time: null }, { date: "2026-12-17", team_id: "women", name: "박나래", going: false, mode: null, at_time: null }]; await loadAll(true); });
+    await p.waitForTimeout(800);
+    const r = await p.evaluate(() => ({
+      ens: (window.__rpcs || []).filter(x => x[0] === "joint_ensure").map(x => x[1].ds)[0] || [],
+      opens: Object.keys(state.opens).sort(), lab: openLabel(state.opens["2026-12-16"][0]),
+      tue: infoOn("2026-12-15").slot === "team" && !infoOn("2026-12-15").teamOff, wedTeam: isTeamDay(infoOn("2026-12-16")),
+      before: vacOn("2026-12-14"), due: voteDue("2026-12-23", state.opens["2026-12-23"][0]).toISOString(),
+    }));
+    assert.deepStrictEqual(r.ens.slice(0, 6), ["2026-12-16", "2026-12-17", "2026-12-18", "2026-12-21", "2026-12-23", "2026-12-24"], "월 · 수 · 목 · 금만");
+    assert.ok(r.opens.includes("2026-12-16") && !r.opens.includes("2026-12-22") && !r.opens.includes("2026-12-19"), "만든 날 자율 훈련");
+    assert.match(r.lab, /남녀 합동/); assert.ok(!r.tue && !r.wedTeam, "방학엔 정규 훈련 없음"); assert.strictEqual(r.before, null, "종강 전은 방학 아님");
+    assert.strictEqual(r.due, "2026-12-20T15:00:00.000Z", "마감은 전주 일요일(늦게 만들어져도)");
+    // 다른 팀 참석 수 · 이름
+    await a.go("sched"); await p.waitForTimeout(300);
+    const li = await p.evaluate(() => { const s = attendLi({ date: "2026-12-16", open: state.opens["2026-12-16"][0] }, playerOf(state.myPid)); return s; });
+    assert.match(li, /참석 1/); assert.match(li, /김여울/);
+    const who = await p.evaluate(() => voteWhoHtml("open", state.opens["2026-12-17"][0].id));
+    assert.match(who, /<em>여<\/em>박나래/);
+    // 대회 전 필참: 2027-01-20 대회 2주 전부터 월 · 수 · 목 · 금 정규 훈련 → 합동 자율 없음
+    const m = await p.evaluate(() => { state.events.push({ id: "x", name: "신년배", kind: "major", start: "2027-01-20", end: "2027-01-20", must: null });
+      const o = { mon6: isTeamDay(infoOn("2027-01-06")), tue: isTeamDay(infoOn("2027-01-12")), mon11: isTeamDay(infoOn("2027-01-11")), j11: vacJointOn("2027-01-11"), j4: vacJointOn("2027-01-04"), must: vacOn("2027-01-11").must };
+      state.events.at(-1).must = 1; o.one11 = isTeamDay(infoOn("2027-01-11")); o.one13 = isTeamDay(infoOn("2027-01-13"));
+      state.events.at(-1).must = 0; o.none = isTeamDay(infoOn("2027-01-13")); state.events.pop(); return o; });
+    assert.deepStrictEqual(m, { mon6: true, tue: false, mon11: true, j11: false, j4: true, must: "신년배", one11: false, one13: true, none: false });
+    // 대회 추가 창: 대회 전 필참 칸 저장
+    await p.evaluate(() => openForm("tour")); await p.fill("#ev-name", "신년배");
+    await p.evaluate(() => { document.getElementById("ev-start").value = "2027-01-20"; }); await p.selectOption("#ev-must", "1");
+    await p.click('#eventForm button[type="submit"]'); await p.waitForTimeout(500);
+    assert.match(JSON.stringify(await a.writes("events")), /"must_weeks":1/, "대회 전 필참 저장");
+    // 취소 = 두 팀 같이(joint_set), 다시 열기
+    await p.evaluate(() => { confirmDel = async () => true; });
+    await a.go("sched");
+    await p.evaluate(id => document.body.insertAdjacentHTML("beforeend", `<button id="tdel" data-act="delopen" data-id="${id}"></button>`), await p.evaluate(() => state.opens["2026-12-18"][0].id));
+    await p.click("#tdel"); await p.waitForTimeout(800);
+    const c = await p.evaluate(() => ({ set: (window.__rpcs || []).filter(x => x[0] === "joint_set").map(x => x[1]), has: !!state.opens["2026-12-18"], off: Object.keys(state.jointOff) }));
+    assert.deepStrictEqual(c.set[0], { d: "2026-12-18", st: null, en: null, cancel: true }); assert.ok(!c.has && c.off.includes("2026-12-18"), "취소된 날 숨김 · 다시 만들지 않음");
+    assert.strictEqual(await p.evaluate(() => (window.__rpcs || []).filter(x => x[0] === "joint_ensure" && x[1].ds.includes("2026-12-18")).length), 1, "취소한 날 다시 안 만듦");
+    // 합동 시간 바꾸기(두 팀 같이)
+    await p.evaluate(id => document.body.insertAdjacentHTML("beforeend", `<button id="ttime" data-act="jointtime" data-id="${id}"></button>`), await p.evaluate(() => state.opens["2026-12-21"][0].id));
+    await p.click("#ttime"); await p.evaluate(() => { document.getElementById("op-s").value = "14:00"; document.getElementById("op-e").value = "18:00"; });
+    assert.ok(await p.evaluate(() => document.getElementById("op-date").closest("label").hidden), "날짜 칸 숨김");
+    await p.click('#openForm button[type="submit"]'); await p.waitForTimeout(500);
+    assert.deepStrictEqual(await p.evaluate(() => (window.__rpcs || []).filter(x => x[0] === "joint_set").at(-1)[1]), { d: "2026-12-21", st: "14:00", en: "18:00", cancel: null });
+    assert.deepStrictEqual(await a.writes("open_sessions"), [], "직접 쓰지 않음");
+    clean(a); await a.ctx.close();
+  },
   async fresh(b) {
     const NY = new Date("2027-01-04T10:00:00+09:00");
     const a = await openApp(b, "coach", { now: NY }), p = a.page;
