@@ -1387,8 +1387,7 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     const cov = () => p.evaluate(() => { const m = sc().matches.find(x => x.id === "mx"); return [ctCover(m, sc().events.mx, "us"), ctCover(m, sc().events.mx, "opp")]; });
     assert.deepStrictEqual(await cov(), ["", "low"], "득점 랠리 중 경북대 기록 25% → 기록 부족");
     await p.click('[data-act="scltab"][data-k="report"]'); await p.waitForTimeout(150);
-    await p.selectOption("#scOppSel", "경북대"); await p.waitForTimeout(150);
-    { const t = await a.text("main"); assert.match(t, /제외 1경기/); assert.match(t, /상대 입력 없음/, "경북대 선수 기록 안 셈"); assert.match(t, /기록 부족/); }
+    assert.ok(!(await p.$$eval("#scOppSel option", l => l.map(o => o.textContent))).includes("경북대"), "기록 부족 경기뿐인 팀은 팀별 기록 고르기에 없음");
     await p.selectOption("#scOppSel", "경희대"); await p.waitForTimeout(150);
     { const t = await a.text("main"); assert.doesNotMatch(t, /제외/); assert.match(t, /#2/); }
     // 분석 대상 = 분석 팀만 → 상대는 대상 아님, 분석 탭에서 흐리게

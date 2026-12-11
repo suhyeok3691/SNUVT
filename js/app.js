@@ -2537,8 +2537,10 @@ function scoutSeason() {
 }
 /* ---- 상대 스카우팅 ---- */
 function scoutOpp() {
-  const S = sc(), opps = [...new Set(scMs().flatMap(m => [(m.opponent || "").trim(), (m.team || "").trim()]).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ko"));
-  if (!opps.length) return emptyLine("기록 없음");
+  // 팀 고르기엔 제대로 분석된 경기(분석 대상 · 기록 부족 아님 · 그 팀 기록 있음)가 하나라도 있는 팀만 (2026-12-11)
+  const S = sc(), okFor = (m, side) => ctUse(m, side) && (S.events[m.id] || []).some(e => e.side === side);
+  const opps = [...new Set(scMs().flatMap(m => [[(m.opponent || "").trim(), "opp"], [(m.team || "").trim(), "us"]].filter(([n, sd]) => n && okFor(m, sd)).map(([n]) => n)))].sort((a, b) => a.localeCompare(b, "ko"));
+  if (!opps.length) return emptyLine("분석된 팀 없음");
   if (!opps.includes(S.oppSel)) S.oppSel = opps[0];
   // 그 팀이 분석 팀(us)이었던 경기 · 상대(opp)였던 경기를 같이 모음 (둘 다 등번호)
   const sideIn = m => (m.team || "").trim() === S.oppSel ? "us" : (m.opponent || "").trim() === S.oppSel ? "opp" : null;
