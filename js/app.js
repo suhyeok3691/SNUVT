@@ -2176,7 +2176,7 @@ function viewComps() {
   const range = e => evWhen(e, undefined, " – ");
   const frs = Object.entries(state.friendlies).filter(([d]) => d >= dAdd(t, -30)).sort().flatMap(([d, fs]) => fs.map(f => [d, f]));
   return `<div class="box-cols">
-    <section class="sec"><div class="sec-head"><h3>대회·일정 <span class="small muted">${sy}.3 – ${sy + 1}.2</span></h3>${can("schedule") ? addBtn("event", "일정") : ""}</div>
+    <section class="sec"><div class="sec-head"><h3>대회·일정 <span class="small muted">${sy}.3 – ${sy + 1}.2</span></h3>${can("schedule") ? `<span class="row">${addBtn("tour", "대회")}${addBtn("event", "일정")}</span>` : ""}</div>
       ${list.length ? `<ul class="ev-list boxes">${list.map(e => `<li class="${e.end < t ? "past" : ""}"><span class="num">${range(e)}</span><span class="ev-main"><b>${esc(e.name)}</b> <span class="chip ${e.kind === "major" ? "warn" : ""}">${esc(EVENT_KINDS[e.kind] || e.kind)}</span>${e.kind === "ob" ? `<span class="small"><span class="chip ok">전원 참</span> <span class="muted">못 오면 개별 연락</span></span>` : ""}${evTime(e) || e.note ? `<span class="small muted">${esc([evTime(e), e.note].filter(Boolean).join(" · "))}</span>` : ""}${e.id && (e.kind === "major" || e.kind === "minor") && e.end >= t ? voteBox("event", e.id) : ""}</span>${can("schedule") && e.id ? `<span class="ev-acts"><button class="btn link small" type="button" data-act="editevent" data-id="${esc(e.id)}">수정</button></span>` : ""}</li>`).join("")}</ul>` : emptyLine("일정 없음")}
     </section>
     <div class="col-stack"><section class="sec"><div class="sec-head"><h3>교류전</h3>${can("schedule") ? addBtn("friendly", "교류전") : ""}</div>
@@ -2235,16 +2235,25 @@ function openTermForm(id) {
 }
 // 추가 창 (아래에서 올라옴)
 const FORMS = {
-  event: ["일정 추가", `<form class="f" id="eventForm" data-close="1"><div class="fields">
+  // 대회(주요 · 기타): 배구구에서 고르기 + 직접 입력, 방식 · 지역 · 경기 있는 날
+  tour: ["대회 추가", `<form class="f" id="eventForm" data-tour="1" data-close="1"><div class="fields">
       <div class="bg-in"><button type="button" class="btn small" data-act="bglist">배구구에서 고르기</button><ul class="bg-list" id="bg-list" hidden></ul></div>
-      <label class="fl">이름<input id="ev-name" required maxlength="40" placeholder="예: KUSF 중부 예선"></label>
-      <label class="fl">종류<select id="ev-kind">${Object.entries(EVENT_KINDS).filter(([k]) => k !== "semstart" && k !== "termend").map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select></label>
+      <label class="fl wide">이름<input id="ev-name" required maxlength="40" placeholder="예: KUSF 중부 예선"></label>
       <label class="fl">방식<select id="ev-fmt"><option value="6">6인제</option><option value="9">9인제</option></select></label>
+      <label class="fl">구분<select id="ev-kind"><option value="major">주요 대회</option><option value="minor">기타 대회</option></select></label>
       <label class="fl">지역<select id="ev-region">${EV_REGIONS.map(r => `<option value="${r}">${r}</option>`).join("")}</select></label>
       <div class="pair"><label class="fl">시작<input type="date" id="ev-start" required></label><label class="fl">끝<input type="date" id="ev-end"></label></div>
       <div class="fl wide ev-days"><label class="check"><input type="checkbox" id="ev-pick"> 경기 있는 날만 고르기</label><div id="ev-days" class="jp-chips" hidden></div></div>
       <div class="pair"><label class="fl">시작 시간<input type="time" id="ev-t1"></label><label class="fl">끝 시간<input type="time" id="ev-t2"></label></div>
       <label class="fl wide">메모<input id="ev-note" maxlength="100" placeholder="예: 본선 진출 시에만"></label>
+    </div><div class="row"><button class="btn primary" type="submit">추가</button></div></form>`],
+  // 그 밖의 일정(트라이아웃 · OB전 · 비시즌)
+  event: ["일정 추가", `<form class="f" id="eventForm" data-close="1"><div class="fields">
+      <label class="fl">이름<input id="ev-name" required maxlength="40" placeholder="예: 신입 트라이아웃"></label>
+      <label class="fl">종류<select id="ev-kind">${Object.entries(EVENT_KINDS).filter(([k]) => !["semstart", "termend", "major", "minor"].includes(k)).map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select></label>
+      <div class="pair"><label class="fl">시작<input type="date" id="ev-start" required></label><label class="fl">끝<input type="date" id="ev-end"></label></div>
+      <div class="pair"><label class="fl">시작 시간<input type="time" id="ev-t1"></label><label class="fl">끝 시간<input type="time" id="ev-t2"></label></div>
+      <label class="fl wide">메모<input id="ev-note" maxlength="100"></label>
     </div><div class="row"><button class="btn primary" type="submit">추가</button></div></form>`],
   friendly: ["교류전 추가", `<form class="f" id="friendlyForm" data-close="1"><div class="fields">
       <label class="fl">날짜<input type="date" id="fr-date" required></label>
@@ -2279,13 +2288,14 @@ const FORMS = {
 };
 // 수정: 추가 창을 열고 값 채우기
 function openEditForm(k, id) {
-  openForm(k);
+  const ev0 = k === "event" ? (state.events || []).find(x => x.id === id) : null;
+  openForm(ev0 && (ev0.kind === "major" || ev0.kind === "minor") ? "tour" : k);
   const el = document.getElementById("sheet"), f = el.querySelector("form"), set = (i, v) => { const x = document.getElementById(i); if (x && v != null) x.value = v; };
-  if (k === "event") { const e = (state.events || []).find(x => x.id === id); if (!e) return; set("ev-name", e.name); set("ev-kind", e.kind); set("ev-fmt", e.format || "6"); set("ev-region", e.region || (e.trip === "day" ? "서울" : "") || "서울"); set("ev-start", e.start); set("ev-end", e.end); set("ev-note", e.note || ""); set("ev-t1", e.t1); set("ev-t2", e.t2); if (e.dates) { document.getElementById("ev-pick").checked = true; evDaysSync(e.dates); } }
+  if (k === "event") { const e = (state.events || []).find(x => x.id === id); if (!e) return; set("ev-name", e.name); set("ev-kind", e.kind); set("ev-fmt", e.format || "6"); set("ev-region", e.region || (e.trip === "day" ? "서울" : "") || "서울"); set("ev-start", e.start); set("ev-end", e.end); set("ev-note", e.note || ""); set("ev-t1", e.t1); set("ev-t2", e.t2); if (e.dates && document.getElementById("ev-pick")) { document.getElementById("ev-pick").checked = true; evDaysSync(e.dates); } }
   else { let fr = null; for (const [d, fs] of Object.entries(state.friendlies)) { const x = fs.find(y => y.id === id); if (x) fr = { ...x, date: d }; } if (!fr) return;
     set("fr-date", fr.date); set("fr-opp", fr.opponent); set("fr-fmt", fr.format === "9" ? "9" : "6"); set("fr-start", fr.start); set("fr-end", fr.end); set("fr-place", fr.place); set("fr-note", fr.note); frToInit(fr.to, fr.id); }
-  f.dataset.id = id; el.querySelector("h3").textContent = k === "event" ? "일정 수정" : "교류전 수정"; f.querySelector('button[type="submit"]').textContent = "저장";
-  addDelZone(`data-act="del${k}" data-id="${esc(id)}"`, k === "event" ? "일정 삭제" : "교류전 삭제");
+  f.dataset.id = id; el.querySelector("h3").textContent = k === "event" ? (f.dataset.tour ? "대회 수정" : "일정 수정") : "교류전 수정"; f.querySelector('button[type="submit"]').textContent = "저장";
+  addDelZone(`data-act="del${k}" data-id="${esc(id)}"`, k === "event" ? (f.dataset.tour ? "대회 삭제" : "일정 삭제") : "교류전 삭제");
 }
 // 일정 창 '경기 있는 날만 고르기': 시작~끝 날마다 칩(처음엔 시작 날과 같은 요일만 켬, 예: 2주간 일요일만)
 // 배구구 다가오는 대회 목록에서 골라 이름 · 날짜 · 지역 · 방식 채움 (서버 함수 bg-event)
@@ -3192,7 +3202,7 @@ function viewCup(kind = "event") {
   const card = x => { const en = entryOf(x.kind, x.id), st = startersOf(x.kind, x.id), vs = evVotesOf(x.kind, x.id), go = Object.values(vs).filter(v => v.going).length;
     return `<button type="button" class="panel sc-card cup-card ${x.end < t ? "past" : ""}" data-act="cupopen" data-k="${esc(x.kind + ":" + x.id)}"><b>${esc(x.name)} <span class="chip">${x.fmt === "9" ? "9인제" : "6인제"}</span></b><span class="small muted">${esc(x.when)}${seeVotes() ? ` · 참 ${go}` : ""} · 엔트리 ${en.size}${st.size ? ` · 주전 ${st.size}` : ""}</span><span class="go">›</span></button>`; };
   const l = items.filter(x => x.kind === kind), fr = kind === "friendly";
-  return `<section class="sec"><div class="sec-head"><h3>${fr ? "교류전" : "대회"}</h3>${can("schedule") ? addBtn(fr ? "friendly" : "event", fr ? "교류전" : "일정") : ""}</div>${l.length ? `<div class="boxes">${l.map(card).join("")}</div>` : emptyLine(fr ? "다가오는 교류전 없음" : "다가오는 대회 없음")}</section>`;
+  return `<section class="sec"><div class="sec-head"><h3>${fr ? "교류전" : "대회"}</h3>${can("schedule") ? addBtn(fr ? "friendly" : "tour", fr ? "교류전" : "대회") : ""}</div>${l.length ? `<div class="boxes">${l.map(card).join("")}</div>` : emptyLine(fr ? "다가오는 교류전 없음" : "다가오는 대회 없음")}</section>`;
 }
 async function cupLoadLineups(kind, id) {
   const C = cupState(), key = kind + ":" + id;
@@ -4404,15 +4414,16 @@ document.addEventListener("submit", async ev => {
       let start = txt("ev-start"), end = txt("ev-end") || start, dates = null;
       if (end < start) { toast("끝 날짜가 시작보다 빠름"); return; }
       if (txt("ev-t1") && txt("ev-t2") && txt("ev-t2") <= txt("ev-t1")) { toast("끝 시간이 시작보다 빠름"); return; }
-      if (document.getElementById("ev-pick").checked) {
+      const tour = !!f.dataset.tour, pickEl = document.getElementById("ev-pick"), rg = tour ? document.getElementById("ev-region").value : null;
+      if (pickEl && pickEl.checked) {
         dates = [...document.querySelectorAll("#ev-days input:checked")].map(x => x.value).sort();
         if (!dates.length) { toast("경기 있는 날을 하나 이상 골라 주세요."); return; }
         start = dates[0]; end = dates.at(-1);
         if (dates.length === dDiff(end, start) + 1) dates = null; // 다 고르면 그냥 기간
       }
-      const row = { name: txt("ev-name"), kind: document.getElementById("ev-kind").value, format: document.getElementById("ev-fmt").value, region: document.getElementById("ev-region").value, trip: EV_DAYTRIP.includes(document.getElementById("ev-region").value) ? "day" : "stay", start_date: start, end_date: end, dates, start_time: txt("ev-t1") || null, end_time: txt("ev-t1") && txt("ev-t2") || null, note: txt("ev-note") || null };
+      const row = { name: txt("ev-name"), kind: document.getElementById("ev-kind").value, format: tour ? document.getElementById("ev-fmt").value : null, region: rg, trip: tour ? (EV_DAYTRIP.includes(rg) ? "day" : "stay") : null, start_date: start, end_date: end, dates, start_time: txt("ev-t1") || null, end_time: txt("ev-t1") && txt("ev-t2") || null, note: txt("ev-note") || null };
       ok(f.dataset.id ? await sb.from("events").update(row).eq("id", f.dataset.id) : await sb.from("events").insert(row));
-      toast(f.dataset.id ? "저장됨 · 프로그램 조정됨" : "일정 추가됨 · 프로그램 조정됨");
+      toast(f.dataset.id ? "저장됨 · 프로그램 조정됨" : `${tour ? "대회" : "일정"} 추가됨 · 프로그램 조정됨`);
     } else if (f.id === "logForm") {
       const lw = await dbWrite("logs", "insert", {
         player_id: f.dataset.pid, date: txt("lg-date"), type: document.getElementById("lg-type").value,
