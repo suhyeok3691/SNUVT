@@ -1006,6 +1006,11 @@ const SUITES = {
     clean(a); await a.ctx.close();
     // 출석률: 날짜별 대회는 날마다 한 번씩 · 부원은 RPC로 날짜만
     const c = await openApp(b, "coach", { now: new Date("2026-11-04T10:00:00+09:00") }), q = c.page;
+    // 배구구 주소 → 이름 · 날짜 · 지역 · 방식 채움
+    await q.evaluate(() => { sb.functions.invoke = async (n, o) => { window.__bg = [n, o.body.url]; return { data: { name: "제5회 경인교육대학교 배구부배 전국 6인제 배구대회", start: "2026-12-12", end: "2026-12-13", dates: [], region: "경기", format: "6" }, error: null }; }; openForm("event"); }); await q.waitForTimeout(200);
+    await q.fill("#ev-bg", "https://baegugu.com/tournaments/e7335e8c-e396-40f9-9a89-af9ced751143"); await q.click('[data-act="bgload"]'); await q.waitForTimeout(300);
+    assert.deepStrictEqual(await q.evaluate(() => [window.__bg[0], ...["ev-name", "ev-start", "ev-end", "ev-region", "ev-fmt", "ev-kind"].map(i => document.getElementById(i).value)]), ["bg-event", "제5회 경인교육대학교 배구부배 전국 6인제 배구대회".slice(0, 40), "2026-12-12", "2026-12-13", "경기", "6", "major"]);
+    await q.evaluate(() => closeSheet());
     // 일정 창 지역: 서울 · 경기 = 당일, 그 외 = 숙박
     for (const [rg, tr] of [["경기", "day"], ["경북", "stay"]]) {
       await q.evaluate(() => openForm("event")); await q.waitForTimeout(200);

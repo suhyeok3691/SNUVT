@@ -2236,6 +2236,7 @@ function openTermForm(id) {
 // 추가 창 (아래에서 올라옴)
 const FORMS = {
   event: ["일정 추가", `<form class="f" id="eventForm" data-close="1"><div class="fields">
+      <div class="fl wide bg-in"><label class="fl">배구구 주소<input id="ev-bg" inputmode="url" autocomplete="off"></label><button type="button" class="btn small" data-act="bgload">불러오기</button></div>
       <label class="fl">이름<input id="ev-name" required maxlength="40" placeholder="예: KUSF 중부 예선"></label>
       <label class="fl">종류<select id="ev-kind">${Object.entries(EVENT_KINDS).filter(([k]) => k !== "semstart" && k !== "termend").map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select></label>
       <label class="fl">방식<select id="ev-fmt"><option value="6">6인제</option><option value="9">9인제</option></select></label>
@@ -2287,6 +2288,22 @@ function openEditForm(k, id) {
   addDelZone(`data-act="del${k}" data-id="${esc(id)}"`, k === "event" ? "일정 삭제" : "교류전 삭제");
 }
 // 일정 창 '경기 있는 날만 고르기': 시작~끝 날마다 칩(처음엔 시작 날과 같은 요일만 켬, 예: 2주간 일요일만)
+// 배구구 대회 주소 → 이름 · 날짜 · 지역 · 방식 채움 (서버 함수 bg-event)
+async function bgLoad(b) {
+  const u = txt("ev-bg"); if (!/baegugu\.com\/(?:[a-z]{2}\/)?tournaments\/[0-9a-f-]{36}/i.test(u)) { toast("배구구 대회 주소 아님"); return; }
+  b.disabled = true;
+  try {
+    const { data, error } = await sb.functions.invoke("bg-event", { body: { url: /^https?:/.test(u) ? u : "https://" + u } });
+    if (error || !data || data.error || !data.start) { toast((data && data.error) || "불러오기 실패"); return; }
+    const set = (id, v) => { const el = document.getElementById(id); if (el && v) el.value = v; };
+    set("ev-name", String(data.name || "").slice(0, 40)); set("ev-start", data.start); set("ev-end", data.end || data.start); set("ev-fmt", data.format);
+    if (EV_REGIONS.includes(data.region)) set("ev-region", data.region);
+    const k = document.getElementById("ev-kind"); if (k && !["major", "minor"].includes(k.value)) k.value = "minor";
+    const pk = document.getElementById("ev-pick"); if (pk) { pk.checked = Array.isArray(data.dates) && data.dates.length > 0; evDaysSync(pk.checked ? data.dates : null); }
+    state.dirty = true; toast("불러옴");
+  } catch (e) { toast(failMsg(e)); }
+  finally { b.disabled = false; }
+}
 function evDaysSync(pick) {
   const box = document.getElementById("ev-days"), on = document.getElementById("ev-pick"); if (!box || !on) return;
   const s = document.getElementById("ev-start").value, e = document.getElementById("ev-end").value || s;
@@ -3966,6 +3983,7 @@ document.addEventListener("click", async ev => {
     state.dirty = false; return render();
   }
   if (act === "addform") return openForm(b.dataset.f);
+  if (act === "bgload") return bgLoad(b);
   if (act === "termedit") return openTermForm(b.dataset.id);
   if (act === "editevent" || act === "editfriendly") return openEditForm(act === "editevent" ? "event" : "friendly", b.dataset.id);
   if (act === "votedel") {
