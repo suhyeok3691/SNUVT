@@ -3457,3 +3457,28 @@ begin
     || ' ' || case when new.mode = 'late' then '늦참' when new.mode = 'early' then '조퇴' when new.what = 'out' then '불참' when new.what = 'in' then '참석' else '수정' end || ' · ' || new.reason));
   return new;
 end $$;
+
+-- 2026-12-11 대회 이동: stay = 지방 · 숙박(대회 전체 한 번 투표), day = 서울 · 당일(여러 날이면 날짜별 참 · 불참). null = 예전(전체 한 번)
+alter table public.events add column if not exists trip text;
+alter table public.events add constraint events_trip_check check (trip is null or trip in ('stay', 'day'));
+-- 날짜별 투표: 참인 날만 (going = 참인 날이 하나라도 있음)
+alter table public.event_votes add column if not exists days date[];
+
+-- 늦참 · 조퇴 + 날짜별 대회 참인 날(mode 'day')은 팀 모두 (사유 없이)
+create or replace function public.team_part(since date)
+returns table (kind text, ref_id uuid, player_id uuid, date date, mode text, at_time time)
+language sql stable security definer set search_path = '' as $$
+  select 'abs', null::uuid, a.player_id, a.date, a.mode, a.at_time from public.absences a
+  where private.is_member() and a.date >= since and a.mode <> 'out'
+    and private.player_team(a.player_id) = private.my_team()
+  union all
+  select v.kind, v.ref_id, v.player_id, null::date, v.mode, v.at_time from public.event_votes v
+  where private.is_member() and v.mode is not null
+    and private.player_team(v.player_id) = private.my_team()
+  union all
+  select v.kind, v.ref_id, v.player_id, d, 'day', null::time from public.event_votes v, unnest(v.days) d
+  where private.is_member() and v.days is not null
+    and private.player_team(v.player_id) = private.my_team()
+$$;
+-- 삼육대배(띄엄띄엄 12/13 · 12/20)는 서울 · 당일로
+update public.events set trip = 'day' where name = '삼육대배' and start_date = '2026-12-13';
