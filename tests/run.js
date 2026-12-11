@@ -1661,7 +1661,7 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.deepStrictEqual(await p.$$eval("#amenu .am-it", l => l.map(x => x.firstChild.textContent.trim())), ["홈", "일정", "훈련", "영상", "대회", "전력분석", "관리"]);
     // 화면이 여럿인 메뉴는 옆으로 하위 메뉴(‹ 뒤로) → 고르면 이동하고 닫힘
     await p.click('#amenu .am-it[data-s="practice"]'); await p.waitForTimeout(300);
-    assert.deepStrictEqual(await p.$$eval("#amenu .am-sub .am-it", l => l.map(x => x.textContent.trim())), ["훈련 계획", "피지컬", "훈련 노트"]);
+    assert.deepStrictEqual(await p.$$eval("#amenu .am-sub .am-it", l => l.map(x => x.textContent.trim())), ["훈련 계획", "훈련 노트", "피지컬"]);
     await p.click("#amenu .am-back"); await p.waitForTimeout(200);
     assert.strictEqual(await p.$eval("#amenu", e => e.dataset.lv), "0", "뒤로 = 첫 메뉴");
     await p.click('#amenu .am-it[data-s="practice"]'); await p.waitForTimeout(300);
@@ -1683,7 +1683,7 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.ok(await p.$eval('#amenu .am-it[data-s="video"]', e => e.classList.contains("on")), "메뉴에 지금 칸 표시");
     await p.click("#amBtn"); await p.waitForTimeout(200);
     await a.go("plan");
-    assert.match(await a.text("#tabs"), /훈련 계획 피지컬 훈련 노트/);
+    assert.match(await a.text("#tabs"), /훈련 계획 훈련 노트 피지컬/);
     assert.strictEqual(await a.text("#ltitle"), "훈련");
     // 휴대폰 목록 화면: '+ 일정'은 빈 줄 없이 오른쪽 아래 둥근 버튼
     await a.go("cup");
@@ -1698,7 +1698,7 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     await w.go("home");
     assert.deepStrictEqual(await q.$$eval("#tabbar .bt", l => l.map(x => x.textContent.trim())), ["홈", "일정", "훈련", "영상", "대회", "전력분석", "관리"]);
     await w.go("plan");
-    assert.match(await w.text("#tabs"), /훈련 계획 피지컬 훈련 노트/);
+    assert.match(await w.text("#tabs"), /훈련 계획 훈련 노트 피지컬/);
     assert.ok(await q.$eval("#tabbar", e => e.getBoundingClientRect().top < 80), "메뉴는 위");
     // 웹: 숨은 제목 줄의 추가 버튼은 위 칩 줄 오른쪽으로 · 홈은 두 칸 · 피지컬 오늘엔 내 지표 · 통증 칸 없음
     await w.go("video"); assert.match(await w.text("#tabAct"), /영상 추가/);
@@ -1872,7 +1872,7 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
   async physrec(b) {
     const a = await openApp(b, "coach", { now: new Date("2026-10-27T10:00:00+09:00") }), p = a.page;
     await a.go("train");
-    assert.deepStrictEqual(await p.$$eval("#tabs .seg-tab", l => l.map(x => x.textContent.trim())), ["훈련 계획", "피지컬", "훈련 노트"], "피지컬은 훈련 안 탭");
+    assert.deepStrictEqual(await p.$$eval("#tabs .seg-tab", l => l.map(x => x.textContent.trim())), ["훈련 계획", "훈련 노트", "피지컬"], "피지컬은 훈련 안 탭");
     assert.strictEqual(await a.text(".dv-title"), "맨몸 상체"); assert.match(await a.text(".dv-date"), /10월 27일 \(화\) 오늘/);
     assert.ok(await p.$(".run-dock [data-act='runstart']"), "운동 시작은 아래 붙음");
     assert.ok(await p.$eval(".dv-title", e => getComputedStyle(e).fontWeight === "700"), "날짜 머리 굵기");
