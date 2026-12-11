@@ -1184,6 +1184,15 @@ const SUITES = {
     await p.evaluate(async () => { window.__db.event_votes = [{ kind: "event", ref_id: "e9", player_id: "p1", going: true }]; await loadAll(); });
     const q = await p.evaluate(() => attRows("last").rows.find(x => x.p.id === "p2"));
     assert.deepStrictEqual([q.no, q.none], [2, 1], "미응답 1");
+    // 대회 투표 대상 지정: 대상 아닌 사람은 그 대회가 출석률에서 빠짐 · 내 투표 칸도 없음
+    await p.evaluate(async () => { window.__db.events.find(e => e.id === "e9").vote_to = ["p1"]; await loadAll(); });
+    { const z = await p.evaluate(() => { const r = attRows("last"); return [r.rows.find(x => x.p.id === "p2"), r.rows.find(x => x.p.id === "p1")].map(x => [x.n, x.none]); });
+      assert.deepStrictEqual(z, [[nTeam, 0], [nTeam + 1, 0]], "대상 아닌 홍길동은 대회 빠짐"); }
+    await p.evaluate(() => { state.dirty = false; openEditForm("event", "e9"); }); await p.waitForTimeout(200);
+    assert.ok(await p.$('#eventForm input[name="fr-to"][value="pick"]:checked'), "수정 창에 지정");
+    await p.click('#eventForm button[type="submit"]'); await p.waitForTimeout(300);
+    assert.deepStrictEqual((await a.writes("events")).at(-1)[2].vote_to, ["p1"]);
+    await p.evaluate(async () => { window.__db.events.find(e => e.id === "e9").vote_to = null; state.dirty = false; await loadAll(); });
     // 권한: 훈련 담당(attend) = 출석률만, 피지컬 담당 = 출석률 없음
     await p.evaluate(() => { state.viewAs = "ops"; render(); }); await a.go("report");
     assert.ok(await p.$(".att") && !(await p.$('[data-act="xlsx"]')), "훈련 담당: 출석률만");
