@@ -2460,7 +2460,6 @@ svg.lk { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-wid
 :root[data-ui="soft"] .pf-health[open] > summary::after { transform: rotate(90deg); }
 /* 넓은 화면: 밑줄 탭(세션 · 웨이트 …, 경기 · 실시간 …, 이번 달 · 지난달 …)이 화면 끝까지 늘어나지 않게 (2026-12-09) */
 @media (min-width: 1024px) {
-  :root[data-ui="soft"] main .sc-tabs { max-width: 560px; }
   :root[data-ui="soft"] .rec-bar { justify-content: space-between; }
 }
 /* 색 하나 마무리(2026-12-09): 노랑(오늘 · D-day · 오늘 배지) · 종류별 색(대회 주황 · 교류전 초록 · 자율 청록)도 서울대 파랑으로. 참(초록) · 불참(빨강) · 경고(주황)는 뜻이 있어 그대로 */
@@ -2569,6 +2568,11 @@ button.chip-btn:hover { filter: brightness(.95); }
 :root[data-ui="soft"] table.roster .r-name:hover b { text-decoration: underline; }
 :root[data-ui="soft"] .intake-one { max-width: 760px; }
 :root[data-ui="soft"] .sc-opp-sec { margin-top: 28px; }
+/* 탭 정렬 통일(2026-12-11): 위 화면 탭 · 밑줄 탭(경기 · 시즌 · 리포트, 이번 달 · 지난달 …) 모두 가운데, 칸은 글자 폭만큼(늘이지 않음) — 휴대폰 · 웹 같게 */
+:root[data-ui="soft"] header.top nav.tabs .seg { justify-content: safe center; width: 100%; }
+:root[data-ui="soft"] .seg.fill.sc-tabs { justify-content: safe center; gap: 4px; max-width: none; overflow-x: auto; scrollbar-width: none; }
+:root[data-ui="soft"] .seg.fill.sc-tabs::-webkit-scrollbar { display: none; }
+:root[data-ui="soft"] .seg.fill.sc-tabs .seg-tab { flex: none; padding-inline: 18px; white-space: nowrap; }
 </style>
 </head>
 <body>
