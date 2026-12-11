@@ -1006,6 +1006,14 @@ const SUITES = {
     clean(a); await a.ctx.close();
     // 출석률: 날짜별 대회는 날마다 한 번씩 · 부원은 RPC로 날짜만
     const c = await openApp(b, "coach", { now: new Date("2026-11-04T10:00:00+09:00") }), q = c.page;
+    // 일정 창 지역: 서울 · 경기 = 당일, 그 외 = 숙박
+    for (const [rg, tr] of [["경기", "day"], ["경북", "stay"]]) {
+      await q.evaluate(() => openForm("event")); await q.waitForTimeout(200);
+      await q.fill("#ev-name", "지역 테스트배"); await q.selectOption("#ev-kind", "minor"); await q.selectOption("#ev-region", rg);
+      await q.evaluate(() => { document.getElementById("ev-start").value = "2026-11-28"; document.getElementById("ev-end").value = "2026-11-29"; });
+      await q.click('#eventForm button[type="submit"]'); await q.waitForTimeout(300);
+      const w = (await c.writes("events")).at(-1)[2]; assert.deepStrictEqual([w.region, w.trip], [rg, tr]);
+    }
     const r = await q.evaluate(async () => { const db = window.__db; db.events.push({ id: "e9", name: "가을배", kind: "minor", trip: "day", start_date: "2026-10-17", end_date: "2026-10-18" });
       db.absences = []; db.event_votes = [{ kind: "event", ref_id: "e9", player_id: "p2", going: true, days: ["2026-10-17"], reason: "class" }, { kind: "event", ref_id: "e9", player_id: "p1", going: true, days: ["2026-10-17", "2026-10-18"] }];
       state.dirty = false; await loadAll(); const x = k => attRows("last", "match").rows.find(y => y.p.id === k);

@@ -3482,3 +3482,8 @@ language sql stable security definer set search_path = '' as $$
 $$;
 -- 삼육대배(띄엄띄엄 12/13 · 12/20)는 서울 · 당일로
 update public.events set trip = 'day' where name = '삼육대배' and start_date = '2026-12-13';
+
+-- 2026-12-11 대회 지역(시·도). 서울 · 경기 = 당일(trip day), 그 외 = 숙박(trip stay) — 앱이 저장할 때 trip도 같이 씀
+alter table public.events add column if not exists region text;
+alter table public.events add constraint events_region_check check (region is null or char_length(region) <= 20);
+update public.events set region = '서울' where name = '삼육대배' and start_date = '2026-12-13';
