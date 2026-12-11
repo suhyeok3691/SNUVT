@@ -108,15 +108,15 @@ const DOW_KO = ["일", "월", "화", "수", "목", "금", "토"];
 const VIEWS = ["home", "practice", "notes", "video", "jp", "scout", "train", "plan", "season", "comps", "cup", "fr", "campus", "money", "sched", "report", "roster", "intake"];
 // 섹션 (위 탭 묶음): 훈련 · 피지컬 · 일정 · 대회 · 관리. 공지는 홈 맨 위, 설정은 오른쪽 위
 const SECTIONS = {
-  schedule: { label: "일정", views: [["season", "다가오는"], ["comps", "전체 일정"], ["sched", "훈련 관리", "attend"]] },
-  cup: { label: "대회", views: [["cup", "대회"], ["fr", "교류전"], ["campus", "교내 대회"], ["money", "정산"]] },
+  schedule: { label: "일정", views: [["season", "일정"], ["sched", "일정 관리", "attend"]] }, // 2026-12-11: 다가오는 + 전체 일정 → '일정' 하나(대회 목록은 대회 메뉴), 트라이아웃 · OB전 · 비시즌은 일정 관리
+  cup: { label: "대회", views: [["cup", "경기"], ["money", "정산"]] }, // 2026-12-11: 대회 · 교류전 · 교내 대회 → 날짜순 한 목록
   analysis: { label: "전력분석", views: [["scout", "전력분석"]] },
   video: { label: "영상", views: [["video", "팀 영상"], ["jp", "일본 고교"]] },
-  admin: { label: "관리", views: [["roster", "명단", "roster"], ["intake", "부원", "full"], ["report", "리포트", "attend"]] },
+  admin: { label: "관리", views: [["roster", "부원", "roster"], ["report", "출석률", "attend"]] }, // 2026-12-11: 명단 + 부원 하나(줄 → 고치기), 리포트 → 출석률
   practice: { label: "훈련", views: [["practice", "훈련 계획"], ["notes", "훈련 노트"], ["train", "피지컬"]] }, // 2026-12-11: 피지컬은 훈련 안 탭(기록 · 측정 없앰)
 };
 // 위 탭 없이 다른 탭 안에 들어간 화면 (지금은 없음 — 교내 대회도 '대회' 위 탭 하나)
-const TAB_OF = { plan: "train" };
+const TAB_OF = { plan: "train", fr: "cup", campus: "cup", comps: "season", intake: "roster" };
 const tabOf = v => TAB_OF[v] || v;
 const SECTION_OF = { scout: "analysis", practice: "practice", notes: "practice", video: "video", jp: "video", train: "practice", plan: "practice", season: "schedule", comps: "schedule", cup: "cup", fr: "cup", campus: "cup", money: "cup", sched: "schedule", report: "admin", roster: "admin", intake: "admin" };
 // 새 틀(?ui=soft): 앱 · 웹 모두 예전 메뉴 순서 그대로(묶지 않음). 앱 = 아래 탭, 웹(1024px~) = 위 메뉴 한 줄
@@ -503,7 +503,7 @@ function navDd(bar) {
     setHtml(it.querySelector(".nav-dd"), `<div class="dd-in"><div class="dd-list">${items.join("")}</div></div>`); // 메뉴 이름 · 설명 없이 화면 이름만 가로 한 줄
   }
 }
-const SC_NAV = [["match", "경기"], ["live", "실시간"], ["season", "시즌"], ["opp", "팀별"], ["report", "리포트"]];
+const SC_NAV = [["match", "경기"], ["season", "시즌"], ["report", "리포트"]]; // 2026-12-11: 실시간 → 경기 목록에, 팀별 → 리포트 아래
 const navWide = () => matchMedia("(min-width: 1024px)").matches;
 // 닫기: 판은 스르륵 접힘(CSS). cut = 옆 메뉴로 옮길 때라 예전 판은 움직임 없이 바로 치움
 function navClose(cut) { for (const x of document.querySelectorAll(".nav-i.open")) { x.classList.toggle("cut", !!cut); if (!cut) x.classList.remove("sw"); x.classList.remove("open"); } }
@@ -1455,19 +1455,20 @@ function viewRoster() {
   if (!can("roster")) return `<div class="panel empty"><strong>명단 담당 전용</strong></div>`;
   const ps = sortedPlayers().slice().sort((a, b) => (a.number ?? 999) - (b.number ?? 999) || a.name.localeCompare(b.name, "ko"));
   const staff = ps.filter(p => p.titles.length);
-  return `<section class="sec"><div class="sec-head"><h3>명단 <span class="small muted">${ps.length}명</span></h3>${can("full") ? `<button class="btn link small" type="button" data-act="view" data-v="intake">직책·정보 바꾸기 ›</button>` : ""}</div>
+  const full = can("full"), nm = p => full ? `<button class="btn link r-name" type="button" data-act="pedit" data-pid="${esc(p.id)}"><b>${esc(p.name)}</b></button>` : `<b>${esc(p.name)}</b>`;
+  return `${full ? membersHtml() : ""}<section class="sec"><div class="sec-head"><h3>부원 <span class="small muted">${ps.length}명</span></h3>${full ? `<button class="btn add" type="button" data-act="pedit" data-pid="__new">+ 새 선수</button>` : ""}</div>
     ${(() => { const hasT = ps.some(p => p.titles.length || p.military); const tel = p => state.contacts[p.id] ? `<a class="r-tel" href="tel:${esc(state.contacts[p.id].replace(/[^0-9+]/g, ""))}">${esc(state.contacts[p.id])}</a>` : `<span class="muted">—</span>`;
       return `<div class="tw"><table class="roster"><thead><tr><th class="num">번호</th><th>이름</th><th>포지션</th><th>년차</th>${hasT ? `<th class="c-title">직책</th>` : ""}<th>전화</th></tr></thead><tbody>
-      ${ps.map(p => `<tr><td class="num">${p.number ?? `<span class="muted">—</span>`}</td><td><b>${esc(p.name)}</b>${titleChips(p, " t-inline")}${p.military ? `<span class="chip mil t-inline">군</span>` : ""}</td><td><span class="chip pos">${esc(p.pos)}</span></td><td>${p.ny ?? `<span class="muted">—</span>`}</td>${hasT ? `<td class="c-title">${titleChips(p)}${p.military ? `<span class="chip mil">군 복무</span>` : ""}</td>` : ""}<td>${tel(p)}</td></tr>`).join("")}
+      ${ps.map(p => `<tr><td class="num">${p.number ?? `<span class="muted">—</span>`}</td><td>${nm(p)}${titleChips(p, " t-inline")}${p.military ? `<span class="chip mil t-inline">군</span>` : ""}</td><td><span class="chip pos">${esc(p.pos)}</span></td><td>${p.ny ?? `<span class="muted">—</span>`}</td>${hasT ? `<td class="c-title">${titleChips(p)}${p.military ? `<span class="chip mil">군 복무</span>` : ""}</td>` : ""}<td>${tel(p)}</td></tr>`).join("")}
       </tbody></table></div>`; })()}</section>
-    ${staff.length ? `<section class="sec"><h3>운영진</h3><ul class="watch">${staff.map(p => `<li><b>${esc(p.name)}</b>${titleChips(p)}</li>`).join("")}</ul></section>` : ""}`;
+    ${staff.length ? `<section class="sec"><h3>운영진</h3><ul class="watch">${staff.map(p => `<li><b>${esc(p.name)}</b>${titleChips(p)}</li>`).join("")}</ul></section>` : ""}${full ? alumniHtml() : ""}`;
 }
 // 리포트: 지난주 요약 + 선수별 리포트(최근 4주) + 엑셀
 // 시즌 = 3월 → 다음 해 2월. 기록이 있는 첫 시즌부터 이번 시즌까지
 const syOf = d => { const y = Number(d.slice(0, 4)), m = Number(d.slice(5, 7)); return m >= 3 ? y : y - 1; };
 function viewReport() {
   if (!can("attend")) return `<div class="panel empty"><strong>관리자 전용</strong></div>`;
-  return `<section class="sec"><div class="row between"><h2>리포트</h2></div></section>${attendHtml()}`; // 2026-12-11: 피지컬 기록 요약 · 엑셀 없앰(기록 안 함)
+  return attendHtml(); // 2026-12-11: 피지컬 기록 요약 · 엑셀 없앰(기록 안 함)
 }
 /* ---------- 출석률 (관리 → 리포트, 관리자 · 주장 · 부주장 · 훈련 담당 = attend) ----------
    정규 훈련 = 불참을 안 냈으면 참 · 교류전 · 대회 = 참 · 불참 투표. 사유가 있어도 불참, 미응답도 전체에 넣음.
@@ -1769,14 +1770,9 @@ function viewIntake() {
   const p = pid ? { id: pid, ...state.players[pid] } : {};
   const h = (pid && state.health[pid]) || {};
   const pain = h.pain || {};
-  const list = `<div class="plist">${ps.map(x => `<button type="button" data-act="edit" data-pid="${esc(x.id)}" aria-pressed="${x.id === pid}"><span>${esc(x.name)}</span><span class="chip pos">${esc(x.pos)}</span>${x.military ? `<span class="chip mil">군</span>` : ""}</button>`).join("")}
-    <button type="button" data-act="edit" data-pid="__new" aria-pressed="${isNew}"><span>+ 새 선수</span></button></div>`;
   const opt = (v, cur) => `value="${v}" ${String(cur ?? "") === String(v) ? "selected" : ""}`;
-  return `<section class="sec"><h2>부원</h2></section>
-  ${membersHtml()}
-  ${alumniHtml()}
-  <section class="side">
-    <div class="panel">${list}</div>
+  return `<section class="sec"><div class="row"><button class="btn link small" type="button" data-act="view" data-v="roster">‹ 부원</button></div><h2 class="dyn">${pid ? esc(p.name) : "새 선수"}</h2></section>
+  <section class="intake-one">
     <div class="sec">
       <form class="f panel" id="playerForm" data-pid="${esc(pid || "")}">
         <fieldset><legend>기본 정보</legend>
@@ -1845,7 +1841,7 @@ function loadScript(src) {
 }
 
 /* ---------- 일정 (1년: 3월 → 다음 해 2월) ---------- */
-// 일정 섹션: 다가오는 일정 · 대회·교류전 · 훈련 관리(관리자). 추가는 '+' 버튼 → 아래에서 올라오는 창
+// 일정 섹션: 일정(달력 + 다가오는) · 일정 관리(담당). 추가는 '+' 버튼 → 아래에서 올라오는 창
 const seasonRange = () => { const t = iso(today()), y = Number(t.slice(0, 4)), m = Number(t.slice(5, 7)), sy = m >= 3 ? y : y - 1; return { t, sy, from: `${sy}-03-01`, to: `${sy + 1}-02-28` }; };
 const addBtn = (form, label) => `<button class="btn add" type="button" data-act="addform" data-f="${form}">+ ${label}</button>`;
 function viewSeason() {
@@ -1884,23 +1880,6 @@ function calHtml(me, home) {
   return `<div class="cal-head"><button class="btn link" type="button" data-act="calmonth" data-m="${ymOf(prev)}" aria-label="이전 달">‹</button><h3>${y}년 ${m}월</h3><button class="btn link" type="button" data-act="calmonth" data-m="${ymOf(next)}" aria-label="다음 달">›</button>${ym !== t.slice(0, 7) ? `<button class="btn link small" type="button" data-act="calmonth" data-m="${t.slice(0, 7)}">오늘</button>` : ""}</div>
     <div class="cal">${DOW_KO.map((w, k) => `<span class="cw ${k === 0 ? "sun" : k === 6 ? "sat" : ""}">${w}</span>`).join("")}${cells.join("")}</div>${detail}`;
 }
-function viewComps() {
-  const { t, sy, from, to } = seasonRange();
-  const list = normEvents(events()).filter(e => e.end >= from && e.start <= to);
-  const range = e => evWhen(e, undefined, " – ");
-  const frs = Object.entries(state.friendlies).filter(([d]) => d >= dAdd(t, -30)).sort().flatMap(([d, fs]) => fs.map(f => [d, f]));
-  return `<div class="box-cols">
-    <section class="sec"><div class="sec-head"><h3>대회·일정 <span class="small muted">${sy}.3 – ${sy + 1}.2</span></h3>${can("schedule") ? `<span class="row">${addBtn("tour", "대회")}${addBtn("event", "일정")}</span>` : ""}</div>
-      ${list.length ? `<ul class="ev-list boxes">${list.map(e => `<li class="${e.end < t ? "past" : ""}"><span class="num">${range(e)}</span><span class="ev-main"><b>${esc(e.name)}</b> <span class="chip ${e.kind === "major" ? "warn" : ""}">${esc(EVENT_KINDS[e.kind] || e.kind)}</span>${e.kind === "ob" ? `<span class="small"><span class="chip ok">전원 참</span> <span class="muted">못 오면 개별 연락</span></span>` : ""}${evTime(e) || e.note ? `<span class="small muted">${esc([evTime(e), e.note].filter(Boolean).join(" · "))}</span>` : ""}${(e.files || []).length ? `<span class="ev-file-list">${e.files.map((x, i) => `<button type="button" class="btn link small" data-act="evfile" data-p="${esc(x.path)}">${esc(evFileLab(e.files, i))}</button>`).join("")}</span>` : ""}${e.id && (e.kind === "major" || e.kind === "minor") && e.end >= t ? voteBox("event", e.id) : ""}</span>${can("schedule") && e.id ? `<span class="ev-acts"><button class="btn link small" type="button" data-act="editevent" data-id="${esc(e.id)}">수정</button></span>` : ""}</li>`).join("")}</ul>` : emptyLine("일정 없음")}
-    </section>
-    <div class="col-stack"><section class="sec"><div class="sec-head"><h3>교류전</h3>${can("schedule") ? addBtn("friendly", "교류전") : ""}</div>
-      ${frs.length ? `<ul class="ev-list boxes">${frs.map(([d, f]) => `<li class="${d < t ? "past" : ""}"><span class="num">${md(parseD(d))} (${DOW_KO[parseD(d).getDay()]})</span><span class="ev-main"><b>${esc(frName(f.opponent))}</b> <span class="chip">${fmtKo(f)}</span>${f.to ? ` <span class="chip">지정 ${f.to.length}명</span>` : ""}<span class="small muted">${esc([f.start && f.start + (f.end ? "–" + f.end : ""), f.place, f.note].filter(Boolean).join(" · "))}</span>${d >= t ? voteBox("friendly", f.id) : ""}</span>${can("schedule") ? `<span class="ev-acts"><button class="btn link small" type="button" data-act="editfriendly" data-id="${esc(f.id)}">수정</button></span>` : ""}</li>`).join("")}</ul>` : emptyLine("잡힌 교류전 없음")}
-    </section>
-    <section class="sec"><div class="sec-head"><h3>교내 대회</h3>${can("schedule") ? `<button class="btn add" type="button" data-act="cmpform" data-f="cup">+ 교내 대회</button>` : ""}</div>
-      ${(state.cups || []).length ? `<ul class="ev-list boxes">${state.cups.slice().sort((a, b) => a.start.localeCompare(b.start)).map(c => `<li class="${c.end < t ? "past" : ""}"><span class="num">${md(parseD(c.start))} – ${md(parseD(c.end))}</span><span class="ev-main"><b>${esc(c.name)}</b> <span class="chip">${esc(CUP_KIND[c.kind] || "")}</span>${c.place ? `<span class="small muted">${esc(c.place)}</span>` : ""}</span><span class="ev-acts"><button class="btn link small" type="button" data-act="cmpgo" data-id="${c.id}">보기</button>${can("schedule") ? `<button class="btn link small" type="button" data-act="cmpform" data-f="cup" data-id="${c.id}">수정</button>` : ""}</span></li>`).join("")}</ul>` : emptyLine("교내 대회 없음")}
-    </section></div>
-  </div>`;
-}
 function viewSched() {
   if (!can("attend")) return `<div class="panel empty"><strong>관리자 전용</strong></div>`;
   const t = iso(today()), off = Object.entries(state.teamOff).filter(([d]) => d >= dAdd(t, -14)).sort();
@@ -1914,7 +1893,14 @@ function viewSched() {
     <div class="col"><section class="sec"><div class="sec-head"><h3>자율 훈련</h3>${addBtn("open", "자율 훈련")}</div>
       ${(() => { const l = Object.values(state.opens).flat().filter(o => o.date >= t).sort((a, b) => a.date.localeCompare(b.date)); return l.length ? `<ul class="watch">${l.map(o => `<li><span class="num">${shortDate(parseD(o.date))}</span><span>${esc(openLabel(o).replace(/^자율 훈련 · ?/, ""))}</span><span class="chip ok">참석 ${Object.values(o.votes).filter(Boolean).length}</span><button class="btn link danger" type="button" data-act="delopen" data-id="${esc(o.id)}">취소</button></li>`).join("")}</ul>` : emptyLine("자율 훈련 없음"); })()}
     </section></div>
-  </div>${termsHtml()}`;
+  </div>${schedEtcHtml()}${termsHtml()}`;
+}
+// 대회 아닌 일정(트라이아웃 · OB전 · 비시즌): 올해 시즌(3월 ~ 다음 해 2월)
+function schedEtcHtml() {
+  const { t, from, to } = seasonRange(), l = normEvents(events()).filter(e => e.id && !["major", "minor"].includes(e.kind) && e.end >= from && e.start <= to);
+  return `<section class="sec"><div class="sec-head"><h3>기타 일정</h3>${can("schedule") ? addBtn("event", "일정") : ""}</div>
+    ${l.length ? `<ul class="watch">${l.map(e => `<li class="${e.end < t ? "past" : ""}"><span class="num">${esc(evWhen(e, undefined, " – "))}</span><span><b>${esc(e.name)}</b> <span class="chip">${esc(EVENT_KINDS[e.kind] || e.kind)}</span></span>${can("schedule") ? `<button class="btn link small" type="button" data-act="editevent" data-id="${esc(e.id)}">수정</button>` : ""}</li>`).join("")}</ul>` : emptyLine("기타 일정 없음")}
+  </section>`;
 }
 /* ---------- 학사일정 (남녀 함께): 학기마다 개강 · 종강(보강 마지막 날) ----------
    서울대 학사일정 페이지는 자동 수집이 막혀 있어(robots) 1년에 한 번 보고 넣음. 비어 있으면 일정 담당에게 알림 */
@@ -1931,7 +1917,7 @@ function termsMissing() {
   if (dDiff(nn === 1 ? `${ny}-03-01` : `${ny}-09-01`, t) <= 60 && !termOf(nx).start) out.push(nx);
   return out;
 }
-// 훈련 관리 맨 아래 한 줄
+// 일정 관리 맨 아래 한 줄
 function termsHtml() {
   const t = iso(today()), cur = termIdOf(t), ids = [cur, nextTermId(cur)], adm = can("schedule");
   const txt = id => { const x = termOf(id), n = id.split("-")[1]; return `${n}학기 ${x.start || x.end ? `${x.start ? md(parseD(x.start)) : ""}~${x.end ? md(parseD(x.end)) : ""}` : adm ? "넣기" : "—"}`; };
@@ -2349,35 +2335,36 @@ function viewScout() {
 // 칩 옆 숫자: 시즌 탭은 시즌 표에 실제로 들어가는 우리(SNU) 경기만 — 고른 시즌 · 기록 있는 경기
 const lvKindOf = g => lvIsFr(g) ? "friendly" : "match"; // 실시간 기록: 교류전 / 그 밖(대회)
 function scKindN(k) {
-  if (sc().ltab === "live") return (lv().games["scout:all"] || []).filter(g => lvKindOf(g) === k).length;
   const S = sc(), ms = S.matches.filter(m => scKindOf(m) === k);
+  if (S.ltab === "match") return ms.length + (lv().games["scout:all"] || []).filter(g => lvKindOf(g) === k).length;
   if (S.ltab !== "season") return ms.length;
   return ms.filter(m => scSnuSide(m) && (!S.sy || (m.date && syOf(m.date) === S.sy)) && (!S.events[m.id] || ctReal(S.events[m.id]).length && ctUse(m, scSnuSide(m)))).length;
 }
 function scoutList() {
-  const S = sc(), head = `<div class="sec-head"><h2 class="vh">전력분석</h2>${S.matches.length ? `<button class="btn link small" type="button" data-act="scxlsx" data-id="">엑셀</button>` : ""}${S.ltab === "report" ? (can("analysis") ? `<button class="btn add" type="button" data-act="rpnew">+ 리포트</button>` : "") : S.ltab === "live" ? (lvCan() ? `<button class="btn add" type="button" data-act="scnewlv">+ 경기</button>` : "") : can("analysis") ? `<button class="btn add" type="button" data-act="scnew">+ 경기</button>` : ""}</div>`;
-  const tabs = scSeg("scltab", [["match", "경기"], ["live", "실시간"], ["season", "시즌"], ["opp", "팀별"], ["report", "리포트"]], S.ltab)
-    + (S.ltab === "report" || !(S.ltab === "live" ? (lv().games["scout:all"] || []).length : S.matches.length) ? "" : `<div class="sc-row sc-kind">${SC_KIND.map(([k, l]) => scChip("scmk", k, S.ltab === "season" && S.mk === "cmp" ? "cmp" : scMk(), `${l} <span class="sc-n-in">${scKindN(k)}</span>`)).join("")}${S.ltab === "season" ? scChip("scmk", "cmp", S.mk, "대회 vs 교류전") : ""}</div>`);
+  const S = sc(); if (S.ltab === "live") S.ltab = "match"; if (S.ltab === "opp") S.ltab = "report";
+  const canV = can("analysis"), canL = lvCan(), lvAll = lv().games["scout:all"];
+  const addM = canV && canL ? `<button class="btn add" type="button" data-act="scadd">+ 경기</button>` : canV ? `<button class="btn add" type="button" data-act="scnew">+ 경기</button>` : canL ? `<button class="btn add" type="button" data-act="scnewlv">+ 경기</button>` : "";
+  const head = `<div class="sec-head"><h2 class="vh">전력분석</h2>${S.matches.length ? `<button class="btn link small" type="button" data-act="scxlsx" data-id="">엑셀</button>` : ""}${S.ltab === "report" ? (canV ? `<button class="btn add" type="button" data-act="rpnew">+ 리포트</button>` : "") : S.ltab === "match" ? addM : ""}</div>`;
+  const chips = () => `<div class="sc-row sc-kind">${SC_KIND.map(([k, l]) => scChip("scmk", k, S.ltab === "season" && S.mk === "cmp" ? "cmp" : scMk(), `${l} <span class="sc-n-in">${scKindN(k)}</span>`)).join("")}${S.ltab === "season" ? scChip("scmk", "cmp", S.mk, "대회 vs 교류전") : ""}</div>`;
+  const tabs = scSeg("scltab", SC_NAV, S.ltab) + (S.ltab === "report" || !(S.matches.length || (S.ltab === "match" && (lvAll || []).length)) ? "" : chips());
   let body;
-  if (S.ltab === "live") body = scoutLiveList();
-  else if (S.ltab === "report") body = S.all !== true ? (scoutAll(), loaderHtml(true)) : scoutReports();
-  else if (!S.matches.length) body = emptyLine(can("analysis") ? "분석할 경기 없음" : "분석할 경기 없음");
-  else if (S.ltab === "match") body = !scMs().length ? emptyLine(scMk() === "friendly" ? "영상으로 분석한 교류전 없음" : "영상으로 분석한 대회 경기 없음") : `<div class="sc-list">${scMs().map(x => `<button type="button" class="panel sc-card" data-act="scopen" data-id="${esc(x.id)}"><b>${esc(x.title)}</b><span class="small muted">${scMeta(x)}</span><span class="go">›</span></button>`).join("")}</div>`;
+  if (S.ltab === "match") body = scoutMatchList();
+  else if (S.ltab === "report") body = `${scoutReports()}${S.matches.length ? `<section class="sec sc-opp-sec"><h3>팀별 기록</h3>${chips()}${S.all !== true ? (scoutAll(), loaderHtml(true)) : scoutOpp()}</section>` : ""}`;
+  else if (!S.matches.length) body = emptyLine("분석할 경기 없음");
   else if (S.all !== true) { scoutAll(); body = loaderHtml(true); }
-  else body = S.ltab === "season" ? (S.mk === "cmp" ? scoutCompare() : scoutSeason()) : scoutOpp();
+  else body = S.mk === "cmp" ? scoutCompare() : scoutSeason();
   return `<section class="sec">${head}${tabs}${body}</section>`;
 }
-// 실시간 탭: 대회 · 교류전에서 만든 실시간 기록 전부 (최근 것 먼저). 누르면 그 경기 실시간 화면
-function scoutLiveList() {
-  const gs = lv().games["scout:all"];
-  if (gs === undefined) { lvLoadAll(); return loaderHtml(true); }
-  if (gs === null) return loaderHtml(true);
-  if (!gs.length) return emptyLine("실시간 기록한 경기 없음");
-  const ref = g => cupItems().find(y => y.kind === g.ref_kind && String(y.id) === String(g.ref_id)), l = gs.filter(g => lvKindOf(g) === scMk());
-  if (!l.length) return emptyLine(scMk() === "friendly" ? "실시간 기록한 교류전 없음" : "실시간 기록한 대회 경기 없음");
-  l.sort((a, b) => lvDate(b).localeCompare(lvDate(a)) || String(b.created_at).localeCompare(String(a.created_at))); // 경기 날짜(만든 날 아님) 최근 것부터
-  return `<div class="sc-list">${l.map(g => { const x = ref(g), d = lvDate(g) ? shortDate(parseD(lvDate(g))) : "";
-    return `<button type="button" class="panel sc-card" data-act="sclive" data-id="${esc(g.id)}"><b>${g.label ? `${esc(g.label)} · ` : ""}${esc(lvTA(g))} vs ${esc(g.opponent || "")}</b><span class="small muted">${[d, x ? x.name : lvIsFr(g) ? "교류전" : "대회"].filter(Boolean).map(esc).join(" · ")}</span><span class="go">›</span></button>`; }).join("")}</div>`;
+// 경기 탭(2026-12-11): 영상 분석 경기 + 실시간 기록 경기(대회 · 교류전 화면에서 만든 것 포함) 한 목록, 경기 날짜 최근 것 먼저
+function scoutMatchList() {
+  const gs = lv().games["scout:all"]; if (gs === undefined) lvLoadAll();
+  const ref = g => cupItems().find(y => y.kind === g.ref_kind && String(y.id) === String(g.ref_id));
+  const vids = scMs().map(x => ({ d: x.date || "", c: x.created_at || "", html: `<button type="button" class="panel sc-card" data-act="scopen" data-id="${esc(x.id)}"><b>${esc(x.title)} <span class="chip">영상</span></b><span class="small muted">${scMeta(x)}</span><span class="go">›</span></button>` }));
+  const lives = (gs || []).filter(g => lvKindOf(g) === scMk()).map(g => { const x = ref(g), d = lvDate(g);
+    return { d: d || "", c: g.created_at || "", html: `<button type="button" class="panel sc-card" data-act="sclive" data-id="${esc(g.id)}"><b>${g.label ? `${esc(g.label)} · ` : ""}${esc(lvTA(g))} vs ${esc(g.opponent || "")} <span class="chip">실시간</span></b><span class="small muted">${[d ? shortDate(parseD(d)) : "", x ? x.name : lvIsFr(g) ? "교류전" : "대회"].filter(Boolean).map(esc).join(" · ")}</span><span class="go">›</span></button>` }; });
+  const l = vids.concat(lives).sort((a, b) => b.d.localeCompare(a.d) || String(b.c).localeCompare(String(a.c)));
+  if (!l.length) return gs === null ? loaderHtml(true) : emptyLine(scMk() === "friendly" ? "기록한 교류전 없음" : "기록한 대회 경기 없음");
+  return `<div class="sc-list">${l.map(x => x.html).join("")}</div>`;
 }
 // 치지직 다시보기는 앱 안에 못 띄워서(퍼가기 없음) 새 창으로 열기만 (영상 시계는 2026-11-01 뺌)
 const parseVod = u => { const x = /^(?:https?:\/\/)?(?:m\.)?chzzk\.naver\.com\/video\/(\d+)/.exec(String(u || "").trim()); return x ? `https://chzzk.naver.com/video/${x[1]}` : null; };
@@ -2865,7 +2852,7 @@ function voteWhoHtml(type, id) {
 function pendingHtml() {
   if (!can("full")) return "";
   const n = state.profiles.filter(m => m.role === "pending" && m.id !== state.session.user.id).length;
-  return n ? homeGo('data-act="view" data-v="intake"', "가입 승인", `${n}명 대기`) : "";
+  return n ? homeGo('data-act="view" data-v="roster"', "가입 승인", `${n}명 대기`) : "";
 }
 // 오늘 출석: 늦참 · 조퇴 줄(시각 · 사유)
 const partList = (l, d) => l.length ? `<ul class="at-list part-list">${l.sort((a, b) => a[1].at.localeCompare(b[1].at)).map(([p, x]) => `<li><b>${esc(p.name)}</b>${d ? lateChip(p.id, d) : ""} <span class="chip ok part">${esc(partTxt(x))}</span>${whyTxt(x) ? ` <span class="small">${esc(whyTxt(x))}</span>` : ""}</li>`).join("")}</ul>` : "";
@@ -2943,22 +2930,35 @@ function openEntry(kind, id) {
   el.hidden = false; document.body.classList.add("noscroll");
 }
 /* ---------- 대회: 대회·교류전마다 엔트리(주전·후보) · 9인제 서브 타순표 ---------- */
-const cupItems = () => {
-  const t = iso(today()), from = dAdd(t, -45), out = [];
+const cupItems = from => {
+  const t = iso(today()), out = []; from = from || dAdd(t, -45);
   for (const e of normEvents(events())) if (e.id && (e.kind === "major" || e.kind === "minor") && e.end >= from) out.push({ kind: "event", id: e.id, name: e.name, d: e.start, end: e.end, fmt: e.format || (/9인제/.test(e.name) ? "9" : "6"), fmtSet: !!e.format, when: evWhen(e) });
   for (const [d, fs] of Object.entries(state.friendlies)) if (d >= from) for (const f of fs) out.push({ kind: "friendly", id: f.id, name: frName(f.opponent), d, end: d, fmt: f.format === "9" ? "9" : "6", fmtSet: true, when: shortDate(parseD(d)) + (f.start ? " " + f.start : "") });
   return out.sort((a, b) => a.d.localeCompare(b.d));
 };
 const startersOf = (kind, id) => (state.starters || {})[kind + ":" + id] || new Set();
 const cupState = () => state.cup || (state.cup = { key: null, set: 1, edit: false, lineups: {} });
-function viewCup(kind = "event") {
-  const C = cupState(), items = cupItems(), t = iso(today());
-  const cur = C.key && items.find(x => x.kind === kind && x.kind + ":" + x.id === C.key);
+// 대회 · 교류전 · 교내 대회 한 목록(2026-12-11): 다가오는 것 날짜순 → 지난 경기(최근 먼저). '+ 추가'에서 종류 고름
+const CUP_ITEM_KO = { event: "대회", friendly: "교류전", campus: "교내 대회" };
+function viewCup() {
+  const C = cupState(), { t, from } = seasonRange(), items = cupItems(from < dAdd(t, -45) ? from : dAdd(t, -45));
+  const cur = C.key && items.find(x => x.kind + ":" + x.id === C.key);
   if (cur) return cupPage(cur);
-  const card = x => { const en = entryOf(x.kind, x.id), st = startersOf(x.kind, x.id), vs = evVotesOf(x.kind, x.id), go = Object.values(vs).filter(v => v.going).length;
-    return `<button type="button" class="panel sc-card cup-card ${x.end < t ? "past" : ""}" data-act="cupopen" data-k="${esc(x.kind + ":" + x.id)}"><b>${esc(x.name)} <span class="chip">${x.fmt === "9" ? "9인제" : "6인제"}</span></b><span class="small muted">${esc(x.when)}${seeVotes() ? ` · 참 ${go}` : ""} · 엔트리 ${en.size}${st.size ? ` · 주전 ${st.size}` : ""}</span><span class="go">›</span></button>`; };
-  const l = items.filter(x => x.kind === kind), fr = kind === "friendly";
-  return `<section class="sec"><div class="sec-head"><h3>${fr ? "교류전" : "대회"}</h3>${can("schedule") ? addBtn(fr ? "friendly" : "tour", fr ? "교류전" : "대회") : ""}</div>${l.length ? `<div class="boxes">${l.map(card).join("")}</div>` : emptyLine(fr ? "다가오는 교류전 없음" : "다가오는 대회 없음")}</section>`;
+  const card = x => { if (x.kind === "campus") return `<button type="button" class="panel sc-card cup-card ${x.end < t ? "past" : ""}" data-act="cmpgo" data-id="${esc(x.id)}"><b>${esc(x.name)} <span class="chip">교내 대회</span></b><span class="small muted">${esc(x.when)}</span><span class="go">›</span></button>`;
+    const en = entryOf(x.kind, x.id), st = startersOf(x.kind, x.id), vs = evVotesOf(x.kind, x.id), go = Object.values(vs).filter(v => v.going).length;
+    return `<button type="button" class="panel sc-card cup-card ${x.end < t ? "past" : ""}" data-act="cupopen" data-k="${esc(x.kind + ":" + x.id)}"><b>${esc(x.name)} <span class="chip">${CUP_ITEM_KO[x.kind]}</span> <span class="chip">${x.fmt === "9" ? "9인제" : "6인제"}</span></b><span class="small muted">${esc(x.when)}${seeVotes() ? ` · 참 ${go}` : ""} · 엔트리 ${en.size}${st.size ? ` · 주전 ${st.size}` : ""}</span><span class="go">›</span></button>`; };
+  const all = items.concat((state.cups || []).filter(c => c.end >= from).map(c => ({ kind: "campus", id: c.id, name: c.name, d: c.start, end: c.end, when: c.start === c.end ? shortDate(parseD(c.start)) : `${md(parseD(c.start))} – ${md(parseD(c.end))}` })));
+  const up = all.filter(x => x.end >= t).sort((a, b) => a.d.localeCompare(b.d)), past = all.filter(x => x.end < t).sort((a, b) => b.d.localeCompare(a.d));
+  const add = can("schedule") ? `<button class="btn add" type="button" data-act="cupadd">+ 추가</button>` : "";
+  return `<section class="sec"><div class="sec-head"><h3>경기</h3>${add}</div>${up.length ? `<div class="boxes">${up.map(card).join("")}</div>` : emptyLine("다가오는 경기 없음")}</section>
+    ${past.length ? `<section class="sec"><h3>지난 경기</h3><div class="boxes">${past.map(card).join("")}</div></section>` : ""}`;
+}
+// '+ 추가' → 대회 · 교류전 · 교내 대회 고르기
+function openCupAdd() {
+  const el = document.getElementById("sheet");
+  el.querySelector(".sheet-body").innerHTML = `<div class="row between"><h3>추가</h3><button class="btn link" type="button" data-act="sheetclose">닫기</button></div>
+    <div class="role-list"><button type="button" class="role-opt" data-act="addform" data-f="tour"><b>대회</b></button><button type="button" class="role-opt" data-act="addform" data-f="friendly"><b>교류전</b></button><button type="button" class="role-opt" data-act="cmpform" data-f="cup"><b>교내 대회</b></button></div>`;
+  el.hidden = false; document.body.classList.add("noscroll");
 }
 async function cupLoadLineups(kind, id) {
   const C = cupState(), key = kind + ":" + id;
@@ -2993,7 +2993,7 @@ function cupPage(x) {
     }
   }
   return `<section class="sec"><div class="row"><button class="btn link small" type="button" data-act="cupback">‹ 목록</button></div>
-    <div class="jp-head"><h2 class="dyn">${esc(x.name)}</h2><span class="small muted">${esc(x.when)} · ${x.fmt === "9" ? "9인제" : "6인제"}</span>${can("schedule") ? `<span class="ev-acts"><button class="btn link small" type="button" data-act="edit${x.kind}" data-id="${esc(x.id)}">수정</button></span>` : ""}</div>
+    <div class="jp-head"><h2 class="dyn">${esc(x.name)}</h2><span class="small muted">${esc(x.when)} · ${x.fmt === "9" ? "9인제" : "6인제"}</span>${(f => f.length ? `<span class="ev-file-list">${f.map((y, i) => `<button type="button" class="btn link small" data-act="evfile" data-p="${esc(y.path)}">${esc(evFileLab(f, i))}</button>`).join("")}</span>` : "")(x.kind === "event" ? ((normEvents(events()).find(e => e.id === x.id) || {}).files || []) : [])}${can("schedule") ? `<span class="ev-acts"><button class="btn link small" type="button" data-act="edit${x.kind}" data-id="${esc(x.id)}">수정</button></span>` : ""}</div>
     <div class="panel">${voteBox(x.kind, x.id)}</div>
     <section class="panel sec"><div class="sec-head"><h3>엔트리</h3>${can("schedule") && !C.edit ? `<button class="btn small" type="button" data-act="cupedit">선정</button>` : ""}</div>${entry}</section>
     ${lvSection(x)}
@@ -3399,7 +3399,7 @@ function render(soft) {
   else {
     const v = state.view;
     document.documentElement.dataset.view = v;
-    html = v === "train" ? viewPlan() : v === "comps" ? viewComps() : v === "cup" ? viewCup("event") : v === "fr" ? viewCup("friendly") : v === "campus" ? viewCampus() : v === "money" ? viewMoney() : v === "sched" ? viewSched() : v === "report" ? viewReport() : v === "practice" ? viewPractice() : v === "notes" ? viewNotes() : v === "video" ? viewVideo() : v === "scout" ? viewScout() : v === "jp" ? viewJp() : v === "roster" ? viewRoster() : v === "plan" ? viewPlan() : v === "season" ? viewSeason() : v === "intake" ? viewIntake() : viewHome();
+    html = v === "train" ? viewPlan() : v === "comps" ? viewSeason() : v === "cup" || v === "fr" ? viewCup() : v === "campus" ? viewCampus() : v === "money" ? viewMoney() : v === "sched" ? viewSched() : v === "report" ? viewReport() : v === "practice" ? viewPractice() : v === "notes" ? viewNotes() : v === "video" ? viewVideo() : v === "scout" ? viewScout() : v === "jp" ? viewJp() : v === "roster" ? viewRoster() : v === "plan" ? viewPlan() : v === "season" ? viewSeason() : v === "intake" ? viewIntake() : viewHome();
   }
   const q = state.session ? queue().length : 0;
   const bar = state.loaded && (state.net === false || q) ? `<div class="netbar">${state.net === false ? "오프라인 · 마지막으로 불러온 내용" : "기록 올리는 중"}${q ? ` · 올라갈 기록 ${q}건` : ""}</div>` : "";
@@ -3606,6 +3606,7 @@ document.addEventListener("click", async ev => {
   if (act === "day") { state.day = Number(b.dataset.d); state.dirty = false; return render(); }
   if (act === "openday") { state.week = b.dataset.m; state.day = Number(b.dataset.d); state.pid = state.myPid; return go("plan"); }
   if (act === "open") { state.pid = b.dataset.pid; state.week = null; state.day = null; return go("plan"); }
+  if (act === "pedit") { state.editPid = b.dataset.pid; return go("intake"); }
   if (act === "edit") { state.editPid = b.dataset.pid; state.dirty = false; state.armed = null; return render(); }
   if (act === "authmode") { state.authMode = b.dataset.m || (state.authMode === "login" ? "signup" : "login"); state.authMsg = ""; state.dirty = false; return render(); }
   if (act === "pwchange") { closeSettings(); state.recovery = true; state.dirty = false; return render(); }
@@ -3700,6 +3701,7 @@ document.addEventListener("click", async ev => {
   if (act.startsWith("sc")) {
     const S = sc(), x = S.sel, v = b.dataset.v;
     if (act === "scnew") return openScoutForm("");
+    if (act === "scadd") { const el = document.getElementById("sheet"); el.querySelector(".sheet-body").innerHTML = `<div class="row between"><h3>경기 추가</h3><button class="btn link" type="button" data-act="sheetclose">닫기</button></div><div class="role-list"><button type="button" class="role-opt" data-act="scnew"><b>영상 분석</b></button><button type="button" class="role-opt" data-act="scnewlv"><b>실시간 기록</b></button></div>`; el.hidden = false; document.body.classList.add("noscroll"); return; }
     if (act === "scnewlv") return lvForm("pick"); // 실시간 탭의 + 경기 = 실시간 기록 경기 (일정에서 고르거나 직접)
     if (act === "scedit") return openScoutForm(b.dataset.id);
     if (act === "sclive") { const L = lv(); pushInner(); S.live = true; L.open = b.dataset.id; L.set = 1; L.pick = null; L.side = "us"; L.scope = "set"; state.dirty = false; render(); window.scrollTo(0, 0);
@@ -3728,6 +3730,7 @@ document.addEventListener("click", async ev => {
   if (act === "entry") return openEntry(b.dataset.kind, b.dataset.id);
   if (act.startsWith("cup")) {
     const C = cupState();
+    if (act === "cupadd") return openCupAdd();
     if (act === "cupopen") { if (state.live) state.live.open = null; C.key = b.dataset.k; C.edit = false; C.set = 1; pushInner(); state.dirty = false; render(); window.scrollTo(0, 0); return; }
     if (act === "cupback") { if (history.state && history.state.inner) return history.back(); C.key = null; C.edit = false; state.dirty = false; render(); window.scrollTo(0, 0); return; }
     if (act === "cupprint") return cupPrint();
@@ -4741,10 +4744,10 @@ async function pushNudge() {
 // 소개 카드: 앱을 열 때마다 뜨고, '다시 보지 않기'를 누르면 다시 안 뜸(profiles.intro_seen + 이 기기)
 const INTRO = [
   ["home", "홈", [["오늘", "당일 일정 · 불참 신청"], ["할 일", "미응답 투표"], ["달력", "날짜별 일정"]]],
-  ["schedule", "일정", [["다가오는", "2주 내 일정"], ["투표", "대회 · 교류전 참석 투표"], ["전체 일정", "학기 일정"]]],
+  ["schedule", "일정", [["달력", "월별 일정"], ["다가오는 일정", "1주 내 일정 · 참석"], ["일정 관리", "훈련 변경 · 자율 훈련"]]],
   ["record", "훈련", [["훈련 계획", "시간대별 훈련 구성"], ["훈련 노트", "훈련 회고"], ["피지컬", "요일별 운동 처방 · 무게 자동 계산"]]],
   ["video", "영상", [["팀 영상", "경기 영상"], ["일본 고교", "일본 고교 배구 영상"]]],
-  ["trophy", "대회", [["엔트리", "라인업 · 서브 순서"], ["실시간 기록", "경기 기록"], ["정산", "대회 비용 정산"]]],
+  ["trophy", "대회", [["경기", "대회 · 교류전 · 교내 대회"], ["엔트리", "라인업 · 서브 순서"], ["정산", "대회 비용 정산"]]],
   ["chart", "전력분석", [["경기", "영상 분석 기록"], ["시즌", "팀 · 선수 지표"], ["리포트", "상대 팀 분석"]]],
   ["gear", "설정", [["내 정보", "연락처 · 년차 · 목표"], ["알림", "운동 · 공지 알림 설정"]]],
 ];

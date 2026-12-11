@@ -2564,6 +2564,11 @@ button.chip-btn:hover { filter: brightness(.95); }
 .ev-file-list .btn.link { flex: none; width: auto; min-height: 32px; padding: 4px 12px; border-radius: 999px; background: var(--surface); justify-content: center; }
 .ev-file .btn.link.danger { background: none; padding: 4px 8px; }
 .up-body { position: relative; } /* 숨은 긴 날짜(.vh)가 가로 목록 밖으로 나가 휴대폰 화면이 옆으로 밀리던 것 */
+/* 2026-12-11 합치기: 부원 목록 이름 = 고치기 버튼, 부원 고치기 한 칸 */
+:root[data-ui="soft"] table.roster .r-name { padding: 0; min-height: 0; background: none; color: var(--ink); font: inherit; text-align: left; }
+:root[data-ui="soft"] table.roster .r-name:hover b { text-decoration: underline; }
+:root[data-ui="soft"] .intake-one { max-width: 760px; }
+:root[data-ui="soft"] .sc-opp-sec { margin-top: 28px; }
 </style>
 </head>
 <body>
@@ -2589,11 +2594,11 @@ button.chip-btn:hover { filter: brightness(.95); }
 <script src="js/guide.js?v=199"></script>
 <script src="js/motion.js?v=7"></script>
 <script src="js/library.js?v=201"></script>
-<script src="js/campus.js?v=210"></script>
+<script src="js/campus.js?v=220"></script>
 <script src="js/court.js?v=259"></script>
 <script src="js/live.js?v=255"></script>
 <script src="js/report.js?v=10"></script>
 <script src="js/money.js?v=9"></script>
-<script src="js/app.js?v=390"></script>
+<script src="js/app.js?v=400"></script>
 </body>
 </html>

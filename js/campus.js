@@ -111,8 +111,9 @@ function viewCampus() {
   const c = curCup(), adm = can("schedule"), t = iso(today()), tab = state.cmpTab || "games";
   const pick = (state.cups || []).length > 1 ? `<div class="sc-row">${state.cups.map(x => `<button type="button" class="chip sc-chip ${c && x.id === c.id ? "on" : ""}" data-act="cmppick" data-id="${x.id}">${esc(x.name)}</button>`).join("")}</div>` : "";
   const addCup = adm ? `<button class="btn add" type="button" data-act="cmpform" data-f="cup">+ 교내 대회</button>` : "";
-  if (!c) return `<section class="sec"><div class="sec-head"><h3>교내 대회</h3>${addCup}</div>${emptyLine("교내 대회 없음")}</section>`;
-  const head = `<section class="sec"><div class="sec-head"><h3>교내 대회</h3>${addCup}</div>${pick}
+  const back = `<div class="row"><button class="btn link small" type="button" data-act="view" data-v="cup">‹ 목록</button></div>`; // 2026-12-11: 대회 목록 안 화면
+  if (!c) return `<section class="sec">${back}<div class="sec-head"><h3>교내 대회</h3>${addCup}</div>${emptyLine("교내 대회 없음")}</section>`;
+  const head = `<section class="sec">${back}${pick}
     <div class="panel cmp-head"><div class="cmp-ttl"><h2 class="dyn">${esc(c.name)}</h2><span class="small muted">${cupRange(c)}${c.place ? ` · ${esc(c.place)}` : ""}</span></div>
       ${c.note ? `<p class="small muted">${esc(c.note)}</p>` : ""}
       <div class="row"><a class="btn small" href="${esc(c.cafe || CAFE_URL)}" target="_blank" rel="noopener">스포츠진흥원 cafe</a>${adm ? `<button class="btn small" type="button" data-act="cmppost">카페 글</button>` : ""}${adm ? `<button class="btn small" type="button" data-act="cmpform" data-f="cup" data-id="${c.id}">수정</button>` : ""}</div></div>

@@ -65,7 +65,7 @@ const SUITES = {
   // 띄엄띄엄 대회(삼육대배: 2주간 일요일만 12/13 · 12/20): 일정 창에서 날짜 고르기 → dates 저장, 그 날만 대회 · 사이 날은 평소 · 시작 · 끝 시간
   async evdays(b) {
     const a = await openApp(b, "coach"), p = a.page;
-    await a.go("comps"); await p.click('[data-act="addform"][data-f="tour"]'); await p.waitForTimeout(200);
+    await a.go("cup"); await p.click('[data-act="cupadd"]'); await p.click('#sheet [data-act="addform"][data-f="tour"]'); await p.waitForTimeout(200);
     await p.fill("#ev-name", "삼육대배");
     await p.evaluate(() => { for (const [i, v] of [["ev-start", "2026-12-13"], ["ev-end", "2026-12-20"]]) { const x = document.getElementById(i); x.value = v; x.dispatchEvent(new Event("change", { bubbles: true })); } });
     assert.ok(await p.$eval("#ev-days", x => x.hidden), "처음엔 접혀 있음");
@@ -82,9 +82,8 @@ const SUITES = {
       return { on: ["2026-12-13", "2026-12-16", "2026-12-20"].map(d => sd(d).slot === "match"), no: [sd("2026-12-20").dayNo, sd("2026-12-20").days], when: evWhen(e), next: evNext(e, "2026-12-14") }; });
     assert.deepStrictEqual(r.on, [true, false, true], "사이 날(12/16)은 대회 아님");
     assert.deepStrictEqual(r.no, [2, 2], "2/2일째"); assert.strictEqual(r.when, "12/13 · 12/20"); assert.strictEqual(r.next, "2026-12-20");
-    await a.go("home"); await a.go("comps"); await p.waitForTimeout(200);
-    assert.match(await a.text("main"), /12\/13 · 12\/20 삼육대배/, "전체 일정에 두 날");
-    assert.match(await a.text("main"), /삼육대배.*09:00–18:00/, "전체 일정에 시간");
+    await a.go("home"); await a.go("cup"); await p.waitForTimeout(200);
+    assert.match(await a.text("main"), /삼육대배 대회 6인제 12\/13 · 12\/20/, "대회 목록에 두 날");
     assert.strictEqual(await p.evaluate(() => { state.calDay = "2026-12-13"; return evTime(state.events.find(e => e.name === "삼육대배")); }), "09:00–18:00");
     // 다시 열면 고른 날 그대로, 다 고르면 그냥 기간(dates 없음)
     const id = await p.evaluate(() => state.events.find(e => e.name === "삼육대배").id);
@@ -312,7 +311,7 @@ const SUITES = {
     await q.click('#sheet [data-act="ntpin"]'); await q.waitForTimeout(400);
     assert.ok((await c.writes("notices")).some(x => x[1] === "update" && x[2].pinned === false), "고정 풀기 저장");
     assert.ok(await q.$eval("#sheet", x => x.hidden), "창 닫힘");
-    await c.go("comps"); await q.click('[data-act="addform"][data-f="tour"]'); await q.waitForTimeout(300);
+    await c.go("cup"); await q.click('[data-act="cupadd"]'); await q.click('#sheet [data-act="addform"][data-f="tour"]'); await q.waitForTimeout(300);
     assert.strictEqual(await q.$eval("#eventForm > .row:last-child", x => getComputedStyle(x).position), "sticky", "저장 버튼 바닥 고정");
     await q.evaluate(() => { const sh = document.querySelector("#sheet .sheet"), r = sh.getBoundingClientRect(), T = (type, y) => { const t = new Touch({ identifier: 1, target: sh, clientX: 100, clientY: y }); sh.dispatchEvent(new TouchEvent(type, { touches: type === "touchend" ? [] : [t], changedTouches: [t], bubbles: true })); };
       T("touchstart", r.top + 10); T("touchmove", r.top + 150); T("touchend", r.top + 150); });
@@ -363,7 +362,7 @@ const SUITES = {
     const a = await openApp(b, "coach", { width: 1200, height: 800 }), p = a.page;
     for (const [going, label] of [[true, "참"], [false, "불참"]]) {
       await a.go("fr"); await p.evaluate(g => { state.evVotes = { "friendly:f1": { p1: { going: g } } }; state.dirty = false; render(); }, going); await p.waitForTimeout(200);
-      if (!(await p.$(".jp-head"))) { await p.click('[data-act="cupopen"]'); await p.waitForTimeout(400); }
+      if (!(await p.$(".jp-head"))) { await p.click('[data-act="cupopen"][data-k="friendly:f1"]'); await p.waitForTimeout(400); }
       const s = await p.$eval(".ev-vote .vote-btn", x => { const c = getComputedStyle(x); return [x.textContent, c.color, c.backgroundColor]; });
       assert.strictEqual(s[0], label);
       assert.notStrictEqual(s[1], "rgb(255, 255, 255)", label + " 글자색");
@@ -642,9 +641,9 @@ const SUITES = {
     const off = await bg(".lv-n.us"); await p.click(".lv-n.us"); await p.waitForTimeout(100);
     assert.notStrictEqual(await bg(".lv-n.us.on"), off, "고른 선수 색 바뀜");
     assert.notStrictEqual(off, await bg('[data-act="lvundo"]'), "선수 칸은 다른 버튼과 색이 다름");
-    // 전력분석 → 실시간 탭: 만든 경기가 보이고, 누르면 같은 실시간 화면(점수 · 기록)
+    // 전력분석 → 경기 탭(실시간 경기도 같이): 만든 경기가 보이고, 누르면 같은 실시간 화면(점수 · 기록)
     await p.evaluate(() => { state.live.open = null; state.cup.key = null; state.dirty = false; }); await a.go("home"); await a.go("scout"); await p.waitForTimeout(200);
-    await p.click('[data-act="scltab"][data-k="live"]'); await p.waitForTimeout(400);
+    await p.click('[data-act="scltab"][data-k="match"]'); await p.waitForTimeout(400);
     assert.match(await a.text(".sc-list"), /서울대배구부 vs B대/);
     await p.click('[data-act="sclive"]'); await p.waitForTimeout(400);
     assert.ok(await p.$('[data-act="lvpt"][data-v="us"]'), "전력분석에서 연 실시간 화면");
@@ -774,7 +773,7 @@ const SUITES = {
       await p.click('[data-act="scltab"][data-k="match"]'); await p.waitForTimeout(100);
       assert.strictEqual(await n("match"), "2", "경기 탭은 영상 경기 전부");
       await p.click('[data-act="scltab"][data-k="season"]'); await p.waitForTimeout(100); }
-    await p.click('[data-act="scltab"][data-k="opp"]'); await p.waitForTimeout(150);
+    await p.click('[data-act="scltab"][data-k="report"]'); await p.waitForTimeout(150);
     assert.doesNotMatch(await p.$eval("#scOppSel", e => e.textContent).catch(() => ""), /국민대/, "팀별 대회에 교류전 상대 없음");
     // 시즌 비교: 같은 선수 대회 vs 교류전, 교류전에서만 좋으면 표시
     await p.evaluate(() => { const S = sc(), pid = sortedPlayers()[0].id, mk = (id, mid, action, set) => ({ id, match_id: mid, set_no: set, side: "us", player_id: pid, action, skill: "attack", grade: action === "kill" ? "#" : "=", created_at: "2026-11-0" + set + "T10:00:00Z" });
@@ -784,7 +783,7 @@ const SUITES = {
     await p.click('[data-act="scmk"][data-v="cmp"]'); await p.waitForTimeout(150);
     if (process.env.SHOT) await (await p.$("main")).screenshot({ path: process.env.SHOT });
     { const t = await a.text("main"); assert.match(t, /교류전에서만 좋음/); assert.match(t, /1\.000/); assert.match(t, /-\.333/); assert.match(t, /\+1\.333/); }
-    await p.click('[data-act="scltab"][data-k="opp"]'); await p.waitForTimeout(100);
+    await p.click('[data-act="scltab"][data-k="report"]'); await p.waitForTimeout(100);
     assert.strictEqual(await p.$('[data-act="scmk"][data-v="cmp"]'), null, "비교는 시즌 탭에서만");
     // Match Setup: 종류 칸 (지금 고른 종류가 기본)
     await p.click('[data-act="scmk"][data-v="friendly"]'); await p.waitForTimeout(100);
@@ -905,17 +904,17 @@ const SUITES = {
     await p.evaluate(() => { const g = lvGame(); g.sets = { ...(g.sets || {}), 1: { ...(g.sets || {})[1], lu: { opp: { rot: 1, slots: [1, 2, 3, 4, 5, 6], lib: 7 } } } }; });
     await p.evaluate(() => lvLineupForm()); await p.waitForTimeout(100); await p.click('[data-act="lvluprev"]'); await p.waitForTimeout(100);
     assert.strictEqual(await p.$eval("#lvl-opp-1", e => e.value), "1", "이전 세트 상대 라인업");
-    // 전력분석 실시간 탭도 대회 · 교류전 나눠 보기
+    // 전력분석 경기 탭(실시간 포함)도 대회 · 교류전 나눠 보기
     await p.evaluate(() => { closeSheet(); lv().open = null; state.cup.key = null; }); await a.go("scout"); await p.waitForTimeout(300);
-    await p.click('[data-act="scltab"][data-k="live"]'); await p.waitForTimeout(400);
+    await p.click('[data-act="scltab"][data-k="match"]'); await p.waitForTimeout(400);
     const n = k => p.$eval(`[data-act="scmk"][data-v="${k}"] .sc-n-in`, e => e.textContent);
-    assert.strictEqual(await n("friendly"), "1"); assert.strictEqual(await n("match"), "0");
-    assert.match(await a.text("main"), /실시간 기록한 대회 경기 없음/);
+    assert.strictEqual(await n("friendly"), "1"); assert.strictEqual(await n("match"), String(await p.evaluate(() => scMs().length)), "대회 칩 = 영상 경기만(실시간 대회 없음)");
+    assert.strictEqual(await p.$('[data-act="sclive"]'), null, "대회 칩엔 실시간 교류전 없음");
     await p.click('[data-act="scmk"][data-v="friendly"]'); await p.waitForTimeout(150);
     assert.ok(await p.$('[data-act="sclive"]'), "교류전 칩 → 교류전 실시간 기록");
     assert.match(await a.text('[data-act="sclive"]'), /11\/8/, "목록에 교류전 날짜");
-    // 실시간 탭의 + 경기 = 실시간 기록 경기 (영상 분석 Match Setup 아님)
-    await p.click('[data-act="scnewlv"]'); await p.waitForTimeout(150);
+    // + 경기 → 실시간 기록 고르면 실시간 기록 경기 (영상 분석 Match Setup 아님)
+    await p.click('[data-act="scadd"]'); await p.waitForTimeout(100); await p.click('#sheet [data-act="scnewlv"]'); await p.waitForTimeout(150);
     assert.ok(await p.$("#lvForm #lv-ref"), "실시간 경기 추가 창 (일정에서 고르기)"); assert.strictEqual(await p.$("#scForm"), null, "영상 분석 경기 창 아님");
     await p.selectOption("#lv-ref", "scout:friendly"); await p.fill("#lv-opp", "한양대"); await p.click("#lvForm button[type=submit]"); await p.waitForTimeout(400);
     const w = (await a.writes("live_games")).map(x => x[2]).filter(x => x && x.opponent === "한양대");
@@ -1023,8 +1022,9 @@ const SUITES = {
     await q.setInputFiles("input[data-ev-up]", { name: "bracket.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") }); await q.waitForTimeout(400);
     { const w = (await c.writes("events")).at(-1); assert.match(w[2].files[0].path, /^men\/e1\/\d+\.pdf$/); assert.strictEqual(w[2].files[0].type, "application/pdf"); }
     assert.match(await c.text("#ev-files"), /대진표 \(PDF\)/);
-    await q.evaluate(() => { closeSheet(); state.dirty = false; go("comps"); }); await q.waitForTimeout(300);
-    assert.ok(await q.$('.ev-list [data-act="evfile"]'), "대회 목록에 대진표");
+    await q.evaluate(() => { closeSheet(); state.dirty = false; go("cup"); }); await q.waitForTimeout(300);
+    await q.click('[data-act="cupopen"][data-k="event:e1"]'); await q.waitForTimeout(300);
+    assert.ok(await q.$('.jp-head [data-act="evfile"]'), "대회 화면에 대진표");
     // 대회 추가 · 일정 추가 따로: 일정 창엔 배구구 · 방식 · 지역 · 대회 종류 없음
     await q.evaluate(() => openForm("event")); await q.waitForTimeout(200);
     assert.deepStrictEqual(await q.evaluate(() => [!!document.querySelector('[data-act="bglist"]'), !!document.getElementById("ev-fmt"), !!document.getElementById("ev-region"), [...document.querySelectorAll("#ev-kind option")].map(o => o.value)]), [false, false, false, ["tryout", "off", "ob"]]);
@@ -1353,18 +1353,23 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     for (const w of ["사이드아웃", "브레이크", "공격 효율", "리시브", "범실"]) assert.ok(txt.includes(w), w);
     clean(a); await a.ctx.close();
   },
-  // 교내 대회는 위 탭이 아니라 '대회' 안 칸 → 누르면 교내 대회 화면(위 탭은 대회 그대로), ‹ 대회로 돌아옴
+  // 대회 메뉴 = 경기(대회 · 교류전 · 교내 대회 한 목록, 다가오는 → 지난) · 정산. 교내 대회 카드 → 교내 대회 화면(위 탭은 경기), ‹ 목록
   async campustab(b) {
     const a = await openApp(b, "coach"), p = a.page;
     await a.go("cup"); await p.waitForTimeout(200);
-    assert.deepStrictEqual(await p.$$eval("#tabs .seg-tab", x => x.map(e => e.textContent.trim())), ["대회", "교류전", "교내 대회", "정산"]);
-    assert.doesNotMatch(await a.text("main"), /교내 대회/, "대회 화면 안에 교내 대회 칸 없음");
-    await p.evaluate(() => { state.cups = [{ id: "c1", name: "2026 종합체육대회", kind: "gen", start: "2026-10-26", end: "2026-10-29", teams: [{ id: "t1", name: "종보상점" }, { id: "t2", name: "서울대 배구부" }], matches: [{ id: "f", stage: "f", label: "결승", a: "t2", b: "t1", winner: "t1", date: "2026-10-29", refs: {} }], photos: [], avail: {}, picks: {} }]; state.dirty = false; render(); });
-    await p.click('#tabs [data-act="view"][data-v="campus"]'); await p.waitForTimeout(200);
+    assert.deepStrictEqual(await p.$$eval("#tabs .seg-tab", x => x.map(e => e.textContent.trim())), ["경기", "정산"]);
+    await p.evaluate(() => { state.cups = [{ id: "c1", name: "2026 종합체육대회", kind: "gen", start: "2026-11-26", end: "2026-11-29", teams: [{ id: "t1", name: "종보상점" }, { id: "t2", name: "서울대 배구부" }], matches: [], photos: [], avail: {}, picks: {} }]; state.dirty = false; render(); }); await p.waitForTimeout(200);
+    const names = await p.$$eval("main .cup-card b", x => x.map(e => e.textContent.trim()));
+    assert.deepStrictEqual(names.map(n => n.split(" ")[0]), ["9인제", "연세대와", "서울대배", "2026"], "날짜순: 11/7 대회 · 11/8 교류전 · 11/21 대회 · 11/26 교내 대회 " + names);
+    await p.click('[data-act="cupadd"]'); await p.waitForTimeout(100);
+    assert.deepStrictEqual(await p.$$eval("#sheet .role-opt", x => x.map(e => e.textContent.trim())), ["대회", "교류전", "교내 대회"]);
+    await p.evaluate(() => closeSheet());
+    await p.click('[data-act="cmpgo"][data-id="c1"]'); await p.waitForTimeout(200);
     assert.strictEqual(await p.evaluate(() => state.view), "campus");
-    assert.strictEqual(await a.text("#tabs .seg-tab.on"), "교내 대회", "위 탭에서 바로");
+    assert.strictEqual(await a.text("#tabs .seg-tab.on"), "경기", "위 탭은 경기");
     assert.match(await a.text("main"), /2026 종합체육대회/);
-    assert.strictEqual(await p.$('main [data-act="view"][data-v="cup"]'), null, "‹ 대회 버튼 없음");
+    await p.click('main [data-act="view"][data-v="cup"]'); await p.waitForTimeout(200);
+    assert.strictEqual(await p.evaluate(() => state.view), "cup", "‹ 목록");
     clean(a); await a.ctx.close();
   },
   // 시즌 화면: 팀 카드(효율 .300 · 리시브 0~3 · 서브 0~4 · 세트당) · 예전 선수 × 경기 표 · 로테 · 공격 종류 · 패스 (번호로 넣은 서울대 경기 포함)
@@ -1381,7 +1386,7 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
       S.events.mx = ev; S.points.mx = []; S.all = true; state.dirty = false; render(); });
     const cov = () => p.evaluate(() => { const m = sc().matches.find(x => x.id === "mx"); return [ctCover(m, sc().events.mx, "us"), ctCover(m, sc().events.mx, "opp")]; });
     assert.deepStrictEqual(await cov(), ["", "low"], "득점 랠리 중 경북대 기록 25% → 기록 부족");
-    await p.click('[data-act="scltab"][data-k="opp"]'); await p.waitForTimeout(150);
+    await p.click('[data-act="scltab"][data-k="report"]'); await p.waitForTimeout(150);
     await p.selectOption("#scOppSel", "경북대"); await p.waitForTimeout(150);
     { const t = await a.text("main"); assert.match(t, /제외 1경기/); assert.match(t, /상대 입력 없음/, "경북대 선수 기록 안 셈"); assert.match(t, /기록 부족/); }
     await p.selectOption("#scOppSel", "경희대"); await p.waitForTimeout(150);
@@ -1399,6 +1404,26 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     const w = await p.evaluate(() => (window.__w || []).filter(x => x[0] === "scout_matches").map(x => x[2] && x[2].focus));
     assert.ok(w.includes("opp"), "focus 저장");
     clean(a); await a.ctx.close();
+  },
+  // 겹치는 화면 합치기(2026-12-11): 일정 = 일정 · 일정 관리(기타 일정), 관리 = 부원 · 출석률(이름 → 고치기), 전력분석 = 경기 · 시즌 · 리포트(팀별 기록 아래)
+  async merge1211(b) {
+    const a = await openApp(b, "coach"), p = a.page, tabs = () => p.$$eval("#tabs .seg-tab", x => x.map(e => e.textContent.trim()));
+    await a.go("season"); assert.deepStrictEqual(await tabs(), ["일정", "일정 관리"]);
+    assert.strictEqual(await p.$("main .ev-list"), null, "일정엔 대회 목록 없음");
+    await a.go("sched"); assert.match(await a.text("main"), /기타 일정/); assert.ok(await p.$('main [data-act="addform"][data-f="event"]'), "+ 일정은 일정 관리");
+    await a.go("roster"); assert.deepStrictEqual(await tabs(), ["부원", "출석률"]);
+    await p.click('[data-act="pedit"][data-pid="p2"]'); await p.waitForTimeout(200);
+    assert.strictEqual(await p.evaluate(() => state.view), "intake"); assert.strictEqual(await a.text("#tabs .seg-tab.on"), "부원");
+    assert.strictEqual(await p.$eval("#pf-name", e => e.value), "홍길동");
+    await p.click('main [data-act="view"][data-v="roster"]'); await p.waitForTimeout(200); assert.strictEqual(await p.evaluate(() => state.view), "roster");
+    await a.go("scout"); assert.deepStrictEqual(await p.$$eval('[data-act="scltab"]', x => x.map(e => e.textContent.trim())), ["경기", "시즌", "리포트"]);
+    assert.match(await a.text(".sc-list"), /테스트 경기 영상/);
+    await p.click('[data-act="scltab"][data-k="report"]'); await p.waitForTimeout(400);
+    assert.match(await a.text("main"), /팀별 기록/);
+    clean(a); await a.ctx.close();
+    const m = await openApp(b, "player"); await m.go("season");
+    assert.strictEqual(await m.page.$("#tabs .seg-tab"), null, "부원은 일정 탭 없이 한 화면");
+    clean(m); await m.ctx.close();
   },
   // 전력분석 경기 정보: 영상 링크 한 칸 — 유튜브면 yt, 치지직이면 vod, 그 밖은 막음
   async sclink(b) {
@@ -1644,8 +1669,9 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.match(await c.text(".home-todo"), /^할 일 2 가입 승인 1명 대기 › 학사일정 2026 2학기 개강·종강 넣기 ›$/);
     assert.match(await c.text(".home-votes .nt-vote"), /9인제 OO배/, "투표는 공지 다음 따로");
     assert.strictEqual(await q.$(".pending-pill"), null, "회색 칸 없음");
-    await q.click('.home-todo [data-act="view"][data-v="intake"]'); await q.waitForTimeout(300);
-    assert.strictEqual(await q.evaluate(() => state.view), "intake");
+    await q.click('.home-todo [data-act="view"][data-v="roster"]'); await q.waitForTimeout(300);
+    assert.strictEqual(await q.evaluate(() => state.view), "roster");
+    assert.match(await c.text("main"), /팀원 계정 2명 · 대기 1/, "가입 승인은 부원 화면 맨 위");
     clean(c); await c.ctx.close();
   },
   // 출석 투표 마감(2026-12-08): 그 주 훈련은 전주 일요일 23:59 마감 → 뒤에 바꾸면 사유 필수(vote_late), 훈련 담당 이상 홈 '할 일'에서 확인
@@ -1746,13 +1772,13 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     await w.go("season"); assert.ok(await q.$eval("main .sched-cols > .sec:first-child", e => e.classList.contains("sched-cal")), "일정: 달력 먼저");
     await q.mouse.move(700, 600); await q.click('#tabbar [data-v="cup"]'); await q.waitForTimeout(150);
     assert.strictEqual(await q.evaluate(() => state.view), "season");
-    assert.match(await w.text('#tabbar [data-v="cup"] + .nav-dd'), /대회 교류전 교내 대회 정산/);
-    await q.click('.nav-i.open .dd-it[data-v="fr"]'); await q.waitForTimeout(300);
-    assert.strictEqual(await q.evaluate(() => state.view), "fr"); assert.strictEqual(await q.$(".nav-i.open"), null);
+    assert.match(await w.text('#tabbar [data-v="cup"] + .nav-dd'), /경기 정산/);
+    await q.click('.nav-i.open .dd-it[data-v="money"]'); await q.waitForTimeout(300);
+    assert.strictEqual(await q.evaluate(() => state.view), "money"); assert.strictEqual(await q.$(".nav-i.open"), null);
     // 전력분석도 펼침(경기 · 실시간 · 시즌 · 팀별 · 리포트) · 웹 메뉴엔 '홈' 없음(로고가 홈)
     await q.mouse.move(700, 700); await q.click('#tabbar [data-v="scout"]'); await q.waitForTimeout(150);
-    await q.click('.nav-i.open .dd-it[data-k="live"]'); await q.waitForTimeout(300);
-    assert.deepStrictEqual(await q.evaluate(() => [state.view, sc().ltab]), ["scout", "live"]);
+    await q.click('.nav-i.open .dd-it[data-k="season"]'); await q.waitForTimeout(300);
+    assert.deepStrictEqual(await q.evaluate(() => [state.view, sc().ltab]), ["scout", "season"]);
     assert.ok(!(await q.$eval('#tabbar [data-v="home"]', e => e.offsetParent)), "웹 메뉴에 홈 없음");
     // 마우스를 올리면 펼침 → 판으로 천천히 내려가도(사이 틈 포함) 닫히지 않음 → 메뉴 · 판 밖으로 나가면 닫힘
     const vb = await (await q.$('#tabbar [data-v="video"]')).boundingBox(), vx = vb.x + vb.width / 2;
