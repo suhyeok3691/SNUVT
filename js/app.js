@@ -1304,7 +1304,7 @@ function viewSettings() {
       <div class="fields">
         <label class="fl">전화번호<input id="pr-phone" type="tel" inputmode="tel" maxlength="20" placeholder="010-0000-0000" value="${esc((state.contacts || {})[me.id] || "")}"></label>
         <label class="fl">년차<input id="pr-ny" type="number" inputmode="numeric" min="1" max="10" value="${esc(me.ny ?? "")}"></label>
-        <label class="fl">키 (cm)<input id="pr-h" type="number" inputmode="decimal" min="140" max="220" step="0.1" value="${esc(me.height ?? "")}"></label>
+        ${heightField("pr-h", me.height, me.heightPrivate)}
         ${weightField("pr-w", me.weight, me.weightPrivate)}
         <label class="fl">배구 경력 (년)<input id="pr-exp" type="number" inputmode="decimal" min="0" max="20" step="0.5" value="${esc(me.exp ?? "")}"></label>
         ${wexpSelect("pr-wexp", me.weightExp, false, "—")}
@@ -1341,9 +1341,11 @@ function refreshSettings() {
   const el = document.getElementById("setpanel");
   if (el && !el.hidden && state.session && state.loaded) { el.querySelector(".setpanel-body").innerHTML = viewSettings(); fillPushBox(); }
 }
-// 몸무게 칸 (여자부는 "비공개"를 고를 수 있음 → 몸무게를 아예 저장하지 않음)
+// 키 · 몸무게 칸 (여자부는 각각 "비공개"를 고를 수 있음 → 아예 저장하지 않음)
 const wPrivOk = () => TEAM.id === "women";
-const weightField = (id, v, priv) => `<div class="fl"><label for="${id}">몸무게 (kg)</label><span class="w-row"><input id="${id}" type="number" inputmode="decimal" min="40" max="150" step="0.1" value="${priv ? "" : esc(v ?? "")}" ${priv ? "disabled" : ""} placeholder="${priv ? "비공개" : ""}">${wPrivOk() ? `<label class="w-priv"><input type="checkbox" id="${id}-priv" data-w="${id}" ${priv ? "checked" : ""}>비공개</label>` : ""}</span></div>`;
+const bodyField = (id, lab, min, max, v, priv) => `<div class="fl"><label for="${id}">${lab}</label><span class="w-row"><input id="${id}" type="number" inputmode="decimal" min="${min}" max="${max}" step="0.1" value="${priv ? "" : esc(v ?? "")}" ${priv ? "disabled" : ""} placeholder="${priv ? "비공개" : ""}">${wPrivOk() ? `<label class="w-priv"><input type="checkbox" id="${id}-priv" data-w="${id}" ${priv ? "checked" : ""}>비공개</label>` : ""}</span></div>`;
+const weightField = (id, v, priv) => bodyField(id, "몸무게 (kg)", 40, 150, v, priv);
+const heightField = (id, v, priv) => bodyField(id, "키 (cm)", 140, 220, v, priv);
 document.addEventListener("change", e => { const c = e.target; if (!c || !c.dataset || !c.dataset.w) return; const i = document.getElementById(c.dataset.w); if (!i) return; i.disabled = c.checked; if (c.checked) { i.value = ""; i.placeholder = "비공개"; } else i.placeholder = ""; });
 const wPrivOn = id => { const c = document.getElementById(id + "-priv"); return c ? c.checked : null; };
 /* ---------- 홈 ---------- */
@@ -1716,7 +1718,7 @@ function viewSelfReg() {
           <label class="fl">년차<input id="sf-ny" type="number" inputmode="numeric" min="1" max="10" value="${esc(p.ny ?? "")}"></label>
           <label class="fl">등번호<input id="sf-num" type="number" inputmode="numeric" min="0" max="99" value="${esc(p.number ?? "")}"></label>
           <label class="fl">전화번호<input id="sf-phone" type="tel" inputmode="tel" maxlength="20" placeholder="010-0000-0000" value="${esc(state.myPhone || "")}"></label>
-          <label class="fl">키 (cm)<input id="sf-height" type="number" inputmode="decimal" min="140" max="220" step="0.1" value="${esc(p.height ?? "")}"></label>
+          ${heightField("sf-height", p.height, p.heightPrivate)}
           ${weightField("sf-weight", p.weight, p.weightPrivate)}
           <label class="fl">배구 경력 (년)<input id="sf-exp" type="number" inputmode="decimal" min="0" max="20" step="0.5" value="${esc(p.exp ?? "")}"></label>
           ${wexpSelect("sf-wexp", p.weightExp, true)}
@@ -1785,7 +1787,7 @@ function viewIntake() {
             <div class="fl pf-tfl"><span>직책</span><details class="pf-tsel"><summary id="pf-tsum">${esc(titlesKo(titlesOf(p)) || "부원")}</summary><div class="pf-tpop">${Object.entries(TITLES).map(([k, l]) => `<label class="check"><input type="checkbox" name="pf-t" value="${k}" ${(p.titles || []).includes(k) ? "checked" : ""}> ${l}</label>`).join("")}</div></details></div>
             <label class="fl">전화번호<input id="pf-phone" type="tel" inputmode="tel" maxlength="20" placeholder="010-0000-0000" value="${esc((state.contacts || {})[pid] || "")}"></label>
             <label class="fl">년차<input id="pf-ny" type="number" inputmode="numeric" min="1" max="10" value="${esc(p.ny ?? "")}"></label>
-            <label class="fl">키 (cm)<input id="pf-height" type="number" inputmode="decimal" min="140" max="220" step="0.1" value="${esc(p.height ?? "")}"></label>
+            <label class="fl">키 (cm)<input id="pf-height" type="number" inputmode="decimal" min="140" max="220" step="0.1" value="${p.heightPrivate ? "" : esc(p.height ?? "")}" ${p.heightPrivate ? `disabled placeholder="비공개"` : ""}></label>
             <label class="fl">몸무게 (kg)<input id="pf-weight" type="number" inputmode="decimal" min="40" max="150" step="0.1" value="${p.weightPrivate ? "" : esc(p.weight ?? "")}" ${p.weightPrivate ? `disabled placeholder="비공개"` : ""}></label>
             <label class="fl">배구 경력 (년)<input id="pf-exp" type="number" inputmode="decimal" min="0" max="20" step="0.5" value="${esc(p.exp ?? "")}"></label>
             ${wexpSelect("pf-wexp", p.weightExp, false)}
@@ -3946,7 +3948,7 @@ document.addEventListener("submit", async ev => {
   if (f.id === "selfForm") {
     const info = {
       name: txt("sf-name"), pos: document.getElementById("sf-pos").value, club_year: normNy(txt("sf-ny")),
-      height: txt("sf-height"), weight: wPrivOn("sf-weight") ? "" : txt("sf-weight"), exp: txt("sf-exp"),
+      height: wPrivOn("sf-height") ? "" : txt("sf-height"), weight: wPrivOn("sf-weight") ? "" : txt("sf-weight"), exp: txt("sf-exp"),
       weight_exp: document.getElementById("sf-wexp").value || null,
       ankle_l: txt("sf-al"), ankle_r: txt("sf-ar"), injuries: readInjuries("sf"),
       pain: readPain("sf"),
@@ -3956,10 +3958,12 @@ document.addEventListener("submit", async ev => {
     if (phone && !/^[0-9+ -]{7,20}$/.test(phone)) { toast("전화번호를 확인해 주세요."); return; }
     try {
       if (!info.consent) { toast("동의 후 제출 가능"); return; }
+      const bodyPriv = async () => { for (const [k, id] of [["weight", "sf-weight"], ["height", "sf-height"]]) if (wPrivOn(id) != null) await sb.rpc(`set_${k}_private`, { on_: wPrivOn(id) }); };
+      if (state.myPid) await bodyPriv();
       const r = await sb.rpc("submit_my_info", { info });
       if (r.error) { toast(r.error.code === "23514" || r.error.code === "42501" ? r.error.message : failMsg(r.error)); return; }
       if (phone && r.data) { await sb.from("player_contacts").upsert({ player_id: r.data, phone, updated_at: new Date().toISOString() }); state.myPhone = phone; }
-      if (wPrivOn("sf-weight") != null) await sb.rpc("set_weight_private", { on_: wPrivOn("sf-weight") });
+      await bodyPriv();
       const wasPending = state.role === "pending";
       state.editingSelf = false; state.dirty = false;
       toast(wasPending ? "제출됨 · 승인 대기" : "저장됨");
@@ -4102,8 +4106,9 @@ document.addEventListener("submit", async ev => {
     } else if (f.id === "profileForm") {
       const phone = fmtPhone(txt("pr-phone"));
       if (phone && !/^[0-9+ -]{7,20}$/.test(phone)) { toast("전화번호를 확인해 주세요."); return; }
-      ok(await sb.rpc("update_my_profile", { info: { club_year: normNy(txt("pr-ny")), height: txt("pr-h"), weight: wPrivOn("pr-w") ? "" : txt("pr-w"), exp: txt("pr-exp"), weight_exp: document.getElementById("pr-wexp").value } }));
       if (wPrivOn("pr-w") != null) ok(await sb.rpc("set_weight_private", { on_: wPrivOn("pr-w") }));
+      if (wPrivOn("pr-h") != null) ok(await sb.rpc("set_height_private", { on_: wPrivOn("pr-h") }));
+      ok(await sb.rpc("update_my_profile", { info: { club_year: normNy(txt("pr-ny")), height: wPrivOn("pr-h") ? "" : txt("pr-h"), weight: wPrivOn("pr-w") ? "" : txt("pr-w"), exp: txt("pr-exp"), weight_exp: document.getElementById("pr-wexp").value } }));
       if (phone !== ((state.contacts || {})[state.myPid] || "")) ok(await sb.from("player_contacts").upsert({ player_id: state.myPid, phone: phone || null, updated_at: new Date().toISOString() }));
       // 설정 저장 하나로: 부상 칸이 바뀌었으면 같이 저장(프로그램 다시 계산)
       const inj = document.getElementById("mi-inj") ? readInjuries("mi") : null;
@@ -4374,7 +4379,7 @@ async function loadSelf() {
     sb.from("player_private").select("*").eq("player_id", state.myPid).maybeSingle(),
   ]);
   const r = pl.data, h = hl.data, q = (pp && pp.data) || {};
-  state.selfPlayer = r ? { name: r.name, pos: r.pos, ny: r.club_year ?? null, height: r.height ?? q.height ?? null, weight: r.weight ?? q.weight ?? null, weightPrivate: !!q.weight_private, exp: r.exp, weightExp: wexpNorm(r.weight_exp), number: r.number } : null;
+  state.selfPlayer = r ? { name: r.name, pos: r.pos, ny: r.club_year ?? null, height: r.height ?? q.height ?? null, weight: r.weight ?? q.weight ?? null, weightPrivate: !!q.weight_private, heightPrivate: !!q.height_private, exp: r.exp, weightExp: wexpNorm(r.weight_exp), number: r.number } : null;
   state.selfHealth = h ? { ankleL: h.ankle_l, ankleR: h.ankle_r, injuries: h.injuries || [], pain: h.pain || {}, note: h.note, consent: h.consent } : null;
 }
 /* ---------- 오프라인 ----------
@@ -4616,7 +4621,7 @@ function buildState(raw) {
     state.admin = state.viewAs !== "player";
   }
   state.contacts = Object.fromEntries((raw.player_contacts || []).map(r => [r.player_id, fmtPhone(r.phone || "")]));
-  for (const r of raw.player_private || []) if (state.players[r.player_id]) Object.assign(state.players[r.player_id], { height: r.height == null ? null : Number(r.height), weight: r.weight == null ? null : Number(r.weight), weightPrivate: !!r.weight_private });
+  for (const r of raw.player_private || []) if (state.players[r.player_id]) Object.assign(state.players[r.player_id], { height: r.height == null ? null : Number(r.height), weight: r.weight == null ? null : Number(r.weight), weightPrivate: !!r.weight_private, heightPrivate: !!r.height_private });
   state.videos = (raw.videos || []).map(r => ({ id: r.id, kind: r.kind, cat: r.category, title: r.title, yt: r.yt, date: r.date, note: r.note || "", year: r.year ?? null, both: !!r.both_teams }));
   state.notes = (raw.training_notes || []).map(r => ({ id: r.id, pid: r.player_id, date: r.date, good: r.good || "", fix: r.fix || "", next: r.next || "", body: r.body || "", shared: !!r.shared }));
   state.practice = Object.fromEntries((raw.practice_plans || []).map(r => [r.date, { title: r.title || "", goal: r.goal || "", blocks: Array.isArray(r.blocks) ? r.blocks : [], published: r.published !== false }]));

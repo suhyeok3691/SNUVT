@@ -2082,6 +2082,22 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.strictEqual(await p.evaluate(() => [normNy("3년차"), normNy(""), normNy("12")].join()), "3,,");
     clean(a); await a.ctx.close();
   },
+  // 여자부는 키 · 몸무게 각각 비공개 → 칸 비우고 저장 안 함 (비공개 먼저 저장)
+  async bodypriv(b) {
+    const a = await openApp(b, "coach"), p = a.page;
+    await p.evaluate(() => openSettings()); await p.waitForTimeout(200);
+    assert.strictEqual(await p.$("#pr-h-priv"), null, "남자부엔 비공개 없음");
+    await p.evaluate(() => { closeSettings(); TEAM.id = "women"; window.__rpc = []; const o = sb.rpc.bind(sb); sb.rpc = (n, x) => { window.__rpc.push([n, x]); return o(n, x); }; openSettings(); });
+    await p.waitForTimeout(200);
+    assert.ok(await p.$("#pr-h-priv") && await p.$("#pr-w-priv"), "키 · 몸무게 비공개 칸");
+    await p.fill("#pr-h", "170"); await p.check("#pr-h-priv");
+    assert.ok(await p.$eval("#pr-h", e => e.disabled && e.value === "" && e.placeholder === "비공개"), "키 칸 잠김");
+    assert.ok(!(await p.$eval("#pr-w", e => e.disabled)), "몸무게는 그대로");
+    await p.click('#profileForm button[type="submit"]'); await p.waitForTimeout(500);
+    const r = await p.evaluate(() => window.__rpc), hi = r.findIndex(x => x[0] === "set_height_private"), ui = r.findIndex(x => x[0] === "update_my_profile");
+    assert.ok(hi >= 0 && ui > hi, "비공개 먼저 저장"); assert.strictEqual(r[hi][1].on_, true); assert.strictEqual(r[ui][1].info.height, "");
+    clean(a); await a.ctx.close();
+  },
   // 통증 · 부상은 홈 팀 현황 · 지난주 요약에 안 뜸, 본인 피지컬엔 그대로 반영
   async painhide(b) {
     const a = await openApp(b, "coach"), p = a.page;

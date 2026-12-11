@@ -3494,3 +3494,26 @@ insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_typ
 values ('event-files', 'event-files', false, 10485760, array['image/jpeg','image/png','image/webp','application/pdf']) on conflict (id) do nothing;
 create policy "members read event files" on storage.objects for select to authenticated using (bucket_id = 'event-files' and private.is_member());
 create policy "schedule upload event files" on storage.objects for insert to authenticated with check (bucket_id = 'event-files' and private.can('schedule'));
+
+-- ============ 2026-12-11 여자부 키도 비공개 · 비공개 칸은 DB가 비움(관리자도 못 봄) ============
+alter table public.player_private add column if not exists height_private boolean not null default false;
+create or replace function public.set_height_private(on_ boolean) returns void language plpgsql security definer set search_path = '' as $$
+declare pid uuid := private.my_player_id();
+begin
+  if pid is null then raise exception '권한이 없어요' using errcode = '42501'; end if;
+  insert into public.player_private (player_id, height, height_private, updated_at) values (pid, null, coalesce(on_, false), now())
+    on conflict (player_id) do update set height_private = coalesce(on_, false), height = case when coalesce(on_, false) then null else public.player_private.height end, updated_at = now();
+  if coalesce(on_, false) then update public.players set height = null where id = pid; end if;
+end $$;
+revoke all on function public.set_height_private(boolean) from public, anon;
+grant execute on function public.set_height_private(boolean) to authenticated;
+
+create or replace function private.drop_private_body() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if new.height_private then new.height := null; end if;
+  if new.weight_private then new.weight := null; end if;
+  return new;
+end $$;
+drop trigger if exists drop_private_body on public.player_private;
+create trigger drop_private_body before insert or update on public.player_private for each row execute function private.drop_private_body();
+update public.player_private set height = case when height_private then null else height end, weight = case when weight_private then null else weight end where (height_private and height is not null) or (weight_private and weight is not null);
