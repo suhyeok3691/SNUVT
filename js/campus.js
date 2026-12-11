@@ -248,7 +248,7 @@ function myVoteRows() {
   if (me && !me.military) {
     const line = (name, when, right) => `<span class="mv-n"><b>${esc(name)}</b> <span class="small muted">${esc(when)}</span></span>${right}`;
     for (const x of voteItems()) {
-      if (x.kind === "friendly" && !frIn(frById(x.id), me.id)) continue; // 지정 투표에서 빠진 교류전
+      if (!frIn(vTgt(x.kind, x.id), me.id)) continue; // 지정 투표에서 빠진 교류전
       const v = evVotesOf(x.kind, x.id)[me.id];
       rows.push({ d: x.d, todo: !v, html: line(x.name, x.when, voteSeg(x.kind, x.id, vCur(v))) });
     }

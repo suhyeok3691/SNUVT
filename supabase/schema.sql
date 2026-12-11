@@ -3517,3 +3517,13 @@ end $$;
 drop trigger if exists drop_private_body on public.player_private;
 create trigger drop_private_body before insert or update on public.player_private for each row execute function private.drop_private_body();
 update public.player_private set height = case when height_private then null else height end, weight = case when weight_private then null else weight end where (height_private and height is not null) or (weight_private and weight is not null);
+
+-- 2026-12-11: 대회도 투표 대상 지정(교류전처럼) — 대상 아닌 사람은 투표 못 함 · 출석률에서 빠짐
+alter table public.events add column if not exists vote_to uuid[];
+create or replace function private.ev_vote_ok(eid uuid, pid uuid) returns boolean language sql stable security definer set search_path = '' as $$
+  select coalesce((select e.vote_to is null or pid = any (e.vote_to) from public.events e where e.id = eid), true)
+$$;
+create policy "event target add" on public.event_votes as restrictive for insert to authenticated
+  with check (kind <> 'event' or private.ev_vote_ok(ref_id, player_id));
+create policy "event target edit" on public.event_votes as restrictive for update to authenticated
+  using (true) with check (kind <> 'event' or private.ev_vote_ok(ref_id, player_id));
