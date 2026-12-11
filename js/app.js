@@ -622,31 +622,39 @@ function placeThumb(nav, animate) {
 }
 /* ---------- 훈련 계획 (주장·훈련 담당이 설계, 모두 봄) ---------- */
 // 그날 정규 훈련 길이(분, 18:00–22:00 = 240)
-const prSpan = date => { const t = teamTimeOn(date), m = x => { const r = String(x || "").match(/(\d{1,2}):(\d{2})/); return r ? Number(r[1]) * 60 + Number(r[2]) : null; }; const a = m(t.start), b = m(t.end); return a != null && b != null && b > a ? b - a : 240; };
+const prOpen = date => isTeamDay(infoOn(date)) ? null : opensOn(date)[0] || null; // 자율 훈련 날(정규 훈련 · 교류전 아님)
+const prSpan = date => { const o = prOpen(date), t = o && o.start ? { start: o.start, end: o.end } : teamTimeOn(date), m = x => { const r = String(x || "").match(/(\d{1,2}):(\d{2})/); return r ? Number(r[1]) * 60 + Number(r[2]) : null; }; const a = m(t.start), b = m(t.end); return a != null && b != null && b > a ? b - a : 240; };
 // 기본 틀을 그날 훈련 시간에 꽉 맞춤: 모자라거나 넘치는 분은 게임형 블록(마지막 드릴)에서 늘리고 줄임
 const prFit = (blocks, date) => { const span = prSpan(date), tot = blocks.reduce((a, b) => a + (Number(b.minutes) || 0), 0), g = blocks.find(b => b.title === "게임형") || blocks.at(blocks.length > 1 && /마무리/.test(blocks.at(-1).title) ? -2 : -1); if (!g || span === tot) return blocks; const add = Math.max(10 - (Number(g.minutes) || prMin(g)), span - tot); g.minutes = (Number(g.minutes) || prMin(g)) + add; const gg = (g.groups || [])[0], dr = gg && (gg.drills || []).at(-1); if (dr) dr.m = Math.max(5, (Number(dr.m) || 0) + add); return blocks; };
 const prMin = b => (b.groups || []).reduce((mx, g) => Math.max(mx, (g.drills || []).reduce((a, d) => a + (Number(d.m) || 0), 0)), 0);
-function practiceDays() { const t = iso(today()); return teamDays(dAdd(t, -7), 35).filter(x => x.i.slot === "team"); }
+// 훈련 계획 날: 정규 훈련 + 자율 훈련
+function practiceDays() { const t = iso(today()), out = teamDays(dAdd(t, -7), 35).filter(x => x.i.slot === "team");
+  for (let k = 0; k < 35; k++) { const d = dAdd(t, k - 7); if (!out.some(x => x.date === d) && prOpen(d)) out.push({ date: d, i: infoOn(d), open: prOpen(d) }); }
+  return out.sort((a, b) => a.date.localeCompare(b.date)); }
+// 합동 자율 훈련 날: 우리 계획이 없으면 다른 팀이 공개한 계획
+const jointPlan = date => { const o = prOpen(date); return o && o.joint ? (state.jointPlans || {})[date] || null : null; };
 function prDateNow() {
   const t = iso(today()), days = practiceDays();
   if (state.prDate && (days.some(d => d.date === state.prDate) || state.practice[state.prDate])) return state.prDate;
   return (days.find(d => d.date >= t) || days.at(-1) || {}).date || null;
 }
 function viewPractice() {
-  const days = practiceDays(), date = prDateNow(), canEd = can("practice"), edit = canEd && state.prEdit;
-  if (!date) return emptyLine("앞으로 정규 훈련 날 없음");
-  const plan = state.practice[date], me = playerOf(state.myPid), info = infoOn(date);
+  const days = practiceDays(), date = prDateNow(), canEd = can("practice");
+  let edit = canEd && state.prEdit;
+  if (!date) return emptyLine("앞으로 훈련 날 없음");
+  const jp = !state.practice[date] && jointPlan(date), plan = state.practice[date] || jp || null, me = playerOf(state.myPid), info = infoOn(date), op = prOpen(date);
+  if (jp) edit = false;
   // 날짜 띠: 피지컬 요일 띠와 같은 모양(요일 위 · 날짜 아래 · 계획 있으면 아래 띠 · 고른 날은 파랑)
   const t = iso(today());
   const chips = `<div class="pr-days">${days.map(d => `<button type="button" class="pr-day ${d.date === date ? "on" : ""} ${d.date < t ? "past" : ""} ${state.practice[d.date] ? "has" : ""}" data-act="prday" data-d="${d.date}" aria-pressed="${d.date === date}"><span>${DOW_KO[parseD(d.date).getDay()]}</span><b>${md(parseD(d.date))}</b>${d.date === t ? '<span class="tdy">오늘</span>' : ""}</button>`).join("")}</div>`;
-  const right = canEd && plan ? `${edit ? `<label class="check"><input type="checkbox" data-act="prpub" ${plan.published ? "checked" : ""}> 선수에게 공개</label>` : ""}<button class="btn ${edit ? "primary" : ""} small" type="button" data-act="predit">${edit ? "완료" : "편집"}</button>` : "";
-  const head = dayHead(date, (plan && plan.title) || "훈련 계획", right, tdLabel(info));
+  const right = canEd && jp ? `<button class="btn small" type="button" data-act="prnew" data-k="joint">복사해서 편집</button>` : canEd && plan ? `${edit ? `<label class="check"><input type="checkbox" data-act="prpub" ${plan.published ? "checked" : ""}> 선수에게 공개</label>` : ""}<button class="btn ${edit ? "primary" : ""} small" type="button" data-act="predit">${edit ? "완료" : "편집"}</button>` : "";
+  const head = dayHead(date, (plan && plan.title) || "훈련 계획", right, op ? openLabel(op) + (jp ? ` · ${jp.team === "women" ? "여자부" : "남자부"} 계획` : "") : tdLabel(info));
   if (!plan) return `${chips}<section class="sec dayv">${head}
     ${canEd ? `<div class="panel pr-empty"><p>훈련 계획 없음</p><div class="row"><button class="btn primary" type="button" data-act="prnew" data-k="tpl">기본 틀로 시작</button>${Object.keys(state.practice).some(d => d < date) ? `<button class="btn" type="button" data-act="prnew" data-k="copy">지난 훈련 복사</button>` : ""}<button class="btn" type="button" data-act="prnew" data-k="blank">빈 계획</button></div>
       </div>` : emptyLine("훈련 계획 미공개")}</section>`;
   const total = plan.blocks.reduce((a, b) => a + (Number(b.minutes) || prMin(b)), 0);
   // 보기: 시작 시각이 붙은 흐름(18:00 → 18:20 …)
-  const m0 = (info.teamTime || "18:00").match(/(\d{1,2}):(\d{2})/) || [0, 18, 0];
+  const m0 = ((op && op.start) || info.teamTime || "18:00").match(/(\d{1,2}):(\d{2})/) || [0, 18, 0];
   let clock = Number(m0[1]) * 60 + Number(m0[2]);
   const hhmm = x => `${Math.floor(x / 60) % 24}:${String(x % 60).padStart(2, "0")}`;
   const blocks = plan.blocks.map((b, bi) => {
@@ -671,8 +679,8 @@ function viewPractice() {
   return `${chips}<section class="sec dayv">${head}
     ${edit ? `<form class="f panel pr-meta" id="prMetaForm" data-d="${date}"><div class="fields"><label class="fl">제목<input id="pr-title" maxlength="60" value="${esc(plan.title)}" placeholder="예: 리시브 집중"></label><label class="fl wide">목표<input id="pr-goal" maxlength="200" value="${esc(plan.goal)}" placeholder="예: 서브 리시브 A패스 60% 이상"></label></div><div class="row"><button class="btn" type="submit">저장</button><button class="btn link small danger" type="button" data-act="prwipe">계획 지우기</button></div></form>`
       : `${plan.goal ? `<p class="pr-goal"><span>목표</span>${esc(plan.goal)}</p>` : ""}`}
-    <p class="small muted pr-meta-line">${plan.blocks.length}개 블록 · 약 ${total}분${!plan.published ? " · 선수에게 아직 안 보임" : ""}</p>
-    ${canEd && info.slot === "team" && total !== prSpan(date) ? `<p class="pr-gap">${hhmm(clock)} 종료 · ${hhmm(clock + prSpan(date) - total)}까지 ${total < prSpan(date) ? `${prSpan(date) - total}분 남음` : `${total - prSpan(date)}분 초과`}${total < prSpan(date) && edit ? `<button type="button" class="btn link small" data-act="prfit">게임으로 채우기</button>` : ""}</p>` : ""}
+    <p class="small muted pr-meta-line">${plan.blocks.length}개 블록 · 약 ${total}분${plan.published === false ? " · 선수에게 아직 안 보임" : ""}</p>
+    ${canEd && !jp && (info.slot === "team" || op) && total !== prSpan(date) ? `<p class="pr-gap">${hhmm(clock)} 종료 · ${hhmm(clock + prSpan(date) - total)}까지 ${total < prSpan(date) ? `${prSpan(date) - total}분 남음` : `${total - prSpan(date)}분 초과`}${total < prSpan(date) && edit ? `<button type="button" class="btn link small" data-act="prfit">게임으로 채우기</button>` : ""}</p>` : ""}
     ${edit ? `<div class="pr-list">${blocks || emptyLine("블록 없음")}</div>` : blocks ? `<ol class="pr-tl">${blocks}<li class="tl-end"><span class="tl-t num">${hhmm(clock)}</span><span class="small muted">끝</span></li></ol>` : emptyLine("블록 없음")}
     ${state.videos.filter(v => v.date === date).map(v => vidCard(v, state.vidOpen === v.id)).join("")}
     ${me && date <= iso(today()) ? `<button class="btn" type="button" data-act="notego" data-d="${date}">이날 훈련 노트 쓰기</button>` : ""}
@@ -1456,7 +1464,7 @@ function openPainMonth(pid) {
 function todoHtml(me, line) {
   const t = iso(today()), i = infoFor(me.id, t);
   let plan = null; try { plan = planOn(me, t); } catch (e) { /* 계산 실패 */ }
-  const pr = isTeamDay(i) && state.practice[t] && state.practice[t].published !== false ? `<button type="button" class="td-row td-pr" data-act="prgo" data-d="${t}"><span>오늘 <b>훈련 계획</b></span><span class="go" aria-hidden="true">›</span></button>` : "";
+  const pr = (isTeamDay(i) || prOpen(t)) && ((state.practice[t] && state.practice[t].published !== false) || jointPlan(t)) ? `<button type="button" class="td-row td-pr" data-act="prgo" data-d="${t}"><span>오늘 <b>훈련 계획</b></span><span class="go" aria-hidden="true">›</span></button>` : "";
   const phys = plan && plan.slot !== "rest" && !(isTeamDay(i) && plan.slot === i.slot) && plan.title !== line ? `<button type="button" class="td-row td-go" data-act="view" data-v="train"><span>피지컬 · <b>${esc(plan.title)}</b></span><span class="go" aria-hidden="true">›</span></button>` : "";
   return pr || phys ? `<div class="todo-card">${pr}${phys}</div>` : "";
 }
@@ -2249,7 +2257,7 @@ function attendLi({ date, i, open, guest }, me) {
         <div class="at-side">${on ? `<span class="chip ok">참가 ${esc(guestTime(on))}</span>` : ""}${me && date >= t ? `<button type="button" class="btn small vote-btn ${on ? "" : "primary"}" data-act="guestgo" data-d="${date}">${on ? "수정" : "참가"}</button>` : ""}</div></li>`;
     }
     const gs = !open && can("attend") ? state.guestList[date] || [] : [];
-    const when = `<div class="at-when"><b>${longDate(parseD(date))}</b><span class="small muted">${esc(open ? openLabel(open) : tdLabel(i))}</span>${!open && state.practice[date] ? `<button type="button" class="btn link small pr-link" data-act="prgo" data-d="${date}">훈련 계획</button>` : ""}</div>`;
+    const when = `<div class="at-when"><b>${longDate(parseD(date))}</b><span class="small muted">${esc(open ? openLabel(open) : tdLabel(i))}</span>${state.practice[date] || (open && jointPlan(date)) ? `<button type="button" class="btn link small pr-link" data-act="prgo" data-d="${date}">훈련 계획</button>` : ""}</div>`;
     const guestHtml = gs.length ? `<p class="at-names small"><span class="chip">${esc(state.guest ? state.guest.team.label : "다른 팀")} ${gs.length}</span> ${gs.map(x => `${esc(x.name)}${x.pos ? ` <span class="muted">${esc(x.pos)}</span>` : ""}${x.start ? ` <span class="muted">${esc(guestTime(x))}</span>` : ""}`).join(" · ")}</p>` : "";
     if (open) {
       const going = sortedPlayers().filter(p => open.votes[p.id] === true), mine = me ? open.votes[me.id] : undefined;
@@ -3844,6 +3852,7 @@ document.addEventListener("click", async ev => {
   if (act === "prnew") {
     const d = prDateNow(), k = b.dataset.k, prev = Object.keys(state.practice).filter(x => x < d).sort().at(-1);
     state.prEdit = true;
+    if (k === "joint") { const jp = jointPlan(d); if (!jp) return; return prSave(d, p => { p.blocks = JSON.parse(JSON.stringify(jp.blocks)); p.title = jp.title; p.goal = jp.goal; }); }
     return prSave(d, p => { p.blocks = k === "tpl" ? prFit(PRACTICE_TEMPLATE(), d) : k === "copy" && prev ? JSON.parse(JSON.stringify(state.practice[prev].blocks)) : []; if (k === "copy" && prev) { p.title = state.practice[prev].title; p.goal = state.practice[prev].goal; } });
   }
   if (act === "prfit") return prSave(prDateNow(), p => { prFit(p.blocks, prDateNow()); });
@@ -4612,14 +4621,15 @@ async function loadAll(soft) {
       sb.rpc("team_votes"),
       sb.rpc("team_part", { since: [iso(addDays(today(), -120)), seasonRange().from].sort()[0] }), // 늦참 · 조퇴 명단(시각만)은 모두
       sb.rpc("joint_votes", { d1: iso(addDays(today(), -14)), d2: iso(addDays(today(), 60)) }), // 방학 합동 자율 훈련 다른 팀 투표
+      sb.rpc("joint_plans", { d1: iso(addDays(today(), -14)), d2: iso(addDays(today(), 60)) }), // 그날 다른 팀 훈련 계획
     ];
     if (state.coach) q.push(sb.from("profiles").select("*").order("created_at"));
     const res = await Promise.all(q);
-    const [pl, ts, hl, lg, pcs, evq, lq, toq, dpq, frq, abq, nq, enq, ptq, ctq, peq, pvq, ppq, vdq, tnq, osq, ovq, vtq, cuq, ctmq, cmq, caq, cpq, tmq, gcq, gvq, glq, vlq, tabq, tvq, tpq, jvq] = res, pr = state.coach ? res[37] : null;
+    const [pl, ts, hl, lg, pcs, evq, lq, toq, dpq, frq, abq, nq, enq, ptq, ctq, peq, pvq, ppq, vdq, tnq, osq, ovq, vtq, cuq, ctmq, cmq, caq, cpq, tmq, gcq, gvq, glq, vlq, tabq, tvq, tpq, jvq, jpq] = res, pr = state.coach ? res[38] : null;
     for (const r of [pl, ts, hl, lg]) if (r.error) throw r.error;
     const rows = r => r && !r.error && Array.isArray(r.data) ? r.data : [];
     raw = { players: pl.data, tests: ts.data, health: hl.data, logs: lg.data, pain_checks: rows(pcs), events: evq && !evq.error ? evq.data : null,
-      lift_sets: rows(lq), team_off: rows(toq), day_picks: rows(dpq), friendlies: rows(frq), absences: rows(abq), notices: rows(nq), entries: rows(enq), practice_times: rows(ptq), player_contacts: rows(ctq), program_edits: rows(peq), player_private: rows(pvq), practice_plans: rows(ppq), videos: rows(vdq), training_notes: rows(tnq), open_sessions: rows(osq), open_votes: rows(ovq), event_votes: rows(vtq), cups: rows(cuq), cup_teams: rows(ctmq), cup_matches: rows(cmq), cup_avail: rows(caq), cup_photos: rows(cpq), terms: rows(tmq), guest_cal: gcq && !gcq.error ? gcq.data : null, guest_votes: rows(gvq), guest_list: rows(glq), vote_late: rows(vlq), team_absent: rows(tabq), team_votes: rows(tvq), team_part: rows(tpq), joint_votes: rows(jvq), profiles: pr && !pr.error ? pr.data : [],
+      lift_sets: rows(lq), team_off: rows(toq), day_picks: rows(dpq), friendlies: rows(frq), absences: rows(abq), notices: rows(nq), entries: rows(enq), practice_times: rows(ptq), player_contacts: rows(ctq), program_edits: rows(peq), player_private: rows(pvq), practice_plans: rows(ppq), videos: rows(vdq), training_notes: rows(tnq), open_sessions: rows(osq), open_votes: rows(ovq), event_votes: rows(vtq), cups: rows(cuq), cup_teams: rows(ctmq), cup_matches: rows(cmq), cup_avail: rows(caq), cup_photos: rows(cpq), terms: rows(tmq), guest_cal: gcq && !gcq.error ? gcq.data : null, guest_votes: rows(gvq), guest_list: rows(glq), vote_late: rows(vlq), team_absent: rows(tabq), team_votes: rows(tvq), team_part: rows(tpq), joint_votes: rows(jvq), joint_plans: rows(jpq), profiles: pr && !pr.error ? pr.data : [],
       me: { role: state.role, player_id: state.myPid, team: TEAM.id, super: !!state.superAdmin, teamObj: { id: TEAM.id, label: TEAM.label, net: TEAM.net, swap: TEAM.swap } } };
     // 기기에 남기는 사본에는 연락처와 다른 사람 키·몸무게를 넣지 않음
     lsSet(snapKey(), { ...raw, training_notes: (raw.training_notes || []).filter(r => r.player_id === state.myPid), player_contacts: (raw.player_contacts || []).filter(r => r.player_id === state.myPid), player_private: (raw.player_private || []).filter(r => r.player_id === state.myPid) }); state.net = true;
@@ -4661,6 +4671,7 @@ function buildState(raw) {
   const jo = {};
   for (const r of raw.joint_votes || []) (jo[r.date] = jo[r.date] || []).push({ name: r.name, team: r.team_id, going: !!r.going, mode: r.going && r.mode || "", at: r.going ? hhmm(r.at_time) : "" });
   state.jointOther = jo;
+  state.jointPlans = Object.fromEntries((raw.joint_plans || []).map(r => [r.date, { team: r.team_id, title: r.title || "", goal: r.goal || "", blocks: Array.isArray(r.blocks) ? r.blocks : [] }]));
   state.late = (raw.vote_late || []).map(r => ({ id: r.id, pid: r.player_id, kind: r.kind, date: r.date, ref: r.ref_id, what: r.what, mode: r.mode || "", reason: r.reason, at: r.created_at, seen: !!r.seen_at }));
   const ev = {};
   const evp = {};

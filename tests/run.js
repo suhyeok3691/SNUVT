@@ -2283,6 +2283,19 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     await p.click('#openForm button[type="submit"]'); await p.waitForTimeout(500);
     assert.deepStrictEqual(await p.evaluate(() => (window.__rpcs || []).filter(x => x[0] === "joint_set").at(-1)[1]), { d: "2026-12-21", st: "14:00", en: "18:00", cancel: null });
     assert.deepStrictEqual(await a.writes("open_sessions"), [], "직접 쓰지 않음");
+    // 자율 훈련 날도 훈련 계획(짜기 · 보기), 합동 날 다른 팀 공개 계획
+    await p.evaluate(async () => { __db.joint_plans = [{ team_id: "women", date: "2026-12-17", title: "여자부 리시브", goal: "", blocks: [{ title: "리시브", minutes: 30, groups: [{ name: "전체", drills: [{ n: "리시브", m: 30 }] }] }] }]; await loadAll(true); });
+    await a.go("practice"); await p.waitForTimeout(300);
+    const pd = await p.evaluate(() => ({ days: practiceDays().map(x => x.date), now: prDateNow(), span: prSpan("2026-12-16") }));
+    assert.ok(pd.days.includes("2026-12-16") && pd.days.includes("2026-12-17"), "자율 훈련 날도 계획 날"); assert.strictEqual(pd.now, "2026-12-16"); assert.strictEqual(pd.span, 240);
+    assert.match(await a.text("main"), /남녀 합동/);
+    await p.click('[data-act="prnew"][data-k="tpl"]'); await p.waitForTimeout(400);
+    assert.match(JSON.stringify(await a.writes("practice_plans")), /2026-12-16/, "자율 훈련 날 계획 저장");
+    await p.evaluate(() => { state.prEdit = false; state.prDate = "2026-12-17"; render(); }); await p.waitForTimeout(300);
+    const jt = await a.text("main");
+    assert.match(jt, /여자부 리시브/); assert.match(jt, /여자부 계획/); assert.match(jt, /복사해서 편집/);
+    await p.click('[data-act="prnew"][data-k="joint"]'); await p.waitForTimeout(400);
+    assert.match(JSON.stringify((await a.writes("practice_plans")).at(-1)), /여자부 리시브/, "복사해서 우리 계획");
     clean(a); await a.ctx.close();
   },
   async fresh(b) {

@@ -3588,3 +3588,15 @@ $$;
 -- 2026-12-11 대회 전 필참 요일(0 = 월 … 6 = 일). null = 그 학기 정규 훈련 요일
 alter table public.events add column if not exists must_days smallint[];
 alter table public.events add constraint events_must_days_check check (must_days is null or must_days <@ array[0,1,2,3,4,5,6]::smallint[]);
+
+-- 2026-12-12 방학 합동 자율 훈련 날 다른 팀 훈련 계획(공개한 것만) 보기
+create or replace function public.joint_plans(d1 date, d2 date)
+returns table (team_id text, date date, title text, goal text, blocks jsonb)
+language sql stable security definer set search_path = '' as $$
+  select p.team_id, p.date, p.title, p.goal, p.blocks
+  from public.practice_plans p
+  where private.is_member() and p.published and p.date between d1 and d2 and p.team_id <> private.my_team()
+    and exists (select 1 from public.open_sessions o where o.joint and not o.canceled and o.date = p.date and o.team_id = p.team_id)
+$$;
+revoke all on function public.joint_plans(date, date) from public, anon;
+grant execute on function public.joint_plans(date, date) to authenticated;
