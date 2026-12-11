@@ -2236,7 +2236,7 @@ function openTermForm(id) {
 // 추가 창 (아래에서 올라옴)
 const FORMS = {
   event: ["일정 추가", `<form class="f" id="eventForm" data-close="1"><div class="fields">
-      <div class="fl wide bg-in"><label class="fl">배구구 주소<input id="ev-bg" inputmode="url" autocomplete="off"></label><button type="button" class="btn small" data-act="bgload">불러오기</button></div>
+      <div class="bg-in"><label class="fl">배구구 주소<input id="ev-bg" inputmode="url" autocomplete="off"></label><button type="button" class="btn small" data-act="bgload">불러오기</button></div>
       <label class="fl">이름<input id="ev-name" required maxlength="40" placeholder="예: KUSF 중부 예선"></label>
       <label class="fl">종류<select id="ev-kind">${Object.entries(EVENT_KINDS).filter(([k]) => k !== "semstart" && k !== "termend").map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select></label>
       <label class="fl">방식<select id="ev-fmt"><option value="6">6인제</option><option value="9">9인제</option></select></label>
