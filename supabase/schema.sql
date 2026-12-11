@@ -3382,3 +3382,78 @@ begin
   end if;
   return r;
 end $$;
+
+-- 2026-12-11 늦참 · 조퇴: 정규 훈련(absences) · 자율 훈련(open_votes) · 대회 · 교류전(event_votes)
+alter table public.absences add column if not exists mode text not null default 'out';
+alter table public.absences add column if not exists at_time time;
+alter table public.absences add constraint absences_mode_check check (mode in ('out', 'late', 'early') and (mode = 'out' or at_time is not null));
+alter table public.open_votes add column if not exists mode text;
+alter table public.open_votes add column if not exists at_time time;
+alter table public.open_votes add constraint open_votes_mode_check check ((mode is null or (going and mode in ('late', 'early') and at_time is not null)));
+alter table public.event_votes add column if not exists mode text;
+alter table public.event_votes add column if not exists at_time time;
+alter table public.event_votes add constraint event_votes_mode_check check ((mode is null or (going and mode in ('late', 'early') and at_time is not null)));
+alter table public.vote_late add column if not exists mode text;
+alter table public.vote_late add constraint vote_late_mode_check check (mode is null or mode in ('late', 'early'));
+
+-- 불참 명단(사유 없이)은 진짜 불참만
+create or replace function public.team_absent(since date)
+returns table (player_id uuid, date date)
+language sql stable security definer set search_path = '' as $$
+  select a.player_id, a.date from public.absences a
+  where private.is_member() and a.date >= since and a.mode = 'out'
+    and private.player_team(a.player_id) = private.my_team()
+$$;
+
+-- 늦참 · 조퇴 명단(시각만, 사유 없이)은 팀 모두
+create or replace function public.team_part(since date)
+returns table (kind text, ref_id uuid, player_id uuid, date date, mode text, at_time time)
+language sql stable security definer set search_path = '' as $$
+  select 'abs', null::uuid, a.player_id, a.date, a.mode, a.at_time from public.absences a
+  where private.is_member() and a.date >= since and a.mode <> 'out'
+    and private.player_team(a.player_id) = private.my_team()
+  union all
+  select v.kind, v.ref_id, v.player_id, null::date, v.mode, v.at_time from public.event_votes v
+  where private.is_member() and v.mode is not null
+    and private.player_team(v.player_id) = private.my_team()
+$$;
+revoke all on function public.team_part(date) from public, anon;
+grant execute on function public.team_part(date) to authenticated;
+
+-- 자율 훈련: 참 · 불참이 같아도 늦참 · 조퇴 · 시각이 바뀌면 마감 규칙
+create or replace function private.vote_late_guard() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare r record; d date; sid uuid;
+begin
+  if tg_op = 'DELETE' then r := old; else r := new; end if;
+  if r.player_id is distinct from private.my_player_id() then return r; end if;
+  if tg_table_name = 'absences' then d := r.date;
+  else
+    sid := r.session_id;
+    if tg_op = 'UPDATE' then
+      if new.going = old.going then
+        if new.mode is not distinct from old.mode then
+          if new.at_time is not distinct from old.at_time then return r; end if;
+        end if;
+      end if;
+    end if;
+    select o.date into d from public.open_sessions o where o.id = sid;
+  end if;
+  if d is null or d < (now() at time zone 'Asia/Seoul')::date or now() < private.vote_due(d, sid) then return r; end if;
+  if not exists (select 1 from public.vote_late l where l.player_id = r.player_id and l.date = d and l.ref_id is not distinct from sid
+    and l.kind = case when tg_table_name = 'absences' then 'abs' else 'open' end and l.created_at > now() - interval '10 minutes') then
+    raise exception 'vote_late' using errcode = 'P0001';
+  end if;
+  return r;
+end $$;
+
+create or replace function private.vote_late_push() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare nm text;
+begin
+  select name into nm from public.players where id = new.player_id;
+  perform private.push_call('late', jsonb_build_object('team', new.team_id, 'title',
+    coalesce(nm, '') || ' · ' || to_char(new.date, 'FMMM/FMDD') || ' ' || case new.kind when 'abs' then '정규 훈련' else '자율 훈련' end
+    || ' ' || case when new.mode = 'late' then '늦참' when new.mode = 'early' then '조퇴' when new.what = 'out' then '불참' when new.what = 'in' then '참석' else '수정' end || ' · ' || new.reason));
+  return new;
+end $$;

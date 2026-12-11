@@ -982,6 +982,55 @@ const SUITES = {
     clean(a); await a.ctx.close();
   },
   // 상대 분석 리포트: 리포트 탭 → + 리포트(팀 · 기간 · 종류) → 숫자 칸 자동(선수 · 서브 순서 · 로테 강약 · 서브 타깃) · 글 칸 저장 · 경기 빼기
+  // 늦참 · 조퇴(2026-12-11): 정규 훈련 · 대회 투표에 늦참 · 조퇴 + 시각(필수) · 사유 → 출석률은 참, 늦참 · 조퇴 횟수 따로 · 오늘 출석 "19:30 도착" · 부원은 시각만(사유 X)
+  async latevote(b) {
+    const a = await openApp(b, "player", { now: new Date("2026-11-04T10:00:00+09:00") }), p = a.page;
+    const d = await p.evaluate(() => upcoming("2026-11-10", 14).find(u => !u.open && !u.guest && u.i.slot === "team" && !u.i.teamOff).date);
+    await p.evaluate(d => openAbsent(d), d); await p.waitForTimeout(200);
+    assert.ok(await p.$('#absForm input[name="abs-m"][value="out"]:checked'), "처음엔 불참");
+    assert.ok(await p.$("#sheet .abs-time[hidden]"), "불참이면 시각 칸 숨김");
+    await p.click('#absForm input[name="abs-m"][value="late"]');
+    assert.strictEqual(await p.$("#sheet .abs-time[hidden]"), null, "늦참 = 시각 칸");
+    await p.click('#absForm button[type="submit"]'); await p.waitForTimeout(300);
+    assert.deepStrictEqual(await a.writes("absences"), [], "시각 없으면 안 냄");
+    assert.ok(await p.$(".dtp-bg:not([hidden])"), "시각 고르기 창 뜸"); await p.keyboard.press("Escape"); await p.waitForTimeout(150);
+    await p.evaluate(() => { document.getElementById("abs-t").value = "19:30"; }); await p.click('#absForm button[type="submit"]'); await p.waitForTimeout(400);
+    const w = (await a.writes("absences")).at(-1)[2];
+    assert.deepStrictEqual([w.mode, w.at_time, w.date], ["late", "19:30", d]);
+    await p.evaluate(async d => { window.__db.absences = [{ id: "ab1", player_id: "p2", date: d, mode: "late", at_time: "19:30:00", reason: "class", note: "" }]; state.dirty = false; await loadAll(); }, d);
+    assert.deepStrictEqual(await p.evaluate(d => [absOf("p2", d), partOf("p2", d).mode, partOf("p2", d).at], d), [null, "late", "19:30"], "늦참은 불참 아님");
+    // 홈 투표 줄: 참 · 늦참 · 조퇴 · 불참 → 조퇴 누르면 창(시각 칸) → 저장
+    await a.go("home");
+    assert.deepStrictEqual(await p.$$eval('.vote-seg.four', l => l.length > 0 ? [...l[0].querySelectorAll("button")].map(x => x.textContent) : []), ["참", "늦참", "조퇴", "불참"]);
+    await p.click('.vote-seg.four [data-go="early"]'); await p.waitForTimeout(300);
+    assert.ok(await p.$('#voteForm input[value="early"]:checked') && !(await p.$("#voteForm .vote-time[hidden]")) && !(await p.$("#voteForm .vote-why[hidden]")), "조퇴 = 시각 · 사유");
+    assert.match(await a.text("#voteForm .vote-time"), /조퇴 시각/);
+    await p.evaluate(() => { document.getElementById("vt-t").value = "20:30"; }); await p.click("#voteForm .vote-save"); await p.waitForTimeout(400);
+    const v = (await a.writes("event_votes")).at(-1)[2];
+    assert.deepStrictEqual([v.going, v.mode, v.at_time, !!v.reason], [true, "early", "20:30", true]);
+    clean(a); await a.ctx.close();
+    // 관리자: 오늘 출석 "19:30 도착" + 사유 · 출석률 참 + 늦참 1
+    const c = await openApp(b, "coach", { now: new Date("2026-11-04T10:00:00+09:00") }), q = c.page;
+    const r = await q.evaluate(async () => { const db = window.__db, td = attSessions("2026-10-01", "2026-10-31").filter(s => s.k === "team").map(s => s.d);
+      db.absences = [{ id: "ab1", player_id: "p2", date: "2026-11-04", mode: "late", at_time: "19:30:00", reason: "class", note: "" }, { id: "ab2", player_id: "p2", date: td[0], mode: "early", at_time: "20:00:00", reason: "personal", note: "" }];
+      state.dirty = false; await loadAll();
+      const x = attRows("last").rows.find(y => y.p.id === "p2");
+      return { today: todayAbsHtml(), go: x.go, no: x.no, early: x.early, n: x.n, who: (openAttWho("2026-11-04"), document.querySelector("#sheet .vote-who").innerText) + (closeSheet(), "") }; });
+    assert.match(r.today, /홍길동[^]*19:30 도착[^]*수업·시험/); assert.doesNotMatch(r.today, /불참 1/);
+    assert.deepStrictEqual([r.go, r.no, r.early], [r.n, 0, 1], "조퇴도 참");
+    assert.match(r.who, /홍길동\s*19:30 도착/);
+    await c.go("report"); await q.click('[data-act="attper"][data-k="last"]'); await q.waitForTimeout(200);
+    assert.match(await c.text(".att-list"), /홍길동 참 \d+\/\d+ · 조퇴 1/);
+    clean(c); await c.ctx.close();
+    // 부원: 남의 늦참은 이름 · 시각만(사유 없음)
+    const m = await openApp(b, "player", { now: new Date("2026-11-04T10:00:00+09:00") }), mp = m.page;
+    const h = await mp.evaluate(async () => { const db = window.__db; db.absences = []; db.team_part = [{ kind: "abs", ref_id: null, player_id: "p1", date: "2026-11-04", mode: "late", at_time: "19:30:00" }, { kind: "event", ref_id: "e1", player_id: "p1", date: null, mode: "late", at_time: "10:00:00" }];
+      db.event_votes = []; db.team_votes = [{ kind: "event", ref_id: "e1", player_id: "p1", going: true }];
+      state.dirty = false; await loadAll(); return { li: attendLi(upcoming("2026-11-04", 3).find(u => u.date === "2026-11-04" && !u.open && !u.guest), playerOf("p2")), who: voteWhoHtml("event", "e1") }; });
+    assert.match(h.li, /최수혁[^]*19:30 도착/); assert.doesNotMatch(h.li, /불참 1|수업/);
+    assert.match(h.who, /최수혁<small>10:00 도착<\/small>/);
+    clean(m); await m.ctx.close();
+  },
   // 불참 명단은 부원도 봄(이름만), 사유는 attend만 — 서버 RPC team_absent · team_votes(사유 없음) + 본인 · attend 표
   async absnames(b) {
     const a = await openApp(b, "player"), p = a.page;
@@ -991,7 +1040,7 @@ const SUITES = {
       state.dirty = false; await loadAll();
       return { li: attendLi(upcoming(iso(today()), 14).find(u => u.date === x.date && !u.open && !u.guest), playerOf("p2")), who: voteWhoHtml("event", "e1"), v: evVotesOf("event", "e1").p1 }; });
     assert.match(r.li, /불참 1/); assert.match(r.li, /최수혁/); assert.ok(!/수업|기타|null/.test(r.li), r.li);
-    assert.match(r.who, /최수혁/); assert.deepStrictEqual(r.v, { going: false, reason: "", note: "" });
+    assert.match(r.who, /최수혁/); assert.deepStrictEqual(r.v, { going: false, reason: "", note: "", mode: "", at: "" });
     clean(a); await a.ctx.close();
     const c = await openApp(b, "coach"), q = c.page;
     const h = await q.evaluate(async () => { const db = window.__db, x = upcoming(iso(today()), 14).find(u => !u.open && !u.guest && u.i.slot !== "friendly");

@@ -249,11 +249,11 @@ function myVoteRows() {
     for (const x of voteItems()) {
       if (x.kind === "friendly" && !frIn(frById(x.id), me.id)) continue; // 지정 투표에서 빠진 교류전
       const v = evVotesOf(x.kind, x.id)[me.id];
-      rows.push({ d: x.d, todo: !v, html: line(x.name, x.when, voteSeg(x.kind, x.id, v ? (v.going ? "go" : "no") : "")) });
+      rows.push({ d: x.d, todo: !v, html: line(x.name, x.when, voteSeg(x.kind, x.id, vCur(v))) });
     }
     for (const [d, os] of Object.entries(state.opens)) if (d >= t && d <= dAdd(t, 14)) for (const o of os) {
       const v = o.votes[me.id];
-      rows.push({ d, todo: v === undefined, html: line("자율 훈련", `${md(parseD(d))}${o.start ? " " + o.start : ""}`, voteSeg("open", o.id, v === true ? "go" : v === false ? "no" : "")) });
+      rows.push({ d, todo: v === undefined, html: line("자율 훈련", `${md(parseD(d))}${o.start ? " " + o.start : ""}`, voteSeg("open", o.id, oCur(o, me.id))) });
     }
     for (const c of state.cups || []) {
       const days = cupDays(c).filter(d => d >= t); if (!days.length) continue;

@@ -2512,6 +2512,18 @@ button.chip-btn:hover { filter: brightness(.95); }
 :root[data-ui="soft"] .act-list button { border: 0; background: transparent; font: inherit; font-size: 16px; font-weight: 600; color: var(--ink); text-align: left; padding: 15px 16px; cursor: pointer; }
 :root[data-ui="soft"] .act-list button + button { border-top: 1px solid var(--line); }
 :root[data-ui="soft"] .act-list button.danger { color: var(--crit); }
+/* 늦참 · 조퇴 (2026-12-11) */
+.vote-pick.four { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.vote-pick.three { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.vote-pick.four span, .vote-pick.three span { font-size: 15.5px; }
+.vote-pick span.part { color: var(--ink); }
+.vote-pick input:checked + .part { background: color-mix(in srgb, var(--fill) 14%, var(--surface)); border-color: var(--fill); color: var(--fill); }
+.vote-time, .abs-time { margin: 10px 0 12px; display: block; }
+.vote-time[hidden], .abs-time[hidden] { display: none; }
+:root[data-ui="soft"] .vote-seg.four button { min-width: 0; padding: 0 9px; }
+.vote-btn.voted.go.part, :root[data-ui="soft"] .vote-seg button.on.go.part { background: color-mix(in srgb, var(--fill) 14%, var(--surface)); color: var(--fill); }
+.chip.part, :root[data-ui="soft"] .chip.ok.part { border-color: transparent; background: color-mix(in srgb, var(--fill) 10%, var(--surface)); color: var(--fill); }
+:root[data-ui="soft"] .att-miss em.late, :root[data-ui="soft"] .att-miss em.early { color: var(--fill); }
 </style>
 </head>
 <body>
@@ -2537,11 +2549,11 @@ button.chip-btn:hover { filter: brightness(.95); }
 <script src="js/guide.js?v=199"></script>
 <script src="js/motion.js?v=7"></script>
 <script src="js/library.js?v=200"></script>
-<script src="js/campus.js?v=209"></script>
+<script src="js/campus.js?v=210"></script>
 <script src="js/court.js?v=259"></script>
 <script src="js/live.js?v=255"></script>
 <script src="js/report.js?v=10"></script>
 <script src="js/money.js?v=9"></script>
-<script src="js/app.js?v=372"></script>
+<script src="js/app.js?v=373"></script>
 </body>
 </html>
