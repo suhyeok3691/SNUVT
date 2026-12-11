@@ -3584,3 +3584,7 @@ language sql stable security definer set search_path = '' as $$
     from public.open_sessions o where o.id = sid), w.due) end
   from w
 $$;
+
+-- 2026-12-11 대회 전 필참 요일(0 = 월 … 6 = 일). null = 그 학기 정규 훈련 요일
+alter table public.events add column if not exists must_days smallint[];
+alter table public.events add constraint events_must_days_check check (must_days is null or must_days <@ array[0,1,2,3,4,5,6]::smallint[]);

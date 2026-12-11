@@ -247,11 +247,12 @@ const obOn = date => normEvents(events()).find(e => e.kind === "ob" && evOn(e, d
 const evTime = e => e && e.t1 ? e.t1 + (e.t2 ? "–" + e.t2 : "") : ""; // 대회 · 일정 시각 (예: 09:00–18:00)
 const evWhen = (e, one = d => shortDate(parseD(d)), sep = "–") => e.dates && e.dates.length > 1 ? e.dates.map(d => md(parseD(d))).join(" · ") : e.start === e.end ? one(e.start) : `${md(parseD(e.start))}${sep}${md(parseD(e.end))}`;
 /* 방학(종강(보강 끝) 다음 날 ~ 다음 학기 개강 전날) = 자율 훈련: 남녀부 합동, 월 · 수 · 목 · 금, 정규 훈련 없음.
- * 대회(주요 · 기타) 전 N주(events.must_weeks, 기본 2) ~ 대회 끝은 필참: 월 · 수 · 목 · 금 정규 훈련 */
+ * 대회(주요 · 기타) 전 N주(events.must_weeks, 기본 2) ~ 대회 끝은 필참: 정규 훈련(요일 events.must_days, 없으면 그 학기 정규 훈련 요일) */
 const VAC_DOW = [0, 2, 3, 4];
+const semTeamDays = date => weekOf(semesterOf(mondayOf(date))).map((x, k) => x === "team" ? k : -1).filter(k => k >= 0); // 그 학기 정규 훈련 요일(0 = 월)
 let _vacKey = null, _vacR = null;
 function vacRanges() {
-  const evs = normEvents(events()), key = evs.map(e => e.kind + e.start + e.end + (e.must ?? "")).join(",");
+  const evs = normEvents(events()), key = evs.map(e => e.kind + e.start + e.end + (e.must ?? "") + (e.mdays || "")).join(",");
   if (key === _vacKey) return _vacR;
   const te = evs.filter(e => e.kind === "termend").map(e => e.start), ss = evs.filter(e => e.kind === "semstart").map(e => e.start);
   const pick = (l, y, a, b) => l.filter(d => d.slice(0, 4) === String(y) && d.slice(5, 7) >= a && d.slice(5, 7) <= b).sort()[0];
@@ -271,11 +272,11 @@ function vacOn(date) {
   const r = vacRanges();
   if (!r.out.some(v => v.start <= date && date <= v.end)) return null;
   const c = r.comps.find(x => x.from <= date && date <= x.to && (x.e.must ?? 2) > 0);
-  return { must: c ? c.e.name : "" };
+  return { must: c ? c.e.name : "", days: c ? c.e.mdays || semTeamDays(date) : [] };
 }
 // 방학 합동 자율 훈련 날(필참 · 대회 · 교류전 · 훈련 없음 아닌 월 · 수 · 목 · 금)
 // 정규 훈련 날(훈련 없음 · 교류전 따지기 전): 방학엔 필참 주의 월 · 수 · 목 · 금만
-const baseTeam = date => { const i = seasonDay(date, events()), v = ["match", "tryout"].includes(i.slot) ? null : vacOn(date); return v ? !!v.must && VAC_DOW.includes(i.d) : i.slot === "team"; };
+const baseTeam = date => { const i = seasonDay(date, events()), v = ["match", "tryout"].includes(i.slot) ? null : vacOn(date); return v ? !!v.must && v.days.includes(i.d) : i.slot === "team"; };
 const vacJointOn = date => { const v = vacOn(date); if (!v || v.must || !VAC_DOW.includes(dDiff(date, mondayOf(date)))) return false; const i = infoOn(date); return !i.cup && !i.ob && !["match", "tryout", "friendly"].includes(i.slot) && !state.teamOff[date]; };
 const infoOn = date => {
   let i = seasonDay(date, events()); const off = state.teamOff[date], f = friendlyOn(date), cp = cupOn(date);
@@ -285,7 +286,7 @@ const infoOn = date => {
   if (ob && !["match", "tryout"].includes(i.slot)) return { ...i, slot: "friendly", baseSlot: i.slot, friendly: { id: null, opponent: "OB전", format: "6", start: "", end: "", place: "", note: "" }, ob, measure: false };
   if (f && !["match", "tryout"].includes(i.slot)) return { ...i, slot: "friendly", baseSlot: i.slot, friendly: f, measure: false };
   const vc = ["match", "tryout"].includes(i.slot) ? null : vacOn(date);
-  if (vc && vc.must && VAC_DOW.includes(i.d)) i = { ...i, slot: "team", baseSlot: i.slot, vacMust: vc.must };
+  if (vc && vc.must && vc.days.includes(i.d)) i = { ...i, slot: "team", baseSlot: i.slot, vacMust: vc.must };
   else if (vc && i.slot === "team") return { ...i, teamOff: true, teamOffNote: "방학", vac: true, near: [seasonDay(dAdd(date, -1), events()).slot, seasonDay(dAdd(date, 1), events()).slot] };
   if (i.slot === "team" && !off) { const tt = teamTimeOn(date); return { ...i, teamTime: timeTxt(tt), teamTimeNote: state.ptimes[date] ? state.ptimes[date].note || "시간 바뀜" : "" }; }
   if (!off || i.slot !== "team") return i;
@@ -1980,6 +1981,7 @@ const FORMS = {
       <label class="fl">구분<select id="ev-kind"><option value="major">주요 대회</option><option value="minor">기타 대회</option></select></label>
       <label class="fl">지역<select id="ev-region">${EV_REGIONS.map(r => `<option value="${r}">${r}</option>`).join("")}</select></label>
       <label class="fl">대회 전 필참<select id="ev-must"><option value="2">2주</option><option value="1">1주</option><option value="0">없음</option></select></label>
+      <div class="fl wide"><span>필참 요일</span><div id="ev-mdays" class="jp-chips">${DAYS.map((x, k) => `<label class="chip-check"><input type="checkbox" value="${k}" ${semTeamDays(iso(today())).includes(k) ? "checked" : ""}><span>${x}</span></label>`).join("")}</div></div>
       <div class="pair"><label class="fl">시작<input type="date" id="ev-start" required></label><label class="fl">끝<input type="date" id="ev-end"></label></div>
       <div class="fl wide ev-days"><label class="check"><input type="checkbox" id="ev-pick"> 경기 있는 날만 고르기</label><div id="ev-days" class="jp-chips" hidden></div></div>
       <div class="pair ev-times" hidden><label class="fl">시작 시간<input type="time" id="ev-t1"></label><label class="fl">끝 시간<input type="time" id="ev-t2"></label></div>
@@ -2033,7 +2035,7 @@ function openEditForm(k, id) {
   const ev0 = k === "event" ? (state.events || []).find(x => x.id === id) : null;
   openForm(ev0 && (ev0.kind === "major" || ev0.kind === "minor") ? "tour" : k);
   const el = document.getElementById("sheet"), f = el.querySelector("form"), set = (i, v) => { const x = document.getElementById(i); if (x && v != null) x.value = v; };
-  if (k === "event") { const e = (state.events || []).find(x => x.id === id); if (!e) return; set("ev-name", e.name); set("ev-kind", e.kind); set("ev-fmt", e.format || "6"); set("ev-region", e.region || (e.trip === "day" ? "서울" : "") || "서울"); set("ev-start", e.start); set("ev-end", e.end); set("ev-note", e.note || ""); set("ev-t1", e.t1); set("ev-t2", e.t2); set("ev-must", String(e.must ?? 2)); if (document.getElementById("fr-to-list")) frToInit(e.to, e.id, "event"); if (e.dates && document.getElementById("ev-pick")) { document.getElementById("ev-pick").checked = true; evDaysSync(e.dates); } }
+  if (k === "event") { const e = (state.events || []).find(x => x.id === id); if (!e) return; set("ev-name", e.name); set("ev-kind", e.kind); set("ev-fmt", e.format || "6"); set("ev-region", e.region || (e.trip === "day" ? "서울" : "") || "서울"); set("ev-start", e.start); set("ev-end", e.end); set("ev-note", e.note || ""); set("ev-t1", e.t1); set("ev-t2", e.t2); set("ev-must", String(e.must ?? 2)); { const md0 = e.mdays || semTeamDays(e.start); document.querySelectorAll("#ev-mdays input").forEach(x => { x.checked = md0.includes(Number(x.value)); }); } if (document.getElementById("fr-to-list")) frToInit(e.to, e.id, "event"); if (e.dates && document.getElementById("ev-pick")) { document.getElementById("ev-pick").checked = true; evDaysSync(e.dates); } }
   else { let fr = null; for (const [d, fs] of Object.entries(state.friendlies)) { const x = fs.find(y => y.id === id); if (x) fr = { ...x, date: d }; } if (!fr) return;
     set("fr-date", fr.date); set("fr-opp", fr.opponent); set("fr-fmt", fr.format === "9" ? "9" : "6"); set("fr-start", fr.start); set("fr-end", fr.end); set("fr-place", fr.place); set("fr-note", fr.note); frToInit(fr.to, fr.id); }
   if (k === "event" && f.dataset.tour) { const tm = f.querySelector(".ev-times"); if (tm) tm.hidden = false; evFilesBox(id); }
@@ -4222,7 +4224,9 @@ document.addEventListener("submit", async ev => {
         if (dates.length === dDiff(end, start) + 1) dates = null; // 다 고르면 그냥 기간
       }
       const row = { name: txt("ev-name"), kind: document.getElementById("ev-kind").value, format: tour ? document.getElementById("ev-fmt").value : null, region: rg, trip: tour ? (EV_DAYTRIP.includes(rg) ? "day" : "stay") : null, start_date: start, end_date: end, dates, start_time: txt("ev-t1") || null, end_time: txt("ev-t1") && txt("ev-t2") || null, note: txt("ev-note") || null };
-      if (tour) row.must_weeks = Number(document.getElementById("ev-must").value);
+      if (tour) { row.must_weeks = Number(document.getElementById("ev-must").value); const md0 = [...document.querySelectorAll("#ev-mdays input:checked")].map(x => Number(x.value));
+        if (row.must_weeks && !md0.length) { toast("필참 요일을 골라 주세요."); return; }
+        row.must_days = md0.join() === semTeamDays(start).join() ? null : md0; }
       if (tour) { const pick = (f.querySelector('[name="fr-to"]:checked') || {}).value === "pick"; row.vote_to = pick ? [...f.querySelectorAll("#fr-to-list input:checked")].map(x => x.value) : null; if (pick && !row.vote_to.length) { toast("투표 대상을 골라 주세요."); return; } }
       ok(f.dataset.id ? await sb.from("events").update(row).eq("id", f.dataset.id) : await sb.from("events").insert(row));
       toast(f.dataset.id ? "저장됨 · 프로그램 조정됨" : `${tour ? "대회" : "일정"} 추가됨 · 프로그램 조정됨`);
@@ -4685,7 +4689,7 @@ function buildState(raw) {
   const pk = {};
   for (const r of raw.day_picks || []) (pk[r.player_id] = pk[r.player_id] || {})[r.date] = r.pick;
   state.picks = pk;
-  state.events = raw.events ? raw.events.map(r => ({ id: r.id, name: r.name, kind: r.kind, start: r.start_date, end: r.end_date, dates: r.dates && r.dates.length ? r.dates : null, t1: r.start_time ? String(r.start_time).slice(0, 5) : "", t2: r.end_time ? String(r.end_time).slice(0, 5) : "", note: r.note, format: r.format || null, trip: r.trip || "", region: r.region || "", files: Array.isArray(r.files) ? r.files : [], to: r.vote_to && r.vote_to.length ? r.vote_to : null, must: r.must_weeks ?? null })) : null;
+  state.events = raw.events ? raw.events.map(r => ({ id: r.id, name: r.name, kind: r.kind, start: r.start_date, end: r.end_date, dates: r.dates && r.dates.length ? r.dates : null, t1: r.start_time ? String(r.start_time).slice(0, 5) : "", t2: r.end_time ? String(r.end_time).slice(0, 5) : "", note: r.note, format: r.format || null, trip: r.trip || "", region: r.region || "", files: Array.isArray(r.files) ? r.files : [], to: r.vote_to && r.vote_to.length ? r.vote_to : null, must: r.must_weeks ?? null, mdays: Array.isArray(r.must_days) && r.must_days.length ? r.must_days.map(Number) : null })) : null;
   // 졸업생은 팀 명단에서 빼고 따로 둔다 (기록만 남음)
   state.alumni = (raw.players || []).filter(r => r.alumni).map(r => ({ id: r.id, name: r.name, pos: r.pos, left: r.left_on })).sort((a, b) => String(b.left || "").localeCompare(String(a.left || "")));
   state.players = Object.fromEntries((raw.players || []).filter(r => !r.alumni).map(r => [r.id, {

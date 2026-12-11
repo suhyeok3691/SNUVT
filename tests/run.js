@@ -2251,17 +2251,23 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.match(li, /참석 1/); assert.match(li, /김여울/);
     const who = await p.evaluate(() => voteWhoHtml("open", state.opens["2026-12-17"][0].id));
     assert.match(who, /<em>여<\/em>박나래/);
-    // 대회 전 필참: 2027-01-20 대회 2주 전부터 월 · 수 · 목 · 금 정규 훈련 → 합동 자율 없음
+    // 대회 전 필참: 2027-01-20 대회 2주 전부터 그 학기 정규 훈련 요일(남자부 2학기 수 · 금) → 합동 자율 없음
     const m = await p.evaluate(() => { state.events.push({ id: "x", name: "신년배", kind: "major", start: "2027-01-20", end: "2027-01-20", must: null });
-      const o = { mon6: isTeamDay(infoOn("2027-01-06")), tue: isTeamDay(infoOn("2027-01-12")), mon11: isTeamDay(infoOn("2027-01-11")), j11: vacJointOn("2027-01-11"), j4: vacJointOn("2027-01-04"), must: vacOn("2027-01-11").must };
+      const o = { wed6: isTeamDay(infoOn("2027-01-06")), tue: isTeamDay(infoOn("2027-01-12")), mon11: isTeamDay(infoOn("2027-01-11")), fri15: isTeamDay(infoOn("2027-01-15")), j11: vacJointOn("2027-01-11"), j4: vacJointOn("2027-01-04"), must: vacOn("2027-01-11").must };
       state.events.at(-1).must = 1; o.one11 = isTeamDay(infoOn("2027-01-11")); o.one13 = isTeamDay(infoOn("2027-01-13"));
+      state.events.at(-1).must = 2; state.events.at(-1).mdays = [0, 3]; o.pick = [isTeamDay(infoOn("2027-01-11")), isTeamDay(infoOn("2027-01-13")), isTeamDay(infoOn("2027-01-14"))]; state.events.at(-1).mdays = null;
       state.events.at(-1).must = 0; o.none = isTeamDay(infoOn("2027-01-13")); state.events.pop(); return o; });
-    assert.deepStrictEqual(m, { mon6: true, tue: false, mon11: true, j11: false, j4: true, must: "신년배", one11: false, one13: true, none: false });
+    assert.deepStrictEqual(m, { wed6: true, tue: false, mon11: false, fri15: true, j11: false, j4: true, must: "신년배", one11: false, one13: true, pick: [true, false, true], none: false });
     // 대회 추가 창: 대회 전 필참 칸 저장
     await p.evaluate(() => openForm("tour")); await p.fill("#ev-name", "신년배");
     await p.evaluate(() => { document.getElementById("ev-start").value = "2027-01-20"; }); await p.selectOption("#ev-must", "1");
+    assert.deepStrictEqual(await p.evaluate(() => [...document.querySelectorAll("#ev-mdays input:checked")].map(x => x.value)), ["2", "4"], "필참 요일 기본 = 학기 요일");
     await p.click('#eventForm button[type="submit"]'); await p.waitForTimeout(500);
-    assert.match(JSON.stringify(await a.writes("events")), /"must_weeks":1/, "대회 전 필참 저장");
+    assert.match(JSON.stringify(await a.writes("events")), /"must_weeks":1,"must_days":null/, "대회 전 필참 저장 · 학기 요일이면 null");
+    await p.evaluate(() => openForm("tour")); await p.fill("#ev-name", "신년배2"); await p.evaluate(() => { document.getElementById("ev-start").value = "2027-01-27"; });
+    await p.evaluate(() => document.querySelectorAll("#ev-mdays input").forEach(x => { x.checked = ["0", "3"].includes(x.value); }));
+    await p.click('#eventForm button[type="submit"]'); await p.waitForTimeout(500);
+    assert.match(JSON.stringify(await a.writes("events")), /"must_days":\[0,3\]/, "주장 합의 요일 저장");
     // 취소 = 두 팀 같이(joint_set), 다시 열기
     await p.evaluate(() => { confirmDel = async () => true; });
     await a.go("sched");
