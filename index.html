@@ -2532,6 +2532,21 @@ button.chip-btn:hover { filter: brightness(.95); }
 .vote-btn.voted.go.part, :root[data-ui="soft"] .vote-seg button.on.go.part { background: color-mix(in srgb, var(--fill) 14%, var(--surface)); color: var(--fill); }
 .chip.part, :root[data-ui="soft"] .chip.ok.part { border-color: transparent; background: color-mix(in srgb, var(--fill) 10%, var(--surface)); color: var(--fill); }
 :root[data-ui="soft"] .att-miss em.late, :root[data-ui="soft"] .att-miss em.early { color: var(--fill); }
+/* 대회 날짜별 투표 (서울 · 당일) */
+.vote-days { display: grid; gap: 8px; }
+.vd-row { display: grid; grid-template-columns: 1fr minmax(0, 190px); align-items: center; gap: 12px; }
+.vd-row > span:first-child { font-weight: 700; }
+.vd-row .vote-pick { grid-template-columns: 1fr 1fr; }
+.vote-pick[hidden] { display: none; }
+.fields > .bg-in { grid-column: 1 / -1; display: grid; gap: 8px; justify-items: start; }
+.bg-list { list-style: none; margin: 0; padding: 0; width: 100%; max-height: 300px; overflow-y: auto; border-top: 1px solid var(--line); }
+.bg-list[hidden] { display: none; }
+.bg-list li { border-bottom: 1px solid var(--line); }
+.bg-list button { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 92px 1fr; column-gap: 8px; padding: 10px 2px; cursor: pointer; }
+.bg-list button:hover b, .bg-list button:focus-visible b { color: var(--fill); }
+.bg-list .num { grid-row: span 2; color: var(--muted); font-size: 13px; padding-top: 2px; white-space: nowrap; }
+.bg-list b { font-weight: 600; font-size: 14.5px; line-height: 1.35; }
+.bg-list small { color: var(--muted); font-size: 12.5px; }
 </style>
 </head>
 <body>
@@ -2552,16 +2567,16 @@ button.chip-btn:hover { filter: brightness(.95); }
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="js/config.js"></script>
-<script src="js/picker.js?v=3"></script>
-<script src="js/program.js?v=221"></script>
+<script src="js/picker.js?v=4"></script>
+<script src="js/program.js?v=222"></script>
 <script src="js/guide.js?v=199"></script>
 <script src="js/motion.js?v=7"></script>
-<script src="js/library.js?v=200"></script>
+<script src="js/library.js?v=201"></script>
 <script src="js/campus.js?v=210"></script>
 <script src="js/court.js?v=259"></script>
 <script src="js/live.js?v=255"></script>
 <script src="js/report.js?v=10"></script>
 <script src="js/money.js?v=9"></script>
-<script src="js/app.js?v=374"></script>
+<script src="js/app.js?v=379"></script>
 </body>
 </html>

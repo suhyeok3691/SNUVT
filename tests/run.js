@@ -325,12 +325,12 @@ const SUITES = {
     await a.go("season");
     const rows = await p.evaluate(() => [...document.querySelectorAll("li.guest")].map(l => (l.closest(".ag-day").querySelector(".ag-d").getAttribute("aria-label") + " " + l.innerText).replace(/\s+/g, " ")));
     assert.strictEqual(rows.length, 1, rows.join(" / ")); // 다가오는 일정은 1주만(날짜는 왼쪽 열)(11/12 여자부 훈련은 달력에)
-    assert.match(rows[0], /11월 2일 \(월\) 여자부 정규 훈련 · 18:00–21:00/);
+    assert.match(rows[0], /11월 2일 \(월\) 여자부 정규 훈련 · 18:00–22:00/);
     await p.click("li.guest button[data-act=guestgo]");
     await p.evaluate(() => { document.getElementById("gs-s").value = "19:00"; });
     await p.click("#guestForm button[type=submit]"); await p.waitForTimeout(300);
-    assert.deepStrictEqual((await a.writes("guest_votes"))[0][2], { host_team: "women", date: "2026-11-02", player_id: "p2", start_time: "19:00", end_time: "21:00" });
-    assert.match(await a.text("li.guest"), /참가 19:00–21:00/);
+    assert.deepStrictEqual((await a.writes("guest_votes"))[0][2], { host_team: "women", date: "2026-11-02", player_id: "p2", start_time: "19:00", end_time: "22:00" });
+    assert.match(await a.text("li.guest"), /참가 19:00–22:00/);
     assert.strictEqual(await p.evaluate(() => document.querySelectorAll(".cd.k-guest").length), 1, "달력에 합류 표시");
     assert.match(await p.$eval(".cd.k-guest", x => x.getAttribute("aria-label")), /여자부 훈련 참가/, "이름: 여자부 훈련 참가");
     clean(a); await a.ctx.close();
@@ -982,6 +982,53 @@ const SUITES = {
     clean(a); await a.ctx.close();
   },
   // 상대 분석 리포트: 리포트 탭 → + 리포트(팀 · 기간 · 종류) → 숫자 칸 자동(선수 · 서브 순서 · 로테 강약 · 서브 타깃) · 글 칸 저장 · 경기 빼기
+  // 대회 이동(2026-12-11): 지방 · 숙박 = 전체 한 번 · 서울 · 당일 + 여러 날 = 날짜별 참 · 불참(days) · 출석률은 날마다
+  async evdayvote(b) {
+    const a = await openApp(b, "player", { now: new Date("2026-11-04T10:00:00+09:00") }), p = a.page;
+    await p.evaluate(async () => { window.__db.events.find(e => e.id === "e1").trip = "day"; state.dirty = false; await loadAll(); });
+    await a.go("home");
+    assert.ok(await p.$('.vote-btn[data-type="event"][data-id="e1"]') && !(await p.$('.vote-seg [data-type="event"][data-id="e1"]')), "날짜별 대회는 투표 버튼");
+    await p.click('.vote-btn[data-type="event"][data-id="e1"]'); await p.waitForTimeout(300);
+    assert.deepStrictEqual(await p.$$eval("#voteForm .vd-row > span:first-child", l => l.map(x => x.textContent)), ["11/21 (토)", "11/22 (일)"]);
+    await p.click('#voteForm input[name="vd-2026-11-21"][value="1"]'); await p.click("#voteForm .vote-save"); await p.waitForTimeout(300);
+    assert.strictEqual((await a.writes("event_votes")).length, 0, "날짜 다 골라야 저장");
+    await p.click('#voteForm input[name="vd-2026-11-22"][value="0"]');
+    assert.ok(!(await p.$("#voteForm .vote-why[hidden]")), "불참한 날 있으면 사유");
+    await p.click("#voteForm .vote-save"); await p.waitForTimeout(400);
+    const w = (await a.writes("event_votes")).at(-1)[2];
+    assert.deepStrictEqual([w.going, w.days, !!w.reason], [true, ["2026-11-21"], true]);
+    await p.evaluate(async () => { window.__db.event_votes = [{ kind: "event", ref_id: "e1", player_id: "p2", going: true, days: ["2026-11-21"], reason: "class" }]; state.dirty = false; await loadAll(); });
+    assert.match(await a.text('.vote-btn[data-type="event"][data-id="e1"]'), /일부 참/);
+    // 숙박 대회는 예전처럼 참 · 불참 한 번(늦참 · 조퇴 없음)
+    await p.evaluate(async () => { window.__db.events.find(e => e.id === "e1").trip = "stay"; state.dirty = false; await loadAll(); openVote("event", "e1"); });
+    assert.deepStrictEqual(await p.$$eval('#voteForm input[name="vt-go"]', l => l.map(x => x.value)), ["1", "0"]);
+    assert.strictEqual(await p.$("#voteForm .vote-days"), null);
+    clean(a); await a.ctx.close();
+    // 출석률: 날짜별 대회는 날마다 한 번씩 · 부원은 RPC로 날짜만
+    const c = await openApp(b, "coach", { now: new Date("2026-11-04T10:00:00+09:00") }), q = c.page;
+    // 배구구 다가오는 대회 목록 → 고르면 이름 · 날짜 · 지역 · 방식 채움
+    await q.evaluate(() => { sb.functions.invoke = async (n, o) => { window.__bg = [n, o.body]; return { data: { list: [{ name: "제5회 경인교육대학교 배구부배 전국 6인제 배구대회", start: "2026-12-12", end: "2026-12-13", dates: [], region: "경기", format: "6" }, { name: "영주 선비배", start: "2026-12-19", end: "2026-12-20", dates: [], region: "경북", format: "9" }] }, error: null }; }; openForm("event"); }); await q.waitForTimeout(200);
+    await q.click('[data-act="bglist"]'); await q.waitForTimeout(300);
+    assert.match(await c.text("#bg-list"), /12\/12–12\/13 제5회 경인교육대학교[^]*경기 · 6인제[^]*영주 선비배 경북 · 9인제/);
+    await q.click('[data-act="bgpick"][data-i="0"]'); await q.waitForTimeout(200);
+    assert.deepStrictEqual(await q.evaluate(() => [window.__bg[0], window.__bg[1].list, document.getElementById("bg-list").hidden, ...["ev-name", "ev-start", "ev-end", "ev-region", "ev-fmt"].map(i => document.getElementById(i).value)]), ["bg-event", true, true, "제5회 경인교육대학교 배구부배 전국 6인제 배구대회".slice(0, 40), "2026-12-12", "2026-12-13", "경기", "6"]);
+    await q.evaluate(() => closeSheet());
+    // 일정 창 지역: 서울 · 경기 = 당일, 그 외 = 숙박
+    for (const [rg, tr] of [["경기", "day"], ["경북", "stay"]]) {
+      await q.evaluate(() => openForm("event")); await q.waitForTimeout(200);
+      await q.fill("#ev-name", "지역 테스트배"); await q.selectOption("#ev-kind", "minor"); await q.selectOption("#ev-region", rg);
+      await q.evaluate(() => { document.getElementById("ev-start").value = "2026-11-28"; document.getElementById("ev-end").value = "2026-11-29"; });
+      await q.click('#eventForm button[type="submit"]'); await q.waitForTimeout(300);
+      const w = (await c.writes("events")).at(-1)[2]; assert.deepStrictEqual([w.region, w.trip], [rg, tr]);
+    }
+    const r = await q.evaluate(async () => { const db = window.__db; db.events.push({ id: "e9", name: "가을배", kind: "minor", trip: "day", start_date: "2026-10-17", end_date: "2026-10-18" });
+      db.absences = []; db.event_votes = [{ kind: "event", ref_id: "e9", player_id: "p2", going: true, days: ["2026-10-17"], reason: "class" }, { kind: "event", ref_id: "e9", player_id: "p1", going: true, days: ["2026-10-17", "2026-10-18"] }];
+      state.dirty = false; await loadAll(); const x = k => attRows("last", "match").rows.find(y => y.p.id === k);
+      return { p2: [x("p2").go, x("p2").no], p1: [x("p1").go, x("p1").no], who: voteWhoHtml("event", "e9") }; });
+    assert.deepStrictEqual(r.p2, [1, 1]); assert.deepStrictEqual(r.p1, [2, 0]);
+    assert.match(r.who, /홍길동<small>10\/17만/);
+    clean(c); await c.ctx.close();
+  },
   // 늦참 · 조퇴(2026-12-11): 정규 훈련 · 대회 투표에 늦참 · 조퇴 + 시각(필수) · 사유 → 출석률은 참, 늦참 · 조퇴 횟수 따로 · 오늘 출석 "19:30 도착" · 부원은 시각만(사유 X)
   async latevote(b) {
     const a = await openApp(b, "player", { now: new Date("2026-11-04T10:00:00+09:00") }), p = a.page;
@@ -994,20 +1041,30 @@ const SUITES = {
     await p.click('#absForm button[type="submit"]'); await p.waitForTimeout(300);
     assert.deepStrictEqual(await a.writes("absences"), [], "시각 없으면 안 냄");
     assert.ok(await p.$(".dtp-bg:not([hidden])"), "시각 고르기 창 뜸"); await p.keyboard.press("Escape"); await p.waitForTimeout(150);
+    assert.deepStrictEqual(await p.evaluate(() => [document.getElementById("abs-t").min, document.getElementById("abs-t").max]), ["18:15", "21:45"], "정규 훈련 18:00–22:00 안");
+    await p.evaluate(() => { document.getElementById("abs-t").value = "23:00"; }); await p.click('#absForm button[type="submit"]'); await p.waitForTimeout(300);
+    assert.deepStrictEqual(await a.writes("absences"), [], "훈련 시간 밖이면 안 냄");
+    await p.click("#abs-t + .dtp-btn"); await p.waitForTimeout(200);
+    assert.deepStrictEqual(await p.evaluate(() => [...document.querySelectorAll('.dtp-col[data-k="h"] button')].map(x => x.textContent)), ["18", "19", "20", "21"], "시각 고르기는 훈련 시간만");
+    await p.keyboard.press("Escape"); await p.waitForTimeout(150);
     await p.evaluate(() => { document.getElementById("abs-t").value = "19:30"; }); await p.click('#absForm button[type="submit"]'); await p.waitForTimeout(400);
     const w = (await a.writes("absences")).at(-1)[2];
     assert.deepStrictEqual([w.mode, w.at_time, w.date], ["late", "19:30", d]);
     await p.evaluate(async d => { window.__db.absences = [{ id: "ab1", player_id: "p2", date: d, mode: "late", at_time: "19:30:00", reason: "class", note: "" }]; state.dirty = false; await loadAll(); }, d);
     assert.deepStrictEqual(await p.evaluate(d => [absOf("p2", d), partOf("p2", d).mode, partOf("p2", d).at], d), [null, "late", "19:30"], "늦참은 불참 아님");
-    // 홈 투표 줄: 참 · 늦참 · 조퇴 · 불참 → 조퇴 누르면 창(시각 칸) → 저장
+    // 홈 투표 줄(교류전 · 자율 훈련): 참 · 늦참 · 조퇴 · 불참 → 조퇴 누르면 창(시각 칸) → 저장
+    await p.evaluate(async () => { window.__db.friendlies.forEach(f => { f.vote_to = null; }); state.dirty = false; await loadAll(); });
     await a.go("home");
     assert.deepStrictEqual(await p.$$eval('.vote-seg.four', l => l.length > 0 ? [...l[0].querySelectorAll("button")].map(x => x.textContent) : []), ["참", "늦참", "조퇴", "불참"]);
+    assert.strictEqual(await p.$('.vote-seg [data-type="event"][data-go="late"]'), null, "대회는 늦참 · 조퇴 없음");
     await p.click('.vote-seg.four [data-go="early"]'); await p.waitForTimeout(300);
     assert.ok(await p.$('#voteForm input[value="early"]:checked') && !(await p.$("#voteForm .vote-time[hidden]")) && !(await p.$("#voteForm .vote-why[hidden]")), "조퇴 = 시각 · 사유");
     assert.match(await a.text("#voteForm .vote-time"), /조퇴 시각/);
-    await p.evaluate(() => { document.getElementById("vt-t").value = "20:30"; }); await p.click("#voteForm .vote-save"); await p.waitForTimeout(400);
+    await p.evaluate(() => { document.getElementById("vt-t").value = "20:30"; }); await p.click("#voteForm .vote-save"); await p.waitForTimeout(300);
+    assert.strictEqual((await a.writes("event_votes")).length, 0, "교류전 14:00–17:00 밖이면 안 냄");
+    await p.evaluate(() => { document.getElementById("vt-t").value = "16:00"; }); await p.click("#voteForm .vote-save"); await p.waitForTimeout(400);
     const v = (await a.writes("event_votes")).at(-1)[2];
-    assert.deepStrictEqual([v.going, v.mode, v.at_time, !!v.reason], [true, "early", "20:30", true]);
+    assert.deepStrictEqual([v.kind, v.going, v.mode, v.at_time, !!v.reason], ["friendly", true, "early", "16:00", true]);
     clean(a); await a.ctx.close();
     // 관리자: 오늘 출석 "19:30 도착" + 사유 · 출석률 참 + 늦참 1
     const c = await openApp(b, "coach", { now: new Date("2026-11-04T10:00:00+09:00") }), q = c.page;
@@ -1040,7 +1097,7 @@ const SUITES = {
       state.dirty = false; await loadAll();
       return { li: attendLi(upcoming(iso(today()), 14).find(u => u.date === x.date && !u.open && !u.guest), playerOf("p2")), who: voteWhoHtml("event", "e1"), v: evVotesOf("event", "e1").p1 }; });
     assert.match(r.li, /불참 1/); assert.match(r.li, /최수혁/); assert.ok(!/수업|기타|null/.test(r.li), r.li);
-    assert.match(r.who, /최수혁/); assert.deepStrictEqual(r.v, { going: false, reason: "", note: "", mode: "", at: "" });
+    assert.match(r.who, /최수혁/); assert.deepStrictEqual(r.v, { going: false, reason: "", note: "", mode: "", at: "", days: null, ref: "e1" });
     clean(a); await a.ctx.close();
     const c = await openApp(b, "coach"), q = c.page;
     const h = await q.evaluate(async () => { const db = window.__db, x = upcoming(iso(today()), 14).find(u => !u.open && !u.guest && u.i.slot !== "friendly");
@@ -1533,7 +1590,7 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
   async home(b) {
     const a = await openApp(b, "player", { now: new Date("2026-11-04T10:00:00+09:00") }), p = a.page;
     await a.go("home");
-    assert.match(await a.text(".home-hero"), /11\.04 수요일 정규 훈련 · 18:00–21:00 불참/);
+    assert.match(await a.text(".home-hero"), /11\.04 수요일 정규 훈련 · 18:00–22:00 불참 · 늦참/);
     assert.strictEqual(await p.$(".home-cal .cal-detail"), null, "오늘은 위에 있어서 달력 설명 없음");
     await p.click('.home-cal [data-d="2026-11-06"]'); await p.waitForTimeout(200);
     assert.match(await a.text(".home-cal .cal-detail"), /11월 6일/);
@@ -1896,20 +1953,20 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     await p.click('[data-act="prnew"][data-k="tpl"]'); await p.waitForTimeout(300);
     assert.strictEqual(await p.evaluate(() => document.querySelectorAll(".pr-blk").length), L.PRACTICE_TEMPLATE().length);
     assert.ok(await p.evaluate(() => DRILL_LIB.every(x => !/출처/.test(drillInfoHtml(x)))), "드릴 설명에 출처 안 보임");
-    // 기본 틀은 정규 훈련 18:00–21:00 을 꽉 채움 (빈 시간 알림 없음, 보기 흐름 끝 21:00)
-    assert.strictEqual(L.PRACTICE_TEMPLATE().reduce((s, x) => s + x.minutes, 0), 180, "기본 틀 180분");
+    // 기본 틀은 정규 훈련 18:00–22:00 을 꽉 채움 (빈 시간 알림 없음, 보기 흐름 끝 22:00)
+    assert.strictEqual(L.PRACTICE_TEMPLATE().reduce((s, x) => s + x.minutes, 0), 240, "기본 틀 240분");
     assert.ok(!(await p.$(".pr-gap")), "꽉 채우면 빈 시간 알림 없음");
     await p.click('[data-act="predit"]'); await p.waitForTimeout(300);
-    assert.strictEqual(await p.evaluate(() => [...document.querySelectorAll(".pr-tl .tl-t")].at(-1).textContent), "21:00");
+    assert.strictEqual(await p.evaluate(() => [...document.querySelectorAll(".pr-tl .tl-t")].at(-1).textContent), "22:00");
     // 블록을 빼면 빈 시간 알림
     await p.click('[data-act="predit"]'); await p.waitForTimeout(300);
     await p.evaluate(() => prSave(prDateNow(), x => { x.blocks.pop(); })); await p.waitForTimeout(300);
-    assert.match(await p.innerText(".pr-gap"), /20:50 종료 · 21:00까지 10분 남음/);
+    assert.match(await p.innerText(".pr-gap"), /21:50 종료 · 22:00까지 10분 남음/);
     await p.click('[data-act="prfit"]'); await p.waitForTimeout(300);
     assert.ok(!(await p.$(".pr-gap")), "채우면 알림 사라짐");
-    assert.match(await p.innerText(".pr-list .pr-blk:last-child"), /게임형[\s\S]*55분/);
+    assert.match(await p.innerText(".pr-list .pr-blk:last-child"), /게임형[\s\S]*85분/);
     // 그날 시간이 2시간이면 기본 틀이 그 길이에 맞춰짐
-    assert.strictEqual(await p.evaluate(() => { const d = prDateNow(); state.ptimes[d] = { start: "19:00", end: "21:00" }; return prFit(PRACTICE_TEMPLATE(), d).reduce((s, x) => s + x.minutes, 0); }), 145, "게임형은 10분 아래로 안 줄임 (넘치면 알림)");
+    assert.strictEqual(await p.evaluate(() => { const d = prDateNow(); state.ptimes[d] = { start: "19:00", end: "21:00" }; return prFit(PRACTICE_TEMPLATE(), d).reduce((s, x) => s + x.minutes, 0); }), 175, "게임형은 10분 아래로 안 줄임 (넘치면 알림)");
     assert.strictEqual(await p.evaluate(() => { const d = prDateNow(); state.ptimes[d] = { start: "18:00", end: "21:30" }; return prFit(PRACTICE_TEMPLATE(), d).reduce((s, x) => s + x.minutes, 0); }), 210);
     clean(a); await a.ctx.close();
   },

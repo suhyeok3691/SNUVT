@@ -846,10 +846,10 @@ const SLOT_FN = {
     const { fx } = c;
     if (c.recentAnkle) out.notes.push("발목 테이핑");
     else if (c.p.pos !== "Li") out.notes.push("발목 보호대 권장"); // 駿台学園: 리베로 빼고 전원 (2026-11-29)
-    out.kind = "정규 훈련"; out.logType = "team"; out.minutes = 180;
+    out.kind = "정규 훈련"; out.logType = "team"; out.minutes = 240;
     out.title = o.light ? "정규 훈련 · 가볍게" : "정규 훈련";
     if (fx.preIso) h.add({ key: "pre", scope: "me", title: "훈련 전", items: [{ name: "레그 익스텐션 등척성 (무릎 약 60°)", rx: "45초 × 5", cue: "세트 간 2분", mod: "무릎 통증" }] });
-    h.add({ key: "team", title: "정규 훈련", items: [{ name: "정규 훈련", rx: o.teamTime || "18:00–21:00" }] });
+    h.add({ key: "team", title: "정규 훈련", items: [{ name: "정규 훈련", rx: o.teamTime || "18:00–22:00" }] });
     if (o.teamTimeNote) out.notes.push(`오늘 훈련 시간 ${o.teamTime} · ${o.teamTimeNote}`);
     h.add(hokyo(c, w, o));
     h.add(prevBlock(c, "team"));
