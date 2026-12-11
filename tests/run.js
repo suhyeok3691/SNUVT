@@ -1400,6 +1400,16 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.ok(w.includes("opp"), "focus 저장");
     clean(a); await a.ctx.close();
   },
+  // 전력분석 경기 정보: 영상 링크 한 칸 — 유튜브면 yt, 치지직이면 vod, 그 밖은 막음
+  async sclink(b) {
+    const a = await openApp(b, "coach"), p = a.page;
+    await a.go("scout"); await p.waitForTimeout(200);
+    const save = async u => { await p.evaluate(() => openScoutForm("m1")); await p.waitForTimeout(100); assert.strictEqual(await p.$("#scf-yt"), null, "유튜브 칸 따로 없음"); await p.fill("#scf-link", u); await p.click('#scForm button[type="submit"]'); await p.waitForTimeout(300); const w = await p.evaluate(() => (window.__w || []).filter(x => x[0] === "scout_matches").pop()); return w && w[2]; };
+    { const r = await save("https://youtu.be/abcdefghijk"); assert.strictEqual(r.yt, "https://youtu.be/abcdefghijk"); assert.strictEqual(r.vod, null); }
+    { const r = await save("https://chzzk.naver.com/video/12345"); assert.strictEqual(r.yt, null); assert.strictEqual(r.vod, "https://chzzk.naver.com/video/12345"); }
+    { const n = await p.evaluate(() => (window.__w || []).length); await p.evaluate(() => { const m = sc().matches.find(x => x.id === "m1"); m.yt = null; m.vod = "https://chzzk.naver.com/video/12345"; openScoutForm("m1"); }); await p.waitForTimeout(100); assert.strictEqual(await p.$eval("#scf-link", e => e.value), "https://chzzk.naver.com/video/12345", "저장한 링크 그대로"); await p.fill("#scf-link", "https://example.com/x"); await p.click('#scForm button[type="submit"]'); await p.waitForTimeout(300); assert.strictEqual(await p.evaluate(() => (window.__w || []).length), n, "모르는 주소는 저장 안 함"); }
+    clean(a); await a.ctx.close();
+  },
   async seasonview(b) {
     const a = await openApp(b, "coach", { width: Number(process.env.W || 390) }), p = a.page;
     await a.go("scout"); await p.waitForTimeout(300);

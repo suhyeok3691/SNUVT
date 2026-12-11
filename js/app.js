@@ -2381,7 +2381,7 @@ function scoutLiveList() {
 }
 // 치지직 다시보기는 앱 안에 못 띄워서(퍼가기 없음) 새 창으로 열기만 (영상 시계는 2026-11-01 뺌)
 const parseVod = u => { const x = /^(?:https?:\/\/)?(?:m\.)?chzzk\.naver\.com\/video\/(\d+)/.exec(String(u || "").trim()); return x ? `https://chzzk.naver.com/video/${x[1]}` : null; };
-const scVodHtml = m => m.vod ? `<div class="sc-vod"><a class="btn small" href="${esc(m.vod)}" target="_blank" rel="noopener">치지직 다시보기 열기 ↗</a></div>` : "";
+const scVodHtml = m => m.vod ? `<div class="sc-vod"><a class="btn small" href="${esc(m.vod)}" target="_blank" rel="noopener">영상 열기 ↗</a></div>` : "";
 // 기록마다 영상 시간: 앱 안 유튜브 플레이어가 있을 때만 자동
 const scNow = () => { try { if (scPlayer && scPlayer.getCurrentTime) return Math.round(scPlayer.getCurrentTime() * 10) / 10; } catch (e) {} return null; };
 /* ---- 분석 ---- */
@@ -2824,8 +2824,7 @@ function openScoutForm(id) {
       <label class="fl">인원<select id="scf-div">${[["6", "6인제"], ["9", "9인제"]].map(([v, l]) => `<option value="${v}" ${div === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
       ${(R => `<label class="fl">세트 방식<select id="scf-bo"><option value="1" ${R.bo ? "selected" : ""}>3판 2선승</option><option value="0" ${R.bo ? "" : "selected"}>세트 수 자유</option></select></label>
       <label class="fl">세트 점수<input id="scf-to" type="number" inputmode="numeric" min="1" max="99" value="${R.to}"></label>`)(ctRules(id ? m : { kind: scMk() }))}
-      <label class="fl wide">유튜브<input id="scf-yt" maxlength="200" value="${esc(m.yt || "")}" placeholder="https://youtu.be/..."></label>
-      <label class="fl wide">치지직 다시보기<input id="scf-vod" maxlength="200" value="${esc(m.vod || "")}" placeholder="chzzk.naver.com/video/… 또는 naver.me/…"></label>
+      <label class="fl wide">영상 링크<input id="scf-link" maxlength="200" value="${esc(m.yt || m.vod || "")}" placeholder="유튜브 · 치지직 주소"></label>
     </div><div class="row"><button class="btn primary" type="submit">${id ? "저장" : "다음: 라인업"}</button></div></form>`;
   if (id) addDelZone(`data-act="scdel" data-id="${esc(id)}"`, "경기 삭제");
   el.hidden = false; document.body.classList.add("noscroll");
@@ -4254,15 +4253,14 @@ document.addEventListener("submit", async ev => {
     } else if (f.id === "ctLineupForm") {
       await ctLineupSave(f); return;
     } else if (f.id === "scForm") {
-      const yt = txt("scf-yt");
-      if (yt && !parseYt(yt)) { toast("유튜브 링크를 확인해 주세요"); return; }
-      let vodIn = txt("scf-vod");
+      const link = txt("scf-link"), yt = link && parseYt(link) ? link : ""; // 영상 링크 한 칸: 유튜브면 yt, 치지직이면 vod
+      let vodIn = yt ? "" : link;
       if (/^(?:https?:\/\/)?naver\.me\//.test(vodIn)) { // 공유 단축 주소 → 서버에서 풀어서 치지직 주소로
         const { data, error } = await sb.functions.invoke("resolve-link", { body: { url: /^https?:/.test(vodIn) ? vodIn : "https://" + vodIn } });
-        if (error || !data || !data.url) { toast("치지직 다시보기 주소 없음"); return; }
+        if (error || !data || !data.url) { toast("영상 링크를 확인해 주세요"); return; }
         vodIn = data.url; }
       const vod = vodIn ? parseVod(vodIn) : null;
-      if (vodIn && !vod) { toast("치지직 다시보기 주소를 확인해 주세요"); return; }
+      if (vodIn && !vod) { toast("영상 링크를 확인해 주세요"); return; }
       const tmIn = teamNorm(txt("scf-team")), team = !tmIn || tmIn === SNU_NAME ? null : tmIn, old = f.dataset.id ? sc().matches.find(x => x.id === f.dataset.id) : null;
       if (old && !!old.team !== !!team && (ctReady(old) || (sc().events[old.id] || []).length)) { toast("라인업·기록이 있어서 서울대배구부 ↔ 다른 팀은 바꿀 수 없음"); return; }
       const R0 = old ? ctRules(old) : { pts: {} }, to = Math.round(Number(txt("scf-to"))) || 21;
