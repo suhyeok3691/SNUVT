@@ -3487,3 +3487,10 @@ update public.events set trip = 'day' where name = '삼육대배' and start_date
 alter table public.events add column if not exists region text;
 alter table public.events add constraint events_region_check check (region is null or char_length(region) <= 20);
 update public.events set region = '서울' where name = '삼육대배' and start_date = '2026-12-13';
+
+-- 2026-12-11: 대회 대진표(사진 · PDF) — events.files + 비공개 버킷 event-files (읽기 부원, 올리기 일정 담당)
+alter table public.events add column if not exists files jsonb not null default '[]'::jsonb;
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('event-files', 'event-files', false, 10485760, array['image/jpeg','image/png','image/webp','application/pdf']) on conflict (id) do nothing;
+create policy "members read event files" on storage.objects for select to authenticated using (bucket_id = 'event-files' and private.is_member());
+create policy "schedule upload event files" on storage.objects for insert to authenticated with check (bucket_id = 'event-files' and private.can('schedule'));

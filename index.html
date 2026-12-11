@@ -2539,6 +2539,23 @@ button.chip-btn:hover { filter: brightness(.95); }
 .bg-list .num { grid-row: span 2; color: var(--muted); font-size: 13px; padding-top: 2px; white-space: nowrap; }
 .bg-list b { font-weight: 600; font-size: 14.5px; line-height: 1.35; }
 .bg-list small { color: var(--muted); font-size: 12.5px; }
+/* 홈 투표: 칸이 내용 폭으로 늘어나 휴대폰에서 오른쪽 잘리던 것 · 네 칸(참 늦참 조퇴 불참)은 좁은 화면에서 이름 아래 한 줄 */
+:root[data-ui="soft"] .notices, :root[data-ui="soft"] .home-votes { grid-template-columns: minmax(0, 1fr); }
+:root[data-ui="soft"] .mv-list, :root[data-ui="soft"] .mv-row { min-width: 0; }
+@media (max-width: 480px) {
+  :root[data-ui="soft"] .mv-row:has(.vote-seg.four) { flex-wrap: wrap; padding-block: 8px; row-gap: 8px; }
+  :root[data-ui="soft"] .mv-row:has(.vote-seg.four) .mv-n { flex: 1 1 100%; }
+  :root[data-ui="soft"] .mv-row .vote-seg.four { flex: 1 1 100%; display: flex; }
+  :root[data-ui="soft"] .mv-row .vote-seg.four button { flex: 1 1 0; }
+}
+/* 대진표 */
+.ev-file-list { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.ev-files > span:first-child { font-size: 13px; color: var(--muted); }
+.ev-file { display: inline-flex; align-items: center; gap: 2px; }
+.ev-main > .ev-file-list { flex-basis: 100%; justify-content: flex-start; }
+.ev-file-list .btn.link { flex: none; width: auto; min-height: 32px; padding: 4px 12px; border-radius: 999px; background: var(--surface); justify-content: center; }
+.ev-file .btn.link.danger { background: none; padding: 4px 8px; }
+.up-body { position: relative; } /* 숨은 긴 날짜(.vh)가 가로 목록 밖으로 나가 휴대폰 화면이 옆으로 밀리던 것 */
 </style>
 </head>
 <body>
@@ -2569,6 +2586,6 @@ button.chip-btn:hover { filter: brightness(.95); }
 <script src="js/live.js?v=255"></script>
 <script src="js/report.js?v=10"></script>
 <script src="js/money.js?v=9"></script>
-<script src="js/app.js?v=379"></script>
+<script src="js/app.js?v=380"></script>
 </body>
 </html>

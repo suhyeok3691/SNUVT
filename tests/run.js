@@ -1012,7 +1012,19 @@ const SUITES = {
     assert.match(await c.text("#bg-list"), /12\/12–12\/13 제5회 경인교육대학교[^]*경기 · 6인제[^]*영주 선비배 경북 · 9인제/);
     await q.click('[data-act="bgpick"][data-i="0"]'); await q.waitForTimeout(200);
     assert.deepStrictEqual(await q.evaluate(() => [window.__bg[0], window.__bg[1].list, document.getElementById("bg-list").hidden, ...["ev-name", "ev-start", "ev-end", "ev-region", "ev-fmt"].map(i => document.getElementById(i).value)]), ["bg-event", true, true, "제5회 경인교육대학교 배구부배 전국 6인제 배구대회".slice(0, 40), "2026-12-12", "2026-12-13", "경기", "6"]);
+    // 여러 번 눌러도 목록은 한 번만 불러옴(10분 보관) · 대회 추가 땐 시간 칸 없음
+    await q.evaluate(() => { window.__bgN = 0; const f = sb.functions.invoke; sb.functions.invoke = async (...x) => { window.__bgN++; return f(...x); }; });
+    for (let i = 0; i < 4; i++) { await q.click('[data-act="bglist"]'); await q.waitForTimeout(80); }
+    assert.deepStrictEqual(await q.evaluate(() => [window.__bgN, !!document.querySelector("#eventForm .ev-times[hidden]"), !!document.querySelector("#ev-files[hidden]")]), [0, true, true]);
     await q.evaluate(() => closeSheet());
+    // 대진표: 대회 수정 창에서 사진 올림 → 대회 목록에 '대진표'
+    await q.evaluate(() => openEditForm("event", "e1")); await q.waitForTimeout(200);
+    assert.ok(!(await q.$("#eventForm .ev-times[hidden]")), "수정 땐 시간 칸");
+    await q.setInputFiles("input[data-ev-up]", { name: "bracket.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") }); await q.waitForTimeout(400);
+    { const w = (await c.writes("events")).at(-1); assert.match(w[2].files[0].path, /^men\/e1\/\d+\.pdf$/); assert.strictEqual(w[2].files[0].type, "application/pdf"); }
+    assert.match(await c.text("#ev-files"), /대진표 \(PDF\)/);
+    await q.evaluate(() => { closeSheet(); state.dirty = false; go("comps"); }); await q.waitForTimeout(300);
+    assert.ok(await q.$('.ev-list [data-act="evfile"]'), "대회 목록에 대진표");
     // 대회 추가 · 일정 추가 따로: 일정 창엔 배구구 · 방식 · 지역 · 대회 종류 없음
     await q.evaluate(() => openForm("event")); await q.waitForTimeout(200);
     assert.deepStrictEqual(await q.evaluate(() => [!!document.querySelector('[data-act="bglist"]'), !!document.getElementById("ev-fmt"), !!document.getElementById("ev-region"), [...document.querySelectorAll("#ev-kind option")].map(o => o.value)]), [false, false, false, ["tryout", "off", "ob"]]);
@@ -1036,6 +1048,12 @@ const SUITES = {
   },
   // 늦참 · 조퇴(2026-12-11): 정규 훈련 · 대회 투표에 늦참 · 조퇴 + 시각(필수) · 사유 → 출석률은 참, 늦참 · 조퇴 횟수 따로 · 오늘 출석 "19:30 도착" · 부원은 시각만(사유 X)
   async latevote(b) {
+    { // 360px 휴대폰: 홈 투표(네 칸 포함)가 화면 밖으로 안 나감
+      const n = await openApp(b, "player", { width: 360, height: 780 });
+      await n.page.evaluate(() => { for (const f of Object.values(state.friendlies || {}).flat()) f.to = null; state.dirty = false; render(); }); await n.page.waitForTimeout(300);
+      assert.deepStrictEqual(await n.page.evaluate(() => [!!document.querySelector(".home-votes .vote-seg.four"), document.documentElement.scrollWidth <= 360, Math.round(document.querySelector(".home-votes").getBoundingClientRect().right) <= 360, [...document.querySelectorAll(".home-votes .vote-seg")].every(x => x.getBoundingClientRect().right <= 360)]), [true, true, true, true]);
+      clean(n); await n.ctx.close();
+    }
     const a = await openApp(b, "player", { now: new Date("2026-11-04T10:00:00+09:00") }), p = a.page;
     const d = await p.evaluate(() => upcoming("2026-11-10", 14).find(u => !u.open && !u.guest && u.i.slot === "team" && !u.i.teamOff).date);
     await p.evaluate(d => openAbsent(d), d); await p.waitForTimeout(200);
