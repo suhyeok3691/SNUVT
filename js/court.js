@@ -49,6 +49,9 @@ const ctStKey = c => `${c.side}:${c.v}`;
 const ctStype = c => { const S = sc(); if (S.stypes && S.stypes[ctStKey(c)] !== undefined) return S.stypes[ctStKey(c)];
   const m = scMatch(), l = (S.events[m.id] || []).filter(e => e.skill === "serve" && e.side === c.side && ctSame(e.player_id != null ? e.player_id : e.opp_no, c.v) && e.kind); return l.length ? l[l.length - 1].kind : null; };
 // 예전 프로그램에 더한 것 3: 서브(Ace · 1~3-serve)도 공격처럼 상대 코트에서 떨어진 자리를 누름. 범실은 자리 없이
+// 강타 · 연타: Tip · Dump (득점 · 범실) = 연타, Hit In Play 는 떨어진 자리 단계에서 고름 (shot = "soft", 비면 강타)
+const CT_SOFT = ["tip", "dump", "tiperr", "dumperr"], ctSoft = e => CT_SOFT.includes(e.action) || e.shot === "soft";
+const CT_SHOT = [["", "강타", "h"], ["soft", "연타", "s"]];
 const CT_SPOT = a => (a.skill === "attack" || a.skill === "serve") && !a.det && a.res !== "error";
 const CT_ZROWS = [[4, 3, 2], [7, 8, 9], [5, 6, 1]];
 const ctZone = (x, y) => CT_ZROWS[Math.min(2, Math.floor(y / 33.34))][Math.min(2, Math.floor(x / 33.34))];
@@ -256,7 +259,7 @@ function ctLabel(e) {
   if (e.action === CT_LIB) return `리베로 바꿈 · ${who}`;
   if (e.action === CT_CFG) return `Settings · ${e.rot ? `Rot ${e.rot}:${e.opp_rot} · ` : ""}서브 ${esc(ctTN(m, e.serve === "opp" ? "opp" : "us"))} · Rally ${e.rally || 1}`;
   if (e.action === CT_SUB) return `교체 · ${who}${e.kind ? ` (${esc(e.kind)})` : ""} 들어감${e.detail ? ` ↔ ${esc(e.detail)}` : ""}`;
-  return `${who} · ${a ? esc(a.name) : esc(e.action)}${e.skill === "serve" && CT_STN[e.kind] ? ` · ${CT_STN[e.kind]}` : ""}${e.skill === "attack" && CT_ATN[e.kind] ? ` · ${CT_ATN[e.kind]}` : ""}${e.detail ? ` (${esc(e.detail)})` : ""}${e.zone ? ` → ${e.zone}` : e.x != null && ctOut(e) ? " → 코트 밖" : ""}`;
+  return `${who} · ${a ? esc(a.name) : esc(e.action)}${e.skill === "serve" && CT_STN[e.kind] ? ` · ${CT_STN[e.kind]}` : ""}${e.skill === "attack" && CT_ATN[e.kind] ? ` · ${CT_ATN[e.kind]}` : ""}${e.action === "inplay" && e.shot === "soft" ? " · 연타" : ""}${e.detail ? ` (${esc(e.detail)})` : ""}${e.zone ? ` → ${e.zone}` : e.x != null && ctOut(e) ? " → 코트 밖" : ""}`;
 }
 // 지금 리베로로 뛰는 중인가 (코트 6명 칸이 아닌 리베로)
 const ctLibActing = (m, s, side, v) => !s.nine && ctIsLib(ctLuAt(m, s.n), v, side) && !(side === "us" ? s.usSlots : s.opSlots).some(x => ctSame(x, v));
@@ -305,6 +308,7 @@ function ctSheet() {
   if (c.spot) { const a = CT_ACT[c.spot], out = ctOutAtk(c.spot, c.spotDet);
     title = `${who} · ${esc(a.name)}${out ? " (Out)" : ""}`; back = `<button type="button" class="btn link small" data-act="ctback">‹ 뒤로</button>`;
     body = `<p class="small muted ct-spot-h">${out ? "아웃된 자리" : a.skill === "serve" ? "서브가 떨어진 자리" : "공이 떨어진 자리"} · ${esc(ctTN(m, ctOther(c.side)))} 코트</p>
+      ${c.spot === "inplay" ? `<div class="ct-stype" role="radiogroup" aria-label="강타 · 연타">${CT_SHOT.map(([k, l, key]) => `<button type="button" class="${(c.shot || "") === k ? "on" : ""}" role="radio" aria-checked="${(c.shot || "") === k}" data-act="ctshotin" data-v="${k}">${l}${matchMedia("(hover: hover)").matches ? ` <kbd>${key.toUpperCase()}</kbd>` : ""}</button>`).join("")}</div>` : ""}
       <div class="lv-cwrap ct-spot">${ctCourtSvg([], true)}</div>
       <div class="row"><button type="button" class="btn" data-act="ctnospot">건너뛰기</button></div>`; }
   else if (c.cat === "sub") { body = ctSubHtml(m, s); title = `${esc(ctTN(m, c.side))} 교체`; if (c.v != null && (libAct || (c.side === "us" ? s.usSlots : s.opSlots).some(x => ctSame(x, c.v)))) back = `<button type="button" class="btn link small" data-act="ctback">‹ 뒤로</button>`; }
@@ -407,7 +411,7 @@ function ctSave(code, detail, spot) {
   const rot = s.rot, orot = s.orot, rally = Math.max(1, s.done && !["serve", "receive"].includes(a.skill) ? s.rally - 1 : s.rally); let us = s.us, op = s.op;
   if (point === "us") us++; else if (point === "opp") op++;
   const row = { match_id: m.id, set_no: setNo, side: c.side, player_id: ctRos(m, c.side) && code !== CT_PT ? c.v : null, opp_no: !ctRos(m, c.side) && code !== CT_PT && c.v !== "" && c.v != null ? Number(c.v) : null,
-    skill: a.skill, grade: a.skill === "attack" && detail === "Blocked" ? "/" : a.grade, action: code, detail: detail || null, zone: spot ? spot.zone : c.zone || null, x: spot ? spot.x : null, y: spot ? spot.y : null, kind: a.skill === "serve" ? ctStype(c) || null : a.skill === "attack" ? c.atype || null : null, rot, opp_rot: orot, rally, serve: serveBefore, point, score: `${us}:${op}`, t: scNow(), author: uid() };
+    skill: a.skill, grade: a.skill === "attack" && detail === "Blocked" ? "/" : a.grade, action: code, detail: detail || null, zone: spot ? spot.zone : c.zone || null, x: spot ? spot.x : null, y: spot ? spot.y : null, kind: a.skill === "serve" ? ctStype(c) || null : a.skill === "attack" ? c.atype || null : null, shot: code === "inplay" && c.shot === "soft" ? "soft" : null, rot, opp_rot: orot, rally, serve: serveBefore, point, score: `${us}:${op}`, t: scNow(), author: uid() };
   ctPush(row, point && !s.nine ? { match_id: m.id, set_no: setNo, rot, opp_rot: orot, serve: serveBefore, won: point === "us", t: row.t, author: uid() } : null);
   S.ct = null; closeSheet(); state.dirty = false; render();
 }
@@ -470,6 +474,7 @@ function ctEditForm(id) {
       <label class="fl" id="cte-detw">이유<select id="cte-det"></select></label>
       <div class="fl wide" id="cte-spotw"><p class="small muted ct-spot-h"><span id="cte-spoth"></span> · <span id="cte-spott"></span> 코트</p><div class="lv-cwrap ct-spot" id="cte-court"></div>
         <div class="row"><span class="small muted" id="cte-spotn"></span><button type="button" class="btn link small" id="cte-spotclr">자리 지우기</button></div></div>
+      <label class="fl" id="cte-shotw">강타 · 연타<select id="cte-shot">${CT_SHOT.map(([k, l]) => `<option value="${k}" ${(e.shot || "") === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
       <label class="fl" id="cte-atw">공격 종류<select id="cte-at"><option value="">안 고름</option>${CT_ATYPE.map(([k, l]) => `<option value="${k}" ${e.skill === "attack" && e.kind === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
     </div><div class="row"><button class="btn primary" type="submit">저장</button></div></form>`;
   el.hidden = false; document.body.classList.add("noscroll");
@@ -484,7 +489,7 @@ function ctEditForm(id) {
     const svg = court.querySelector("svg"); svg.addEventListener("click", ev => { const p = ctTapXY(svg, ev); form.dataset.x = p.x; form.dataset.y = p.y; drawSpot(); }); };
   document.getElementById("cte-spotclr").addEventListener("click", () => { delete form.dataset.x; delete form.dataset.y; drawSpot(); });
   const spotHead = () => { const a = CT_ACT[actSel.value], out = ctOutAtk(actSel.value, det.value); document.getElementById("cte-spotw").hidden = !a || !(CT_SPOT(a) || out); document.getElementById("cte-spoth").textContent = out ? "아웃된 자리" : a && a.skill === "serve" ? "서브가 떨어진 자리" : "공이 떨어진 자리"; document.getElementById("cte-spott").textContent = ctTN(m, ctOther(sideSel.value)); };
-  const fillDet = keep => { const a = CT_ACT[actSel.value], l = (a && a.det) || []; detw.hidden = !l.length; document.getElementById("cte-atw").hidden = !a || a.skill !== "attack"; det.innerHTML = l.map(d => `<option ${keep && d === e.detail ? "selected" : ""}>${esc(d)}</option>`).join(""); spotHead(); };
+  const fillDet = keep => { const a = CT_ACT[actSel.value], l = (a && a.det) || []; detw.hidden = !l.length; document.getElementById("cte-atw").hidden = !a || a.skill !== "attack"; document.getElementById("cte-shotw").hidden = actSel.value !== "inplay"; det.innerHTML = l.map(d => `<option ${keep && d === e.detail ? "selected" : ""}>${esc(d)}</option>`).join(""); spotHead(); };
   fillDet(true); drawSpot(); actSel.addEventListener("change", () => fillDet(false)); det.addEventListener("change", spotHead);
   sideSel.addEventListener("change", () => { whoSel.innerHTML = whoSel.dataset[sideSel.value]; spotHead(); });
 }
@@ -524,7 +529,7 @@ async function ctEditSave(f) {
   const v = id => (document.getElementById(id) || {}).value || "", side = v("cte-side"), who = v("cte-who"), code = v("cte-act"), a = CT_ACT[code]; if (!a) return;
   const ros = ctRos(m, side), detail = a.det ? v("cte-det") || null : null, sp = (CT_SPOT(a) || ctOutAtk(code, detail)) && f.dataset.x != null && f.dataset.x !== "" ? { x: Number(f.dataset.x), y: Number(f.dataset.y) } : null;
   const patch = { side, player_id: ros ? who || null : null, opp_no: ros ? null : who === "" ? null : Number(who), action: code, skill: a.skill, grade: a.skill === "attack" && detail === "Blocked" ? "/" : a.grade, detail,
-    kind: a.skill === "serve" ? (e.skill === "serve" ? e.kind || null : null) : a.skill === "attack" ? v("cte-at") || null : null, x: sp ? sp.x : null, y: sp ? sp.y : null, zone: sp ? ctSpotZone(sp) : CT_SPOT(a) && e.x == null ? e.zone : null };
+    kind: a.skill === "serve" ? (e.skill === "serve" ? e.kind || null : null) : a.skill === "attack" ? v("cte-at") || null : null, shot: code === "inplay" && v("cte-shot") === "soft" ? "soft" : null, x: sp ? sp.x : null, y: sp ? sp.y : null, zone: sp ? ctSpotZone(sp) : CT_SPOT(a) && e.x == null ? e.zone : null };
   const before = (S.events[m.id] || []).map(x => ({ ...x }));
   Object.assign(e, patch);
   try { const n = await ctFixSet(m, e.set_no, { [e.id]: patch }); toast(n ? `수정됨 · 뒤 기록 ${n}개 점수 · 로테도 맞춤` : "수정됨"); }
@@ -798,6 +803,8 @@ function courtClick(b, act) {
   if (act === "ctsubpos") { S.ct.pos = b.dataset.v; return ctSheet(); }
   if (act === "ctsubok") return ctSubSave();
   if (act === "ctact") { const a = CT_ACT[b.dataset.a]; if (a.det) { S.ct.act = a.code; return ctSheet(); } if (CT_SPOT(a)) { S.ct.spot = a.code; return ctSheet(); } return ctSave(a.code, null); }
+  if (act === "ctshotin") { S.ct.shot = b.dataset.v || null; return ctSheet(); }
+  if (act === "ctshot") { S.spotShot = b.dataset.v || ""; state.dirty = false; return render(); }
   if (act === "ctnospot") return ctSave(S.ct.spot, S.ct.spotDet || null);
   if (act === "ctatype") { S.ct.atype = S.ct.atype === b.dataset.v ? null : b.dataset.v; return ctSheet(); }
   if (act === "ctatmore") { S.ct.atMore = true; return ctSheet(); }
@@ -830,6 +837,7 @@ document.addEventListener("keydown", ev => {
   const sh = document.getElementById("sheet");
   const np = /^Numpad([1-9])$/.exec(ev.code || ""), dk = np ? np[1] : ev.key; // 숫자패드도
   if (sh && !sh.hidden && sc().ct && sc().ct.spot && /^[1-9]$/.test(dk)) { ev.preventDefault(); const p = ctZoneXY(Number(dk)); ctSave(sc().ct.spot, sc().ct.spotDet || null, { ...p, zone: Number(dk) }); }
+  else if (sh && !sh.hidden && sc().ct && sc().ct.spot === "inplay" && /^[hs]$/i.test(ev.key)) { ev.preventDefault(); sc().ct.shot = ev.key.toLowerCase() === "s" ? "soft" : null; ctSheet(); }
   else if (sh && !sh.hidden && sc().ct && sc().ct.spot && ev.key === "Backspace") { ev.preventDefault(); sc().ct.spot = null; sc().ct.spotDet = null; ctSheet(); }
   else if (sh && !sh.hidden && sc().ct && sc().ct.cat === "serve" && /^[fj]$/i.test(ev.key)) { ev.preventDefault(); const x = sh.querySelector(`.ct-stype [data-v="${ev.key.toLowerCase() === "f" ? "float" : "jump"}"]`); if (x) x.click(); }
   else if (sh && !sh.hidden && sc().ct && /^[1-9]$/.test(dk)) { const bs = sh.querySelectorAll(".ct-acts .btn"), x = bs[Number(dk) - 1]; if (x) { ev.preventDefault(); x.click(); } }
@@ -940,10 +948,11 @@ function ctOppRotTable(pts, m) {
 const CT_SCOL = { ace: "gL", s3: "gM", s2: "gB", s1: "gE" };
 const CT_SLEG = [["gL", "Ace"], ["gM", "3-serve"], ["gB", "2-serve"], ["gE", "1-serve"]];
 function ctSpotStats(l, skill = "attack") {
-  const S = sc(), m = scMatch(), srv = skill === "serve", pk = srv ? "s:" : "", f = S.spotPick || {};
+  const S = sc(), m = scMatch(), srv = skill === "serve", pk = srv ? "s:" : "", f = S.spotPick || {}, sh = srv ? "" : S.spotShot || "";
+  const shOk = e => !sh || (sh === "soft") === ctSoft(e);
   const team = side => {
-    const a = ctReal(l).filter(e => e.side === side && e.skill === skill && e.x != null);
-    if (!a.length) return `<div class="ct-spot-team"><h4>${esc(ctTN(m, side))}</h4>${emptyLine(srv ? "낙구 위치 서브 기록 없음" : "낙구 위치 공격 기록 없음")}</div>`;
+    const a = ctReal(l).filter(e => e.side === side && e.skill === skill && e.x != null && shOk(e));
+    if (!a.length) return `<div class="ct-spot-team"><h4>${esc(ctTN(m, side))}</h4>${emptyLine(srv ? "낙구 위치 서브 기록 없음" : sh ? `${sh === "soft" ? "연타" : "강타"} 기록 없음` : "낙구 위치 공격 기록 없음")}</div>`;
     const key = e => String(e.player_id != null ? e.player_id : e.opp_no), ks = [...new Set(a.map(key))];
     const nm = k => { const n = ctName(side, k); return `${n.no ? "#" + n.no : ""} ${n.nm}`.trim() || "?"; };
     const pick = f[pk + side] && ks.includes(f[pk + side]) ? f[pk + side] : "", sel = pick ? a.filter(e => key(e) === pick) : a;
@@ -955,7 +964,8 @@ function ctSpotStats(l, skill = "attack") {
       <div class="lv-cwrap sm">${ctCourtSvg(sel.map(dot), false)}</div></div>`;
   };
   const leg = srv ? CT_SLEG.map(([c, t]) => `<span><i class="lv-dot-k ${c}"></i>${t}</span>`).join("") : `<span><i class="lv-dot-k gL"></i>득점</span><span><i class="lv-dot-k ct-k-in"></i>Hit In Play</span><span><i class="lv-dot-k gR"></i>아웃 범실</span>`;
-  return `<div class="ct-spots">${team("us")}${team("opp")}</div><p class="small muted lv-leg">${leg}</p>`;
+  const all = srv ? [] : ctReal(l).filter(e => e.skill === "attack" && e.x != null), shRow = all.length ? `<div class="sc-row ct-shotf">${[["", "전체", all.length], ["hard", "강타", all.filter(e => !ctSoft(e)).length], ["soft", "연타", all.filter(ctSoft).length]].map(([k, t, n]) => `<button type="button" class="chip sc-chip ${sh === k ? "on" : ""}" data-act="ctshot" data-v="${k}">${t} <small>${n}</small></button>`).join("")}</div>` : "";
+  return `${shRow}<div class="ct-spots">${team("us")}${team("opp")}</div><p class="small muted lv-leg">${leg}</p>`;
 }
 // 분석 탭: 공격 종류별 (고른 것만) — 시도 · 득점 · 범실(막힘 포함) · 효율, 팀마다
 function ctAtkTypes(l) {

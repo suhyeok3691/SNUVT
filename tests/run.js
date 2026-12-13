@@ -487,6 +487,28 @@ const SUITES = {
     assert.strictEqual(await p.evaluate(() => document.querySelectorAll(".ct-spots circle").length), 1, "분석 탭에 점 하나");
     clean(a); await a.ctx.close();
   },
+  // 공격 강타 · 연타: Hit In Play 는 떨어진 자리 단계에서 연타를 고르면 shot = soft, Tip · Dump 는 저절로 연타 → 분석 탭 전체 · 강타 · 연타
+  async atkshot(b) {
+    const a = await openApp(b, "coach"), p = a.page;
+    await a.go("scout"); await p.click('[data-act="scopen"][data-id="m1"]'); await p.waitForTimeout(400);
+    const atk = async (v, act) => { await p.click(`.ct-court .ct-p.us[data-v="${v}"]`); await p.click('[data-act="ctcat"][data-v="attack"]'); await p.click(`[data-act="ctact"][data-a="${act}"]`); await p.waitForTimeout(100); };
+    const tap = async () => { const box = await p.locator("#ctCourtTap").boundingBox(); await p.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.6); await p.waitForTimeout(200); };
+    await atk(2, "inplay"); assert.ok(await p.$('[data-act="ctshotin"][data-v="soft"]'), "Hit In Play 에 강타 · 연타");
+    if (process.env.SHOTDIR) await p.screenshot({ path: path.join(process.env.SHOTDIR, "atkshot-input.png") });
+    await p.click('[data-act="ctshotin"][data-v="soft"]'); await tap();
+    await atk(2, "inplay"); await tap();
+    await atk(3, "inplay"); await p.keyboard.press("s"); await tap();
+    await atk(3, "tip"); assert.ok(!(await p.$('[data-act="ctshotin"]')), "Tip 은 고르기 없음"); await tap();
+    await atk(2, "kill"); await tap();
+    const ev = (await a.writes("scout_events")).map(x => x[2]);
+    assert.deepStrictEqual(ev.map(e => [e.action, e.shot]), [["inplay", "soft"], ["inplay", null], ["inplay", "soft"], ["tip", null], ["kill", null]]);
+    await p.click('[data-act="sctab"][data-k="stats"]'); await p.waitForTimeout(300);
+    assert.match(await a.text(".ct-shotf"), /전체 5 강타 2 연타 3/);
+    const dots = () => p.evaluate(() => [...document.querySelectorAll(".sec")].find(x => /공격이 떨어진 자리/.test(x.querySelector("h3")?.textContent || "")).querySelectorAll("circle").length);
+    await p.click('[data-act="ctshot"][data-v="soft"]'); await p.waitForTimeout(200); assert.strictEqual(await dots(), 3, "연타 점 3");
+    await p.click('[data-act="ctshot"][data-v="hard"]'); await p.waitForTimeout(200); assert.strictEqual(await dots(), 2, "강타 점 2");
+    clean(a); await a.ctx.close();
+  },
   // 홈 '오늘 할 것': 아침 컨디션 설문 없음 (2026-11-01 뺌), 큰 칸 4개(하단 탭과 같음)도 없음, 알림 안내에도 컨디션 없음
   async todo(b) {
     const a = await openApp(b, "player"), p = a.page;

@@ -3600,3 +3600,8 @@ language sql stable security definer set search_path = '' as $$
 $$;
 revoke all on function public.joint_plans(date, date) from public, anon;
 grant execute on function public.joint_plans(date, date) to authenticated;
+
+-- 2026-12-13 전력분석 공격 강타 · 연타: Hit In Play 의 연타만 shot = 'soft' (득점 · 범실은 동작 이름으로 구분: Tip · Dump = 연타)
+alter table public.scout_events add column if not exists shot text;
+alter table public.scout_events drop constraint if exists scout_events_shot_check;
+alter table public.scout_events add constraint scout_events_shot_check check (shot is null or shot = 'soft');
