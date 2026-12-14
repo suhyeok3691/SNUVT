@@ -3605,3 +3605,21 @@ grant execute on function public.joint_plans(date, date) to authenticated;
 alter table public.scout_events add column if not exists shot text;
 alter table public.scout_events drop constraint if exists scout_events_shot_check;
 alter table public.scout_events add constraint scout_events_shot_check check (shot is null or shot = 'soft');
+
+-- 2026-12-14 예선 탈락: events.cut = 마지막으로 뛴 날. 당일(trip day) 대회는 그 뒤 경기 날(본선)을 앱에서 없앰, 지방(숙박) 대회는 그대로. 상대 팀 달력(guest_cal)에도 trip · cut
+alter table public.events add column if not exists cut date;
+comment on column public.events.cut is '예선 탈락: 이 날 뒤 경기 날은 없앰(당일 대회만)';
+CREATE OR REPLACE FUNCTION public.guest_cal()
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select case when private.is_member() then jsonb_build_object(
+    'team', (select jsonb_build_object('id', t.id, 'label', t.label, 'swap_days', t.swap_days) from public.teams t where t.id <> private.my_team() order by t.id limit 1),
+    'events', (select coalesce(jsonb_agg(jsonb_build_object('id', e.id, 'name', e.name, 'kind', e.kind, 'start', e.start_date, 'end', e.end_date, 'dates', e.dates, 'trip', e.trip, 'cut', e.cut)), '[]') from public.events e where e.team_id <> private.my_team()),
+    'off', (select coalesce(jsonb_agg(o.date), '[]') from public.team_off o where o.team_id <> private.my_team()),
+    'times', (select coalesce(jsonb_agg(jsonb_build_object('key', p.key, 'start', to_char(p.start_time, 'HH24:MI'), 'end', to_char(p.end_time, 'HH24:MI'))), '[]') from public.practice_times p where p.team_id <> private.my_team()),
+    'fr', (select coalesce(jsonb_agg(distinct f.date), '[]') from public.friendlies f where f.team_id <> private.my_team())
+  ) end
+$function$;

@@ -1014,6 +1014,32 @@ const SUITES = {
     clean(a); await a.ctx.close();
   },
   // 상대 분석 리포트: 리포트 탭 → + 리포트(팀 · 기간 · 종류) → 숫자 칸 자동(선수 · 서브 순서 · 로테 강약 · 서브 타깃) · 글 칸 저장 · 경기 빼기
+  // 예선 탈락(2026-12-14): 당일 대회 '예선 탈락' → events.cut = 오늘까지 뛴 날, 본선 날은 일정 · 투표에서 빠짐 · 되돌리기 / 지방(숙박) 대회는 그대로
+  async evcut(b) {
+    const a = await openApp(b, "coach", { now: new Date("2026-11-21T20:00:00+09:00") }), p = a.page;
+    const reload = async (trip, cut) => p.evaluate(async ([trip, cut]) => { const e = window.__db.events.find(x => x.id === "e1"); e.trip = trip; e.cut = cut; state.dirty = false; await loadAll(); }, [trip, cut]);
+    await reload("day", null);
+    await a.go("cup"); await p.click('[data-act="cupopen"][data-k="event:e1"]'); await p.waitForTimeout(400);
+    await p.click('.jp-head [data-act="evcut"]'); await p.waitForTimeout(200);
+    assert.match(await a.text("#confirmBox"), /본선 일정을 없앨까요\?[^]*11\/22/);
+    await p.click('#confirmBox [data-cf="1"]'); await p.waitForTimeout(400);
+    assert.strictEqual((await a.writes("events")).filter(x => x[1] === "update").at(-1)[2].cut, "2026-11-21");
+    await reload("day", "2026-11-21");
+    const s = await p.evaluate(() => { const e = state.events.find(x => x.id === "e1"); return [e.end, evDays(e), normEvents(state.events).some(x => evOn(x, "2026-11-22") && x.id === "e1")]; });
+    assert.deepStrictEqual(s, ["2026-11-21", ["2026-11-21"], false], "본선 날 빠짐");
+    assert.match(await a.text(".jp-head"), /예선 탈락[^]*되돌리기/);
+    // 수정 창은 원래 날짜
+    await p.evaluate(() => openEditForm("event", "e1")); await p.waitForTimeout(300);
+    assert.strictEqual(await p.$eval("#ev-end", x => x.value), "2026-11-22");
+    await p.evaluate(() => closeSheet()); await p.waitForTimeout(200);
+    await p.click('.jp-head [data-act="evcut"][data-v="undo"]'); await p.waitForTimeout(400);
+    assert.strictEqual((await a.writes("events")).filter(x => x[1] === "update").at(-1)[2].cut, null);
+    // 지방(숙박) 대회는 cut이 있어도 그대로 · 버튼 없음
+    await reload("stay", "2026-11-21");
+    assert.strictEqual(await p.evaluate(() => state.events.find(x => x.id === "e1").end), "2026-11-22");
+    assert.strictEqual(await p.$('.jp-head [data-act="evcut"]'), null);
+    clean(a); await a.ctx.close();
+  },
   // 대회 이동(2026-12-11): 지방 · 숙박 = 전체 한 번 · 서울 · 당일 + 여러 날 = 날짜별 참 · 불참(days) · 출석률은 날마다
   async evdayvote(b) {
     const a = await openApp(b, "player", { now: new Date("2026-11-04T10:00:00+09:00") }), p = a.page;
