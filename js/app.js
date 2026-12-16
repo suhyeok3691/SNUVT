@@ -278,7 +278,7 @@ function vacOn(date) {
 // 방학 합동 자율 훈련 날(필참 · 대회 · 교류전 · 훈련 없음 아닌 월 · 수 · 목 · 금)
 // 정규 훈련 날(훈련 없음 · 교류전 따지기 전): 방학엔 필참 주의 월 · 수 · 목 · 금만
 const baseTeam = date => { const i = seasonDay(date, events()), v = ["match", "tryout"].includes(i.slot) ? null : vacOn(date); return v ? !!v.must && v.days.includes(i.d) : i.slot === "team"; };
-const vacJointOn = date => { const v = vacOn(date); if (!v || v.must || !VAC_DOW.includes(dDiff(date, mondayOf(date)))) return false; const i = infoOn(date); return !i.cup && !i.ob && !["match", "tryout", "friendly"].includes(i.slot) && !state.teamOff[date]; };
+const vacJointOn = date => { const v = vacOn(date); if (!v || v.must || !VAC_DOW.includes(dDiff(date, mondayOf(date))) || holidayOn(date)) return false; const i = infoOn(date); return !i.cup && !i.ob && !["match", "tryout", "friendly"].includes(i.slot) && !state.teamOff[date]; };
 const infoOn = date => {
   let i = seasonDay(date, events()); const off = state.teamOff[date], f = friendlyOn(date), cp = cupOn(date);
   // 교내 대회 주: 정규 훈련 대신 대회 (남녀 함께 운영)
@@ -287,8 +287,11 @@ const infoOn = date => {
   if (ob && !["match", "tryout"].includes(i.slot)) return { ...i, slot: "friendly", baseSlot: i.slot, friendly: { id: null, opponent: "OB전", format: "6", start: "", end: "", place: "", note: "" }, ob, measure: false };
   if (f && !["match", "tryout"].includes(i.slot)) return { ...i, slot: "friendly", baseSlot: i.slot, friendly: f, measure: false };
   const vc = ["match", "tryout"].includes(i.slot) ? null : vacOn(date);
+  const hol = holidayOn(date);
   if (vc && vc.must && vc.days.includes(i.d)) i = { ...i, slot: "team", baseSlot: i.slot, vacMust: vc.must };
-  else if (vc && i.slot === "team") return { ...i, teamOff: true, teamOffNote: "방학", vac: true, near: [seasonDay(dAdd(date, -1), events()).slot, seasonDay(dAdd(date, 1), events()).slot] };
+  else if (vc && i.slot === "team") return { ...i, teamOff: true, teamOffNote: hol || "방학", vac: true, holiday: hol, near: [seasonDay(dAdd(date, -1), events()).slot, seasonDay(dAdd(date, 1), events()).slot] };
+  // 빨간 날: 정규 훈련 기본 없음(그날 시간을 따로 넣으면 있음)
+  if (hol && i.slot === "team" && !off && !state.ptimes[date]) return { ...i, teamOff: true, teamOffNote: hol, holiday: hol, near: [seasonDay(dAdd(date, -1), events()).slot, seasonDay(dAdd(date, 1), events()).slot] };
   if (i.slot === "team" && !off) { const tt = teamTimeOn(date); return { ...i, teamTime: timeTxt(tt), teamTimeNote: state.ptimes[date] ? state.ptimes[date].note || "시간 바뀜" : "" }; }
   if (!off || i.slot !== "team") return i;
   return { ...i, teamOff: true, teamOffNote: off.note || "", near: [seasonDay(dAdd(date, -1), events()).slot, seasonDay(dAdd(date, 1), events()).slot] };
@@ -1928,15 +1931,15 @@ function calHtml(me, home) {
   const cells = [];
   for (let k = 0; k < lead; k++) cells.push(`<span class="cd blank"></span>`);
   for (let d = 1; d <= days; d++) {
-    const ds = `${ym}-${String(d).padStart(2, "0")}`, i = infoOn(ds), k = CAL_KIND(i, ds), a = me && absOf(me.id, ds), op = k !== "open" && opensOn(ds).length;
-    cells.push(`<button type="button" class="cd ${k ? "k-" + k : ""} ${ds === t ? "today" : ""} ${ds === sel ? "sel" : ""} ${ds < t ? "past" : ""}" data-act="calday" data-d="${ds}" aria-pressed="${ds === sel}" aria-label="${longDate(parseD(ds))}${k ? " " + CAL_LABEL[k] : ""}${op ? " 자율 훈련" : ""}${a ? " 불참" : ""}"><span class="n">${d}</span>${CAL_SHORT(k, i) ? `<span class="cl" aria-hidden="true">${CAL_SHORT(k, i)}</span>` : ""}${a ? `<i class="abs" aria-hidden="true"></i>` : ""}${op ? `<i class="opn" aria-hidden="true"></i>` : ""}</button>`);
+    const ds = `${ym}-${String(d).padStart(2, "0")}`, i = infoOn(ds), k = CAL_KIND(i, ds), a = me && absOf(me.id, ds), op = k !== "open" && opensOn(ds).length, hol = holidayOn(ds), cl = CAL_SHORT(k, i) || (hol ? holShort(hol) : "");
+    cells.push(`<button type="button" class="cd ${k ? "k-" + k : ""} ${hol ? "hol" : ""} ${ds === t ? "today" : ""} ${ds === sel ? "sel" : ""} ${ds < t ? "past" : ""}" data-act="calday" data-d="${ds}" aria-pressed="${ds === sel}" aria-label="${longDate(parseD(ds))}${hol ? " " + hol : ""}${k ? " " + CAL_LABEL[k] : ""}${op ? " 자율 훈련" : ""}${a ? " 불참" : ""}"><span class="n">${d}</span>${cl ? `<span class="cl" aria-hidden="true">${cl}</span>` : ""}${a ? `<i class="abs" aria-hidden="true"></i>` : ""}${op ? `<i class="opn" aria-hidden="true"></i>` : ""}</button>`);
   }
   let detail = "";
   if (sel) {
     const i = infoOn(sel), k = CAL_KIND(i, sel), items = upcoming(sel, 1), pt = partyOn(sel).map(e => `<span class="small row cal-party"><span><i class="dot k-party"></i>${esc(e.name)}${evTime(e) ? ` · ${evTime(e)}` : ""}</span>${me && !me.military && frIn(e, me.id) ? voteBtn("event", e.id, vCur(evVotesOf("event", e.id)[me.id])) : `<button type="button" class="btn link small" data-act="voteopen" data-type="event" data-id="${esc(e.id)}">›</button>`}</span>`).join("");
     const line = k === "match" ? esc((i.event && i.event.name) || "대회") + (i.days > 1 ? ` · ${i.dayNo}/${i.days}일째` : "") + (evTime(i.event) ? ` · ${evTime(i.event)}` : "") : k === "try" ? "트라이아웃" : k === "off" ? `훈련 없음${i.teamOffNote ? " · " + esc(i.teamOffNote) : ""}` : "";
     detail = i.cup ? `<div class="cal-detail"><b>${longDate(parseD(sel))}</b>${cupDayHtml(i.cup, sel)}${items.length ? attendRows(items, me) : ""}</div>`
-      : `<div class="cal-detail"><b>${longDate(parseD(sel))}</b>${line ? `<span class="small"><i class="dot k-${k}"></i>${line}</span>` : ""}${pt}
+      : `<div class="cal-detail"><b>${longDate(parseD(sel))}${holidayOn(sel) && k !== "off" ? ` <span class="hol-name">${esc(holidayOn(sel))}</span>` : ""}</b>${line ? `<span class="small"><i class="dot k-${k}"></i>${line}</span>` : ""}${pt}
       ${items.length ? attendRows(items, me) : line || pt ? "" : `<span class="small muted">일정 없음</span>`}</div>`;
   }
   const prev = new Date(y, m - 2, 1), next = new Date(y, m, 1), ymOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -1955,7 +1958,6 @@ function viewSched() {
     </section></div>
     <div class="col"><section class="sec"><div class="sec-head"><h3>자율 훈련</h3>${addBtn("open", "자율 훈련")}</div>
       ${(() => { const l = Object.values(state.opens).flat().filter(o => o.date >= t).sort((a, b) => a.date.localeCompare(b.date)); return l.length ? `<ul class="watch op-list">${l.map(o => `<li><span class="num">${shortDate(parseD(o.date))}</span><span>${esc(openLabel(o).replace(/^자율 훈련 · ?/, ""))}</span><span class="chip ok">참석 ${openGo(o)}</span>${o.joint ? `<button class="btn link" type="button" data-act="jointtime" data-id="${esc(o.id)}">시간</button>` : ""}<button class="btn link danger" type="button" data-act="delopen" data-id="${esc(o.id)}">취소</button></li>`).join("")}</ul>` : emptyLine("자율 훈련 없음"); })()}
-      ${(() => { const l = Object.keys(state.jointOff || {}).filter(d => d >= t && vacJointOn(d)).sort(); return l.length ? `<ul class="watch">${l.map(d => `<li><span class="num">${shortDate(parseD(d))}</span><span class="muted">남녀 합동 · 취소됨</span><button class="btn link" type="button" data-act="jointback" data-d="${d}">다시 열기</button></li>`).join("")}</ul>` : ""; })()}
     </section></div>
   </div>${schedEtcHtml()}${termsHtml()}`;
 }
@@ -2201,7 +2203,7 @@ function guestOn(date) {
   const sw = TEAM.swap; let i;
   TEAM.swap = !!g.team.swap_days;
   try { i = seasonDay(date, guestEvents(g)); } finally { TEAM.swap = sw; }
-  if (i.slot !== "team" || g.off.has(date) || g.fr.has(date) || cupOn(date) || normEvents(g.events).some(e => e.kind === "ob" && evOn(e, date))) return null;
+  if (i.slot !== "team" || (holidayOn(date) && !g.times[date]) || g.off.has(date) || g.fr.has(date) || cupOn(date) || normEvents(g.events).some(e => e.kind === "ob" && evOn(e, date))) return null;
   const mine = infoOn(date);
   if (isTeamDay(mine) || mine.cup || ["match", "tryout"].includes(mine.slot)) return null;
   const tt = g.times[date] || TEAM_TIME;

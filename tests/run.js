@@ -2405,6 +2405,22 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.match(JSON.stringify((await a.writes("practice_plans")).at(-1)), /여자부 리시브/, "복사해서 우리 계획");
     clean(a); await a.ctx.close();
   },
+  async holiday(b) { // 빨간 날: 정규 훈련 · 합동 자율 기본 없음, 그날 시간을 넣으면 있음, 달력 빨간 숫자
+    const a = await openApp(b, "coach", { now: new Date("2026-12-16T10:00:00+09:00") }), p = a.page;
+    const r = await p.evaluate(() => {
+      const o = { ens: (window.__rpcs || []).filter(x => x[0] === "joint_ensure").flatMap(x => x[1].ds), j25: vacJointOn("2026-12-25"), j1: vacJointOn("2027-01-01"), j24: vacJointOn("2026-12-24") };
+      const i = infoOn("2026-10-09"); o.fri = [i.slot, !!i.teamOff, i.teamOffNote]; o.fri8 = isTeamDay(infoOn("2026-10-07"));
+      state.ptimes["2026-10-09"] = { start: "10:00", end: "13:00", note: "" }; o.set = isTeamDay(infoOn("2026-10-09")); delete state.ptimes["2026-10-09"];
+      return o; });
+    assert.ok(!r.ens.includes("2026-12-25") && !r.ens.includes("2027-01-01") && r.ens.includes("2026-12-24"), "빨간 날 합동 자율 안 만듦");
+    assert.deepStrictEqual([r.j25, r.j1, r.j24], [false, false, true]);
+    assert.deepStrictEqual(r.fri, ["team", true, "한글날"], "학기 중 빨간 날 정규 훈련 없음"); assert.ok(r.fri8, "평소 수요일은 그대로");
+    assert.ok(r.set, "그날 시간을 넣으면 정규 훈련 있음");
+    await a.go("season"); await p.evaluate(() => { state.calMonth = "2026-12"; state.calDay = "2026-12-25"; render(); }); await p.waitForTimeout(300);
+    const c = await p.evaluate(() => { const b = document.querySelector('.cd[data-d="2026-12-25"]'); return { hol: b.classList.contains("hol"), cl: (b.querySelector(".cl") || {}).textContent, red: getComputedStyle(b.querySelector(".n")).color, plain: getComputedStyle(document.querySelector('.cd[data-d="2026-12-24"] .n')).color, det: document.querySelector(".cal-detail").innerText }; });
+    assert.ok(c.hol); assert.strictEqual(c.cl, "성탄절"); assert.notStrictEqual(c.red, c.plain, "빨간 숫자"); assert.match(c.det, /성탄절/);
+    clean(a); await a.ctx.close();
+  },
   async fresh(b) {
     const NY = new Date("2027-01-04T10:00:00+09:00");
     const a = await openApp(b, "coach", { now: NY }), p = a.page;
