@@ -2588,6 +2588,25 @@ button.chip-btn:hover { filter: brightness(.95); }
   :root[data-ui="soft"] .pr-meta .row { margin-top: 0; }
 }
 :root[data-ui="soft"] .intake-wrap { width: 100%; max-width: 760px; margin-inline: auto; }
+/* 투표 공지 글 · 댓글 · 팀 행사 (2026-12-16) */
+.vote-card { max-height: calc(100dvh - 32px); overflow: auto; overscroll-behavior: contain; }
+@media (min-width: 1024px) { .vote-card { width: min(440px, 100%); } }
+.vote-info { margin: 2px 0 0; padding: 10px 0 2px; border-top: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.55; color: var(--ink); }
+.panel > .vote-info { border-top: 0; padding-top: 0; margin-bottom: 10px; }
+.vote-card .vote-who { max-height: none; overflow: visible; }
+.vote-cmt { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+.vc-n { font-size: 13px; }
+.vc-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.vc-list li { display: grid; gap: 2px; }
+.vc-h { display: flex; align-items: baseline; gap: 8px; font-size: 13px; }
+.vc-h .btn { margin-left: auto; padding: 0; min-height: 0; }
+.vc-list p { margin: 0; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.vc-add { display: flex; gap: 6px; }
+.vc-add input { flex: 1; min-width: 0; }
+.vc-add .btn { flex: none; }
+i.dot.k-party { background: var(--blue); }
+.cal .cd.k-party { --k: var(--blue); } .cal .cd.k-party .n { color: var(--ink); } .cal .cd.k-party .cl { color: var(--blue); }
+.cal-party { justify-content: space-between; align-items: center; gap: 8px; }
 </style>
 </head>
 <body>
@@ -2609,7 +2628,7 @@ button.chip-btn:hover { filter: brightness(.95); }
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="js/config.js"></script>
 <script src="js/picker.js?v=4"></script>
-<script src="js/program.js?v=223"></script>
+<script src="js/program.js?v=224"></script>
 <script src="js/guide.js?v=199"></script>
 <script src="js/motion.js?v=7"></script>
 <script src="js/library.js?v=201"></script>
@@ -2618,6 +2637,6 @@ button.chip-btn:hover { filter: brightness(.95); }
 <script src="js/live.js?v=255"></script>
 <script src="js/report.js?v=10"></script>
 <script src="js/money.js?v=9"></script>
-<script src="js/app.js?v=409"></script>
+<script src="js/app.js?v=410"></script>
 </body>
 </html>

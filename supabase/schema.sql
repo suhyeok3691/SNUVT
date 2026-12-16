@@ -3623,3 +3623,53 @@ AS $function$
     'fr', (select coalesce(jsonb_agg(distinct f.date), '[]') from public.friendlies f where f.team_id <> private.my_team())
   ) end
 $function$;
+
+-- 2026-12-16 투표 공지 글(여러 줄) · 댓글
+alter table public.events add column if not exists info text;
+alter table public.events add constraint events_info_check check (info is null or char_length(info) <= 1500);
+alter table public.friendlies add column if not exists info text;
+alter table public.friendlies add constraint friendlies_info_check check (info is null or char_length(info) <= 1500);
+
+create table if not exists public.vote_comments (
+  id uuid primary key default gen_random_uuid(),
+  team_id text not null default private.my_team() references public.teams(id),
+  kind text not null check (kind in ('event', 'friendly')),
+  ref_id uuid not null,
+  player_id uuid not null references public.players(id) on delete cascade,
+  body text not null check (char_length(btrim(body)) between 1 and 300),
+  created_at timestamptz not null default now()
+);
+create index if not exists vote_comments_ref on public.vote_comments (kind, ref_id, created_at);
+alter table public.vote_comments enable row level security;
+create policy "team scope" on public.vote_comments as restrictive for all using (team_id = (select private.my_team())) with check (team_id = (select private.my_team()));
+create policy "cmt read" on public.vote_comments for select to authenticated using (private.is_member());
+create policy "cmt add" on public.vote_comments for insert to authenticated with check (player_id = (select private.my_player_id()));
+create policy "cmt mine" on public.vote_comments for delete to authenticated using (player_id = (select private.my_player_id()));
+create trigger keep_deleted before delete on public.vote_comments for each row execute function private.keep_deleted();
+grant select, insert, delete on public.vote_comments to authenticated;
+
+-- 2026-12-16 팀 행사(party) 일정 종류 · 매일 스냅샷에 vote_comments
+alter table public.events drop constraint events_kind_check;
+alter table public.events add constraint events_kind_check check (kind = any (array['major','minor','tryout','off','termend','ob','semstart','party']));
+
+CREATE OR REPLACE FUNCTION private.take_snapshot()
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare t text; k integer := 0;
+begin
+  foreach t in array array['teams','profiles','players','player_private','player_contacts','health','tests','pain_checks','lift_sets','logs','day_picks','program_edits',
+    'events','terms','team_off','practice_times','practice_plans','friendlies','event_votes','entries','lineups','absences','open_sessions','open_votes','guest_votes',
+    'notices','videos','training_notes','cups','cup_teams','cup_matches','cup_avail','cup_photos','scout_matches','scout_events','scout_points','live_games','live_rallies','scout_reports',
+    'settle_trips','settle_items','vote_late','vote_comments'] loop
+    if to_regclass('public.' || t) is null then continue; end if;
+    execute format('insert into private.snapshots (tbl, n, data) select %L, count(*), coalesce(jsonb_agg(to_jsonb(x)), ''[]''::jsonb) from public.%I x', t, t);
+    k := k + 1;
+  end loop;
+  delete from private.snapshots where taken_at < now() - interval '15 days';
+  delete from private.trash where deleted_at < now() - interval '60 days';
+  delete from public.client_errors where at < now() - interval '60 days';
+  return k;
+end $function$;

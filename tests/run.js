@@ -1041,6 +1041,60 @@ const SUITES = {
     clean(a); await a.ctx.close();
   },
   // 대회 이동(2026-12-11): 지방 · 숙박 = 전체 한 번 · 서울 · 당일 + 여러 날 = 날짜별 참 · 불참(days) · 출석률은 날마다
+  async votecmt(b) {
+    // 투표 공지 글 · 댓글 · 팀 행사(2026-12-16)
+    const c = await openApp(b, "coach"), q = c.page;
+    // 교류전 공지: 여러 줄 칸 → info, 예전 한 줄 메모는 비움
+    await q.evaluate(() => openEditForm("friendly", "f1")); await q.waitForTimeout(200);
+    assert.strictEqual(await q.evaluate(() => document.getElementById("fr-info").tagName), "TEXTAREA");
+    await q.fill("#fr-info", "경기 9인제 네트 220\n늦참 · 조퇴는 댓글"); await q.click('#friendlyForm button[type="submit"]'); await q.waitForTimeout(300);
+    { const w = (await c.writes("friendlies")).at(-1)[2]; assert.deepStrictEqual([w.info, w.note], ["경기 9인제 네트 220\n늦참 · 조퇴는 댓글", null]); }
+    // 팀 행사 추가: 일정 창 종류 '팀 행사' · 시간 · 공지
+    await q.evaluate(() => { closeSheet(); openForm("event"); }); await q.waitForTimeout(200);
+    await q.fill("#ev-name", "크리스마스배"); await q.selectOption("#ev-kind", "party");
+    await q.evaluate(() => { document.getElementById("ev-start").value = "2026-11-06"; document.getElementById("ev-t1").value = "18:00"; document.getElementById("ev-t2").value = "20:00"; });
+    await q.fill("#ev-info", "드레스코드: 빨강 초록"); await q.click('#eventForm button[type="submit"]'); await q.waitForTimeout(300);
+    { const w = (await c.writes("events")).at(-1)[2]; assert.deepStrictEqual([w.kind, w.info, w.note, w.start_time], ["party", "드레스코드: 빨강 초록", null, "18:00"]); }
+    clean(c); await c.ctx.close();
+    // 부원: 홈 투표에 팀 행사(참 · 늦참 · 조퇴 · 불참) · 투표 창 공지 · 댓글
+    const a = await openApp(b, "player"), p = a.page;
+    await p.evaluate(async () => { const db = window.__db;
+      db.events.push({ id: "e8", name: "크리스마스배", kind: "party", start_date: "2026-11-06", end_date: "2026-11-06", start_time: "18:00", end_time: "20:00", info: "날짜: 11월 6일\n드레스코드: 빨강 초록" });
+      db.vote_comments = [{ id: "c1", kind: "event", ref_id: "e8", player_id: "p1", body: "회식 불참", created_at: "2026-10-31T09:00:00+09:00" }, { id: "c0", kind: "event", ref_id: "e1", player_id: "p1", body: "다른 투표 댓글", created_at: "2026-11-01T09:00:00+09:00" }];
+      state.dirty = false; await loadAll(); });
+    await a.go("home");
+    assert.deepStrictEqual(await p.$$eval('.home-votes .vote-seg [data-type="event"][data-id="e8"]', l => l.map(x => x.textContent)), ["참", "늦참", "조퇴", "불참"], "팀 행사는 늦참 · 조퇴도");
+    assert.strictEqual((await p.$$('.vote-seg [data-type="event"][data-id="e1"]')).length, 2, "대회는 참 · 불참만");
+    await p.evaluate(() => openVote("event", "e8")); await p.waitForTimeout(400);
+    assert.strictEqual(await p.$eval("#voteForm .vote-info", x => x.textContent), "날짜: 11월 6일\n드레스코드: 빨강 초록");
+    assert.deepStrictEqual(await p.$$eval("#vcBox .vc-list li p", l => l.map(x => x.textContent)), ["회식 불참"], "그 투표 댓글만");
+    assert.strictEqual(await p.$("#vcBox [data-act=vcdel]"), null, "남의 댓글은 못 지움");
+    await p.fill("#vc-in", "19:30 도착"); await p.press("#vc-in", "Enter"); await p.waitForTimeout(400);
+    { const w = (await a.writes("vote_comments")).at(-1); assert.deepStrictEqual([w[1], w[2].kind, w[2].ref_id, w[2].player_id, w[2].body], ["insert", "event", "e8", "p2", "19:30 도착"]); }
+    assert.strictEqual((await a.writes("event_votes")).length, 0, "Enter는 투표 저장 아님");
+    assert.deepStrictEqual(await p.$$eval("#vcBox .vc-list li p", l => l.map(x => x.textContent)), ["회식 불참", "19:30 도착"]);
+    assert.strictEqual(await p.$eval("#vc-in", x => x.value), "");
+    // 내 댓글 지우기 → 투표 창 다시
+    await p.click("#vcBox [data-act=vcdel]"); await p.waitForTimeout(200); await p.click('[data-cf="1"]'); await p.waitForTimeout(500);
+    assert.deepStrictEqual(await p.$$eval("#vcBox .vc-list li p", l => l.map(x => x.textContent)), ["회식 불참"]);
+    // 늦참 투표 → mode · at_time
+    await p.click('#voteForm input[name="vt-go"][value="late"]'); await p.evaluate(() => { document.getElementById("vt-t").value = "19:00"; }); await p.click("#voteForm .vote-save"); await p.waitForTimeout(400);
+    { const w = (await a.writes("event_votes")).at(-1)[2]; assert.deepStrictEqual([w.kind, w.ref_id, w.mode, w.at_time], ["event", "e8", "late", "19:00"]); }
+    // 일정 목록 · 달력에도 팀 행사, 출석률 · 대회 목록엔 없음
+    await p.evaluate(async () => { state.dirty = false; await loadAll(); state.calSel = "2026-11-06"; });
+    assert.ok(await p.evaluate(() => upcomingAll("2026-11-01", 14, playerOf("p2")).includes("크리스마스배")), "일정 목록");
+    assert.ok(!(await p.evaluate(() => cupItems("2026-10-01").some(x => x.id === "e8"))), "대회 목록엔 없음");
+    assert.strictEqual(await p.evaluate(() => CAL_KIND(infoOn("2026-11-06"), "2026-11-06")), "party");
+    // 대회 화면에도 공지
+    await p.evaluate(async () => { window.__db.events.find(e => e.id === "e1").info = "본선 진출 시에만"; state.dirty = false; await loadAll(); go("cup"); }); await p.waitForTimeout(300);
+    await p.click('[data-act="cupopen"][data-k="event:e1"]'); await p.waitForTimeout(300);
+    assert.strictEqual(await a.text(".panel > .vote-info"), "본선 진출 시에만");
+    await p.setViewportSize({ width: 360, height: 640 }); await p.evaluate(() => openVote("event", "e8")); await p.waitForTimeout(300);
+    assert.ok(await p.evaluate(() => { const r = document.querySelector("#voteForm").getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 1; }), "360px에서 창이 화면 안(안에서 스크롤)");
+    if (process.env.SHOTDIR) await p.screenshot({ path: process.env.SHOTDIR + "/votecmt-phone.png" });
+    if (process.env.SHOTDIR) { await p.evaluate(() => { const f = document.querySelector("#voteForm"); f.scrollTop = f.scrollHeight; }); await p.screenshot({ path: process.env.SHOTDIR + "/votecmt-phone-cmt.png" }); await p.setViewportSize({ width: 1280, height: 800 }); await p.evaluate(() => { document.querySelector("#voteForm").scrollTop = 0; }); await p.screenshot({ path: process.env.SHOTDIR + "/votecmt-web.png" }); }
+    clean(a); await a.ctx.close();
+  },
   async evdayvote(b) {
     const a = await openApp(b, "player", { now: new Date("2026-11-04T10:00:00+09:00") }), p = a.page;
     await p.evaluate(async () => { window.__db.events.find(e => e.id === "e1").trip = "day"; state.dirty = false; await loadAll(); });
@@ -1086,7 +1140,7 @@ const SUITES = {
     assert.ok(await q.$('.jp-head [data-act="evfile"]'), "대회 화면에 대진표");
     // 대회 추가 · 일정 추가 따로: 일정 창엔 배구구 · 방식 · 지역 · 대회 종류 없음
     await q.evaluate(() => openForm("event")); await q.waitForTimeout(200);
-    assert.deepStrictEqual(await q.evaluate(() => [!!document.querySelector('[data-act="bglist"]'), !!document.getElementById("ev-fmt"), !!document.getElementById("ev-region"), [...document.querySelectorAll("#ev-kind option")].map(o => o.value)]), [false, false, false, ["tryout", "off", "ob"]]);
+    assert.deepStrictEqual(await q.evaluate(() => [!!document.querySelector('[data-act="bglist"]'), !!document.getElementById("ev-fmt"), !!document.getElementById("ev-region"), [...document.querySelectorAll("#ev-kind option")].map(o => o.value)]), [false, false, false, ["tryout", "off", "ob", "party"]]);
     await q.fill("#ev-name", "트라이아웃"); await q.evaluate(() => { document.getElementById("ev-start").value = "2026-11-28"; }); await q.click('#eventForm button[type="submit"]'); await q.waitForTimeout(300);
     { const w = (await c.writes("events")).at(-1)[2]; assert.deepStrictEqual([w.kind, w.format, w.region, w.trip], ["tryout", null, null, null]); }
     // 일정 창 지역: 서울 · 경기 = 당일, 그 외 = 숙박
