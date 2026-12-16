@@ -2295,6 +2295,11 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.strictEqual(r.due, "2026-12-20T15:00:00.000Z", "마감은 전주 일요일(늦게 만들어져도)");
     // 다른 팀 참석 수 · 이름
     await a.go("sched"); await p.waitForTimeout(300);
+    // 360px 휴대폰: 날짜가 넓어도(12/28 (월)) '취소'가 다음 줄로 안 밀림
+    await p.setViewportSize({ width: 360, height: 780 }); await p.waitForTimeout(200);
+    const wrap = await p.evaluate(() => [...document.querySelectorAll(".op-list li")].map(li => { const a = li.querySelector(".num").getBoundingClientRect(), b = li.querySelector('[data-act="delopen"]').getBoundingClientRect(); return b.top < a.bottom && b.bottom > a.top && b.right <= innerWidth; }));
+    assert.ok(wrap.length && wrap.every(Boolean), "자율 훈련 줄 취소 버튼 같은 줄");
+    await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(200);
     const li = await p.evaluate(() => { const s = attendLi({ date: "2026-12-16", open: state.opens["2026-12-16"][0] }, playerOf(state.myPid)); return s; });
     assert.match(li, /참석 1/); assert.match(li, /김여울/);
     const who = await p.evaluate(() => voteWhoHtml("open", state.opens["2026-12-17"][0].id));
