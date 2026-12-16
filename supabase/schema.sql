@@ -3673,3 +3673,10 @@ begin
   delete from public.client_errors where at < now() - interval '60 days';
   return k;
 end $function$;
+
+-- 2026-12-16 투표 공지: 대회 · 교류전 · 팀 행사 공지 글을 홈 공지에도(처음 올릴 때 알림). 일정 담당(schedule)도 이 줄은 씀
+alter table public.notices add column if not exists vote_kind text;
+alter table public.notices add column if not exists vote_ref uuid;
+alter table public.notices add constraint notices_vote_check check ((vote_kind is null and vote_ref is null) or (vote_kind in ('event', 'friendly') and vote_ref is not null));
+create unique index if not exists notices_vote_ref on public.notices (vote_ref) where vote_ref is not null;
+create policy "schedule vote notices" on public.notices for all to authenticated using (vote_ref is not null and private.can('schedule')) with check (vote_ref is not null and private.can('schedule'));

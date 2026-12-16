@@ -1049,12 +1049,18 @@ const SUITES = {
     assert.strictEqual(await q.evaluate(() => document.getElementById("fr-info").tagName), "TEXTAREA");
     await q.fill("#fr-info", "경기 9인제 네트 220\n늦참 · 조퇴는 댓글"); await q.click('#friendlyForm button[type="submit"]'); await q.waitForTimeout(300);
     { const w = (await c.writes("friendlies")).at(-1)[2]; assert.deepStrictEqual([w.info, w.note], ["경기 9인제 네트 220\n늦참 · 조퇴는 댓글", null]); }
+    { const w = (await c.writes("notices")).at(-1)[2]; assert.deepStrictEqual([w.title, w.body, w.notify, w.vote_kind, w.vote_ref], ["연세대와 교류전", "경기 9인제 네트 220\n늦참 · 조퇴는 댓글", true, "friendly", "f1"], "공지 글 있으면 홈 공지 + 알림"); }
     // 팀 행사 추가: 일정 창 종류 '팀 행사' · 시간 · 공지
     await q.evaluate(() => { closeSheet(); openForm("event"); }); await q.waitForTimeout(200);
     await q.fill("#ev-name", "크리스마스배"); await q.selectOption("#ev-kind", "party");
     await q.evaluate(() => { document.getElementById("ev-start").value = "2026-11-06"; document.getElementById("ev-t1").value = "18:00"; document.getElementById("ev-t2").value = "20:00"; });
     await q.fill("#ev-info", "드레스코드: 빨강 초록"); await q.click('#eventForm button[type="submit"]'); await q.waitForTimeout(300);
     { const w = (await c.writes("events")).at(-1)[2]; assert.deepStrictEqual([w.kind, w.info, w.note, w.start_time], ["party", "드레스코드: 빨강 초록", null, "18:00"]); }
+    { const w = (await c.writes("notices")).at(-1)[2]; assert.deepStrictEqual([w.title, w.vote_kind, !!w.vote_ref], ["크리스마스배", "event", true]); }
+    // 다시 저장: 새 공지 없이 글만 고침(알림 한 번)
+    await q.evaluate(async () => { state.dirty = false; await loadAll(); closeSheet(); openEditForm("friendly", "f1"); }); await q.waitForTimeout(200);
+    await q.fill("#fr-info", "네트 220"); await q.click('#friendlyForm button[type="submit"]'); await q.waitForTimeout(300);
+    { const n = (await c.writes("notices")).filter(x => x[1] === "insert").length, w = (await c.writes("notices")).at(-1); assert.deepStrictEqual([n, w[1], w[2].body], [2, "update", "네트 220"]); }
     clean(c); await c.ctx.close();
     // 부원: 홈 투표에 팀 행사(참 · 늦참 · 조퇴 · 불참) · 투표 창 공지 · 댓글
     const a = await openApp(b, "player"), p = a.page;
@@ -1062,8 +1068,12 @@ const SUITES = {
       db.events.push({ id: "e8", name: "크리스마스배", kind: "party", start_date: "2026-11-06", end_date: "2026-11-06", start_time: "18:00", end_time: "20:00", info: "날짜: 11월 6일\n드레스코드: 빨강 초록" });
       db.vote_comments = [{ id: "c1", kind: "event", ref_id: "e8", player_id: "p1", body: "회식 불참", created_at: "2026-10-31T09:00:00+09:00" }, { id: "c0", kind: "event", ref_id: "e1", player_id: "p1", body: "다른 투표 댓글", created_at: "2026-11-01T09:00:00+09:00" }];
       state.dirty = false; await loadAll(); });
+    await p.evaluate(async () => { window.__db.notices = [{ id: "n8", title: "크리스마스배", body: "옛 글", vote_kind: "event", vote_ref: "e8", created_at: "2026-10-31T10:00:00+09:00" }, { id: "n9", title: "지운 행사", body: "x", vote_kind: "event", vote_ref: "gone", created_at: "2026-10-31T10:00:00+09:00" }]; state.dirty = false; await loadAll(); });
     await a.go("home");
     assert.deepStrictEqual(await p.$$eval('.home-votes .vote-seg [data-type="event"][data-id="e8"]', l => l.map(x => x.textContent)), ["참", "늦참", "조퇴", "불참"], "팀 행사는 늦참 · 조퇴도");
+    assert.match(await a.text(".notices:not(.home-votes) .nt-list"), /투표 크리스마스배[^]*날짜: 11월 6일 드레스코드: 빨강 초록 참 늦참 조퇴 불참 댓글/, "홈 공지에 일정 글 + 투표");
+    assert.doesNotMatch(await a.text(".notices:not(.home-votes)"), /지운 행사/, "지운 일정 공지는 숨김");
+    if (process.env.SHOTDIR) { await p.setViewportSize({ width: 390, height: 844 }); const n = await p.$(".notices:not(.home-votes)"); await n.scrollIntoViewIfNeeded(); await n.screenshot({ path: process.env.SHOTDIR + "/votecmt-home-notice.png" }); await p.setViewportSize({ width: 1280, height: 800 }); }
     assert.strictEqual((await p.$$('.vote-seg [data-type="event"][data-id="e1"]')).length, 2, "대회는 참 · 불참만");
     await p.evaluate(() => openVote("event", "e8")); await p.waitForTimeout(400);
     assert.strictEqual(await p.$eval("#voteForm .vote-info", x => x.textContent), "날짜: 11월 6일\n드레스코드: 빨강 초록");

@@ -2319,7 +2319,7 @@ function homeVotesHtml(votes) {
     <article class="notice nt-vote"><ul class="mv-list">${[...vt, ...vd].map(vli).join("")}</ul></article></section>`;
 }
 function noticesHtml(votes) {
-  const list = sortedNotices(), t = Date.now(), seen = lsGet(SEEN_KEY()) || "";
+  const list = sortedNotices().filter(n => !n.vr || vnRef(n)), t = Date.now(), seen = lsGet(SEEN_KEY()) || "";
   const recent = list.filter(n => n.pinned || t - new Date(n.created).getTime() < 14 * 864e5), old = list.filter(n => !recent.includes(n));
   if (list.length) setTimeout(() => lsSet(SEEN_KEY(), list.map(n => String(n.created)).sort().at(-1)), 0);
   const vt = votes ? votes.todo : [], vd = votes ? votes.done : [];
@@ -2329,8 +2329,8 @@ function noticesHtml(votes) {
   const vDone = vd.length ? `<details class="mv-done" data-keep="mv-done" ${keepOpen("mv-done", false)}><summary class="small muted">응답한 투표 ${vd.length}</summary><ul class="mv-list">${vd.map(vli).join("")}</ul></details>` : "";
   const isNew = n => !n.pinned && String(n.created) > seen;
   const card = n => `<article class="notice ${n.pinned ? "pinned" : ""} ${isNew(n) ? "new" : ""}">
-      <div class="nt-head"><b>${n.pinned ? `${PIN_SVG}` : isNew(n) ? `<i class="nt-dot" aria-label="새 공지"></i>` : ""}${esc(n.title)}</b><span class="nt-meta"><span class="small muted">${md(new Date(n.created))}</span>${can("notice") ? `<button class="nt-more" type="button" data-act="ntmore" data-id="${esc(n.id)}" aria-label="공지 관리">${MORE_SVG}</button>` : ""}</span></div>
-      ${n.body ? `<p class="nbody">${esc(n.body)}</p>` : ""}
+      <div class="nt-head"><b>${n.pinned ? `${PIN_SVG}` : isNew(n) ? `<i class="nt-dot" aria-label="새 공지"></i>` : ""}${n.vr ? `<span class="chip">투표</span> ` : ""}${esc(n.title)}</b><span class="nt-meta"><span class="small muted">${md(new Date(n.created))}</span>${can("notice") ? `<button class="nt-more" type="button" data-act="ntmore" data-id="${esc(n.id)}" aria-label="공지 관리">${MORE_SVG}</button>` : ""}</span></div>
+      ${(n.vr ? vcInfo(n.vk, n.vr) || n.body : n.body) ? `<p class="nbody">${esc(n.vr ? vcInfo(n.vk, n.vr) || n.body : n.body)}</p>` : ""}${n.vr ? vnVote(n) : ""}
     </article>`;
   return `<section class="panel notices"><div class="row between"><h3>공지</h3>${can("notice") ? `<button class="btn add" type="button" data-act="addform" data-f="notice">+ 공지</button>` : ""}</div>
     ${vHtml}${recent.length ? `<div class="nt-list">${recent.map(card).join("")}</div>` : vt.length ? "" : `<p class="small muted">${list.length ? "최근 공지 없음" : "공지 없음"}</p>`}${vDone}
@@ -3000,6 +3000,22 @@ function openVote(type, id) {
   if (type === "event" || type === "friendly") vcLoad(type, id);
 }
 /* ---------- 투표 공지 글 · 댓글 (2026-12-16): 대회 · 교류전 · 팀 행사 투표 창 아래, 부원 모두 보고 씀, 지우기는 내 댓글만 ---------- */
+// 투표 공지: 공지 글이 있는 대회 · 교류전 · 팀 행사를 저장하면 홈 공지에도(notices.vote_kind · vote_ref, 처음 올릴 때 알림), 글은 일정의 info를 그대로 보여 줌
+const vnRef = n => n.vk === "event" ? evById(n.vr) : n.vk === "friendly" ? frById(n.vr) : null;
+function vnVote(n) {
+  const me = playerOf(state.myPid), x = vnRef(n); if (!me || me.military || !x || !frIn(x, me.id)) return "";
+  const end = n.vk === "event" ? x.end : Object.entries(state.friendlies).find(([, fs]) => fs.includes(x))?.[0]; if (!end || end < iso(today())) return "";
+  const cur = vCur(evVotesOf(n.vk, n.vr)[me.id]);
+  return `<div class="nt-vote">${voteSeg(n.vk, n.vr, cur)}<button type="button" class="btn link small" data-act="voteopen" data-type="${n.vk}" data-id="${esc(n.vr)}">댓글 ›</button></div>`;
+}
+async function vnSync(kind, id, title, info) {
+  if (!id || !info) return "";
+  const ex = state.notices.find(n => n.vr === id);
+  try {
+    if (ex) { if (ex.title !== title || ex.body !== info) ok(await sb.from("notices").update({ title, body: info }).eq("id", ex.id)); return ""; }
+    ok(await sb.from("notices").insert({ title, body: info, pinned: false, notify: true, vote_kind: kind, vote_ref: id })); return " · 공지 올림";
+  } catch (e) { return " · 공지 등록 실패"; }
+}
 const isParty = (type, id) => type === "event" && (evById(id) || {}).kind === "party";
 const vcInfo = (type, id) => type === "event" ? (evById(id) || {}).info || "" : type === "friendly" ? (frById(id) || {}).info || "" : "";
 const VC = { key: "", rows: null };
@@ -4288,8 +4304,9 @@ document.addEventListener("submit", async ev => {
         if (row.must_weeks && !md0.length) { toast("필참 요일을 골라 주세요."); return; }
         row.must_days = md0.join() === semTeamDays(start).join() ? null : md0; }
       if (tour) { const pick = (f.querySelector('[name="fr-to"]:checked') || {}).value === "pick"; row.vote_to = pick ? [...f.querySelectorAll("#fr-to-list input:checked")].map(x => x.value) : null; if (pick && !row.vote_to.length) { toast("투표 대상을 골라 주세요."); return; } }
-      ok(f.dataset.id ? await sb.from("events").update(row).eq("id", f.dataset.id) : await sb.from("events").insert(row));
-      toast(f.dataset.id ? "저장됨 · 프로그램 조정됨" : `${tour ? "대회" : "일정"} 추가됨 · 프로그램 조정됨`);
+      const er = f.dataset.id ? await sb.from("events").update(row).eq("id", f.dataset.id) : await sb.from("events").insert(row).select().maybeSingle(); ok(er);
+      const vn = ["major", "minor", "party"].includes(row.kind) ? await vnSync("event", f.dataset.id || (er.data || {}).id, row.name, row.info) : "";
+      toast((f.dataset.id ? "저장됨 · 프로그램 조정됨" : `${tour ? "대회" : "일정"} 추가됨 · 프로그램 조정됨`) + vn);
     } else if (f.id === "logForm") {
       const lw = await dbWrite("logs", "insert", {
         player_id: f.dataset.pid, date: txt("lg-date"), type: document.getElementById("lg-type").value,
@@ -4362,8 +4379,9 @@ document.addEventListener("submit", async ev => {
       const pick = (f.querySelector('[name="fr-to"]:checked') || {}).value === "pick", to = pick ? [...f.querySelectorAll("#fr-to-list input:checked")].map(x => x.value) : null;
       if (pick && !to.length) { toast("투표할 사람을 골라 주세요."); return; }
       const row = { date: txt("fr-date"), opponent: teamNorm(txt("fr-opp")), format: document.getElementById("fr-fmt").value, start_time: st, end_time: en, place: txt("fr-place") || null, info: txt("fr-info") || null, note: null, vote_to: to };
-      ok(f.dataset.id ? await sb.from("friendlies").update(row).eq("id", f.dataset.id) : await sb.from("friendlies").insert(row));
-      toast(f.dataset.id ? "저장됨" : "교류전 추가됨 · 그 주 프로그램 조정됨");
+      const fr = f.dataset.id ? await sb.from("friendlies").update(row).eq("id", f.dataset.id) : await sb.from("friendlies").insert(row).select().maybeSingle(); ok(fr);
+      const vn = await vnSync("friendly", f.dataset.id || (fr.data || {}).id, frName(row.opponent), row.info);
+      toast((f.dataset.id ? "저장됨" : "교류전 추가됨 · 그 주 프로그램 조정됨") + vn);
     } else if (f.id === "openForm") {
       const st = txt("op-s") || null, en = txt("op-e") || null;
       if (st && en && en <= st) { toast("끝 시간이 시작보다 빠름"); return; }
@@ -4742,7 +4760,7 @@ function buildState(raw) {
     else { if (pa[r.player_id]) delete pa[r.player_id][r.date]; (ab[r.player_id] = ab[r.player_id] || {})[r.date] = { id: r.id, reason: r.reason, note: r.note || "" }; }
   }
   state.absences = ab; state.part = pa;
-  state.notices = (raw.notices || []).map(r => ({ id: r.id, title: r.title, body: r.body || "", pinned: !!r.pinned, created: r.created_at }));
+  state.notices = (raw.notices || []).map(r => ({ id: r.id, title: r.title, body: r.body || "", pinned: !!r.pinned, created: r.created_at, vk: r.vote_kind || "", vr: r.vote_ref || "" }));
   const en = {};
   const stt = {};
   for (const r of raw.entries || []) { (en[r.kind + ":" + r.ref_id] = en[r.kind + ":" + r.ref_id] || new Set()).add(r.player_id); if (r.starter) (stt[r.kind + ":" + r.ref_id] = stt[r.kind + ":" + r.ref_id] || new Set()).add(r.player_id); }
