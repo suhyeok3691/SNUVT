@@ -3160,12 +3160,14 @@ function lu6Print() {
   const w = window.open("", "_blank"); if (!w) { toast("팝업 차단됨"); return; }
   w.document.write(html); w.document.close();
 }
-// 교류전 세트별 출전: 6인제 6명 · 9인제 9명 (엔트리가 있으면 엔트리 안에서)
+// 교류전 세트별 출전: 6인제 6명 · 9인제 9명. 고르기 목록 = 그 교류전 투표 참(늦참 · 조퇴 포함, 엔트리가 있으면 엔트리 안에서)
+// 이미 이 세트에 넣은 사람은 참이 아니어도 목록에 남음(빼고 저장하면 사라짐)
 function setMembers(x, d, canEdit) {
-  const need = x.fmt === "9" ? 9 : 6, en = entryOf(x.kind, x.id), mem = new Set(d.members || []);
+  const need = x.fmt === "9" ? 9 : 6, en = entryOf(x.kind, x.id), mem = new Set(d.members || []), vs = evVotesOf(x.kind, x.id);
   const pool = sortedPlayers().filter(p => !p.military && (!en.size || en.has(p.id))).sort((a, b) => (a.number ?? 999) - (b.number ?? 999));
+  const pick = sortedPlayers().filter(p => mem.has(p.id) || (!p.military && (!en.size || en.has(p.id)) && vs[p.id] && vs[p.id].going)).sort((a, b) => (a.number ?? 999) - (b.number ?? 999));
   if (!canEdit) return mem.size ? `<div class="jp-chips cup-mem">${pool.concat(sortedPlayers().filter(p => mem.has(p.id) && !pool.includes(p))).filter(p => mem.has(p.id)).map(p => `<span class="chip cup-p ${p.id === state.myPid ? "me" : ""}">${pNo(p)}${esc(p.name)}</span>`).join("")}</div>` : emptyLine("미정");
-  return `<form class="f" id="setMemForm" data-kind="${x.kind}" data-id="${esc(x.id)}"><div class="jp-chips cup-mem">${pool.map(p => `<label class="chip-check"><input type="checkbox" value="${esc(p.id)}" ${mem.has(p.id) ? "checked" : ""}><span>${pNo(p)}${esc(p.name)}</span></label>`).join("")}</div>
+  return `<form class="f" id="setMemForm" data-kind="${x.kind}" data-id="${esc(x.id)}"><div class="jp-chips cup-mem">${pick.length ? pick.map(p => `<label class="chip-check"><input type="checkbox" value="${esc(p.id)}" ${mem.has(p.id) ? "checked" : ""}><span>${pNo(p)}${esc(p.name)}</span></label>`).join("") : `<span class="small muted">참 투표 없음</span>`}</div>
     <div class="row"><button class="btn primary small" type="submit">${cupState().set}세트 저장</button><span class="small muted" id="sm-n">${mem.size} / ${need}명</span></div></form>`;
 }
 // 서브 타순표: 팀명 · 코트 · 감독 · 코치 · 코치 · 주장 · 1~15번 (등번호 · 선수 · 체크)

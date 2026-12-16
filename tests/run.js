@@ -383,6 +383,21 @@ const SUITES = {
     assert.ok(e - t < 20, "수정 버튼은 제목 옆에");
     clean(a); await a.ctx.close();
   },
+  // 교류전 세트별 출전 고르기: 그 교류전 투표 참(늦참 포함)만 목록에, 이미 넣은 사람은 참이 아니어도 남음
+  async setmem(b) {
+    const a = await openApp(b, "coach", { width: 1200, height: 800 }), p = a.page;
+    await p.evaluate(() => { [["p3", "김참", "OH"], ["p4", "박늦", "MB"], ["p5", "이불", "OP"], ["p6", "정무", "L"]].forEach(([id, name, pos], i) => { state.players[id] = { name, pos, number: 30 + i }; }); });
+    await a.go("fr"); await p.evaluate(() => { cupState().key = "friendly:f1"; cupState().lineups["friendly:f1"] = { 1: { members: ["p5"] } };
+      state.evVotes = { "friendly:f1": { p3: { going: true }, p4: { going: true, mode: "late", at: "15:00" }, p5: { going: false }, p2: { going: false } } }; state.dirty = false; render(); });
+    await p.waitForTimeout(300);
+    const ids = () => p.$$eval("#setMemForm input[type=checkbox]", l => l.map(x => x.value + (x.checked ? "*" : "")));
+    assert.deepStrictEqual((await ids()).sort(), ["p3", "p4", "p5*"], "참 · 늦참 + 이미 넣은 사람");
+    await p.uncheck('#setMemForm input[value="p5"]'); await p.click("#setMemForm button[type=submit]"); await p.waitForTimeout(300);
+    assert.deepStrictEqual((await ids()).sort(), ["p3", "p4"], "뺀 불참자는 목록에서 사라짐");
+    await p.evaluate(() => { state.evVotes = {}; cupState().lineups["friendly:f1"] = {}; state.dirty = false; render(); }); await p.waitForTimeout(200);
+    assert.match(await a.text("#setMemForm"), /참 투표 없음/);
+    clean(a); await a.ctx.close();
+  },
   // 실시간 라인업 (전력분석 Edit Lineup 처럼): 두 팀 한 창, SNU 는 명단 포지션으로 자동 배치된 채로 열림, 교류전 상대는 이름표 → 번호로 바꿔 저장
   async rotation(b) {
     const a = await openApp(b, "coach"), p = a.page;
