@@ -383,6 +383,21 @@ const SUITES = {
     assert.ok(e - t < 20, "수정 버튼은 제목 옆에");
     clean(a); await a.ctx.close();
   },
+  // 교류전 세트별 출전 고르기: 그 교류전 투표 참(늦참 포함)만 목록에, 이미 넣은 사람은 참이 아니어도 남음
+  async setmem(b) {
+    const a = await openApp(b, "coach", { width: 1200, height: 800 }), p = a.page;
+    await p.evaluate(() => { [["p3", "김참", "OH"], ["p4", "박늦", "MB"], ["p5", "이불", "OP"], ["p6", "정무", "L"]].forEach(([id, name, pos], i) => { state.players[id] = { name, pos, number: 30 + i }; }); });
+    await a.go("fr"); await p.evaluate(() => { cupState().key = "friendly:f1"; cupState().lineups["friendly:f1"] = { 1: { members: ["p5"] } };
+      state.evVotes = { "friendly:f1": { p3: { going: true }, p4: { going: true, mode: "late", at: "15:00" }, p5: { going: false }, p2: { going: false } } }; state.dirty = false; render(); });
+    await p.waitForTimeout(300);
+    const ids = () => p.$$eval("#setMemForm input[type=checkbox]", l => l.map(x => x.value + (x.checked ? "*" : "")));
+    assert.deepStrictEqual((await ids()).sort(), ["p3", "p4", "p5*"], "참 · 늦참 + 이미 넣은 사람");
+    await p.uncheck('#setMemForm input[value="p5"]'); await p.click("#setMemForm button[type=submit]"); await p.waitForTimeout(300);
+    assert.deepStrictEqual((await ids()).sort(), ["p3", "p4"], "뺀 불참자는 목록에서 사라짐");
+    await p.evaluate(() => { state.evVotes = {}; cupState().lineups["friendly:f1"] = {}; state.dirty = false; render(); }); await p.waitForTimeout(200);
+    assert.match(await a.text("#setMemForm"), /참 투표 없음/);
+    clean(a); await a.ctx.close();
+  },
   // 실시간 라인업 (전력분석 Edit Lineup 처럼): 두 팀 한 창, SNU 는 명단 포지션으로 자동 배치된 채로 열림, 교류전 상대는 이름표 → 번호로 바꿔 저장
   async rotation(b) {
     const a = await openApp(b, "coach"), p = a.page;
@@ -2413,6 +2428,22 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.match(jt, /여자부 리시브/); assert.match(jt, /여자부 계획/); assert.match(jt, /복사해서 편집/);
     await p.click('[data-act="prnew"][data-k="joint"]'); await p.waitForTimeout(400);
     assert.match(JSON.stringify((await a.writes("practice_plans")).at(-1)), /여자부 리시브/, "복사해서 우리 계획");
+    clean(a); await a.ctx.close();
+  },
+  async holiday(b) { // 빨간 날: 정규 훈련 · 합동 자율 기본 없음, 그날 시간을 넣으면 있음, 달력 빨간 숫자
+    const a = await openApp(b, "coach", { now: new Date("2026-12-16T10:00:00+09:00") }), p = a.page;
+    const r = await p.evaluate(() => {
+      const o = { ens: (window.__rpcs || []).filter(x => x[0] === "joint_ensure").flatMap(x => x[1].ds), j25: vacJointOn("2026-12-25"), j1: vacJointOn("2027-01-01"), j24: vacJointOn("2026-12-24") };
+      const i = infoOn("2026-10-09"); o.fri = [i.slot, !!i.teamOff, i.teamOffNote]; o.fri8 = isTeamDay(infoOn("2026-10-07"));
+      state.ptimes["2026-10-09"] = { start: "10:00", end: "13:00", note: "" }; o.set = isTeamDay(infoOn("2026-10-09")); delete state.ptimes["2026-10-09"];
+      return o; });
+    assert.ok(!r.ens.includes("2026-12-25") && !r.ens.includes("2027-01-01") && r.ens.includes("2026-12-24"), "빨간 날 합동 자율 안 만듦");
+    assert.deepStrictEqual([r.j25, r.j1, r.j24], [false, false, true]);
+    assert.deepStrictEqual(r.fri, ["team", true, "한글날"], "학기 중 빨간 날 정규 훈련 없음"); assert.ok(r.fri8, "평소 수요일은 그대로");
+    assert.ok(r.set, "그날 시간을 넣으면 정규 훈련 있음");
+    await a.go("season"); await p.evaluate(() => { state.calMonth = "2026-12"; state.calDay = "2026-12-25"; render(); }); await p.waitForTimeout(300);
+    const c = await p.evaluate(() => { const b = document.querySelector('.cd[data-d="2026-12-25"]'); return { hol: b.classList.contains("hol"), cl: (b.querySelector(".cl") || {}).textContent, red: getComputedStyle(b.querySelector(".n")).color, plain: getComputedStyle(document.querySelector('.cd[data-d="2026-12-24"] .n')).color, det: document.querySelector(".cal-detail").innerText }; });
+    assert.ok(c.hol); assert.strictEqual(c.cl, "성탄절"); assert.notStrictEqual(c.red, c.plain, "빨간 숫자"); assert.match(c.det, /성탄절/);
     clean(a); await a.ctx.close();
   },
   async fresh(b) {

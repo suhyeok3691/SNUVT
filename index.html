@@ -955,6 +955,10 @@ ul.ev-list.boxes { gap: 8px; }
 .cd.k-team .cl { color: var(--c-team); } .cd.k-open .cl { color: var(--c-open); }
 .cd.k-fr .cl, .cd.k-match .cl, .cd.k-try .cl, .cd.k-cup .cl { color: var(--surface); opacity: .92; }
 .cd.k-cup { background: var(--c-cup); } .cd.k-cup .n { color: var(--surface); }
+/* 빨간 날(공휴일) — 빨강은 여기만 */
+.cd.hol:not(.k-fr):not(.k-match):not(.k-try):not(.k-cup) .n { color: var(--crit); text-decoration: none; }
+.cd.hol:not(.k-fr):not(.k-match):not(.k-try):not(.k-cup):not(.k-team):not(.k-open) .cl { color: var(--crit); }
+.hol-name { color: var(--crit); font-weight: 600; font-size: .85em; margin-left: 4px; }
 i.dot.k-cup { background: var(--c-cup); }
 /* 다른 팀 정규 훈련 같이 하기 */
 :root { --c-guest: #be185d; }
@@ -2629,7 +2633,7 @@ i.dot.k-party { background: var(--blue); }
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="js/config.js"></script>
 <script src="js/picker.js?v=4"></script>
-<script src="js/program.js?v=224"></script>
+<script src="js/program.js?v=230"></script>
 <script src="js/guide.js?v=199"></script>
 <script src="js/motion.js?v=7"></script>
 <script src="js/library.js?v=201"></script>
@@ -2638,6 +2642,6 @@ i.dot.k-party { background: var(--blue); }
 <script src="js/live.js?v=255"></script>
 <script src="js/report.js?v=10"></script>
 <script src="js/money.js?v=9"></script>
-<script src="js/app.js?v=411"></script>
+<script src="js/app.js?v=441"></script>
 </body>
 </html>
