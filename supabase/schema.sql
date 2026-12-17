@@ -3836,3 +3836,43 @@ begin
   insert into public.player_private (player_id, height, weight, updated_at) values (pid, v_height, v_weight, now())
     on conflict (player_id) do update set height = excluded.height, weight = excluded.weight, updated_at = now();
 end $function$;
+
+-- 2026-12-17 교류전 · 대회 · 팀 행사 투표 마감: 만든 사람이 정함(없으면 마감 없음). 마감 뒤 변경은 사유(vote_late) 필수
+alter table public.friendlies add column if not exists vote_due timestamptz;
+alter table public.events add column if not exists vote_due timestamptz;
+alter table public.vote_late drop constraint if exists vote_late_kind_check;
+alter table public.vote_late add constraint vote_late_kind_check check (kind in ('abs', 'open', 'friendly', 'event'));
+
+create or replace function private.ev_vote_late_guard() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare r record; due timestamptz; d date;
+begin
+  if tg_op = 'DELETE' then r := old; else r := new; end if;
+  if r.player_id is distinct from private.my_player_id() then return r; end if;
+  if r.kind = 'friendly' then select f.vote_due, f.date into due, d from public.friendlies f where f.id = r.ref_id;
+  elsif r.kind = 'event' then select e.vote_due, coalesce(e.end_date, e.start_date) into due, d from public.events e where e.id = r.ref_id;
+  else return r; end if;
+  if due is null or now() < due or d is null or d < (now() at time zone 'Asia/Seoul')::date then return r; end if;
+  if tg_op = 'UPDATE' and new.going is not distinct from old.going and new.mode is not distinct from old.mode
+    and new.at_time is not distinct from old.at_time and new.days is not distinct from old.days then return r; end if;
+  if not exists (select 1 from public.vote_late l where l.player_id = r.player_id and l.kind = r.kind and l.ref_id = r.ref_id
+    and l.created_at > now() - interval '10 minutes') then
+    raise exception 'vote_late' using errcode = 'P0001';
+  end if;
+  return r;
+end $$;
+create trigger vote_late_guard before insert or update or delete on public.event_votes for each row execute function private.ev_vote_late_guard();
+
+create or replace function private.vote_late_push() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare nm text; what text;
+begin
+  select name into nm from public.players where id = new.player_id;
+  what := case new.kind when 'abs' then '정규 훈련' when 'open' then '자율 훈련'
+    when 'friendly' then coalesce((select f.opponent from public.friendlies f where f.id = new.ref_id), '') || ' 교류전'
+    else coalesce((select e.name from public.events e where e.id = new.ref_id), '일정') end;
+  perform private.push_call('late', jsonb_build_object('team', new.team_id, 'title',
+    coalesce(nm, '') || ' · ' || to_char(new.date, 'FMMM/FMDD') || ' ' || what
+    || ' ' || case when new.mode = 'late' then '늦참' when new.mode = 'early' then '조퇴' when new.what = 'out' then '불참' when new.what = 'in' then '참석' else '수정' end || ' · ' || new.reason));
+  return new;
+end $$;
