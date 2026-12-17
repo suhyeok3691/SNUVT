@@ -5,7 +5,7 @@
 // 노션 키는 Supabase 함수 비밀값 NOTION_TOKEN (주장이 만든 내부 통합, 콘텐츠 읽기만)
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { findDays, linkPeople, toPlan } from "./parse.js";
-import { aiOn, aiPlan } from "./ai.ts";
+import { aiErr, aiOn, aiPlan } from "./ai.ts";
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "Content-Type": "application/json" } });
@@ -115,7 +115,7 @@ async function syncTeam(team: string, url: string) {
   const today = iso(now);
   const gone = (have || []).filter((r: any) => r.notion_id && String(r.date) >= today && !keep.has(String(r.date))).map((r: any) => r.date);
   if (gone.length) { const { error } = await svc.from("practice_plans").delete().eq("team_id", team).in("date", gone); if (!error) changed += gone.length; }
-  return { team, changed, days: days.length };
+  return { team, changed, days: days.length, ...(aiErr ? { ai: aiErr } : {}) };
 }
 
 Deno.serve(async (req) => {
