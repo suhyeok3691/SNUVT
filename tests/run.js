@@ -30,6 +30,7 @@ async function openApp(browser, role, { width = 390, height = 844, now = NOW, fo
   await page.goto("http://local.test/#home", { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => document.querySelector("main") && !/불러오는 중/.test(document.querySelector("main").innerText), null, { timeout: 15000 }).catch(() => {});
   await page.waitForTimeout(1200);
+  await page.evaluate(() => { try { state.attFrom = ""; } catch (e) {} }); // 출석률 집계 시작(12/21)은 tvote 에서만 따로 봄
   // 시계가 멈춰 있어서 앱의 '뒤로 가기 두 번 막기'(450ms 안)가 매번 걸림 → 화면 바꿀 때마다 풀어 줌
   const go = async v => { await page.evaluate(v => { try { popAt = 0; } catch (e) {} location.hash = "#" + v; }, v); await page.waitForTimeout(400); };
   const text = sel => page.evaluate(s => (document.querySelector(s) || {}).innerText || "", sel).then(t => t.replace(/\s+/g, " "));
@@ -121,8 +122,12 @@ const SUITES = {
       await a.go("scout"); await p.click('[data-act="scopen"][data-id="m1"]'); await p.waitForTimeout(600);
       await p.evaluate(() => { scMatch().yt = "https://youtu.be/abcdefghijk"; render(); }); await p.waitForTimeout(500);
       assert.ok(await p.$('#dock [data-act="dockpin"]'), "영상 띠 버튼");
+      { const bk = await p.$eval('#dock .back', e => { const r = e.getBoundingClientRect(), v = document.querySelector("#dock .vid-frame").getBoundingClientRect(); return { x: r.left, y: r.top, vy: v.top }; });
+        assert.ok(bk.x < 60 && bk.y < bk.vy, "목록 = 맨 왼쪽 위(영상 위)"); assert.strictEqual(await p.$eval(".sc-page > .sc-top", e => getComputedStyle(e).display), "none", "아래 목록 줄 없음"); }
       const st = await p.$eval('[data-act="scback"]', e => { const c = getComputedStyle(e); return { bg: c.backgroundColor, r: parseFloat(c.borderTopLeftRadius), h: e.offsetHeight, t: e.textContent.trim() }; });
       if (tag === "after") { assert.notStrictEqual(st.bg, "rgba(0, 0, 0, 0)", "보조 버튼 바탕 있음"); assert.ok(st.r >= 14, "알약 둥글기"); assert.strictEqual(st.t, "목록", "‹ 글자 대신 화살표 아이콘"); }
+      { const wd = await p.evaluate(() => { const u = document.createElement("ul"); u.className = "watch sc-recent ct-rec"; u.innerHTML = '<li><span class="small">9 최수혁 · Block<small class="ct-by">x</small></span><span class="chip ok">점수</span><button class="btn link small ct-ed" type="button">⋯</button></li>'; document.querySelector("main").append(u); const b = u.querySelector(".ct-ed").getBoundingClientRect(), l = u.querySelector("li").getBoundingClientRect(); u.remove(); return { w: b.width, gap: l.right - b.right }; });
+        if (tag === "after") { assert.ok(wd.w < 60, "기록 줄 ⋯ 버튼 작게 " + wd.w); assert.ok(wd.gap < 4, "⋯ 오른쪽 끝"); } }
       if (dir) await p.screenshot({ path: `${dir}/${tag}-${k}-scout.png`, clip: { x: 0, y: 0, width: w, height: k === "m" ? 560 : 420 } });
       if (dir && k === "m") { await p.emulateMedia({ colorScheme: "dark" }); await p.waitForTimeout(200); await p.screenshot({ path: `${dir}/${tag}-${k}-scout-dark.png`, clip: { x: 0, y: 0, width: w, height: 560 } }); await p.emulateMedia({ colorScheme: "light" }); }
       if (dir && k === "m") await p.screenshot({ path: `${dir}/${tag}-${k}-scout-full.png`, fullPage: true });
@@ -999,6 +1004,9 @@ const SUITES = {
     const t = await a.text(".ct-rec");
     assert.match(t, /김분석 · 11\/1 10:02:03/, "다른 사람 기록: 이름 · 시각(한국 시간)");
     assert.match(t, new RegExp((await p.evaluate(() => playerOf(state.myPid).name)) + " · \\d+\\/\\d+ \\d{2}:\\d{2}:\\d{2}"), "내 기록: 내 이름 · 날짜 · 시각");
+    // 시즌 · 리포트에서 모든 경기를 한 번에 받은 뒤(이름 표 없음)에도 이름을 다시 받아 옴
+    await p.evaluate(() => { const S = sc(); S.authors = {}; S.authorsMiss = {}; state.dirty = false; render(); }); await p.waitForTimeout(500);
+    assert.match(await a.text(".ct-rec"), /김분석 · 11\/1 10:02:03/, "이름 표 없을 때 다시 받음");
     clean(a); await a.ctx.close();
   },
   // 로테이션별 득실: R 누르면 그 로테에서 서 있는 자리 (앞줄 4·3·2 / 뒷줄 5·6·1, 세터 앞줄 · 뒷줄)
@@ -1455,6 +1463,11 @@ const SUITES = {
     await p.evaluate(async () => { if (!events().some(e => e.id === "e7")) { window.__db.events.push({ id: "e7", name: "겨울배", kind: "major", start_date: "2027-01-09", end_date: "2027-01-10", must_weeks: 3 }); } await loadAll(); });
     const op = await p.evaluate(() => [infoOn("2026-12-23").slot, tvOpenAt("2026-12-23").toISOString(), tvOpenAt("2026-12-30").toISOString().slice(0, 10), tvOpen("2026-12-23"), tvOpen("2026-12-30"), tvCur("p2", "2026-12-23"), tvCur("p2", "2026-12-09")]);
     assert.deepStrictEqual(op, ["team", "2026-12-13T15:00:00.000Z", "2026-12-23", true, false, "", "go"], "열림 · 미응답 · 예전은 참");
+    // 알림용: 다음 3주의 훈련 날 · 열림 시각을 서버에 적음(tv_weeks_sync, 바뀌었을 때만)
+    { const rs = await p.evaluate(() => (window.__rpcs || []).filter(x => x[0] === "tv_weeks_sync").map(x => x[1].rows));
+      assert.ok(rs.length >= 1, "tv_weeks_sync 부름"); const w = rs.at(-1);
+      assert.deepStrictEqual(w.map(x => x.wk), ["2026-12-21", "2026-12-28", "2027-01-04"]);
+      assert.deepStrictEqual([w[0].dates, w[0].open, w[1].dates, w[2].dates], [["2026-12-23"], "2026-12-13T15:00:00.000Z", ["2026-12-30"], ["2027-01-06", "2027-01-08"]], JSON.stringify(w)); }
     await a.go("home"); await p.waitForTimeout(300);
     const row = await p.evaluate(() => [...document.querySelectorAll(".home-votes .mv-row")].map(x => x.innerText.replace(/\s+/g, " ")).filter(t => /정규 훈련/.test(t)));
     assert.strictEqual(row.length, 1, "열린 주만: " + row); assert.match(row[0], /12\/23/); assert.match(row[0], /참 늦참 조퇴 불참/);
@@ -1485,6 +1498,9 @@ const SUITES = {
       db.absences = [{ id: "z1", player_id: "p2", date: "2026-12-23", mode: "out", reason: "class" }, { id: "z2", player_id: "p1", date: "2026-12-30", mode: "in", reason: "etc" }]; await loadAll();
       const rr = attRows("month", "team").rows; return ["p1", "p2"].map(id => { const y = rr.find(z => z.p.id === id); return [y.go, y.no, y.none]; }); });
     assert.deepStrictEqual(x, [[5, 0, 1], [4, 1, 1]], "미응답 셈(12월 예전 훈련 4번은 참)");
+    // 기본 집계 시작 12/21(SNUVT 시범 도입): 그 전 훈련 · 투표는 출석률에 안 셈
+    const y = await r.evaluate(() => { delete state.attFrom; const rr = attRows("month", "team"); return [rr.from, ["p1", "p2"].map(id => { const z = rr.rows.find(q => q.p.id === id); return [z.go, z.no, z.none]; })]; });
+    assert.deepStrictEqual(y, ["2026-12-21", [[1, 0, 1], [0, 1, 1]]], "12/21부터 집계");
     await d.go("home"); await r.waitForTimeout(200);
     clean(d); await d.ctx.close();
   },

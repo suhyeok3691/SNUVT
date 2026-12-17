@@ -1528,11 +1528,13 @@ const ATT_PER = [["month", "이번 달"], ["last", "지난달"], ["season", "시
 // 출석률 종류: 전체(정규 훈련 + 교류전 · 대회) · 정규 훈련 · 교류전 · 대회 · 자율 훈련(따로)
 const ATT_KIND = [["all", "전체"], ["team", "정규 훈련"], ["match", "교류전·대회"], ["open", "자율 훈련"]];
 const attIn = (s, kind) => kind === "open" ? s.k === "open" : s.k !== "open" && (kind === "all" || (kind === "team" ? s.k === "team" : s.k !== "team"));
+// 집계 시작(2026-12-18 사용자: SNUVT 시범 도입 12/21 주부터 출석률 · 투표율 셈, 그 전 투표는 안 셈 — 기록은 그대로 둠)
+const ATT_FROM = () => state.attFrom ?? "2026-12-21";
 function attRange(k) {
-  const t = iso(today()), y = Number(t.slice(0, 4)), m = Number(t.slice(5, 7));
-  if (k === "last") return { from: iso(new Date(y, m - 2, 1)), to: iso(new Date(y, m - 1, 0)) };
-  if (k === "season") return { from: seasonRange().from, to: t };
-  return { from: t.slice(0, 8) + "01", to: t };
+  const t = iso(today()), y = Number(t.slice(0, 4)), m = Number(t.slice(5, 7)), cut = r => ({ from: r.from < ATT_FROM() ? ATT_FROM() : r.from, to: r.to });
+  if (k === "last") return cut({ from: iso(new Date(y, m - 2, 1)), to: iso(new Date(y, m - 1, 0)) });
+  if (k === "season") return cut({ from: seasonRange().from, to: t });
+  return cut({ from: t.slice(0, 8) + "01", to: t });
 }
 function attSessions(from, to) {
   const out = [];
@@ -1599,9 +1601,9 @@ function attendHtml() {
     return `<li class="att-r${open ? " o" : ""}${op ? " open" : ""}" data-act="attrow" data-pid="${esc(r.p.id)}" role="button" tabindex="0"><b class="nm">${esc(r.p.name)}</b><span class="num w">${r.go}/${r.n}</span><span class="w">${r.late || r.early ? `<span class="num">${[r.late && "늦참 " + r.late, r.early && "조퇴 " + r.early].filter(Boolean).join(" · ")}</span>` : `<span class="z">–</span>`}</span>
       <span class="pc"><b class="num">${r.pct == null ? "–" : r.pct + "%"}</b><i class="att-bar"><i style="width:${r.pct ?? 0}%"></i></i></span>${open ? "" : n0(r.no) + n0(r.none)}${n0(r.chg, "hi")}${n0(r.day, "hi")}</li>
     ${op ? `<li class="att-miss">${r.miss.map(m => `<div><span class="num">${shortDate(parseD(m.d))}</span><b>${esc(m.name)}</b><em class="${m.v}">${m.v === "no" ? "불참" : m.v === "none" ? "미응답" : esc(m.at)}</em>${m.chg ? `<i class="chip warn">${m.chg.same ? "당일 " + pad(new Date(m.chg.at).getHours()) + ":" + pad(new Date(m.chg.at).getMinutes()) : "마감 후"}</i>` : ""}${m.chg && m.chg.why ? `<small>${esc(m.chg.why)}</small>` : m.why ? `<small>${esc(m.why)}</small>` : ""}</div>`).join("")}</li>` : ""}`; };
-  return `<section class="sec att"><div class="att-top"><h3>출석률</h3><span class="small muted num">${md(parseD(from))} – ${md(parseD(to))}</span>${scSeg("attper", ATT_PER, k)}</div>
+  return `<section class="sec att"><div class="att-top"><h3>출석률</h3>${from <= to ? `<span class="small muted num">${md(parseD(from))} – ${md(parseD(to))}</span>` : ""}${scSeg("attper", ATT_PER, k)}</div>
     ${tabs}
-    ${rows.length && ss.length ? `<ul class="att-list">${head}${rows.map(row).join("")}</ul>` : emptyLine("이 기간엔 훈련 · 경기 없음")}</section>`;
+    ${rows.length && ss.length ? `<ul class="att-list">${head}${rows.map(row).join("")}</ul>` : emptyLine(from > to ? `${md(parseD(from))}부터 집계` : "이 기간엔 훈련 · 경기 없음")}</section>`;
 }
 /* ---------- 프로그램 ---------- */
 const rxMain = rx => fmtRx(rx).split(" · ")[0];
@@ -2358,9 +2360,17 @@ async function scoutEvents(mid) {
     const [ev, pt] = await Promise.all([scPaged("scout_events", q => q.eq("match_id", mid)), scPaged("scout_points", q => q.eq("match_id", mid))]);
     [S.events[mid], S.points[mid]] = ctQApply(mid, ev, pt);
   } catch (e) { S.events[mid] = S.events[mid] || []; S.points[mid] = S.points[mid] || []; }
-  // 기록 로그에 누가 기록했는지: 이 경기 기록자 → 이름 (서버 scout_authors, 같은 팀만)
-  try { const r = await sb.rpc("scout_authors", { mid }); if (!r.error && r.data) S.authors = Object.assign(S.authors || {}, { [mid]: Object.fromEntries(r.data.map(x => [x.author, x.name])) }); } catch (e) { /* 이름 없이 */ }
+  await scAuthors(mid);
   if (state.view === "scout" && state.scoutId === mid) render();
+}
+// 기록 로그에 누가 기록했는지: 이 경기 기록자 → 이름 (서버 scout_authors, 같은 팀만).
+// 시즌 · 리포트에서 모든 경기를 한 번에 받으면 scoutEvents를 안 거치므로 ctBy가 모르는 기록자를 보면 여기로 다시 받음
+async function scAuthors(mid, redraw) {
+  const S = sc(); S.authorsBusy = S.authorsBusy || {}; if (S.authorsBusy[mid]) return; S.authorsBusy[mid] = true;
+  let ch = false;
+  try { const r = await sb.rpc("scout_authors", { mid }); if (!r.error && r.data) { const m = Object.fromEntries(r.data.map(x => [x.author, x.name])); ch = JSON.stringify(m) !== JSON.stringify((S.authors || {})[mid] || null); S.authors = Object.assign(S.authors || {}, { [mid]: m }); } } catch (e) { /* 이름 없이 */ }
+  S.authorsBusy[mid] = false;
+  if (redraw && ch && state.view === "scout" && state.scoutId === mid && document.getElementById("sheet").hidden) { state.dirty = false; render(); }
 }
 async function scoutAll() {
   const S = sc(); if (S.all === "loading") return; S.all = "loading";
@@ -2872,7 +2882,7 @@ async function scoutDock() {
   dock.classList.toggle("pin", pin && !mini); dock.classList.toggle("mini", mini);
   // top 은 고정(sticky)일 때만: 고정이 아닐 때 top 이 남으면 relative 로 그만큼 내려가 아래 탭 · 버튼을 덮음
   const hd = document.querySelector("header.top"); dock.style.top = pin && !mini ? (hd ? hd.offsetHeight : 0) + "px" : "";
-  const bar = `<div class="dock-bar"><span class="small muted">경기 영상</span><button type="button" class="btn link small" data-act="dockpin">${pin ? "고정 풀기" : "위에 고정"}</button><button type="button" class="btn link small" data-act="dockmini">${mini ? "펼치기" : "접기"}</button></div>`;
+  const bar = `<div class="dock-bar"><button class="btn link small back" type="button" data-act="scback">목록</button>${can("analysis") ? `<button class="btn link small" type="button" data-act="scedit" data-id="${esc(m.id)}">경기 정보</button>` : ""}<button type="button" class="btn link small" data-act="dockpin">${pin ? "고정 풀기" : "위에 고정"}</button><button type="button" class="btn link small" data-act="dockmini">${mini ? "펼치기" : "접기"}</button></div>`;
   if (dock.dataset.mid === m.id) { const b = dock.querySelector(".dock-bar"); if (b) b.outerHTML = bar; return; }
   dock.dataset.mid = m.id; scPlayer = null;
   dock.innerHTML = `${bar}<div class="vid-frame"><div id="scYt"></div></div>`;
@@ -4798,7 +4808,18 @@ async function loadAll(soft) {
   state.loaded = true; state.offline = false;
   render(soft === true);
   if (state.net && queue().length) flushQueue();
-  if (state.net) jointEnsure();
+  if (state.net) { jointEnsure(); tvSync(); }
+}
+// 정규 훈련 투표 알림용: 다음 3주의 훈련 날 · 열림 시각을 서버에 적음(바뀌었을 때만, 서버 tv_push 가 알림)
+let _tvSent = "";
+async function tvSync() {
+  if (!state.myPid) return;
+  const mon = mondayOf(iso(today())), rows = [];
+  for (let k = 1; k <= 3; k++) { const wk = dAdd(mon, 7 * k), dates = [];
+    for (let j = 0; j < 7; j++) { const d = dAdd(wk, j), i = infoOn(d); if (tvOn(d) && i.slot === "team" && !i.teamOff) dates.push(d); }
+    rows.push({ wk, dates, open: tvOpenAt(wk).toISOString() }); }
+  const key = JSON.stringify(rows); if (key === _tvSent) return; _tvSent = key;
+  try { await sb.rpc("tv_weeks_sync", { rows }); } catch (e) { _tvSent = ""; }
 }
 // 방학 합동 자율 훈련은 3주 앞까지 자동으로 만들어 둠(팀마다 한 줄, 서버 joint_ensure)
 let _jointAsked = "";

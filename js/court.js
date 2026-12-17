@@ -249,7 +249,10 @@ function ctPad(m, ev) {
 }
 // 기록 줄 아래 작게: 누가 · 언제(시:분:초)
 function ctBy(e) {
-  const me = e.author && e.author === uid(), nm = me ? ((playerOf(state.myPid) || {}).name || "나") : (((sc().authors || {})[e.match_id] || {})[e.author] || "");
+  const S = sc(), me = e.author && e.author === uid(), map = (S.authors || {})[e.match_id];
+  const miss = S.authorsMiss = S.authorsMiss || {}, k = e.match_id + ":" + e.author;
+  if (e.author && !me && e.match_id && !(map && e.author in map) && !miss[k]) { miss[k] = 1; setTimeout(() => scAuthors(e.match_id, true), 0); }
+  const nm = me ? ((playerOf(state.myPid) || {}).name || "나") : ((map || {})[e.author] || "");
   const d = e.created_at ? new Date(e.created_at) : null, p2 = n => String(n).padStart(2, "0");
   return [nm, d && !isNaN(d) ? `${d.getMonth() + 1}/${d.getDate()} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}` : ""].filter(Boolean).join(" · ");
 }
