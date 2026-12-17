@@ -55,7 +55,9 @@ const SECTION_OF = { scout: "analysis", practice: "practice", notes: "practice",
 // 직책: 관리자·주장 = 전체 / 부주장·훈련 담당·총무·피지컬 담당 = 맡은 일만 (서버 규칙 private.can 과 같게)
 const TITLES = { admin: "관리자", captain: "주장", vice: "부주장", treasurer: "총무", ops: "훈련 담당", trainer: "피지컬 담당", analyst: "전력분석 담당", media: "영상 담당" };
 // 한 사람이 직책을 여러 개 맡을 수 있음 (players.titles)
-const titlesOf = p => Object.keys(TITLES).filter(k => ((p && p.titles) || []).includes(k));
+// 1년차(ny 1)는 전력분석 담당 기본 — 저장 안 하고 년차로 셈(DB private.can 'analysis'도 같음), 2년차가 되면 빠짐
+const autoAnalyst = p => !!p && p.ny === 1;
+const titlesOf = p => Object.keys(TITLES).filter(k => ((p && p.titles) || []).includes(k) || (k === "analyst" && autoAnalyst(p)));
 const titlesKo = ks => ks.length > 1 ? ks.map(k => TITLES[k].replace(/ 담당$/, "")).join("·") + (ks.some(k => / 담당$/.test(TITLES[k])) ? " 담당" : "") : ks.length ? TITLES[ks[0]] : "";
 const titleChips = (p, cls = "") => titlesOf(p).map(k => `<span class="chip${cls}">${esc(TITLES[k])}</span>`).join("");
 // sid = 학번 보기(관리자 · 주장 · 부주장, 본인 것은 누구나)
@@ -1300,7 +1302,7 @@ function viewSettings() {
   const theme = document.documentElement.dataset.theme || "auto";
   return `<div class="set-head"><h2>설정</h2><button class="btn link" type="button" data-act="setclose">닫기</button></div>
     ${me ? `<form class="f" id="profileForm"><section class="panel set-sec"><h3>내 정보</h3>
-      <div class="kv"><span>이름</span><b>${esc(me.name)}</b></div><div class="kv"><span>등번호</span><b>${me.number ?? "—"}</b></div>${me.titles.length ? `<div class="kv"><span>직책</span><b>${esc(titlesOf(me).map(k => TITLES[k]).join(" · "))}</b></div>` : ""}
+      <div class="kv"><span>이름</span><b>${esc(me.name)}</b></div><div class="kv"><span>등번호</span><b>${me.number ?? "—"}</b></div>${titlesOf(me).length ? `<div class="kv"><span>직책</span><b>${esc(titlesOf(me).map(k => TITLES[k]).join(" · "))}</b></div>` : ""}
       <div class="fields">
         ${posPicker("pr-pos", me.pos, me.posMore)}
         <label class="fl">전화번호<input id="pr-phone" type="tel" inputmode="tel" maxlength="20" placeholder="010-0000-0000" value="${esc((state.contacts || {})[me.id] || "")}"></label>
@@ -1417,14 +1419,13 @@ const dayHead = (date, title, right = "", sub = "") => `<div class="dv-head"><di
 function viewRoster() {
   if (!can("roster")) return `<div class="panel empty"><strong>명단 담당 전용</strong></div>`;
   const ps = sortedPlayers().slice().sort((a, b) => (a.number ?? 999) - (b.number ?? 999) || a.name.localeCompare(b.name, "ko"));
-  const staff = ps.filter(p => p.titles.length);
   const full = can("full"), nm = p => full ? `<button class="btn link r-name" type="button" data-act="pedit" data-pid="${esc(p.id)}"><b>${esc(p.name)}</b></button>` : `<b>${esc(p.name)}</b>`;
   return `${full ? membersHtml() : ""}<section class="sec"><div class="sec-head"><h3>부원 <span class="small muted">${ps.length}명</span></h3>${full ? `<button class="btn add" type="button" data-act="pedit" data-pid="__new">+ 새 선수</button>` : ""}</div>
-    ${(() => { const hasT = ps.some(p => p.titles.length || p.military), sidCol = can("sid"); const tel = p => state.contacts[p.id] ? `<a class="r-tel" href="tel:${esc(state.contacts[p.id].replace(/[^0-9+]/g, ""))}">${esc(state.contacts[p.id])}</a>` : `<span class="muted">—</span>`;
+    ${(() => { const hasT = ps.some(p => titlesOf(p).length || p.military), sidCol = can("sid"); const tel = p => state.contacts[p.id] ? `<a class="r-tel" href="tel:${esc(state.contacts[p.id].replace(/[^0-9+]/g, ""))}">${esc(state.contacts[p.id])}</a>` : `<span class="muted">—</span>`;
       return `<div class="tw"><table class="roster"><thead><tr><th class="num">번호</th><th>이름</th><th>포지션</th><th>년차</th>${hasT ? `<th class="c-title">직책</th>` : ""}<th>전화</th>${sidCol ? `<th class="num">학번</th>` : ""}</tr></thead><tbody>
       ${ps.map(p => `<tr><td class="num">${p.number ?? `<span class="muted">—</span>`}</td><td>${nm(p)}${titleChips(p, " t-inline")}${p.military ? `<span class="chip mil t-inline">군</span>` : ""}</td><td><span class="chip pos">${esc(posTxt(p))}</span></td><td>${p.ny ?? `<span class="muted">—</span>`}</td>${hasT ? `<td class="c-title">${titleChips(p)}${p.military ? `<span class="chip mil">군 복무</span>` : ""}</td>` : ""}<td>${tel(p)}</td>${sidCol ? `<td class="num">${state.sids[p.id] ? esc(state.sids[p.id]) : `<span class="muted">—</span>`}</td>` : ""}</tr>`).join("")}
       </tbody></table></div>`; })()}</section>
-    ${staff.length ? `<section class="sec"><h3>운영진</h3><ul class="watch">${staff.map(p => `<li><b>${esc(p.name)}</b>${titleChips(p)}</li>`).join("")}</ul></section>` : ""}${full ? alumniHtml() : ""}`;
+    ${full ? alumniHtml() : ""}`;
 }
 // 리포트: 지난주 요약 + 선수별 리포트(최근 4주) + 엑셀
 // 시즌 = 3월 → 다음 해 2월. 기록이 있는 첫 시즌부터 이번 시즌까지
@@ -1732,7 +1733,7 @@ function viewIntake() {
             <label class="fl">이름<input id="pf-name" required maxlength="20" value="${esc(p.name || "")}"></label>
             ${posPicker("pf-pos", p.pos || "OH", p.posMore)}
             <label class="fl">등번호<input id="pf-num" type="number" inputmode="numeric" min="0" max="99" value="${esc(p.number ?? "")}"></label>
-            <div class="fl pf-tfl"><span>직책</span><details class="pf-tsel"><summary id="pf-tsum">${esc(titlesKo(titlesOf(p)) || "부원")}</summary><div class="pf-tpop">${Object.entries(TITLES).map(([k, l]) => `<label class="check"><input type="checkbox" name="pf-t" value="${k}" ${(p.titles || []).includes(k) ? "checked" : ""}> ${l}</label>`).join("")}</div></details></div>
+            <div class="fl pf-tfl"><span>직책</span><details class="pf-tsel"><summary id="pf-tsum">${esc(titlesKo(titlesOf(p)) || "부원")}</summary><div class="pf-tpop">${Object.entries(TITLES).map(([k, l]) => `<label class="check"><input type="checkbox" name="pf-t" value="${k}" ${(p.titles || []).includes(k) ? "checked" : k === "analyst" && autoAnalyst(p) ? "checked disabled" : ""}> ${l}</label>`).join("")}</div></details></div>
             <label class="fl">전화번호<input id="pf-phone" type="tel" inputmode="tel" maxlength="20" placeholder="010-0000-0000" value="${esc((state.contacts || {})[pid] || "")}"></label>
             <label class="fl">학번<input id="pf-sid" inputmode="numeric" maxlength="10" placeholder="2026-12345" value="${esc((state.sids || {})[pid] || "")}"></label>
             <label class="fl">년차<input id="pf-ny" type="number" inputmode="numeric" min="1" max="10" value="${esc(p.ny ?? "")}"></label>
@@ -4102,8 +4103,8 @@ document.addEventListener("submit", async ev => {
       else id = ok(await sb.from("players").insert(row).select("id").single()).id;
       ok(await sb.from("health").upsert({ player_id: id, consent: true, updated_at: new Date().toISOString() }));
       // 직책 (관리자·주장은 전체 권한) · 연락처
-      const titles = [...document.querySelectorAll('input[name="pf-t"]:checked')].map(x => x.value);
-      if (titles.slice().sort().join() !== titlesOf(state.players[id]).sort().join()) ok(await sb.rpc("set_member_titles", { target: id, new_titles: titles }));
+      const titles = [...document.querySelectorAll('input[name="pf-t"]:checked:not(:disabled)')].map(x => x.value);
+      if (titles.slice().sort().join() !== ((state.players[id] || {}).titles || []).slice().sort().join()) ok(await sb.rpc("set_member_titles", { target: id, new_titles: titles }));
       const phone = fmtPhone(txt("pf-phone"));
       if (fmtSid(txt("pf-sid")) == null) { toast("학번을 확인해 주세요."); return; }
       await saveSid(id, txt("pf-sid"));

@@ -3953,6 +3953,7 @@ create policy "sid update" on public.player_sids for update to authenticated
 grant select, insert, update on public.player_sids to authenticated;
 create trigger keep_deleted before delete on public.player_sids for each row execute function private.keep_deleted();
 
+-- 2026-12-17 1년차(club_year = 1)는 전력분석 권한 기본. 직책(titles)에 저장하지 않고 년차에서 바로 셈 → 2년차가 되면 저절로 빠짐(직접 맡긴 직책은 그대로)
 CREATE OR REPLACE FUNCTION private.can(perm text)
  RETURNS boolean
  LANGUAGE sql
@@ -3970,7 +3971,7 @@ AS $function$
       when perm = 'training' then pl.titles && array['trainer']
       when perm = 'practice' then pl.titles && array['ops']
       when perm = 'attend' then pl.titles && array['ops', 'vice']
-      when perm = 'analysis' then pl.titles && array['analyst']
+      when perm = 'analysis' then pl.titles && array['analyst'] or (pl.club_year = 1 and not coalesce(pl.alumni, false))
       when perm = 'video' then pl.titles && array['vice', 'media']
       when perm = 'money' then pl.titles && array['vice', 'treasurer']
       else false end
