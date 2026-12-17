@@ -1932,7 +1932,7 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.match(await d.text(".late-box"), /홍길동 불참 11\/8 \(일\) 고려대[^·]* · 마감 후 변경 시험 일정/);
     clean(d); await d.ctx.close();
   },
-  // 알림 처음엔 다 켬(2026-12-17): 안 켠 기기는 닫을 수 없는 '알림 켜기' 창 · 아이폰 Safari는 홈 한 줄 · 설정에서 직접 끄면 다시 안 뜸
+  // 알림 켜야 함(2026-12-17): 안 켠 기기는 닫을 수 없는 '알림 켜기' 창 · 아이폰 Safari는 홈 한 줄 · 설정 '알림 끄기'는 불이익 확인 창 · 끈 기기는 다시 안 뜸
   async pushgate(b) {
     const a = await openApp(b, "player"), p = a.page;
     await a.go("home");
@@ -1945,7 +1945,13 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.strictEqual(await p.$("#pushGate"), null);
     assert.match(await a.text("#pushNudge"), /홈 화면에 추가/);
     await p.evaluate(() => openSettings()); await p.waitForTimeout(400);
-    if (process.env.SHOTDIR) { await p.evaluate(() => { const b = document.getElementById("pushBox"); b.innerHTML = `<div class="push-kinds"><label class="chip-check"><input type="checkbox" checked><span>공지</span></label><label class="chip-check"><input type="checkbox" checked><span>훈련 · 투표</span></label><button class="btn link small" type="button">끄기</button></div>`; b.scrollIntoView({ block: "center" }); }); await p.screenshot({ path: process.env.SHOTDIR + "/push-settings.png" }); }
+    if (process.env.SHOTDIR) { await p.evaluate(() => { const b = document.getElementById("pushBox"); b.innerHTML = `<div class="push-kinds"><span class="small">켜짐</span><button class="btn link small" type="button" data-act="pushoff">알림 끄기</button></div>`; b.scrollIntoView({ block: "center" }); }); await p.screenshot({ path: process.env.SHOTDIR + "/push-settings.png" }); }
+    // 알림 끄기 → 불이익 감수 확인 창, 아니요면 그대로
+    await p.evaluate(() => { const b = document.getElementById("pushBox"); b.innerHTML = `<button class="btn link small" type="button" data-act="pushoff">알림 끄기</button>`; });
+    await p.click('#pushBox [data-act="pushoff"]'); await p.waitForTimeout(300);
+    assert.match(await a.text("#confirmBox"), /정말 알림을 끌까요\? 투표 · 공지를 못 봐서 생기는 불이익은 본인 책임/);
+    if (process.env.SHOTDIR) await p.screenshot({ path: process.env.SHOTDIR + "/push-off.png" });
+    await p.click('#confirmBox [data-cf="0"]'); await p.waitForTimeout(200);
     // 설정에서 직접 끈 기기는 창 다시 안 뜸
     await p.evaluate(async () => { closeSettings(); lsSet(PUSH_OFF(), 1); nudge.st = "ask"; await pushNudge(); });
     assert.strictEqual(await p.$("#pushGate"), null, "끈 기기는 창 없음");
@@ -2527,6 +2533,27 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.ok(c.hol); assert.strictEqual(c.cl, "성탄절"); assert.notStrictEqual(c.red, c.plain, "빨간 숫자"); assert.match(c.det, /성탄절/);
     clean(a); await a.ctx.close();
   },
+  // 설정 화면 밝기 바꿀 때 들썩임 없음(탭 · 칸 · 위 메뉴 자리 그대로, 설정 창 다시 안 그림)
+  async themeswitch(b) {
+    for (const w of [390, 1280]) {
+      const a = await openApp(b, "coach", { width: w, height: 860 }), p = a.page;
+      await p.evaluate(() => openSettings()); await p.waitForTimeout(500);
+      await p.evaluate(() => { const t = document.querySelector('#setpanel [data-act="themeset"]'); t.scrollIntoView({ block: "center" }); });
+      const snap = () => p.evaluate(() => [...document.querySelectorAll('#setpanel .set-sec, #setpanel [data-act="themeset"], header.top a, header.top button, #setpanel .setpanel-body')].map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(","); }).concat(String(document.querySelector("#setpanel .setpanel").scrollTop)));
+      const mark = () => p.evaluate(() => { document.querySelector("#setpanel .setpanel-body").__keep = 1; document.getElementById("pushBox").__keep = 1; });
+      for (const t of ["dark", "light", "auto", "dark"]) {
+        await mark(); const s0 = await snap();
+        await p.click(`#setpanel [data-act="themeset"][data-t="${t}"]`);
+        const kept = await p.evaluate(() => !!document.getElementById("pushBox").__keep);
+        await p.waitForTimeout(60); const s1 = await snap(); await p.waitForTimeout(400); const s2 = await snap();
+        assert.ok(kept, `${w} ${t}: 알림 칸 다시 안 그림`);
+        assert.deepStrictEqual(s1, s0, `${w} ${t}: 누른 직후 자리 그대로`); assert.deepStrictEqual(s2, s0, `${w} ${t}: 끝나도 자리 그대로`);
+        assert.strictEqual(await p.evaluate(() => document.documentElement.dataset.theme || "auto"), t);
+        assert.deepStrictEqual(await p.evaluate(() => [...document.querySelectorAll('#setpanel [data-act="themeset"]')].filter(x => x.classList.contains("on")).map(x => x.dataset.t)), [t]);
+      }
+      clean(a); await a.ctx.close();
+    }
+  },
   async fresh(b) {
     const NY = new Date("2027-01-04T10:00:00+09:00");
     const a = await openApp(b, "coach", { now: NY }), p = a.page;
@@ -2679,7 +2706,13 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     let a = await openApp(b, "player", { width: 390, height: 844, fonts: true }), p = a.page;
     if (T !== "before") await more(p);
     await p.evaluate(() => openSettings()); await p.waitForTimeout(400);
-    if (process.env.SHOTDIR) { await p.evaluate(() => { const b = document.getElementById("pushBox"); b.innerHTML = `<div class="push-kinds"><label class="chip-check"><input type="checkbox" checked><span>공지</span></label><label class="chip-check"><input type="checkbox" checked><span>훈련 · 투표</span></label><button class="btn link small" type="button">끄기</button></div>`; b.scrollIntoView({ block: "center" }); }); await p.screenshot({ path: process.env.SHOTDIR + "/push-settings.png" }); }
+    if (process.env.SHOTDIR) { await p.evaluate(() => { const b = document.getElementById("pushBox"); b.innerHTML = `<div class="push-kinds"><span class="small">켜짐</span><button class="btn link small" type="button" data-act="pushoff">알림 끄기</button></div>`; b.scrollIntoView({ block: "center" }); }); await p.screenshot({ path: process.env.SHOTDIR + "/push-settings.png" }); }
+    // 알림 끄기 → 불이익 감수 확인 창, 아니요면 그대로
+    await p.evaluate(() => { const b = document.getElementById("pushBox"); b.innerHTML = `<button class="btn link small" type="button" data-act="pushoff">알림 끄기</button>`; });
+    await p.click('#pushBox [data-act="pushoff"]'); await p.waitForTimeout(300);
+    assert.match(await a.text("#confirmBox"), /정말 알림을 끌까요\? 투표 · 공지를 못 봐서 생기는 불이익은 본인 책임/);
+    if (process.env.SHOTDIR) await p.screenshot({ path: process.env.SHOTDIR + "/push-off.png" });
+    await p.click('#confirmBox [data-cf="0"]'); await p.waitForTimeout(200);
     await p.screenshot({ path: `${dir}/${T}-settings-m.png` }); await a.ctx.close();
     a = await openApp(b, "coach", { width: 1280, height: 860, fonts: true }); p = a.page;
     if (T !== "before") await more(p);

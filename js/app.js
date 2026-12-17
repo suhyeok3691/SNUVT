@@ -3713,7 +3713,9 @@ document.addEventListener("click", async ev => {
     r.setAttribute("data-theme-transition", ""); setTimeout(() => r.removeAttribute("data-theme-transition"), 350);
     if (v === "auto") { delete r.dataset.theme; try { localStorage.removeItem("snuvt-theme"); } catch (e) {} }
     else { r.dataset.theme = v; try { localStorage.setItem("snuvt-theme", v); } catch (e) {} }
-    state.dirty = false; return render();
+    // 다시 그리지 않고 탭만 바꿈(설정 창 · 화면이 들썩이지 않게)
+    b.parentElement.querySelectorAll('[data-act="themeset"]').forEach(x => { const on = x === b; x.classList.toggle("on", on); x.classList.toggle("solid", on); x.setAttribute("aria-pressed", on); });
+    return;
   }
   if (act === "absopen") return openAbsent(b.dataset.date);
   if (act === "attwho") return openAttWho(b.dataset.d, b.dataset.id);
@@ -3892,7 +3894,7 @@ document.addEventListener("click", async ev => {
     return;
   }
   if (act === "pushon") return pushOn();
-  if (act === "pushoff") return pushOff();
+  if (act === "pushoff") { if (await confirmDel("정말 알림을 끌까요?\n투표 · 공지를 못 봐서 생기는 불이익은 본인 책임", "끄기")) return pushOff(); return; }
   if (act === "intronext") return intro.i >= INTRO.length - 1 ? introEnd() : introGo(intro.i + 1);
   if (act === "introdot") return introGo(+b.dataset.i);
   if (act === "introend") return introEnd();
@@ -4711,20 +4713,13 @@ async function fillPushBox() {
   else if (Notification.permission === "denied") msg = "알림 차단됨";
   else {
     const sub = await pushSub().catch(() => null);
-    if (sub) { const r = await sb.from("push_subs").select("notice,vote").eq("endpoint", sub.endpoint).maybeSingle(); row = r.data || null; }
+    if (sub) { const r = await sb.from("push_subs").select("endpoint").eq("endpoint", sub.endpoint).maybeSingle(); row = r.data || null; }
   }
   const el = document.getElementById("pushBox"); if (!el) return;
-  // 알림 종류(2026-12-17): 처음엔 다 켬(닫을 수 없는 창), 여기서 칩으로 바로 끄고 켬 · 이 기기 끄기
-  const ck = (id, v, l) => `<label class="chip-check"><input type="checkbox" id="${id}" data-push="1" ${v ? "checked" : ""}><span>${l}</span></label>`;
-  el.innerHTML = msg ? `<p class="small">${esc(msg)}</p>` : row ? `<div class="push-kinds">${ck("pu-n", row.notice !== false, "공지")}${ck("pu-v", row.vote !== false, "훈련 · 투표")}<button class="btn link small" type="button" data-act="pushoff">끄기</button></div>` : `<div class="row"><button class="btn primary" type="button" data-act="pushon">알림 켜기</button></div>`;
+  // 알림은 켜야 함(2026-12-17): 켜짐 + 작은 '알림 끄기'(확인 창: 불이익 감수)
+  el.innerHTML = msg ? `<p class="small">${esc(msg)}</p>` : row ? `<div class="push-kinds"><span class="small">켜짐</span><button class="btn link small" type="button" data-act="pushoff">알림 끄기</button></div>` : `<div class="row"><button class="btn primary" type="button" data-act="pushon">알림 켜기</button></div>`;
 }
 // 알림 켜기: 공지 · 훈련 · 투표 다 켬
-document.addEventListener("change", async ev => {
-  const x = ev.target; if (!x || !x.dataset || !x.dataset.push) return;
-  try { const sub = await pushSub(); if (!sub) return;
-    ok(await sb.from("push_subs").update({ [x.id === "pu-n" ? "notice" : "vote"]: x.checked, updated_at: new Date().toISOString() }).eq("endpoint", sub.endpoint)); toast("저장됨");
-  } catch (e) { x.checked = !x.checked; toast(failMsg(e)); }
-});
 async function pushOn(o) {
   const g = id => document.getElementById(id);
   const e = false, eh = 22, nt = true, vt = true; // 켤 때는 다 켬, 끄는 건 설정 칩
