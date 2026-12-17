@@ -1464,11 +1464,13 @@ const ATT_PER = [["month", "이번 달"], ["last", "지난달"], ["season", "시
 // 출석률 종류: 전체(정규 훈련 + 교류전 · 대회) · 정규 훈련 · 교류전 · 대회 · 자율 훈련(따로)
 const ATT_KIND = [["all", "전체"], ["team", "정규 훈련"], ["match", "교류전·대회"], ["open", "자율 훈련"]];
 const attIn = (s, kind) => kind === "open" ? s.k === "open" : s.k !== "open" && (kind === "all" || (kind === "team" ? s.k === "team" : s.k !== "team"));
+// 집계 시작(2026-12-18 사용자: SNUVT 시범 도입 12/21 주부터 출석률 · 투표율 셈, 그 전 투표는 안 셈 — 기록은 그대로 둠)
+const ATT_FROM = () => state.attFrom ?? "2026-12-21";
 function attRange(k) {
-  const t = iso(today()), y = Number(t.slice(0, 4)), m = Number(t.slice(5, 7));
-  if (k === "last") return { from: iso(new Date(y, m - 2, 1)), to: iso(new Date(y, m - 1, 0)) };
-  if (k === "season") return { from: seasonRange().from, to: t };
-  return { from: t.slice(0, 8) + "01", to: t };
+  const t = iso(today()), y = Number(t.slice(0, 4)), m = Number(t.slice(5, 7)), cut = r => ({ from: r.from < ATT_FROM() ? ATT_FROM() : r.from, to: r.to });
+  if (k === "last") return cut({ from: iso(new Date(y, m - 2, 1)), to: iso(new Date(y, m - 1, 0)) });
+  if (k === "season") return cut({ from: seasonRange().from, to: t });
+  return cut({ from: t.slice(0, 8) + "01", to: t });
 }
 function attSessions(from, to) {
   const out = [];
@@ -1535,9 +1537,9 @@ function attendHtml() {
     return `<li class="att-r${open ? " o" : ""}${op ? " open" : ""}" data-act="attrow" data-pid="${esc(r.p.id)}" role="button" tabindex="0"><b class="nm">${esc(r.p.name)}</b><span class="num w">${r.go}/${r.n}</span><span class="w">${r.late || r.early ? `<span class="num">${[r.late && "늦참 " + r.late, r.early && "조퇴 " + r.early].filter(Boolean).join(" · ")}</span>` : `<span class="z">–</span>`}</span>
       <span class="pc"><b class="num">${r.pct == null ? "–" : r.pct + "%"}</b><i class="att-bar"><i style="width:${r.pct ?? 0}%"></i></i></span>${open ? "" : n0(r.no) + n0(r.none)}${n0(r.chg, "hi")}${n0(r.day, "hi")}</li>
     ${op ? `<li class="att-miss">${r.miss.map(m => `<div><span class="num">${shortDate(parseD(m.d))}</span><b>${esc(m.name)}</b><em class="${m.v}">${m.v === "no" ? "불참" : m.v === "none" ? "미응답" : esc(m.at)}</em>${m.chg ? `<i class="chip warn">${m.chg.same ? "당일 " + pad(new Date(m.chg.at).getHours()) + ":" + pad(new Date(m.chg.at).getMinutes()) : "마감 후"}</i>` : ""}${m.chg && m.chg.why ? `<small>${esc(m.chg.why)}</small>` : m.why ? `<small>${esc(m.why)}</small>` : ""}</div>`).join("")}</li>` : ""}`; };
-  return `<section class="sec att"><div class="att-top"><h3>출석률</h3><span class="small muted num">${md(parseD(from))} – ${md(parseD(to))}</span>${scSeg("attper", ATT_PER, k)}</div>
+  return `<section class="sec att"><div class="att-top"><h3>출석률</h3>${from <= to ? `<span class="small muted num">${md(parseD(from))} – ${md(parseD(to))}</span>` : ""}${scSeg("attper", ATT_PER, k)}</div>
     ${tabs}
-    ${rows.length && ss.length ? `<ul class="att-list">${head}${rows.map(row).join("")}</ul>` : emptyLine("이 기간엔 훈련 · 경기 없음")}</section>`;
+    ${rows.length && ss.length ? `<ul class="att-list">${head}${rows.map(row).join("")}</ul>` : emptyLine(from > to ? `${md(parseD(from))}부터 집계` : "이 기간엔 훈련 · 경기 없음")}</section>`;
 }
 /* ---------- 프로그램 ---------- */
 const rxMain = rx => fmtRx(rx).split(" · ")[0];

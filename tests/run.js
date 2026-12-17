@@ -30,6 +30,7 @@ async function openApp(browser, role, { width = 390, height = 844, now = NOW, fo
   await page.goto("http://local.test/#home", { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => document.querySelector("main") && !/불러오는 중/.test(document.querySelector("main").innerText), null, { timeout: 15000 }).catch(() => {});
   await page.waitForTimeout(1200);
+  await page.evaluate(() => { try { state.attFrom = ""; } catch (e) {} }); // 출석률 집계 시작(12/21)은 tvote 에서만 따로 봄
   // 시계가 멈춰 있어서 앱의 '뒤로 가기 두 번 막기'(450ms 안)가 매번 걸림 → 화면 바꿀 때마다 풀어 줌
   const go = async v => { await page.evaluate(v => { try { popAt = 0; } catch (e) {} location.hash = "#" + v; }, v); await page.waitForTimeout(400); };
   const text = sel => page.evaluate(s => (document.querySelector(s) || {}).innerText || "", sel).then(t => t.replace(/\s+/g, " "));
@@ -125,6 +126,8 @@ const SUITES = {
         assert.ok(bk.x < 60 && bk.y < bk.vy, "목록 = 맨 왼쪽 위(영상 위)"); assert.strictEqual(await p.$eval(".sc-page > .sc-top", e => getComputedStyle(e).display), "none", "아래 목록 줄 없음"); }
       const st = await p.$eval('[data-act="scback"]', e => { const c = getComputedStyle(e); return { bg: c.backgroundColor, r: parseFloat(c.borderTopLeftRadius), h: e.offsetHeight, t: e.textContent.trim() }; });
       if (tag === "after") { assert.notStrictEqual(st.bg, "rgba(0, 0, 0, 0)", "보조 버튼 바탕 있음"); assert.ok(st.r >= 14, "알약 둥글기"); assert.strictEqual(st.t, "목록", "‹ 글자 대신 화살표 아이콘"); }
+      { const wd = await p.evaluate(() => { const u = document.createElement("ul"); u.className = "watch sc-recent ct-rec"; u.innerHTML = '<li><span class="small">9 최수혁 · Block<small class="ct-by">x</small></span><span class="chip ok">점수</span><button class="btn link small ct-ed" type="button">⋯</button></li>'; document.querySelector("main").append(u); const b = u.querySelector(".ct-ed").getBoundingClientRect(), l = u.querySelector("li").getBoundingClientRect(); u.remove(); return { w: b.width, gap: l.right - b.right }; });
+        if (tag === "after") { assert.ok(wd.w < 60, "기록 줄 ⋯ 버튼 작게 " + wd.w); assert.ok(wd.gap < 4, "⋯ 오른쪽 끝"); } }
       if (dir) await p.screenshot({ path: `${dir}/${tag}-${k}-scout.png`, clip: { x: 0, y: 0, width: w, height: k === "m" ? 560 : 420 } });
       if (dir && k === "m") { await p.emulateMedia({ colorScheme: "dark" }); await p.waitForTimeout(200); await p.screenshot({ path: `${dir}/${tag}-${k}-scout-dark.png`, clip: { x: 0, y: 0, width: w, height: 560 } }); await p.emulateMedia({ colorScheme: "light" }); }
       if (dir && k === "m") await p.screenshot({ path: `${dir}/${tag}-${k}-scout-full.png`, fullPage: true });
@@ -1437,6 +1440,9 @@ const SUITES = {
       db.absences = [{ id: "z1", player_id: "p2", date: "2026-12-23", mode: "out", reason: "class" }, { id: "z2", player_id: "p1", date: "2026-12-30", mode: "in", reason: "etc" }]; await loadAll();
       const rr = attRows("month", "team").rows; return ["p1", "p2"].map(id => { const y = rr.find(z => z.p.id === id); return [y.go, y.no, y.none]; }); });
     assert.deepStrictEqual(x, [[5, 0, 1], [4, 1, 1]], "미응답 셈(12월 예전 훈련 4번은 참)");
+    // 기본 집계 시작 12/21(SNUVT 시범 도입): 그 전 훈련 · 투표는 출석률에 안 셈
+    const y = await r.evaluate(() => { delete state.attFrom; const rr = attRows("month", "team"); return [rr.from, ["p1", "p2"].map(id => { const z = rr.rows.find(q => q.p.id === id); return [z.go, z.no, z.none]; })]; });
+    assert.deepStrictEqual(y, ["2026-12-21", [[1, 0, 1], [0, 1, 1]]], "12/21부터 집계");
     await d.go("home"); await r.waitForTimeout(200);
     clean(d); await d.ctx.close();
   },
