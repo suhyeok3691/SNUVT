@@ -308,7 +308,7 @@ function capAddons(out, slot) {
   out.blocks = out.blocks.filter(b => b.items.length || b.key === "team");
 }
 
-// 補強 (정규 훈련 끝나고 따로 10분, 2026-11-29): JVA 지침처럼 낮은 강도로 등 · 엉덩이 · 가슴 · 배 고르게 + 물구나무.
+// 보강 운동 (정규 훈련 다음 10분, 2026-11-29 · 2026-12-17 이름에서 한자 · "훈련 끝나고" 뺌): JVA 지침처럼 낮은 강도로 등 · 엉덩이 · 가슴 · 배 고르게 + 물구나무.
 // 다리 무게 · 점프 없음(다음 날 하체 웨이트 보호). 대회 주 · 회복 주 · 적응 주 · 가벼운 날은 한 바퀴 5분.
 function hokyo(c, w, o) {
   const short = LIGHT(w) || o.light;
@@ -319,7 +319,7 @@ function hokyo(c, w, o) {
     { name: "힙 리프트", rx: "15회", cue: "엉덩이로 끝까지 · 맨몸" },
     hsItem(c, "2분"),
   ].filter(Boolean);
-  return { key: "hokyo", title: `補強 · 훈련 끝나고 ${short ? 5 : 10}분`, items, note: short ? "한 바퀴" : "두 바퀴" };
+  return { key: "hokyo", title: `보강 운동 ${short ? 5 : 10}분`, items, note: short ? "한 바퀴" : "두 바퀴" };
 }
 const SLOT_FN = {
   // ---- 점프 + 하체 근력

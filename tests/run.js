@@ -55,6 +55,52 @@ async function nsFakeSync(p, date, plan) {
     state.prDate = date; }, [date, plan]);
 }
 const SUITES = {
+  // 팀 행사 투표(2026-12-17): 부원도 일정 목록에서 참 · 늦참 · 불참 · 미응답 숫자, 투표 창 명단은 고른 것별(늦참 따로) · 사진은 SHOTDIR 있을 때(TAG=before|after)
+  async partywho(b) {
+    const dir = process.env.SHOTDIR;
+    for (const [w, tag] of [[390, "m"], [1280, "d"]]) {
+      if (w > 390 && !dir) break;
+      const a = await openApp(b, "player", { width: w, height: w === 390 ? 844 : 860, fonts: true }), p = a.page;
+      await p.evaluate(async () => { const db = window.__db, nm = ["김민준", "이서준", "박도윤", "정하준", "강지호", "윤시우", "장우진", "임선우", "한유찬", "오지환"];
+        nm.forEach((n, i) => db.players.push({ id: "px" + i, name: n, pos: "OH", sort: 10 + i }));
+        db.events.push({ id: "e8", name: "크리스마스배", kind: "party", start_date: "2026-11-06", end_date: "2026-11-06", start_time: "18:00", end_time: "20:00", info: "장소: 체육관" });
+        db.event_votes = (db.event_votes || []).concat([0, 1, 2, 3, 4].map(i => ({ kind: "event", ref_id: "e8", player_id: "px" + i, going: true })), [{ kind: "event", ref_id: "e8", player_id: "px5", going: true, mode: "late", at_time: "19:00" }, { kind: "event", ref_id: "e8", player_id: "px6", going: false }]);
+        state.dirty = false; await loadAll(); });
+      await a.go("season"); await p.waitForTimeout(600);
+      assert.match(await a.text(".sched-list"), /다가오는 일정 2주/);
+      assert.strictEqual(await a.text('.sched-list .vc-sm[data-id="e8"]'), "참 5 늦참 1 불참 1 미응답 5");
+      if (dir) await p.screenshot({ path: `${dir}/${process.env.TAG || "now"}-season-${tag}.png`, fullPage: true });
+      await p.click('.sched-list .vc-sm[data-id="e8"]'); await p.waitForTimeout(400);
+      assert.deepStrictEqual(await p.$$eval("#voteForm .who-g > b", l => l.map(x => x.textContent)), ["참 5", "늦참 1", "불참 1", "미응답 5"]);
+      assert.match(await a.text("#voteForm .who-g:nth-child(2)"), /윤시우 19:00 도착/);
+      if (dir) await p.screenshot({ path: `${dir}/${process.env.TAG || "now"}-sheet-${tag}.png` });
+      clean(a); await a.ctx.close();
+    }
+  },
+  // 훈련 노트 자유 메모(2026-12-17): 메모 한 칸 · 예전 잘된 것 · 고칠 것은 줄바꿈으로 이어 보임 · 고쳐 저장하면 body로 합침 · 선 목록(상자 · 누른 뒤 테두리 없음)
+  async notememo(b) {
+    const dir = process.env.SHOTDIR;
+    for (const [w, tag] of [[390, "m"], [1200, "d"]]) {
+      const a = await openApp(b, "coach", { width: w, height: w === 390 ? 844 : 900, fonts: !!dir }), p = a.page;
+      await a.go("notes"); if (dir) { await p.waitForTimeout(300); await p.screenshot({ path: `${dir}/${tag}-notes.png` }); }
+      assert.strictEqual(await p.$$eval("main .note .nk", l => l.length), 0, "칸 이름 없음");
+      assert.strictEqual(await p.$eval('main .note[data-d="2026-10-30"] .nbody', e => e.textContent), "손가락 감각 좋았음\n상체 까짐, 어프로치 발 모으기");
+      assert.match(await a.text("main"), /리시브 자세 낮게/, "공유받은 노트");
+      const st = await p.$eval('main .note[data-d="2026-10-30"]', e => { const c = getComputedStyle(e); return [c.borderTopWidth, c.borderLeftWidth, c.borderBottomWidth, c.backgroundColor]; });
+      assert.deepStrictEqual(st.slice(0, 3), ["0px", "0px", "1px"], "상자 아님 · 아래 선만");
+      await p.click('main .note[data-d="2026-10-30"]'); await p.waitForTimeout(300);
+      assert.strictEqual(await p.$eval('main .note[data-d="2026-10-30"]', e => getComputedStyle(e).outlineStyle), "none", "누른 뒤 테두리 없음");
+      assert.deepStrictEqual(await p.$$eval("#noteForm textarea", l => l.map(x => x.id)), ["nt-body"], "메모 한 칸");
+      assert.strictEqual(await p.$eval("#nt-body", e => e.value), "손가락 감각 좋았음\n상체 까짐, 어프로치 발 모으기");
+      if (dir) await p.screenshot({ path: `${dir}/${tag}-note-sheet.png` });
+      if (tag === "m") {
+        await p.fill("#nt-body", "손가락 감각 좋았음\n상체 까짐"); await p.click('#noteForm button[type="submit"]'); await p.waitForTimeout(500);
+        const w = (await a.writes("training_notes")).pop(), row = Array.isArray(w[2]) ? w[2][0] : w[2];
+        assert.deepStrictEqual([row.good, row.fix, row.next, row.body], [null, null, null, "손가락 감각 좋았음\n상체 까짐"]);
+      } else { await p.click('[data-act="sheetclose"]'); await p.waitForTimeout(300); }
+      clean(a); await a.ctx.close();
+    }
+  },
   // 디자인 확인용 화면 사진 (SHOTDIR 있을 때만): node run.js shots → SHOTDIR/역할-화면.png
   async shots(b) {
     const dir = process.env.SHOTDIR; if (!dir) return;
@@ -326,7 +372,7 @@ const SUITES = {
     await a.go("season"); await p.waitForTimeout(200);
     assert.strictEqual(await p.evaluate(() => document.documentElement.classList.contains("hero-gone")), false, "다른 화면은 섹션 제목");
     const days = await p.$$eval(".sched-list .ag-day", l => l.map(x => x.querySelector(".ag-d").innerText.replace(/\s+/g, " ")));
-    assert.deepStrictEqual(days, ["2 월", "4 수", "6 금", "7 토"], "날짜 왼쪽 열 한 번씩");
+    assert.deepStrictEqual(days, ["2 월", "4 수", "6 금", "7 토", "8 일", "11 수", "12 목", "13 금"], "날짜 왼쪽 열 한 번씩(2주)");
     clean(a); await a.ctx.close();
     const c = await openApp(b, "coach"), q = c.page;
     // 공지: 고정은 핀 · 고정/삭제 글자 버튼 없음 · ⋯ → 아래 창
@@ -350,7 +396,7 @@ const SUITES = {
     const a = await openApp(b, "player"), p = a.page;
     await a.go("season");
     const rows = await p.evaluate(() => [...document.querySelectorAll("li.guest")].map(l => (l.closest(".ag-day").querySelector(".ag-d").getAttribute("aria-label") + " " + l.innerText).replace(/\s+/g, " ")));
-    assert.strictEqual(rows.length, 1, rows.join(" / ")); // 다가오는 일정은 1주만(날짜는 왼쪽 열)(11/12 여자부 훈련은 달력에)
+    assert.strictEqual(rows.length, 2, rows.join(" / ")); // 다가오는 일정 2주(날짜는 왼쪽 열)
     assert.match(rows[0], /11월 2일 \(월\) 여자부 정규 훈련 · 18:00–22:00/);
     await p.click("li.guest button[data-act=guestgo]");
     await p.evaluate(() => { document.getElementById("gs-s").value = "19:00"; });
@@ -1203,6 +1249,39 @@ const SUITES = {
     assert.match(r.who, /홍길동<small>10\/17만/);
     clean(c); await c.ctx.close();
   },
+  // 정규 · 자율 훈련 댓글(2026-12-17): 'train'(날짜) · 'open'(세션 id), 달력 줄 '댓글 N' · 출석 변경 창 아래 · 사유는 한 줄 네 칸, 설명 칸은 '기타'만
+  async trcmt(b) {
+    const a = await openApp(b, "player", { now: new Date("2026-11-04T10:00:00+09:00") }), p = a.page;
+    const d = await p.evaluate(() => upcoming("2026-11-10", 14).find(u => !u.open && !u.guest && u.i.slot === "team" && !u.i.teamOff).date);
+    await p.evaluate(async d => { window.__db.vote_comments = [{ id: "t1", kind: "train", ref_id: d, player_id: "p1", body: "공 새로 옴", created_at: "2026-11-03T21:00:00+09:00" }, { id: "t0", kind: "event", ref_id: "e8", player_id: "p1", body: "다른 투표", created_at: "2026-11-03T21:00:00+09:00" }];
+      state.dirty = false; await loadAll(); state.calDay = d; render(); }, d); await p.waitForTimeout(300);
+    assert.strictEqual(await a.text('.cal-detail [data-act="vcopen"]'), "댓글 1");
+    await p.click('.cal-detail [data-act="vcopen"]'); await p.waitForTimeout(300);
+    assert.deepStrictEqual(await p.$$eval("#sheet #vcBox .vc-list li p", l => l.map(x => x.textContent)), ["공 새로 옴"]);
+    await p.fill("#vc-in", "18:20 도착"); await p.press("#vc-in", "Enter"); await p.waitForTimeout(300);
+    { const w = (await a.writes("vote_comments")).at(-1); assert.deepStrictEqual([w[1], w[2].kind, w[2].ref_id, w[2].body], ["insert", "train", d, "18:20 도착"]); }
+    assert.deepStrictEqual(await p.$$eval("#sheet #vcBox .vc-list li p", l => l.map(x => x.textContent)), ["공 새로 옴", "18:20 도착"]);
+    // 내 댓글만 지움, 창은 그대로
+    assert.strictEqual(await p.$$eval("#sheet [data-act=vcdel]", l => l.length), 1);
+    await p.click("#sheet [data-act=vcdel]"); await p.waitForTimeout(200); await p.click('[data-cf="1"]'); await p.waitForTimeout(400);
+    assert.deepStrictEqual(await p.$$eval("#sheet #vcBox .vc-list li p", l => l.map(x => x.textContent)), ["공 새로 옴"]);
+    // 출석 변경 창: 사유 한 줄 네 칸, 메모 칸 없음 · 기타만 설명
+    await p.evaluate(d => openAbsent(d), d); await p.waitForTimeout(300);
+    assert.ok(await p.$("#sheet #vcBox"), "출석 변경 창 아래 댓글");
+    assert.ok(await p.evaluate(() => { const r = [...document.querySelectorAll("#absForm .rsn")].map(x => Math.round(x.getBoundingClientRect().top)); return r.length === 4 && new Set(r).size === 1; }), "사유 한 줄");
+    assert.ok(await p.$("#abs-note[hidden]"), "기타 아니면 설명 칸 숨김");
+    await p.click('#absForm .rsn input[value="sick"]'); await p.click('#absForm button[type="submit"]'); await p.waitForTimeout(400);
+    { const w = (await a.writes("absences")).at(-1)[2]; assert.deepStrictEqual([w.reason, w.note], ["sick", null]); }
+    await p.evaluate(d => openAbsent(d), d); await p.waitForTimeout(300);
+    await p.click('#absForm .rsn input[value="etc"]'); await p.waitForTimeout(100);
+    assert.ok(!(await p.$("#abs-note[hidden]")), "기타면 설명 칸");
+    await p.fill("#abs-note", "가족 행사"); await p.click('#absForm button[type="submit"]'); await p.waitForTimeout(400);
+    { const w = (await a.writes("absences")).at(-1)[2]; assert.deepStrictEqual([w.reason, w.note], ["etc", "가족 행사"]); }
+    // 자율 훈련 투표 창에도 댓글
+    const oid = await p.evaluate(() => (Object.values(state.opens).flat().find(o => o.date >= "2026-11-04") || {}).id);
+    if (oid) { await p.evaluate(id => { closeSheet(); openVote("open", id); }, oid); await p.waitForTimeout(300); assert.ok(await p.$('#voteForm #vcBox[data-type="open"]'), "자율 훈련 댓글"); }
+    clean(a); await a.ctx.close();
+  },
   // 늦참 · 조퇴(2026-12-11): 정규 훈련 · 대회 투표에 늦참 · 조퇴 + 시각(필수) · 사유 → 출석률은 참, 늦참 · 조퇴 횟수 따로 · 오늘 출석 "19:30 도착" · 부원은 시각만(사유 X)
   async latevote(b) {
     { // 360px 휴대폰: 홈 투표(네 칸 포함)가 화면 밖으로 안 나감
@@ -1257,7 +1336,7 @@ const SUITES = {
     assert.deepStrictEqual([r.go, r.no, r.early], [r.n, 0, 1], "조퇴도 참");
     assert.match(r.who, /홍길동\s*19:30 도착/);
     await c.go("report"); await q.click('[data-act="attper"][data-k="last"]'); await q.waitForTimeout(200);
-    assert.match(await c.text(".att-list"), /홍길동 참 \d+\/\d+ · 조퇴 1/);
+    assert.match(await c.page.$eval('[data-act="attrow"][data-pid="p2"]', e => e.textContent), /\d+\/\d+.*조퇴 1/);
     clean(c); await c.ctx.close();
     // 부원: 남의 늦참은 이름 · 시각만(사유 없음)
     const m = await openApp(b, "player", { now: new Date("2026-11-04T10:00:00+09:00") }), mp = m.page;
@@ -1287,6 +1366,59 @@ const SUITES = {
     assert.match(h, /홍길동/); assert.match(h, /수업·시험/);
     clean(c); await c.ctx.close();
   },
+  // 출석률 마감 후 · 당일 변경(vote_late): 빠지는 쪽만 셈(참으로 바꾼 건 X) · 당일 = 그날 바꿈 · 종류 탭 따라 · 정렬 · 빠진 날 줄에 '당일 HH:MM' · 확인 사항은 최근 2주만
+  async attchg(b) {
+    const a = await openApp(b, "coach", { width: 390, height: 844 }), p = a.page;
+    const td = await p.evaluate(async () => { const db = window.__db, td = attSessions("2026-10-01", "2026-10-31").filter(s => s.k === "team").map(s => s.d);
+      db.absences = [{ id: "x1", player_id: "p2", date: td[2], reason: "sick", mode: "out" }, { id: "x2", player_id: "p2", date: td[3], reason: "class", mode: "out" }];
+      db.vote_late = [{ id: "v1", player_id: "p2", kind: "abs", date: td[2], what: "out", reason: "몸살", created_at: td[2] + "T16:20:00+09:00" },
+        { id: "v2", player_id: "p2", kind: "abs", date: td[3], what: "out", reason: "시험", created_at: td[1] + "T12:00:00+09:00" },
+        { id: "v3", player_id: "p1", kind: "abs", date: td[4], what: "in", reason: "갈 수 있음", created_at: td[4] + "T12:00:00+09:00" }];
+      await loadAll(); return td; });
+    await a.go("report"); await p.click('[data-act="attper"][data-k="last"]'); await p.waitForTimeout(200);
+    const g = await p.evaluate(() => ["all", "team", "match"].map(k => attRows("last", k).rows.map(r => [r.p.id, r.chg, r.day])));
+    assert.deepStrictEqual(g[0].find(x => x[0] === "p2"), ["p2", 2, 1], "마감 후 2 · 당일 1");
+    assert.deepStrictEqual(g[0].find(x => x[0] === "p1"), ["p1", 0, 0], "참으로 바꾼 건 안 셈");
+    assert.deepStrictEqual(g[2].find(x => x[0] === "p2"), ["p2", 0, 0], "교류전·대회 탭엔 없음");
+    // 당일 순 정렬 → 홍길동 맨 위, 다시 누르면 반대
+    await p.click('[data-act="attsort"][data-k="day"]'); await p.waitForTimeout(200);
+    assert.strictEqual(await p.$eval(".att-r", e => e.dataset.pid), "p2", "당일 많은 순");
+    assert.match(await a.text(".att-h"), /당일↓/);
+    await p.click('[data-act="attsort"][data-k="day"]'); await p.waitForTimeout(200);
+    assert.strictEqual(await p.$eval(".att-r", e => e.dataset.pid), "p1", "다시 누르면 적은 순");
+    await p.click('[data-act="attrow"][data-pid="p2"]'); await p.waitForTimeout(200);
+    const m = await a.text(".att-miss"); assert.ok(/당일 16:20/.test(m) && /몸살/.test(m) && /마감 후/.test(m) && /시험/.test(m), m);
+    // 홈 확인 사항: 2주 지난 건 안 뜸(출석률용으로 받기만)
+    await p.evaluate(async () => { window.__db.vote_late.push({ id: "v4", player_id: "p2", kind: "abs", date: "2026-10-30", what: "out", reason: "x", created_at: "2026-10-30T09:00:00+09:00" }); await loadAll(); });
+    const h = await p.evaluate(() => [lateNew().map(x => x.id).sort(), state.late.filter(x => x.date >= "2026-10-18").map(x => x.id).sort(), state.late.length]);
+    assert.deepStrictEqual(h[0], h[1], "확인 사항은 최근 2주만"); assert.ok(h[0].includes("v4") && h[0].length < 4 && h[2] === 4, JSON.stringify(h));
+    clean(a); await a.ctx.close();
+  },
+  // 출석률 화면 사진(SHOTDIR 있을 때만): 부원 10명 · 10월 불참 · 늦참 · 마감 후 변경 · 당일 변경
+  async attshot(b) {
+    const dir = process.env.SHOTDIR; if (!dir) return;
+    for (const [w, tag] of [[390, "m"], [1200, "d"]]) {
+      const a = await openApp(b, "coach", { width: w, height: w === 390 ? 844 : 900, fonts: true }), p = a.page;
+      if (process.env.DARK) await p.emulateMedia({ colorScheme: "dark" });
+      await p.evaluate(async () => { const db = window.__db, NM = ["김도현", "곽성현", "손수호", "이석훈", "박준서", "권병석", "기태원", "김세훈", "박혁찬", "이민재"];
+        NM.forEach((n, i) => db.players.push({ id: "q" + i, name: n, pos: ["OH", "MB", "OP", "S", "L"][i % 5], sort: 10 + i, adjust: {} }));
+        db.events.push({ id: "e9", name: "가을배", kind: "minor", start_date: "2026-10-18", end_date: "2026-10-18" });
+        const td = attSessions("2026-10-01", "2026-10-31").filter(s => s.k === "team").map(s => s.d), ab = [], vl = [];
+        const RS = ["class", "sick", "personal"];
+        NM.forEach((n, i) => { for (let j = 0; j < i % 4 + (i === 7 ? 3 : 0); j++) { const d = td[(i * 3 + j * 2) % td.length]; ab.push({ id: `a${i}${j}`, player_id: "q" + i, date: d, reason: RS[j % 3], note: "", mode: "out" });
+            if ((i + j) % 3 === 0) vl.push({ id: `l${i}${j}`, player_id: "q" + i, kind: "abs", date: d, what: "out", reason: "개인 사정", created_at: (j % 2 ? d : td[0]) + "T15:00:00+09:00" }); }
+          if (i % 3 === 1) { const d = td[(i + 5) % td.length]; ab.push({ id: `p${i}`, player_id: "q" + i, date: d, reason: "class", note: "", mode: "late", at_time: "19:30" }); } });
+        vl.push({ id: "lx", player_id: "q7", kind: "abs", date: td[9], what: "out", reason: "몸살", created_at: td[9] + "T16:20:00+09:00" });
+        db.absences = ab; db.vote_late = vl;
+        db.event_votes = [{ kind: "event", ref_id: "e9", player_id: "p1", going: true }, ...NM.map((n, i) => ({ kind: "event", ref_id: "e9", player_id: "q" + i, going: i % 4 !== 2, reason: i % 4 === 2 ? "personal" : null })).filter((x, i) => i !== 5)];
+        await loadAll(); });
+      await a.go("report"); await p.waitForTimeout(300);
+      await p.click('[data-act="attper"][data-k="last"]'); await p.waitForTimeout(300);
+      await p.screenshot({ path: `${dir}/${process.env.TAG || "att"}-${tag}.png`, fullPage: true });
+      const r = await p.$('[data-act="attrow"][data-pid="q7"]'); if (r) { await r.click(); await p.waitForTimeout(300); await p.screenshot({ path: `${dir}/${process.env.TAG || "att"}-${tag}-open.png`, fullPage: true }); }
+      await a.ctx.close();
+    }
+  },
   // 출석률(관리 → 리포트): 정규 훈련 = 불참 안 냈으면 참 · 대회 · 교류전 = 투표(사유 있어도 불참, 미응답도 전체) · 이번 달 / 지난달 / 시즌 · 누르면 빠진 날 · attend 권한만
   async attrate(b) {
     const a = await openApp(b, "coach", { width: 390, height: 844 }), p = a.page;
@@ -1305,13 +1437,14 @@ const SUITES = {
     assert.deepStrictEqual([p1.go, p1.no, p1.none, p1.pct], [nTeam + 1, 0, 0, 100], "최수혁 전부 참");
     assert.deepStrictEqual([p2.go, p2.no, p2.none], [nTeam - 2, 3, 0], "홍길동 불참 3(사유 상관없이)");
     assert.strictEqual(r.rows[0].p.id, "p1", "높은 순");
-    const t = await a.text(".att"); assert.ok(/전체/.test(t) && /훈련/.test(t) && /교류전·대회/.test(t) && /100%/.test(t) && new RegExp(`참 ${nTeam - 2}/${nTeam + 1}`).test(t), t);
+    const t = await a.text(".att"); assert.ok(/전체/.test(t) && /훈련/.test(t) && /교류전·대회/.test(t) && /100%/.test(t), t);
+    assert.match(await p.$eval('[data-act="attrow"][data-pid="p2"]', e => e.textContent), new RegExp(`${nTeam - 2}/${nTeam + 1}`));
     // 종류 나눠 보기: 훈련만 = 정규 훈련 불참 2, 교류전 · 대회만 = 대회 불참 1
     const kinds = await p.evaluate(() => ["team", "match"].map(k => { const x = attRows("last", k).rows.find(y => y.p.id === "p2"); return [x.no, x.n]; }));
     assert.deepStrictEqual(kinds.map(x => x[0]), [2, 1], "종류별 불참");
     assert.strictEqual(kinds[0][1] + kinds[1][1], nTeam + 1, "종류 합 = 전체");
     await p.click('[data-act="attkind"][data-k="match"]'); await p.waitForTimeout(200);
-    assert.match(await a.text(".att-list"), new RegExp("홍길동 참 0/1 · 불참 1"));
+    assert.match(await p.$eval('[data-act="attrow"][data-pid="p2"]', e => e.textContent), /홍길동0\/1[^]*0%1/);
     await p.click('[data-act="attkind"][data-k="all"]'); await p.waitForTimeout(200);
     await p.click('[data-act="attrow"][data-pid="p2"]'); await p.waitForTimeout(200);
     assert.strictEqual(await p.$$eval(".att-miss > div", l => l.length), 3, "빠진 날 3줄");
@@ -1323,8 +1456,8 @@ const SUITES = {
     { const o = await p.evaluate(() => { const x = attRows("last", "open").rows.find(y => y.p.id === "p2"), al = attRows("last").rows.find(y => y.p.id === "p2"); return [x.go, x.n, x.pct, x.miss.length, al.n]; });
       assert.deepStrictEqual(o, [1, 2, 50, 0, nTeam + 1], "자율 훈련 1/2 · 전체엔 안 셈"); }
     await p.click('[data-act="attkind"][data-k="open"]'); await p.waitForTimeout(200);
-    assert.match(await a.text(".att-list"), /홍길동 참여 1\/2/);
-    assert.match(await a.text(".att-stats"), /자율 훈련 25%/);
+    assert.match(await p.$eval('[data-act="attrow"][data-pid="p2"]', e => e.textContent), /홍길동1\/2/);
+    assert.match(await a.text(".att-kinds"), /자율 훈련 25%/);
     await p.click('[data-act="attkind"][data-k="all"]'); await p.waitForTimeout(200);
     // 미응답: 투표 안 하면 전체에 들어감
     await p.evaluate(async () => { window.__db.event_votes = [{ kind: "event", ref_id: "e9", player_id: "p1", going: true }]; await loadAll(); });
@@ -1872,28 +2005,31 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     const c = await openApp(b, "coach"), q = c.page, ch = (id, v) => q.evaluate(([id, v]) => { const x = document.getElementById(id); x.value = v; x.dispatchEvent(new Event("change", { bubbles: true })); }, [id, v]);
     // 교류전: 날짜 넣으면 기본 3일(오늘+3 23:59), 경기 전날 넘지 않음
     await q.evaluate(() => openForm("friendly")); await q.waitForTimeout(200);
-    await ch("fr-date", "2026-11-15"); assert.strictEqual(await q.$eval("#vt-due", x => x.value), "2026-11-04T23:59");
-    await ch("fr-date", "2026-11-03"); assert.strictEqual(await q.$eval("#vt-due", x => x.value), "2026-11-02T23:59", "경기 전날까지");
+    await ch("fr-date", "2026-11-15"); assert.strictEqual(await q.evaluate(() => dueGetV()), "2026-11-04T23:59");
+    await ch("fr-date", "2026-11-03"); assert.strictEqual(await q.evaluate(() => dueGetV()), "2026-11-02T23:59", "경기 전날까지");
     await ch("fr-date", "2026-11-15");
     if (process.env.SHOTDIR) { await q.fill("#fr-opp", "고려대"); const v = await q.$(".vdue"); await v.scrollIntoViewIfNeeded(); await q.screenshot({ path: process.env.SHOTDIR + "/evdue-form.png" }); }
-    await q.click('[data-act="duedays"][data-n="5"]'); assert.strictEqual(await q.$eval("#vt-due", x => x.value), "2026-11-06T23:59", "N일 버튼");
+    // 달력에서 날짜 고르기(마감 날짜 칸 달력은 경기 날까지만)
+    await q.click("#vt-due-d + .dtp-btn"); await q.waitForTimeout(200);
+    assert.ok(await q.$eval('.dtp-pop [data-v="2026-11-16"]', x => x.disabled), "경기 뒤 날짜는 못 고름");
+    await q.click('.dtp-pop [data-v="2026-11-06"]'); assert.strictEqual(await q.evaluate(() => dueGetV()), "2026-11-06T23:59", "달력으로 고름 · 시각 그대로");
     await q.fill("#fr-opp", "고려대"); await q.click("#friendlyForm button[type=submit]"); await q.waitForTimeout(300);
     assert.strictEqual((await c.writes("friendlies")).at(-1)[2].vote_due, new Date("2026-11-06T23:59:00+09:00").toISOString());
     // 마감이 경기보다 늦으면 저장 안 함
     await q.evaluate(() => { closeSheet(); openForm("friendly"); }); await q.waitForTimeout(200);
-    await ch("fr-date", "2026-11-05"); await q.fill("#fr-opp", "한양대"); await ch("vt-due", "2026-11-06T12:00");
+    await ch("fr-date", "2026-11-05"); await q.fill("#fr-opp", "한양대"); await ch("vt-due-d", "2026-11-06"); await ch("vt-due-t", "12:00");
     await q.click("#friendlyForm button[type=submit]"); await q.waitForTimeout(300);
     assert.strictEqual((await c.writes("friendlies")).length, 1, "경기 뒤 마감은 막음");
     // 대회: 경기 7일 전 23:59
     await q.evaluate(() => { closeSheet(); openForm("tour"); }); await q.waitForTimeout(200);
-    await ch("ev-start", "2026-11-21"); assert.strictEqual(await q.$eval("#vt-due", x => x.value), "2026-11-14T23:59");
+    await ch("ev-start", "2026-11-21"); assert.strictEqual(await q.evaluate(() => dueGetV()), "2026-11-14T23:59");
     // 일정 창: 팀 행사일 때만 마감 칸
     await q.evaluate(() => { closeSheet(); openForm("event"); }); await q.waitForTimeout(200);
     assert.strictEqual(await q.isVisible(".vdue"), false);
     await q.selectOption("#ev-kind", "party"); assert.strictEqual(await q.isVisible(".vdue"), true);
     // 수정 창: 저장된 마감 그대로
     await q.evaluate(async () => { window.__db.events.find(x => x.id === "e1").vote_due = "2026-11-10T21:00:00+09:00"; state.dirty = false; await loadAll(); closeSheet(); openEditForm("event", "e1"); }); await q.waitForTimeout(200);
-    assert.strictEqual(await q.$eval("#vt-due", x => x.value), "2026-11-10T21:00");
+    assert.strictEqual(await q.evaluate(() => dueGetV()), "2026-11-10T21:00");
     clean(c); await c.ctx.close();
     // 부원: 마감 전 = 홈 줄에 마감, 마감 뒤 = 잠금 + 사유 필수
     const a = await openApp(b, "player", { now: new Date("2026-11-05T10:00:00+09:00") }), p = a.page;
@@ -1956,6 +2092,24 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     await p.evaluate(async () => { closeSettings(); lsSet(PUSH_OFF(), 1); nudge.st = "ask"; await pushNudge(); });
     assert.strictEqual(await p.$("#pushGate"), null, "끈 기기는 창 없음");
     clean(a); await a.ctx.close();
+  },
+  // 날짜 · 시간 고르기 창 사진(SHOTDIR 있을 때만): 홈 달력 · 교류전 투표 마감 달력 · 시간
+  async dtpshot(b) {
+    if (!process.env.SHOTDIR) return;
+    const D = process.env.SHOTDIR, T = process.env.TAG || "";
+    for (const [w, h, n] of [[390, 844, "phone"], [1280, 800, "web"]]) {
+      const c = await openApp(b, "coach", { width: w, height: h, fonts: true }), q = c.page;
+      if (w < 600) { const cal = await q.$(".home-cal"); await cal.scrollIntoViewIfNeeded(); await cal.screenshot({ path: `${D}/${T}cal-home-${n}.png` }); }
+      await q.evaluate(() => openForm("friendly")); await q.waitForTimeout(300);
+      await q.evaluate(() => { const x = document.getElementById("fr-date"); x.value = "2026-11-15"; x.dispatchEvent(new Event("change", { bubbles: true })); });
+      const due = await q.$("#vt-due-d") ? "#vt-due-d" : "#fr-date";
+      await q.evaluate(s => document.querySelector(s).closest(".dtp, label, .fl").scrollIntoView({ block: "center" }), due);
+      await q.click(`${due} + .dtp-btn`).catch(async () => { await q.click(`${due}`); }); await q.waitForTimeout(400);
+      await q.screenshot({ path: `${D}/${T}dtp-date-${n}.png` });
+      await q.keyboard.press("Escape");
+      if (await q.$("#vt-due-t")) { await q.click("#vt-due-t + .dtp-btn"); await q.waitForTimeout(400); await q.screenshot({ path: `${D}/${T}dtp-time-${n}.png` }); }
+      await c.ctx.close();
+    }
   },
   // 새 스타일(하나뿐): 예전 화면 고르기 없음 · 홈 '다가오는 일정' 가로 카드 → 누르면 그 대회
   async soft(b) {
@@ -2231,12 +2385,12 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.strictEqual(times[0], "18:00"); assert.strictEqual(times[1], "18:20"); assert.strictEqual(await q.$(".pr-tl .bx"), null, "보기엔 ✕ 없음");
     await c.go("notes"); assert.strictEqual(await q.$("main #noteForm"), null);
     await q.click('[data-act="noteopen"]'); await q.waitForTimeout(200);
-    await q.fill("#nt-good", "리시브 발 먼저"); await q.click('#noteForm button[type="submit"]'); await q.waitForTimeout(500);
+    await q.fill("#nt-body", "리시브 발 먼저"); await q.click('#noteForm button[type="submit"]'); await q.waitForTimeout(500);
     assert.ok((await c.writes("training_notes")).length, "노트 저장");
     clean(c); await c.ctx.close();
   },
   // 훈련 계획: 기본 틀이 드릴 목록 이름과 맞고, 드릴 설명이 뜸
-  // 일본 고교식 피지컬 (2026-11-29): 정규 훈련 날 補強 · 발목 보호대 · 매일 유연성 · 맨몸 하체 민첩성 · 볼 많은 주 점프 줄임 · 연속 점프 RSI
+  // 일본 고교식 피지컬 (2026-11-29): 정규 훈련 날 보강 운동 · 발목 보호대 · 매일 유연성 · 맨몸 하체 민첩성 · 볼 많은 주 점프 줄임 · 연속 점프 RSI
   async jpphys(b) {
     const a = await openApp(b, "coach"), p = a.page;
     const r = await p.evaluate(() => {
@@ -2251,8 +2405,8 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
         brace: team.notes.join("|"), liBrace: li.notes.join("|"), flex: ["gymA", "gymB", "bwU", "bwL"].map(s => keys(s).includes("flex")), agil: bwL.some(n => /민첩성/.test(n)),
         busy: busy.notes.join("|"), calm: calm.notes.join("|"), bs: sets(busy), cs: sets(calm), rsi: rsiLow && rsiLow.mod, warm: WARMUP.map(x => x.name).join("|") };
     });
-    assert.match(r.hok, /補強 · 훈련 끝나고 10분/); assert.match(r.hokT, /5분/, "대회 주 補強 5분");
-    assert.ok(r.order.indexOf("team") < r.order.indexOf("hokyo") && !r.order.includes("after"), "정규 훈련 → 補強 (훈련 후 기록 줄 없음)");
+    assert.equal(r.hok, "보강 운동 10분"); assert.match(r.hokT, /5분/, "대회 주 보강 운동 5분");
+    assert.ok(r.order.indexOf("team") < r.order.indexOf("hokyo") && !r.order.includes("after"), "정규 훈련 → 보강 운동 (훈련 후 기록 줄 없음)");
     assert.ok(/발목 (보호대|테이핑)/.test(r.brace), "발목 보호대 권장"); assert.ok(!/보호대/.test(r.liBrace), "리베로는 보호대 안내 없음");
     assert.deepStrictEqual(r.flex, [true, true, true, true], "피지컬 날마다 유연성 5분");
     assert.ok(r.agil, "맨몸 하체 민첩성");
@@ -2369,6 +2523,22 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.ok(r, "저장"); assert.strictEqual(r[1].info.club_year, 5); assert.ok(!("year" in r[1].info), "학년 안 보냄");
     assert.strictEqual(await p.evaluate(() => [normNy("3년차"), normNy(""), normNy("12")].join()), "3,,");
     clean(a); await a.ctx.close();
+  },
+  // 1년차 = 전력분석 담당 기본(저장 안 함, 2년차면 빠짐) · 명단 아래 운영진 칸 없음
+  async firstyear(b) {
+    const a = await openApp(b, "coach"), p = a.page;
+    await a.go("roster");
+    assert.ok(!/운영진/.test(await a.text("main")), "운영진 칸 없음");
+    assert.ok(!/전력분석 담당/.test(await a.text("table.roster tbody")), "년차 없으면 직책 없음");
+    await p.evaluate(() => { state.players.p2.ny = 1; render(); }); await p.waitForTimeout(300);
+    assert.match(await a.text("table.roster tbody"), /홍길동.*전력분석 담당/, "1년차 전력분석");
+    await p.click('[data-act="pedit"][data-pid="p2"]'); await p.waitForTimeout(300);
+    assert.ok(await p.$eval('input[name="pf-t"][value="analyst"]', e => e.checked && e.disabled), "고치기 칸 체크 · 잠김");
+    assert.ok(await p.evaluate(() => titlesOf({ ny: 2, titles: [] }).length === 0 && titlesOf({ ny: 2, titles: ["analyst"] }).join() === "analyst"), "2년차는 직접 맡긴 것만");
+    clean(a); await a.ctx.close();
+    const m = await openApp(b, "player"), q = m.page;
+    assert.ok(!(await q.evaluate(() => can("analysis"))), "년차 없는 부원은 권한 없음");
+    clean(m); await m.ctx.close();
   },
   // 여자부는 키 · 몸무게 각각 비공개 → 칸 비우고 저장 안 함 (비공개 먼저 저장)
   async bodypriv(b) {
@@ -2715,6 +2885,45 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     const w = (await c.writes("players")).find(x => x[1] === "update");
     assert.ok(w, "players 저장"); assert.strictEqual(w[2].pos, "MB"); assert.deepStrictEqual(w[2].pos_more.sort(), ["OP", "S"]);
     clean(c); await c.ctx.close();
+  },
+  // 학번: 본인(설정) · 관리자(부원 고치기 · 명단 열)만, 숫자 9자리 → 2026-12345, 총무는 sid 권한 없음
+  async sid(b) {
+    const a = await openApp(b, "player"), p = a.page;
+    await p.evaluate(() => openSettings()); await p.waitForTimeout(200);
+    assert.strictEqual(await p.$eval("#pr-sid", e => e.value), "2025-54321", "내 학번");
+    await p.fill("#pr-sid", "123"); await p.click('#profileForm button[type="submit"]'); await p.waitForTimeout(400);
+    assert.strictEqual((await a.writes("player_sids")).length, 0, "틀린 학번은 저장 안 함");
+    await p.fill("#pr-sid", "202612345"); await p.click('#profileForm button[type="submit"]'); await p.waitForTimeout(500);
+    const w = await a.writes("player_sids");
+    assert.strictEqual(w.length, 1); assert.strictEqual(w[0][2].player_id, "p2"); assert.strictEqual(w[0][2].sid, "2026-12345");
+    assert.ok(await p.evaluate(() => STAFF_PERMS.vice.includes("sid") && !STAFF_PERMS.treasurer.includes("sid") && !STAFF_PERMS.ops.includes("sid")), "부주장만");
+    clean(a); await a.ctx.close();
+    const c = await openApp(b, "coach", { width: 1280, height: 860 }), q = c.page;
+    await c.go("roster");
+    assert.match(await c.text("table.roster thead"), /학번/);
+    assert.match(await c.text("table.roster tbody"), /2023-12345[\s\S]*2025-54321/);
+    await q.evaluate(() => { state.viewAs = "treasurer"; render(); }); await q.waitForTimeout(200);
+    assert.doesNotMatch(await c.text("table.roster thead"), /학번/, "총무 화면엔 학번 열 없음");
+    await q.evaluate(() => { state.viewAs = "admin"; render(); }); await q.waitForTimeout(200);
+    await q.click('[data-act="pedit"][data-pid="p2"]'); await q.waitForTimeout(300);
+    assert.strictEqual(await q.$eval("#pf-sid", e => e.value), "2025-54321");
+    await q.fill("#pf-sid", "2025-11111"); await q.check("#hf-consent");
+    await q.click('#playerForm button[type="submit"]'); await q.waitForTimeout(600);
+    const w2 = await c.writes("player_sids");
+    assert.strictEqual(w2.length, 1); assert.strictEqual(w2[0][2].sid, "2025-11111");
+    clean(c); await c.ctx.close();
+  },
+  // 학번 사진(SHOTDIR): 설정 내 정보(휴대폰) · 명단(웹)
+  async sidshot(b) {
+    const dir = process.env.SHOTDIR; if (!dir) return;
+    let a = await openApp(b, "player", { width: 390, height: 844, fonts: true }), p = a.page;
+    await p.evaluate(() => openSettings()); await p.waitForTimeout(400);
+    await p.evaluate(() => document.getElementById("pr-sid").scrollIntoView({ block: "center" })); await p.waitForTimeout(200);
+    await p.screenshot({ path: `${dir}/sid-settings-m.png` }); await a.ctx.close();
+    a = await openApp(b, "coach", { width: 1280, height: 860, fonts: true }); p = a.page;
+    await a.go("roster"); await p.waitForTimeout(400);
+    await p.evaluate(() => document.querySelector("table.roster").scrollIntoView({ block: "center" })); await p.waitForTimeout(200);
+    await p.screenshot({ path: `${dir}/sid-roster-d.png` }); await a.ctx.close();
   },
   // 포지션 사진(SHOTDIR): 설정 내 정보(휴대폰) · 부원 고치기(웹) · 명단(웹)
   async posshot(b) {
