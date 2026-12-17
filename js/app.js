@@ -643,7 +643,7 @@ function viewPractice() {
       const mine = me && g.pos && g.pos.length && posAll(me).some(x => g.pos.includes(x));
       const drills = (g.drills || []).map((d, di) => edit
         ? `<div class="box"><span class="bn">${esc(d.n)}</span><span class="br">${d.m ? d.m + "분" : ""}</span><button type="button" class="bx" data-act="prdrop" data-b="${bi}" data-g="${gi}" data-i="${di}" aria-label="${esc(d.n)} 제외">✕</button></div>`
-        : `<li ${drillOf(d.n) ? `class="tap" data-act="drinfo" data-n="${esc(d.n)}" role="button" tabindex="0"` : ""}><span class="nm">${esc(d.n)}${d.note ? `<span class="small muted"> · ${esc(d.note)}</span>` : ""}</span><span class="rx">${d.m ? d.m + "분" : ""}</span></li>`).join("");
+        : `<li ${drillOf(d.n) ? `class="tap" data-act="drinfo" data-n="${esc(d.n)}" role="button" tabindex="0"` : ""}><span class="nm">${esc(d.n)}${d.note ? `<span class="small muted"> · ${esc(d.note)}</span>` : ""}${prWho(d)}</span><span class="rx">${d.m ? d.m + "분" : ""}</span></li>`).join("");
       return `<div class="pr-grp ${mine ? "mine" : ""}">${groups.length > 1 || (g.pos && g.pos.length) ? `<div class="pr-gname">${esc(g.name || "그룹")}${mine ? ` <span class="tag-in">내 포지션</span>` : ""}</div>` : ""}
         ${edit ? `<div class="boxes">${drills}<button type="button" class="box add-box" data-act="prdrill" data-b="${bi}" data-g="${gi}">＋ 드릴 추가</button></div>` : drills ? `<ul class="pr-drills">${drills}</ul>` : plan.notion ? "" : `<ul class="pr-drills"><li class="small muted">드릴 없음</li></ul>`}</div>`;
     }).join("");
@@ -1433,6 +1433,8 @@ function dayIndex(plan) {
 const runHead = (p, date, plan) => { const b = runBtn(p, date, plan, true); return b ? `<span class="run-head">${b}</span>` : ""; };
 const runDock = (p, date, plan) => { const b = runBtn(p, date, plan, true); return b ? `<div class="run-dock">${b}</div>` : ""; };
 // 고른 날 머리: 작은 날짜 줄 + 큰 제목 (피지컬 · 훈련 계획 같은 모양)
+// 노션 훈련 드릴의 부원(d.p = [{ i: 선수 id, n: 이름 }]) → 명단 이름 칩 · 포지션, 나는 강조
+const prWho = d => Array.isArray(d.p) && d.p.length ? `<span class="pr-who">${d.p.map(x => { const p = x.i && state.players[x.i]; return `<span class="chip${x.i && x.i === state.myPid ? " me" : ""}${p ? "" : " off"}">${esc(p ? p.name : x.n)}${p && p.pos ? `<small>${esc(p.pos)}</small>` : ""}</span>`; }).join("")}</span>` : "";
 const dayHead = (date, title, right = "", sub = "") => `<div class="dv-head"><div class="dv-txt"><p class="dv-date">${longDate(parseD(date))}${date === iso(today()) ? ' <span class="dv-today">오늘</span>' : ""}${sub ? ` · ${esc(sub)}` : ""}</p><h2 class="dv-title">${esc(title)}</h2></div>${right ? `<div class="dv-act">${right}</div>` : ""}</div>`;
 // 명단: 등번호 · 이름 · 포지션 · 년차 · 직책 · 연락처 (관리자 · 부주장 · 총무) · 학번(관리자 · 주장 · 부주장)
 function viewRoster() {
