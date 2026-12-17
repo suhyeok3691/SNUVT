@@ -2,7 +2,7 @@
    대회 · 교류전처럼 다녀온 건마다 공동 비용(숙소 · 식비 · 유류비·톨비 · 물품 · 기타)을 모아 같이 간 사람끼리 나눔. 손으로 하던 "OO 정산 공지" 방식 그대로:
    - 비용마다 낸 사람(또는 공금 — 동아리 돈으로 먼저 냄, 돌려줄 사람 없음) · 영수증 사진(비공개 버킷 receipts). 유류비 · 톨비는 차마다 달라서 운전자가 직접 적음(영수증 없이, 계산 안 함)
    - 사람마다 그때그때: 운전(기본 = 전부 면제) · 종류별 면제 · 정액(늦참 · 매니저 "1만 원만") · 금액 감면 → 빠진 몫은 아무 조정 없는 나머지 인원이 나눠 냄
-   - 회비 지원은 사람마다 똑같이 빼 줌. 낼 돈은 1원 단위(반올림)
+   - 공금 지원은 사람마다 똑같이 빼 줌. 낼 돈은 1원 단위(반올림)
    - 사람마다 정산 = 낸 돈 − 낼 돈 → +면 총무가 보냄, −면 총무에게 보냄. 보냄/받음은 체크만(계좌번호는 앱에 저장 안 함, 공지 글에 총무가 직접 적음)
    - 내역은 부원 모두 봄(투명하게). 관리 = 총무 · 부주장 · 관리자(주장) [money], 부원은 내가 낸 비용 올리기 · 고치기(총무 확인 전까지)
    - 정산을 만들면 "비용 올려 주세요" 공지, 다 모이면 "정산 공지"(예전 카톡 공지 모양, 고쳐서 올림) */
@@ -41,7 +41,7 @@ function stCalc(t, items) {
   P.forEach(p => { const f = fixOf(p); if (f != null) { D += owe[p] - f; owe[p] = f; } else { const o = Math.min(Math.max(0, Number(ad(p).off) || 0), owe[p]); D += o; owe[p] -= o; } });
   let R = P.filter(p => fixOf(p) == null && !ad(p).off && !ex(p).length); if (!R.length) R = P.filter(p => fixOf(p) == null); if (!R.length) R = P;
   if (Math.abs(D) > 0.5) R.forEach(p => { owe[p] = Math.max(0, owe[p] + D / R.length); });
-  // 3) 회비 지원: 사람마다 똑같이(낼 돈보다 많으면 남는 건 다른 사람에게)
+  // 3) 공금 지원: 사람마다 똑같이(낼 돈보다 많으면 남는 건 다른 사람에게)
   const total = Object.values(tot).reduce((a, b) => a + b, 0);
   let left = Math.min(Math.max(0, Number(t.club) || 0), total), pool = P.filter(p => owe[p] > 0.5);
   while (left > 0.5 && pool.length) { const each = left / pool.length; let used = 0; for (const p of pool) { const d = Math.min(each, owe[p]); owe[p] -= d; used += d; } left -= used; pool = pool.filter(p => owe[p] > 0.5); if (used < 0.5) break; }
@@ -78,7 +78,7 @@ function stTripView(t) {
   const items = ST_CAT.map(([k, l]) => { const g = its.filter(x => x.cat === k); if (!g.length) return "";
     return `<h4>${l} <span class="small muted">${stWon(c.tot[k])}</span></h4><ul class="st-items">${g.map(x => stItemLine(x, t)).join("")}</ul>`; }).join("");
   return `<section class="sec"><div class="sec-head"><h2>${esc(t.title)}${t.closed ? ` <span class="chip">끝</span>` : ""}</h2>${mgr ? `<button class="btn link small" type="button" data-act="stedit">수정</button>` : ""}</div>
-    <p class="small muted">${esc([stPer(t), `${(t.members || []).length}명`, t.club ? `회비 지원 ${stWon(t.club)}` : ""].filter(Boolean).join(" · "))}</p>
+    <p class="small muted">${esc([stPer(t), `${(t.members || []).length}명`, t.club ? `공금 지원 ${stWon(t.club)}` : ""].filter(Boolean).join(" · "))}</p>
     <div class="st-sum"><div><span class="small muted">총 비용</span><b>${stWon(c.total)}</b></div><div><span class="small muted">총무가 받을 돈</span><b>${stWon(get)}</b></div><div><span class="small muted">총무가 보낼 돈</span><b>${stWon(send)}</b></div></div>
     ${c.rows.length ? `<h3>사람별</h3><div class="tw"><table class="st-t"><thead><tr><th>이름</th><th>낼 돈 · 낸 돈</th><th>정산</th></tr></thead><tbody>${rows}</tbody></table></div>
       <p class="small muted">${c.fromClub ? `공금 선지출 ${stWon(c.fromClub)} · 모은 돈으로 공금 충당. ` : ""}보냄 = 총무에게 보낼 돈, 받음 = 먼저 낸 비용을 총무가 보내 줌.${mgr && !t.closed ? " 이름을 누르면 운전 · 면제 · 정액 · 감면." : ""}</p>` : ""}
@@ -124,7 +124,7 @@ function stTripForm(t) {
       ${opts.length ? `<label class="fl wide">일정에서 고르기<select id="st-ref"><option value="">직접 입력</option>${opts.map(o => `<option value="${esc(o.k)}" data-n="${esc(o.name)}" data-d="${o.d}" data-e="${o.end}" ${t && t.ref_id && o.k === `${t.ref_kind}:${t.ref_id}` ? "selected" : ""}>${esc(o.name)} · ${md(parseD(o.d))}</option>`).join("")}</select></label>` : ""}
       <label class="fl wide">이름<input id="st-title" required maxlength="60" value="${esc(t ? t.title : "")}" placeholder="예: 박계조배"></label>
       <label class="fl">시작<input type="date" id="st-from" value="${t ? t.date_from || "" : ""}"></label><label class="fl">끝<input type="date" id="st-to" value="${t ? t.date_to || "" : ""}"></label>
-      <label class="fl">회비 지원(원)<input type="number" id="st-club" min="0" step="1000" inputmode="numeric" value="${t && t.club ? t.club : ""}" placeholder="0"></label>
+      <label class="fl">공금 지원(원)<input type="number" id="st-club" min="0" step="1000" inputmode="numeric" value="${t && t.club ? t.club : ""}" placeholder="0"></label>
       <div class="fl wide"><div class="st-mh">같이 간 사람 <span class="small muted" id="st-n"></span><button class="btn link small" type="button" data-act="stall" id="st-all">전체</button></div><div class="st-mem" id="st-cur">${sortedPlayers().map(ck).join("")}</div>
         ${al.length ? `<details class="st-al" ${al.some(p => mem.has(p.id)) ? "open" : ""}><summary class="small">졸업생</summary><div class="st-mem">${al.map(ck).join("")}</div></details>` : ""}</div>
       ${t ? "" : `<label class="rp-ck wide"><input type="checkbox" id="st-ntc" checked> 같이 간 사람에게 "비용 올려 주세요" 공지</label>`}
@@ -230,7 +230,7 @@ function stNoticeText(t) {
     `총 ${P.length}명이 정산에 참여했습니다!`, "", "* 정산 내역", `총 비용 ${stWon(c.total)}`];
   for (const [k, l] of ST_CAT) if (c.tot[k]) { const by = k === "car" ? [...new Set(its.filter(x => x.cat === k && !x.from_club && x.paid_by).map(x => stShort(x.paid_by)))] : [];
     L.push(`- ${l} ${stWon(c.tot[k])}${by.length ? ` (${by.join(", ")} 운전 · 직접 적음)` : ""}`); }
-  if (c.club) L.push(`- 회비 지원 −${stWon(c.club)}`);
+  if (c.club) L.push(`- 공금 지원 −${stWon(c.club)}`);
   if (c.fromClub) L.push(`(이 중 ${stWon(c.fromClub)}은 공금으로 먼저 냈어요 → 모은 돈으로 공금에 채움)`);
   // 낼 돈: 같은 금액끼리 묶음 (먼저 낸 비용 없는 사람)
   const pay = c.rows.filter(r => r.net < 0 && !r.paid), groups = new Map();
