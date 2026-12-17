@@ -13,10 +13,10 @@ const TOKEN = Deno.env.get("NOTION_TOKEN") || "";
 
 type Rt = { t: string; b?: 1; i?: 1; s?: 1; c?: 1; u?: string };
 type Blk = { k: string; r?: Rt[]; ch?: Blk[]; on?: boolean; id?: string; d?: string; rows?: Rt[][]; head?: boolean; url?: string; ic?: string; items?: Row[] };
-type Row = { id: string; t: string; d?: string; e: string };
+type Row = { id: string; t: string; d?: string; e: string; cat?: string; who?: string };
 type Page = { id: string; t: string; e: string; blocks: Blk[]; parent: string | null };
 
-const hex = (s: string) => (s.match(/[0-9a-f]{32}/i) || [""])[0].toLowerCase();
+const hex = (s: string) => (String(s).replace(/-/g, "").match(/[0-9a-f]{32}/i) || [""])[0].toLowerCase();
 const dash = (h: string) => h.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
 let calls = 0;
 async function api(path: string, body?: unknown) {
@@ -32,6 +32,8 @@ async function api(path: string, body?: unknown) {
 const rt = (a: any[] = []): Rt[] => a.map(x => { const o: Rt = { t: x.plain_text || "" }; const an = x.annotations || {}; if (an.bold) o.b = 1; if (an.italic) o.i = 1; if (an.strikethrough) o.s = 1; if (an.code) o.c = 1; if (x.href) o.u = x.href; return o; }).filter(x => x.t);
 const plain = (a: any[] = []) => a.map(x => x.plain_text || "").join("");
 function titleOf(p: any) { for (const v of Object.values(p.properties || {}) as any[]) if (v.type === "title") return plain(v.title); return ""; }
+// 고르기 칸: '항목' · '종류' · '분류' → cat, '주체' · '팀' · '대상' → who (없으면 첫 고르기 칸이 cat)
+function selOf(p: any, re: RegExp) { for (const [k, v] of Object.entries(p.properties || {}) as any[]) if (re.test(k) && (v.type === "select" || v.type === "multi_select")) return v.type === "select" ? (v.select && v.select.name) || "" : (v.multi_select || []).map((x: any) => x.name).join(","); return undefined; }
 function dateOf(p: any) { for (const v of Object.values(p.properties || {}) as any[]) if (v.type === "date" && v.date) return v.date.start as string; return undefined; }
 
 async function children(id: string, depth: number): Promise<Blk[]> {
@@ -64,7 +66,7 @@ async function children(id: string, depth: number): Promise<Blk[]> {
 }
 async function dbRows(id: string): Promise<Row[]> {
   const j = await api(`databases/${id}/query`, { page_size: 100, sorts: [{ timestamp: "created_time", direction: "descending" }] });
-  const rows: Row[] = (j.results || []).filter((p: any) => p.object === "page" && !p.archived).map((p: any) => ({ id: hex(p.id), t: titleOf(p), d: dateOf(p), e: p.last_edited_time }));
+  const rows: Row[] = (j.results || []).filter((p: any) => p.object === "page" && !p.archived).map((p: any) => ({ id: hex(p.id), t: titleOf(p), d: dateOf(p), e: p.last_edited_time, cat: selOf(p, /항목|종류|분류|구분|카테고리/), who: selOf(p, /주체|팀|대상|부/) }));
   return rows.sort((a, b) => (b.d || b.e).localeCompare(a.d || a.e));
 }
 const svc = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -81,7 +83,7 @@ async function syncTeam(team: string, url: string) {
   for (const b of rootBlocks.filter((x) => x.k === "page" && !days.some((d) => d.ref === x.id)).slice(0, 10)) {
     try { const sub = await children(pid(b.id!), 0); days.push(...findDays({ blocks: sub }, now).map((d) => (d.src ? { ...d, edited: (b as any).d } : d))); } catch (_) { /* 못 읽는 페이지 */ }
   }
-  const seen = new Set<string>(); days = days.filter((d) => d.date >= from && d.date <= to && !seen.has(d.date) && (seen.add(d.date), true));
+  const seen = new Set<string>(); days = days.filter((d: any) => d.date >= from && d.date <= to && (!d.team || d.team === team) && !seen.has(d.date) && (seen.add(d.date), true));
   const { data: have } = await svc.from("practice_plans").select("date,notion_id,notion_at").eq("team_id", team).gte("date", from).lte("date", to);
   const cur = new Map((have || []).map((r: any) => [String(r.date), r]));
   let changed = 0; const keep = new Set<string>();
@@ -92,8 +94,9 @@ async function syncTeam(team: string, url: string) {
     keep.add(d.date);
     if (old && old.notion_id === ref && old.notion_at === at && at) continue;
     const src = d.ref ? await children(pid(d.ref), 0) : d.src;
-    const p = toPlan(d.title, src);
-    if (!p.blocks.length && !p.goal) { keep.delete(d.date); continue; }
+    const t0 = (d as any).at as string | null, toM = (x: string | null) => x ? Number(x.slice(0, 2)) * 60 + Number(x.slice(3, 5)) : null;
+    const p = toPlan(d.title, src, 22 * 60, toM(t0));
+    if (!p.blocks.length) { keep.delete(d.date); continue; } // 빈 틀(아직 안 쓴 날) · 훈련 아닌 글은 안 넣음
     const row = { team_id: team, date: d.date, title: p.title, goal: p.goal, blocks: p.blocks, start_time: p.start, published: true, author: null, notion_id: ref, notion_at: at, updated_at: new Date().toISOString() };
     const { error } = await svc.from("practice_plans").upsert(row, { onConflict: "team_id,date" });
     if (!error) changed++;

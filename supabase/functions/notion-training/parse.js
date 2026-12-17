@@ -45,7 +45,7 @@ export function parseLine(text) {
   return { title, start, end, min };
 }
 const cut = (s, n) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
-const LISTY = new Set(["ul", "ol", "todo", "p", "tg"]);
+const LISTY = new Set(["ul", "ol", "todo", "p", "tg"]), LIST = new Set(["ul", "ol", "todo"]);
 
 // 표 → 블록 (머리: 시간 · 훈련/내용/드릴/메뉴 · 분/시간(분) · 비고/메모/포인트)
 function fromTable(tb) {
@@ -70,14 +70,17 @@ function fromTable(tb) {
 // 머리 줄: '⏰ 훈련 시간' 다음 줄 18:00~21:30 → 시작 시각 / '👤 참여 인원' 아래는 뺌(출석은 앱 투표) / '❗특이사항 · 훈련 목적' 아래 글 → 목표
 // 시간이 든 목록 줄 = 블록, 그 아래 줄 = 드릴. 블록 사이 빈 시간은 '휴식' 블록 (보기의 시작 시각 흐름이 노션 시각과 맞게)
 const SEC = [["time", /훈련\s*시간|시간\s*$/], ["people", /참여|인원|명단|참석|멤버/], ["goal", /특이\s*사항|목적|목표|메모|공지|포인트/]];
-export function toPlan(title, src, endAt = 22 * 60) {
+export function toPlan(title, src, endAt = 22 * 60, dateStart = null) {
   let goal = [], cur = null, mode = null, start = null, end = null;
+  // 머리 줄 아래 들여쓴 줄(노션 하위 블록)은 머리 다음 줄로 펼침, 끝나면 머리 효과 끝
+  src = (src || []).flatMap((b) => { const h = plain(b.r).replace(/^[^\p{L}\p{N}]+/u, ""); return !LIST.has(b.k) && (b.ch || []).length && h.length <= 20 && SEC.some(([, re]) => re.test(h)) ? [{ ...b, ch: [] }, ...b.ch, { k: "_end" }] : [b]; });
   const raw = [];
   const push = (t, ln, drills = []) => { cur = { title: ln.title || t, start: ln.start, end: ln.end, min: ln.min, drills }; raw.push(cur); return cur; };
   const drillOf = (b) => { const ln = parseLine(plain(b.r)); return ln.title ? { n: cut(ln.title, 60), m: ln.min || 0 } : null; };
   const kids = (b) => (b.ch || []).filter((x) => LISTY.has(x.k)).flatMap((x) => [drillOf(x), ...((x.ch || []).filter((y) => LISTY.has(y.k)).map(drillOf))]).filter(Boolean);
   for (const b of src || []) {
     const t = plain(b.r);
+    if (b.k === "_end") { mode = null; cur = null; continue; }
     if (b.k === "table") { raw.push(...fromTable(b)); cur = null; mode = null; continue; }
     if (!t) { if (b.k === "hr") cur = null; continue; }
     const g = t.match(/^(?:오늘의?\s*)?목표\s*[:：-]\s*(.+)$/);
@@ -94,7 +97,7 @@ export function toPlan(title, src, endAt = 22 * 60) {
     if (!LISTY.has(b.k)) continue;
     mode = null;
     if (cur && cur.head && ln.start == null) { const d = drillOf(b); if (d) cur.drills.push(d, ...kids(b)); continue; }
-    if (b.k === "p" && ln.start == null && ln.min == null && !(b.ch || []).length) continue; // 시간 · 분 없는 글줄은 설명으로 보고 뺌
+    if (b.k !== "ul" && b.k !== "ol") continue; // 블록은 목록 줄(•, 1.)만. 글줄 · 체크리스트는 설명으로 보고 뺌
     push(t, ln, kids(b));
   }
   if (end) endAt = end;
@@ -110,8 +113,9 @@ export function toPlan(title, src, endAt = 22 * 60) {
     if (gap > 0 && gap <= 30) blocks.push({ title: "휴식", minutes: gap, groups: [{ name: "", drills: [] }] });
   });
   const first = raw.find((b) => b.start != null);
-  const st = start ?? (first ? first.start : null);
-  return { title: cut(stripDate(title), 60) || null, goal: goal.length ? cut(goal.join(" · "), 200) : null, blocks: blocks.slice(0, 40), start: st != null ? `${pad(Math.floor(st / 60))}:${pad(st % 60)}` : null };
+  const st = start ?? (first ? first.start : null) ?? dateStart;
+  const tt = stripDate(title);
+  return { title: /^(정규\s*)?(훈련|연습)$/.test(tt) ? null : cut(tt, 60) || null, goal: goal.length ? cut(goal.join(" · "), 200) : null, blocks: blocks.slice(0, 40), start: st != null ? `${pad(Math.floor(st / 60))}:${pad(st % 60)}` : null };
 }
 
 // 첫 페이지에서 날짜별 훈련 찾기
@@ -123,7 +127,17 @@ export function findDays(root, now) {
   const walk = (blocks) => {
     for (let i = 0; i < (blocks || []).length; i++) {
       const b = blocks[i], t = plain(b.r);
-      if (b.k === "db") for (const it of b.items || []) { const d = (it.d && it.d.slice(0, 10)) || parseDate(it.t, now); if (d) out.push({ date: d, title: it.t, ref: it.id, edited: it.e }); }
+      if (b.k === "db") {
+        // 일정 표에 '항목'(훈련 · 대회 · 행사 …) 같은 고르기 칸이 있으면 훈련 줄만, '주체'(남자부 · 여자부 · 남녀부)로 팀
+        const items = b.items || [], hasCat = items.some((it) => it.cat);
+        for (const it of items) {
+          if (hasCat && !/훈련|연습/.test(it.cat || "")) continue;
+          const d = (it.d && it.d.slice(0, 10)) || parseDate(it.t, now); if (!d) continue;
+          const tm = /남녀|합동|전체/.test(it.who || "") ? null : /여자/.test(it.who || "") ? "women" : /남자/.test(it.who || "") ? "men" : null;
+          const at = it.d && /T(\d{2}):(\d{2})/.exec(it.d);
+          out.push({ date: d, title: it.t, ref: it.id, edited: it.e, team: tm, at: at ? at[1] + ":" + at[2] : null });
+        }
+      }
       else if (b.k === "page") { const d = parseDate(t, now); if (d) out.push({ date: d, title: t, ref: b.id, edited: b.d }); }
       else if (/^h[123]$/.test(b.k) || b.k === "tg") {
         const d = parseDate(t, now);
@@ -136,6 +150,5 @@ export function findDays(root, now) {
   };
   walk(root.blocks);
   // 같은 날 여러 개면 먼저 나온 것
-  const seen = new Set();
-  return out.filter((x) => (seen.has(x.date) ? false : (seen.add(x.date), true)));
+  return out;
 }

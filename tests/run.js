@@ -2533,6 +2533,13 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.strictEqual(parseDate("12월 16일", now), "2026-12-16"); assert.strictEqual(parseDate("1/5 (화)", now), "2027-01-05"); assert.strictEqual(parseDate("6:6 게임", now), null);
     const T = t => [{ t }];
     assert.deepStrictEqual(findDays({ blocks: [{ k: "page", id: "a", r: T("12월 16일"), d: "x" }, { k: "page", id: "b", r: T("공지") }, { k: "db", items: [{ id: "c", t: "훈련", d: "2026-12-18", e: "y" }] }, { k: "h2", r: T("12/19 (토)") }, { k: "ul", r: T("18:00 몸풀기") }] }, now).map(d => d.date), ["2026-12-16", "2026-12-18", "2026-12-19"]);
+    // 실제 2027 노션 모양: '일정' 표에 항목(훈련 · 대회 · 행사) · 주체(남자부 · 여자부 · 남녀부) · 날짜(시각 포함) → 훈련 줄만, 팀 · 시작 시각
+    const cal = findDays({ blocks: [{ k: "db", items: [{ id: "t1", t: "훈련", d: "2026-12-16T18:00:00.000+09:00", cat: "훈련", who: "남자부" }, { id: "t2", t: "훈련", d: "2027-03-05T18:00:00.000+09:00", cat: "훈련", who: "여자부" }, { id: "t3", t: "크리스마스배", d: "2026-12-25T18:00:00.000+09:00", cat: "훈련", who: "남녀부" }, { id: "x", t: "인제챔피언십", d: "2027-02-28", cat: "대회", who: "남자부" }, { id: "y", t: "71동 통제", d: "2026-12-17T09:00:00.000+09:00", cat: "체육관 통제", who: "진흥원" }] }] }, now);
+    assert.deepStrictEqual(cal.map(d => [d.date, d.team, d.at]), [["2026-12-16", "men", "18:00"], ["2027-03-05", "women", "18:00"], ["2026-12-25", null, "18:00"]]);
+    assert.strictEqual(plan.title, null, "제목 '훈련'만이면 기본 제목");
+    // 머리 줄 아래 들여쓴 줄(실제 노션 모양) · 체크리스트 · 공지 글은 블록 아님
+    const P2 = (t, ch) => ({ k: "p", r: T(t), ch }), nested = toPlan("훈련", [P2("⏰ 훈련 시간", [P2("19:00~21:00")]), P2("❗특이사항/훈련 목적", [P2("9인제")]), P2("✅ 체크리스트", [{ k: "todo", r: T("식당 예약 (~12/18)") }]), P2("시간: 18:00~20:00"), { k: "ul", r: T("리시브 (19:00~20:00)") }, { k: "ul", r: T("게임 (20:00~21:00)") }]);
+    assert.deepStrictEqual([nested.start, nested.goal, nested.blocks.map(x => x.title)], ["19:00", "9인제", ["리시브", "게임"]]);
     for (const role of ["coach", "player"]) {
       const a = await openApp(b, role), p = a.page;
       await nsFakeSync(p, "2026-11-03", plan);
