@@ -665,6 +665,7 @@ const prMin = b => (b.groups || []).reduce((mx, g) => Math.max(mx, (g.drills || 
 // 훈련 계획 날: 정규 훈련 + 자율 훈련
 function practiceDays() { const t = iso(today()), out = teamDays(dAdd(t, -7), 35).filter(x => x.i.slot === "team");
   for (let k = 0; k < 35; k++) { const d = dAdd(t, k - 7); if (!out.some(x => x.date === d) && prOpen(d)) out.push({ date: d, i: infoOn(d), open: prOpen(d) }); }
+  for (let k = 0; k < 35; k++) { const d = dAdd(t, k - 7); if (!out.some(x => x.date === d) && (state.practice[d] || {}).notion) out.push({ date: d, i: infoOn(d), open: null }); } // 노션 훈련 날(정규 · 자율 훈련 아닌 날도)
   return out.sort((a, b) => a.date.localeCompare(b.date)); }
 // 합동 자율 훈련 날: 우리 계획이 없으면 다른 팀이 공개한 계획
 const jointPlan = date => { const o = prOpen(date); return o && o.joint ? (state.jointPlans || {})[date] || null : null; };
