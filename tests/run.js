@@ -2552,6 +2552,27 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.ok(c.hol); assert.strictEqual(c.cl, "성탄절"); assert.notStrictEqual(c.red, c.plain, "빨간 숫자"); assert.match(c.det, /성탄절/);
     clean(a); await a.ctx.close();
   },
+  // 설정 화면 밝기 바꿀 때 들썩임 없음(탭 · 칸 · 위 메뉴 자리 그대로, 설정 창 다시 안 그림)
+  async themeswitch(b) {
+    for (const w of [390, 1280]) {
+      const a = await openApp(b, "coach", { width: w, height: 860 }), p = a.page;
+      await p.evaluate(() => openSettings()); await p.waitForTimeout(500);
+      await p.evaluate(() => { const t = document.querySelector('#setpanel [data-act="themeset"]'); t.scrollIntoView({ block: "center" }); });
+      const snap = () => p.evaluate(() => [...document.querySelectorAll('#setpanel .set-sec, #setpanel [data-act="themeset"], header.top a, header.top button, #setpanel .setpanel-body')].map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(","); }).concat(String(document.querySelector("#setpanel .setpanel").scrollTop)));
+      const mark = () => p.evaluate(() => { document.querySelector("#setpanel .setpanel-body").__keep = 1; document.getElementById("pushBox").__keep = 1; });
+      for (const t of ["dark", "light", "auto", "dark"]) {
+        await mark(); const s0 = await snap();
+        await p.click(`#setpanel [data-act="themeset"][data-t="${t}"]`);
+        const kept = await p.evaluate(() => !!document.getElementById("pushBox").__keep);
+        await p.waitForTimeout(60); const s1 = await snap(); await p.waitForTimeout(400); const s2 = await snap();
+        assert.ok(kept, `${w} ${t}: 알림 칸 다시 안 그림`);
+        assert.deepStrictEqual(s1, s0, `${w} ${t}: 누른 직후 자리 그대로`); assert.deepStrictEqual(s2, s0, `${w} ${t}: 끝나도 자리 그대로`);
+        assert.strictEqual(await p.evaluate(() => document.documentElement.dataset.theme || "auto"), t);
+        assert.deepStrictEqual(await p.evaluate(() => [...document.querySelectorAll('#setpanel [data-act="themeset"]')].filter(x => x.classList.contains("on")).map(x => x.dataset.t)), [t]);
+      }
+      clean(a); await a.ctx.close();
+    }
+  },
   async fresh(b) {
     const NY = new Date("2027-01-04T10:00:00+09:00");
     const a = await openApp(b, "coach", { now: NY }), p = a.page;

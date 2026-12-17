@@ -3844,7 +3844,9 @@ document.addEventListener("click", async ev => {
     r.setAttribute("data-theme-transition", ""); setTimeout(() => r.removeAttribute("data-theme-transition"), 350);
     if (v === "auto") { delete r.dataset.theme; try { localStorage.removeItem("snuvt-theme"); } catch (e) {} }
     else { r.dataset.theme = v; try { localStorage.setItem("snuvt-theme", v); } catch (e) {} }
-    state.dirty = false; return render();
+    // 다시 그리지 않고 탭만 바꿈(설정 창 · 화면이 들썩이지 않게)
+    b.parentElement.querySelectorAll('[data-act="themeset"]').forEach(x => { const on = x === b; x.classList.toggle("on", on); x.classList.toggle("solid", on); x.setAttribute("aria-pressed", on); });
+    return;
   }
   if (act === "absopen") return openAbsent(b.dataset.date);
   if (act === "attwho") return openAttWho(b.dataset.d, b.dataset.id);
