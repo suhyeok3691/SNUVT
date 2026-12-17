@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SNUVT</title>
-<link rel="icon" type="image/png" href="img/favicon.png?v=5">
+<link rel="icon" type="image/png" href="img/favicon.png?v=6">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="img/apple-touch-icon.png?v=2">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png?v=3">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0d0f16" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1087,6 +1087,8 @@ button.td-row { cursor: pointer; } button.td-row:hover { border-color: var(--blu
 .clock-warn { position: sticky; top: 0; z-index: 60; padding: 10px 14px; background: #c0392b; color: #fff; font-size: 13.5px; line-height: 1.45; }
 .nudge { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-color: var(--blue); background: var(--blue-soft); }
 .nudge > div:first-child { display: grid; gap: 2px; }
+.push-gate { display: grid; gap: 14px; text-align: center; padding: 22px 18px 18px; }
+.push-gate .cf-h { margin: 0; }
 /* 달력 날짜를 누르면 위에 날짜가 있으니 줄마다 날짜는 숨김 */
 .cal-detail .attend .at-when > b:first-child { display: none; }
 /* 교류전 투표 대상 (전체 / 지정) */
@@ -2610,7 +2612,7 @@ i.dot.k-party { background: var(--blue); }
 <header class="top">
   <div class="wrap">
     <div class="top-row">
-      <div class="brand"><button class="menu-btn" id="menuBtn" type="button" data-act="drawer" aria-label="전체 메뉴" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><a class="home-link" href="#home" data-act="view" data-v="home" aria-label="홈으로"><img class="logo logo-light" src="img/logo.png?v=5" alt="" width="39" height="38"><img class="logo logo-dark" src="img/logo-white.png?v=5" alt="" width="39" height="38"><h1>SNUVT</h1></a><span class="team-tag" id="teamTag"></span><span class="when"><span class="today" id="today"></span><span class="dday" id="dday"></span></span></div>
+      <div class="brand"><button class="menu-btn" id="menuBtn" type="button" data-act="drawer" aria-label="전체 메뉴" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><a class="home-link" href="#home" data-act="view" data-v="home" aria-label="홈으로"><img class="logo logo-light" src="img/logo.png?v=6" alt="" width="39" height="38"><img class="logo logo-dark" src="img/logo-white.png?v=6" alt="" width="39" height="38"><h1>SNUVT</h1></a><span class="team-tag" id="teamTag"></span><span class="when"><span class="today" id="today"></span><span class="dday" id="dday"></span></span></div>
       <div class="right"><div class="who" id="who"></div></div>
     </div>
     <button class="btn set-btn" id="setBtn" type="button" data-act="settings" aria-label="설정" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3 1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8 1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
@@ -2635,6 +2637,6 @@ i.dot.k-party { background: var(--blue); }
 <script src="js/report.js?v=10"></script>
 <script src="js/money.js?v=9"></script>
 <script src="js/notion.js?v=2"></script>
-<script src="js/app.js?v=488"></script>
+<script src="js/app.js?v=489"></script>
 </body>
 </html>

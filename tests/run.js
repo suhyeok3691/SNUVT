@@ -1932,6 +1932,22 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.match(await d.text(".late-box"), /홍길동 불참 11\/8 \(일\) 고려대[^·]* · 마감 후 변경 시험 일정/);
     clean(d); await d.ctx.close();
   },
+  // 알림 무조건 켬(2026-12-17): 안 켠 기기는 닫을 수 없는 '알림 켜기' 창 · 아이폰 Safari는 홈 한 줄 · 설정엔 끄기 없음
+  async pushgate(b) {
+    const a = await openApp(b, "player"), p = a.page;
+    await a.go("home");
+    assert.strictEqual(await p.$("#pushGate"), null, "알림 미지원 기기는 창 없음");
+    await p.evaluate(async () => { nudge.st = "ask"; await pushNudge(); });
+    assert.ok(await p.isVisible('#pushGate [data-act="nudgeon"]'));
+    assert.deepStrictEqual(await p.$$eval("#pushGate button", l => l.map(x => x.textContent)), ["알림 켜기"], "닫기 · 나중에 없음");
+    if (process.env.SHOTDIR) await p.screenshot({ path: process.env.SHOTDIR + "/pushgate.png" });
+    await p.evaluate(async () => { nudge.st = "ios"; await pushNudge(); });
+    assert.strictEqual(await p.$("#pushGate"), null);
+    assert.match(await a.text("#pushNudge"), /홈 화면에 추가/);
+    await p.evaluate(() => openSettings()); await p.waitForTimeout(400);
+    assert.strictEqual(await p.$('[data-act="pushoff"]'), null, "끄기 없음");
+    clean(a); await a.ctx.close();
+  },
   // 새 스타일(하나뿐): 예전 화면 고르기 없음 · 홈 '다가오는 일정' 가로 카드 → 누르면 그 대회
   async soft(b) {
     // 예전 화면 고르기(?ui=court)는 없앰: 예전에 court를 저장한 기기도 새 화면, 저장 값은 지움
