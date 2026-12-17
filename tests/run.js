@@ -819,22 +819,51 @@ const SUITES = {
     assert.deepStrictEqual(r, { orot: 3, rot: 2, serve: "opp", z1: 13 }, "상대 3번째 선수가 1번 자리에서 서브");
     clean(a); await a.ctx.close();
   },
-  // 일본 고교 대회 탭: 하루코 현 예선은 현을 골라서 (칩 → 그 현 결과 · 영상 · 유튜브 찾기)
+  // 일본 고교 화면 사진 (JPFX = 실제 데이터 일부 json, SHOTDIR 있을 때만)
+  async jpshots(b) {
+    const dir = process.env.SHOTDIR, fx = process.env.JPFX; if (!dir || !fx) return;
+    const d = JSON.parse(fs.readFileSync(fx, "utf8")), tag0 = process.env.TAG || "now";
+    for (const [w, tag] of [[390, "m"], [1280, "d"]]) {
+      const a = await openApp(b, "coach", { width: w, height: w === 390 ? 844 : 900, fonts: true }), p = a.page;
+      await a.go("jp"); await p.waitForTimeout(400);
+      await p.evaluate(d => { const J = jp(); jpApply(J, { results: [], prefTop: d.pt.map(([pref, gender, tourn, year, name, place]) => ({ pref, gender, tourn, year, name, place })), stars: [], top: [], blockTop: [], rank: d.rk.map(([school_id, gender, pts, rk, best_tourn, best_year, best_lvl]) => ({ school_id, gender, pts, rk, best_tourn, best_year, best_lvl, hist: [] })), schools: d.s, sources: [], vids: d.v }); state.dirty = false; render(); }, d);
+      const shot = async (n, f) => { await p.evaluate(f); await p.evaluate(() => { state.dirty = false; render(); window.scrollTo(0, 0); }); await p.waitForTimeout(300); await p.screenshot({ path: `${dir}/${tag0}-${n}-${tag}.png`, fullPage: !/sheet/.test(n) }); };
+      for (const [n, f] of require(process.env.JPSCENES)) await shot(n, f);
+      await a.ctx.close();
+    }
+  },
+  // 일본 고교 대회 탭: 거르기 하나(휴대폰 = 아래 창) · 전국 대회 | 현 예선 · 현 예선은 지역별 현 목록 → 현 화면 (2026-12-17)
   async jpyosen(b) {
     const a = await openApp(b, "coach"), p = a.page;
     await a.go("jp"); await p.waitForTimeout(400);
     await p.evaluate(() => { const J = jp(); J.videos.push(
       { id: "y1", source: "search", title: "清風 vs 近江 | 大阪 決勝 | 春の高校バレー2027", year: 2027, tourn: "haruko", gender: "m", rnd: "yosen:F", schools: ["seifu"], ch: "t", len: "1:00:00" },
       { id: "y2", source: "search", title: "川内商工 vs A | 鹿児島 準決勝 | 春の高校バレー2027", year: 2027, tourn: "haruko", gender: "m", rnd: "yosen:SF", schools: ["sendai-shoko"], ch: "t", len: "1:00:00" });
-      J.prefTop = [{ pref: "大阪", gender: "m", tourn: "haruko", year: 2027, name: "清風", place: 1 }, { pref: "熊本", gender: "m", tourn: "haruko", year: 2027, name: "鎮西", place: 1 }];
-      J.tab = "tourn"; J.tourn = "haruko"; J.g = "m"; J.year = 2027; state.dirty = false; render(); });
+      J.prefTop = [{ pref: "大阪", gender: "m", tourn: "haruko", year: 2027, name: "清風", place: 1 }, { pref: "熊本", gender: "m", tourn: "haruko", year: 2027, name: "鎮西", place: 1 }]; J.rep.unshift(["鎮西", "친제이", 2]);
+      J.tab = "tourn"; J.tourn = "haruko"; J.g = "m"; J.year = 0; J.stage = null; J.ypref = null; state.dirty = false; render(); });
     await p.waitForTimeout(200);
     const main = () => a.text("main");
-    assert.doesNotMatch(await main(), /準決勝|준결승 \|/, "고르기 전엔 영상 목록 없음");
-    assert.ok(await p.$('[data-act="jpypref"][data-v="熊本"]'), "결과만 있는 현도 칩");
+    assert.match(await a.text(".jp-filt-m"), /하루코 · 2027 · 남자/, "휴대폰 거르기 요약");
+    assert.strictEqual(await p.$(".jp-stage"), null, "전국 영상 없으면 현 예선만");
+    { const m = (await main()).match(/.{0,20}[\u3040-\u30ff\u4e00-\u9fff].{0,20}/); assert.strictEqual(m && m[0], null, "화면에 한자 · 일본어 없음"); }
+    assert.match(await a.text('[data-act="jpypref"][data-v="熊本"]'), /구마모토/, "결과만 있는 현도 줄");
+    assert.match(await a.text('[data-act="jpypref"][data-v="大阪"]'), /우승 ?세이후.*1경기/);
     await p.click('[data-act="jpypref"][data-v="大阪"]'); await p.waitForTimeout(150);
-    assert.match(await main(), /오사카 2027 결과/); assert.ok(await p.$('.jp-list'), "그 현 영상");
-    assert.match(await main(), /유튜브에서 더 찾기/);
+    assert.match(await a.text(".jp-head"), /오사카/); assert.match(await main(), /우승 ?세이후/); assert.ok(await p.$(".jp-list"), "그 현 영상");
+    assert.strictEqual((await p.$$('[data-act="jpsearch"]')).length, 1, "유튜브 찾기 하나");
+    await p.evaluate(() => { try { popAt = 0; } catch (e) {} }); await p.click('[data-act="jpprefback"]'); await p.waitForTimeout(300);
+    assert.ok(await p.$('[data-act="jpypref"][data-v="大阪"]'), "뒤로 → 현 목록");
+    // 아래 창에서 연도 · 대회 바꾸기
+    await p.evaluate(() => { jp().videos.push({ id: "n1", source: "search", title: "清風 vs 近江 春高2026 決勝", year: 2026, tourn: "haruko", gender: "m", rnd: "F", schools: ["seifu", "omi"], ch: "t", len: "1:00:00" }); });
+    await p.click(".jp-filt-m"); await p.waitForTimeout(200);
+    await p.click('#sheet [data-act="jpyear"][data-v="2026"]'); await p.waitForTimeout(200);
+    assert.ok(await p.$('#sheet [data-act="jpyear"][data-v="2026"].on'), "창 안 선택 표시");
+    await p.click('#sheet [data-act="sheetclose"]'); await p.waitForTimeout(150);
+    assert.match(await a.text(".jp-filt-m"), /2026/);
+    assert.strictEqual(await p.$(".jp-stage"), null, "현 예선 없으면 전국만");
+    await p.evaluate(() => { jp().videos.push({ id: "y3", source: "search", title: "清風 vs 近江 | 大阪 決勝 | 春の高校バレー2026", year: 2026, tourn: "haruko", gender: "m", rnd: "yosen:F", schools: ["seifu"], ch: "t", len: "1:00:00" }); state.dirty = false; render(); });
+    assert.match(await a.text(".jp-stage .on"), /전국 대회/, "열린 대회는 전국 먼저");
+    assert.match(await main(), /결승/);
     clean(a); await a.ctx.close();
   },
   // 영상 분석 경기 종류: 대회 · 교류전을 나눠 봄 (경기 목록 · 시즌 · 팀별), Match Setup 에서 고름
