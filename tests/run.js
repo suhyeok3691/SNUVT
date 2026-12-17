@@ -125,6 +125,8 @@ const SUITES = {
         assert.ok(bk.x < 60 && bk.y < bk.vy, "목록 = 맨 왼쪽 위(영상 위)"); assert.strictEqual(await p.$eval(".sc-page > .sc-top", e => getComputedStyle(e).display), "none", "아래 목록 줄 없음"); }
       const st = await p.$eval('[data-act="scback"]', e => { const c = getComputedStyle(e); return { bg: c.backgroundColor, r: parseFloat(c.borderTopLeftRadius), h: e.offsetHeight, t: e.textContent.trim() }; });
       if (tag === "after") { assert.notStrictEqual(st.bg, "rgba(0, 0, 0, 0)", "보조 버튼 바탕 있음"); assert.ok(st.r >= 14, "알약 둥글기"); assert.strictEqual(st.t, "목록", "‹ 글자 대신 화살표 아이콘"); }
+      { const wd = await p.evaluate(() => { const u = document.createElement("ul"); u.className = "watch sc-recent ct-rec"; u.innerHTML = '<li><span class="small">9 최수혁 · Block<small class="ct-by">x</small></span><span class="chip ok">점수</span><button class="btn link small ct-ed" type="button">⋯</button></li>'; document.querySelector("main").append(u); const b = u.querySelector(".ct-ed").getBoundingClientRect(), l = u.querySelector("li").getBoundingClientRect(); u.remove(); return { w: b.width, gap: l.right - b.right }; });
+        if (tag === "after") { assert.ok(wd.w < 60, "기록 줄 ⋯ 버튼 작게 " + wd.w); assert.ok(wd.gap < 4, "⋯ 오른쪽 끝"); } }
       if (dir) await p.screenshot({ path: `${dir}/${tag}-${k}-scout.png`, clip: { x: 0, y: 0, width: w, height: k === "m" ? 560 : 420 } });
       if (dir && k === "m") { await p.emulateMedia({ colorScheme: "dark" }); await p.waitForTimeout(200); await p.screenshot({ path: `${dir}/${tag}-${k}-scout-dark.png`, clip: { x: 0, y: 0, width: w, height: 560 } }); await p.emulateMedia({ colorScheme: "light" }); }
       if (dir && k === "m") await p.screenshot({ path: `${dir}/${tag}-${k}-scout-full.png`, fullPage: true });
