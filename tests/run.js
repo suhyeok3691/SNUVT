@@ -1391,6 +1391,58 @@ const SUITES = {
     assert.match(h, /홍길동/); assert.match(h, /수업·시험/);
     clean(c); await c.ctx.close();
   },
+  // 정규 훈련 직접 투표(2026-12-21 주부터): 기본 참 없음 · 홈 투표 줄 네 칸 · 참 = mode in 바로 저장 · 불참은 창 · 열림 = 전 주 마지막 훈련 끝(없으면 전 주 월요일) · 출석률 미응답 · 마감 뒤 참도 사유
+  async tvote(b) {
+    const a = await openApp(b, "member", { now: new Date("2026-12-18T23:00:00+09:00") }), p = a.page;
+    await p.evaluate(async () => { if (!events().some(e => e.id === "e7")) { window.__db.events.push({ id: "e7", name: "겨울배", kind: "major", start_date: "2027-01-09", end_date: "2027-01-10", must_weeks: 3 }); } await loadAll(); });
+    const op = await p.evaluate(() => [infoOn("2026-12-23").slot, tvOpenAt("2026-12-23").toISOString(), tvOpenAt("2026-12-30").toISOString().slice(0, 10), tvOpen("2026-12-23"), tvOpen("2026-12-30"), tvCur("p2", "2026-12-23"), tvCur("p2", "2026-12-09")]);
+    assert.deepStrictEqual(op, ["team", "2026-12-13T15:00:00.000Z", "2026-12-23", true, false, "", "go"], "열림 · 미응답 · 예전은 참");
+    await a.go("home"); await p.waitForTimeout(300);
+    const row = await p.evaluate(() => [...document.querySelectorAll(".home-votes .mv-row")].map(x => x.innerText.replace(/\s+/g, " ")).filter(t => /정규 훈련/.test(t)));
+    assert.strictEqual(row.length, 1, "열린 주만: " + row); assert.match(row[0], /12\/23/); assert.match(row[0], /참 늦참 조퇴 불참/);
+    assert.ok(await p.$('.home-votes .mv-todo [data-type="team"][data-id="2026-12-23"]'), "미응답 줄");
+    await p.click('[data-act="votequick"][data-type="team"][data-id="2026-12-23"][data-go="1"]'); await p.waitForTimeout(400);
+    let w = (await a.writes("absences")).map(x => JSON.stringify(x)).join(); assert.match(w, /"mode":"in"/, w);
+    assert.ok(await p.$('[data-type="team"][data-id="2026-12-23"][data-go="1"].on'), "참 눌림");
+    assert.strictEqual(await p.evaluate(() => tvCur("p2", "2026-12-23")), "go");
+    // 불참 → 창(사유 칸), 내면 mode out
+    await p.click('[data-act="votequick"][data-type="team"][data-id="2026-12-23"][data-go="0"]'); await p.waitForTimeout(300);
+    assert.match(await a.text("#sheet"), /정규 훈련 투표/); assert.ok(await p.$eval("#absForm .abs-rsn", e => !e.hidden), "사유 칸");
+    await p.click('#absForm button[type="submit"]'); await p.waitForTimeout(400);
+    assert.strictEqual(await p.evaluate(() => tvCur("p2", "2026-12-23")), "no");
+    assert.deepStrictEqual(await a.writes("vote_late"), [], "마감 전은 사유 없음");
+    clean(a); await a.ctx.close();
+    // 마감 뒤(12/21): 참도 바로 저장 안 하고 사유 창 → vote_late in
+    const c = await openApp(b, "member", { now: new Date("2026-12-21T10:00:00+09:00") }), q = c.page;
+    await q.evaluate(async () => { if (!events().some(e => e.id === "e7")) window.__db.events.push({ id: "e7", name: "겨울배", kind: "major", start_date: "2027-01-09", end_date: "2027-01-10", must_weeks: 3 }); await loadAll(); });
+    await c.go("home"); await q.waitForTimeout(300);
+    await q.click('.home-votes [data-act="absopen"][data-date="2026-12-23"].vote-btn'); await q.waitForTimeout(300);
+    assert.ok(await q.$("#abs-late"), "변경 사유 칸");
+    await q.click('#absForm input[name="abs-m"][value="in"]'); await q.fill("#abs-late", "일정 바뀜"); await q.click('#absForm button[type="submit"]'); await q.waitForTimeout(400);
+    const vl = await c.writes("vote_late"); assert.ok(vl.length && JSON.stringify(vl).includes('"what":"in"'), JSON.stringify(vl));
+    clean(c); await c.ctx.close();
+    // 출석률(12/31 관리자): 12/9 · 12/11 예전 방식 참, 12/23 · 12/30 은 투표 없으면 미응답
+    const d = await openApp(b, "coach", { now: new Date("2026-12-31T10:00:00+09:00") }), r = d.page;
+    const x = await r.evaluate(async () => { const db = window.__db; if (!events().some(e => e.id === "e7")) db.events.push({ id: "e7", name: "겨울배", kind: "major", start_date: "2027-01-09", end_date: "2027-01-10", must_weeks: 3 });
+      db.absences = [{ id: "z1", player_id: "p2", date: "2026-12-23", mode: "out", reason: "class" }, { id: "z2", player_id: "p1", date: "2026-12-30", mode: "in", reason: "etc" }]; await loadAll();
+      const rr = attRows("month", "team").rows; return ["p1", "p2"].map(id => { const y = rr.find(z => z.p.id === id); return [y.go, y.no, y.none]; }); });
+    assert.deepStrictEqual(x, [[5, 0, 1], [4, 1, 1]], "미응답 셈(12월 예전 훈련 4번은 참)");
+    await d.go("home"); await r.waitForTimeout(200);
+    clean(d); await d.ctx.close();
+  },
+  // 정규 훈련 투표 사진(SHOTDIR 있을 때만): 홈 투표 줄 · 투표 창, 휴대폰 · 웹
+  async tvshot(b) {
+    const dir = process.env.SHOTDIR; if (!dir) return;
+    for (const [w, tag] of [[390, "m"], [1200, "d"]]) {
+      const a = await openApp(b, "member", { width: w, height: w === 390 ? 844 : 900, fonts: true, now: new Date("2026-12-18T23:00:00+09:00") }), p = a.page;
+      await p.evaluate(async () => { window.__db.events.push({ id: "e7", name: "겨울배", kind: "major", start_date: "2027-01-09", end_date: "2027-01-10", must_weeks: 3 }); await loadAll(); });
+      await a.go("home"); await p.waitForTimeout(400);
+      const el = await p.$(".home-votes"); if (el) await el.screenshot({ path: `${dir}/tv-${tag}-home.png` });
+      await p.click('[data-act="votequick"][data-type="team"][data-id="2026-12-23"][data-go="late"]'); await p.waitForTimeout(400);
+      await p.screenshot({ path: `${dir}/tv-${tag}-sheet.png` });
+      await a.ctx.close();
+    }
+  },
   // 출석률 마감 후 · 당일 변경(vote_late): 빠지는 쪽만 셈(참으로 바꾼 건 X) · 당일 = 그날 바꿈 · 종류 탭 따라 · 정렬 · 빠진 날 줄에 '당일 HH:MM' · 확인 사항은 최근 2주만
   async attchg(b) {
     const a = await openApp(b, "coach", { width: 390, height: 844 }), p = a.page;
