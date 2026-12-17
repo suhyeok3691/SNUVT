@@ -5,6 +5,7 @@
 // 노션 키는 Supabase 함수 비밀값 NOTION_TOKEN (주장이 만든 내부 통합, 콘텐츠 읽기만)
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { findDays, toPlan } from "./parse.js";
+import { aiOn, aiPlan } from "./ai.ts";
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "Content-Type": "application/json" } });
@@ -87,18 +88,23 @@ async function syncTeam(team: string, url: string) {
   const seen = new Set<string>(); days = days.filter((d: any) => d.date >= from && d.date <= to && (!d.team || d.team === team) && !seen.has(d.date) && (seen.add(d.date), true));
   const { data: have } = await svc.from("practice_plans").select("date,notion_id,notion_at").eq("team_id", team).gte("date", from).lte("date", to);
   const cur = new Map((have || []).map((r: any) => [String(r.date), r]));
-  let changed = 0; const keep = new Set<string>();
+  let changed = 0, aiLeft = 2; const keep = new Set<string>();
   for (const d of days) {
     const old: any = cur.get(d.date);
     if (old && !old.notion_id) continue; // 앱에서 만든 계획은 그대로
     const ref = d.ref || `${root}#${d.date}`, at = String(d.ref ? d.edited || "" : rp.last_edited_time || "");
     keep.add(d.date);
-    if (old && old.notion_id === ref && old.notion_at === at && at) continue;
+    // AI로 정리한 건 notion_at 끝에 "|ai". 키를 넣으면 규칙으로 만든 계획도 한 번 다시 정리, AI가 실패하면 다음 번에 다시
+    const want = aiOn() ? at + "|ai" : at;
+    if (old && old.notion_id === ref && old.notion_at === want && at) continue;
     const src = d.ref ? await children(pid(d.ref), 0) : d.src;
     const t0 = (d as any).at as string | null, toM = (x: string | null) => x ? Number(x.slice(0, 2)) * 60 + Number(x.slice(3, 5)) : null;
-    const p = toPlan(d.title, src, 22 * 60, toM(t0));
+    // deno-lint-ignore no-explicit-any
+    let p: any = null, mark = at;
+    if (aiOn() && aiLeft-- > 0) p = await aiPlan(d.title, src, toM(t0));
+    if (p) mark = want; else { p = toPlan(d.title, src, 22 * 60, toM(t0)); if (aiOn()) mark = at + "|r"; }
     if (!p.blocks.length) { keep.delete(d.date); continue; } // 빈 틀(아직 안 쓴 날) · 훈련 아닌 글은 안 넣음
-    const row = { team_id: team, date: d.date, title: p.title, goal: p.goal, blocks: p.blocks, start_time: p.start, published: true, author: null, notion_id: ref, notion_at: at, updated_at: new Date().toISOString() };
+    const row = { team_id: team, date: d.date, title: p.title, goal: p.goal, blocks: p.blocks, start_time: p.start, published: true, author: null, notion_id: ref, notion_at: mark, updated_at: new Date().toISOString() };
     const { error } = await svc.from("practice_plans").upsert(row, { onConflict: "team_id,date" });
     if (!error) changed++;
   }

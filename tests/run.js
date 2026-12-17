@@ -2579,7 +2579,7 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
       await a.ctx.close();
     }
   },
-  // 노션 훈련 → 훈련 계획: 12/16 주장 글 변환(시작 18:00 · 참여 인원 뺌 · 특이사항 = 목표 · 시간 범위 = 분 · 빈 5분 = 휴식 · 아래 줄 = 드릴) · 날짜 찾기 · 앱에서 부르면 계획 채움 · 노션 계획은 편집 버튼 없음 · 노션 링크 설정
+  // 노션 훈련 → 훈련 계획: 12/16 주장 글 변환 · AI 답 변환(시작 18:00 · 참여 인원 뺌 · 특이사항 = 목표 · 시간 범위 = 분 · 빈 5분 = 휴식 · 아래 줄 = 드릴) · 날짜 찾기 · 앱에서 부르면 계획 채움 · 노션 계획은 편집 버튼 없음 · 노션 링크 설정
   async notion(b) {
     const { toPlan, findDays, parseDate } = await nsParse();
     const plan = toPlan("12월 16일", NS_SRC());
@@ -2597,6 +2597,13 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     // 머리 줄 아래 들여쓴 줄(실제 노션 모양) · 체크리스트 · 공지 글은 블록 아님
     const P2 = (t, ch) => ({ k: "p", r: T(t), ch }), nested = toPlan("훈련", [P2("⏰ 훈련 시간", [P2("19:00~21:00")]), P2("❗특이사항/훈련 목적", [P2("9인제")]), P2("✅ 체크리스트", [{ k: "todo", r: T("식당 예약 (~12/18)") }]), P2("시간: 18:00~20:00"), { k: "ul", r: T("리시브 (19:00~20:00)") }, { k: "ul", r: T("게임 (20:00~21:00)") }]);
     assert.deepStrictEqual([nested.start, nested.goal, nested.blocks.map(x => x.title)], ["19:00", "9인제", ["리시브", "게임"]]);
+    // AI 변환: 원문 글(들여쓰기) · AI 답 → 계획(시각 → 분, 5분 빔 = 휴식, 설명 = 드릴 note, 이상한 답 = null)
+    const { toText, fromAI } = await nsParse();
+    assert.strictEqual(toText([{ k: "ul", r: T("워밍업 (18:00~18:30)"), ch: [{ k: "ul", r: T("맨투맨") }] }, { k: "hr" }]), "- 워밍업 (18:00~18:30)\n  - 맨투맨\n---");
+    const ai = fromAI({ is_training: true, title: "12/16 훈련", goal: "캐치 위주", start: "", blocks: [{ title: "워밍업", start: "18:00", end: "18:30", minutes: 0, drills: [] }, { title: "리시브", start: "18:35", end: "", minutes: 45, drills: [{ name: "3인 캐치", minutes: 0, note: "코트 늦게 열리면 생략" }] }] });
+    assert.deepStrictEqual([ai.title, ai.goal, ai.start, ai.blocks.map(x => [x.title, x.minutes])], [null, "캐치 위주", "18:00", [["워밍업", 30], ["휴식", 5], ["리시브", 45]]]);
+    assert.strictEqual(ai.blocks[2].groups[0].drills[0].note, "코트 늦게 열리면 생략");
+    assert.strictEqual(fromAI({ blocks: "x" }), null);
     for (const role of ["coach", "player"]) {
       const a = await openApp(b, role), p = a.page;
       await nsFakeSync(p, "2026-11-03", plan);
