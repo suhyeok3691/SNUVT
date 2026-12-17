@@ -1317,7 +1317,6 @@ function viewSettings() {
     <section class="panel set-sec"><h3>화면</h3>
       <div class="seg fill" role="radiogroup" aria-label="화면 밝기">${[["light", "밝게"], ["dark", "어둡게"], ["auto", "기기 따라"]].map(([v, l]) => `<button type="button" class="seg-tab ${theme === v ? "on solid" : ""}" data-act="themeset" data-t="${v}" aria-pressed="${theme === v}">${l}</button>`).join("")}</div>
     </section>
-    ${nsSettingsHtml()}
     ${state.coach && arOn() ? `<section class="panel set-sec"><h3>지난 기록</h3>
       <div class="seg fill" role="radiogroup" aria-label="2026 기록">${[[false, "숨김"], [true, "2026 보기"]].map(([v, l]) => `<button type="button" class="seg-tab ${(lsGet(AR_KEY) === true) === v ? "on solid" : ""}" data-act="arset" data-v="${v ? 1 : 0}" aria-pressed="${(lsGet(AR_KEY) === true) === v}">${l}</button>`).join("")}</div>
     </section>` : ""}

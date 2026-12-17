@@ -70,6 +70,7 @@ function fromTable(tb) {
 // 머리 줄: '⏰ 훈련 시간' 다음 줄 18:00~21:30 → 시작 시각 / '👤 참여 인원' 아래는 뺌(출석은 앱 투표) / '❗특이사항 · 훈련 목적' 아래 글 → 목표
 // 시간이 든 목록 줄 = 블록, 그 아래 줄 = 드릴. 블록 사이 빈 시간은 '휴식' 블록 (보기의 시작 시각 흐름이 노션 시각과 맞게)
 const SEC = [["time", /훈련\s*시간|시간\s*$/], ["people", /참여|인원|명단|참석|멤버/], ["goal", /특이\s*사항|목적|목표|메모|공지|포인트/]];
+/** @param {any} title @param {any} src @param {number} [endAt] @param {number|null} [dateStart] */
 export function toPlan(title, src, endAt = 22 * 60, dateStart = null) {
   let goal = [], cur = null, mode = null, start = null, end = null;
   // 머리 줄 아래 들여쓴 줄(노션 하위 블록)은 머리 다음 줄로 펼침, 끝나면 머리 효과 끝
@@ -151,4 +152,45 @@ export function findDays(root, now) {
   walk(root.blocks);
   // 같은 날 여러 개면 먼저 나온 것
   return out;
+}
+
+// AI 변환용: 노션 블록 → 들여쓴 글 (AI가 읽을 원문)
+export function toText(src, depth = 0) {
+  const mark = { ul: "- ", ol: "1. ", todo: "[ ] ", h1: "# ", h2: "## ", h3: "### ", q: "> " };
+  const out = [];
+  for (const b of src || []) {
+    const pre = "  ".repeat(depth);
+    if (b.k === "hr") { out.push(pre + "---"); continue; }
+    if (b.k === "table") { for (const r of b.rows || []) out.push(pre + "| " + r.map((c) => plain(c)).join(" | ") + " |"); continue; }
+    const t = plain(b.r);
+    if (t) out.push(pre + (mark[b.k] || "") + t);
+    if ((b.ch || []).length) out.push(toText(b.ch, depth + 1));
+  }
+  return out.filter(Boolean).join("\n").slice(0, 20000);
+}
+
+// AI 답 { title, goal, start, blocks: [{ title, start, end, minutes, drills: [{ name, minutes, note }] }] } → 계획 모양. 이상하면 null
+/** @param {any} o @param {number|null} [dateStart] */
+export function fromAI(o, dateStart = null) {
+  const hm = (s) => { const m = String(s || "").match(/^(\d{1,2}):(\d{2})$/); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null; };
+  if (!o || !Array.isArray(o.blocks)) return null;
+  const raw = o.blocks.filter((b) => b && String(b.title || "").trim()).slice(0, 40).map((b) => {
+    const s = hm(b.start), e = hm(b.end);
+    let m = Number.isFinite(b.minutes) && b.minutes > 0 ? Math.round(b.minutes) : null;
+    if (m == null && s != null && e != null && e > s) m = e - s;
+    const drills = (Array.isArray(b.drills) ? b.drills : []).filter((d) => d && String(d.name || "").trim()).slice(0, 30)
+      .map((d) => { const x = { n: cut(String(d.name).trim(), 60), m: Number.isFinite(d.minutes) && d.minutes > 0 ? Math.round(d.minutes) : 0 }; const note = String(d.note || "").trim(); if (note) x.note = cut(note, 120); return x; });
+    if (m == null) { const sum = drills.reduce((a, d) => a + d.m, 0); if (sum) m = sum; }
+    return { title: cut(String(b.title).trim(), 40), start: s, min: Math.min(m || 0, 600), drills };
+  });
+  const blocks = [];
+  raw.forEach((b, i) => {
+    blocks.push({ title: b.title, minutes: b.min, groups: [{ name: "", drills: b.drills }] });
+    const nx = raw[i + 1], gap = b.start != null && b.min && nx && nx.start != null ? nx.start - (b.start + b.min) : 0;
+    if (gap > 0 && gap <= 30 && !/휴식|쉬는/.test(b.title + nx.title)) blocks.push({ title: "휴식", minutes: gap, groups: [{ name: "", drills: [] }] });
+  });
+  const st = hm(o.start) ?? (raw.find((b) => b.start != null) || {}).start ?? dateStart;
+  const tt = stripDate(String(o.title || "").trim());
+  const goal = String(o.goal || "").trim();
+  return { title: !tt || /^(정규\s*)?(훈련|연습)$/.test(tt) ? null : cut(tt, 60), goal: goal ? cut(goal, 200) : null, blocks, start: st != null ? `${pad(Math.floor(st / 60))}:${pad(st % 60)}` : null };
 }
