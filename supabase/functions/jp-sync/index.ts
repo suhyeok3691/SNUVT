@@ -299,6 +299,22 @@ async function upsert(src: any, vs: V[]) {
     for (let i = 0; i < part.length; i += 200) { const r = await sb.from("jp_videos").upsert(part.slice(i, i + 200), { onConflict: "id" }); if (r.error) throw r.error; }
 }
 
+// 채널 페이지를 못 읽음 = 주소(@핸들)가 바뀌었거나 채널이 없어짐. 남은 영상의 oEmbed author_url 로 새 주소를 찾아 고치고, 살아 있는 영상이 없으면 채널을 끔(off_at)
+async function fixChan(src: any) {
+  const l = ((await sb.from("jp_videos").select("id").eq("source", src.id).is("gone_at", null).order("added_at", { ascending: false }).limit(3)).data || []) as any[];
+  for (const v of l) {
+    try {
+      const r = await fetch(`https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${v.id}&format=json`);
+      if (!r.ok) continue;
+      const ref = decodeURIComponent((((await r.json()).author_url || "").match(/youtube\.com\/(@[^/?#]+|channel\/[^/?#]+)/) || [])[1] || "");
+      if (ref && ref.toLowerCase() !== String(src.ref).toLowerCase()) { await sb.from("jp_sources").update({ ref }).eq("id", src.id); return "ref " + ref; }
+      if (ref) return null;
+    } catch (_) { /* 다음 영상 */ }
+  }
+  if (!l.length) { await sb.from("jp_sources").update({ off_at: new Date().toISOString() }).eq("id", src.id); return "off"; }
+  return null;
+}
+
 let PAGES = 0, FIRST = 0;
 const NEW_PAGES = 3;
 // 채널 첫 쪽(큰 HTML)도 CPU 를 많이 씀: 한 번에 읽는 쪽이 모두 이만큼이면 멈추고 나머지 채널은 다음 번에 (오래된 것부터라 돌아가며 읽힘)
@@ -668,13 +684,14 @@ Deno.serve(async (req) => {
   if (mode === "schools") return json({ mode, ...(await schoolsFill(deadline)) });
   if (mode === "newschools") return json({ mode, ...(await newSchools(deadline)) });
   // 오래 못 읽은 채널부터 (시간 · 쪽 한도에 걸려도 늘 같은 채널만 밀리지 않게)
-  const srcs = ((await sb.from("jp_sources").select("*").order("synced_at", { ascending: true, nullsFirst: true })).data || []).filter((s: any) => s.kind !== "search");
+  // 꺼진 채널(off_at: 경기 영상 0개 · 없어진 채널)은 안 읽음
+  const srcs = ((await sb.from("jp_sources").select("*").is("off_at", null).order("synced_at", { ascending: true, nullsFirst: true })).data || []).filter((s: any) => s.kind !== "search");
   const res = [];
   for (const s of srcs) {
     if (Date.now() > deadline) break;
     if (mode === "full" && s.full_done) continue;
     if (PAGES >= 45 || PAGES + FIRST >= ALL_PAGES) break;
-    try { res.push(await syncSource(s, mode, deadline)); } catch (e) { res.push({ id: s.id, error: String((e as Error).message || e).slice(0, 200) }); }
+    try { res.push(await syncSource(s, mode, deadline)); } catch (e) { res.push({ id: s.id, error: String((e as Error).message || e).slice(0, 200), fix: s.kind === "channel" ? await fixChan(s) : undefined }); continue; }
     if (s.kind === "channel" && Date.now() < deadline) { try { res.push(await syncStreams(s, deadline)); } catch (e) { res.push({ id: s.id + ":live", error: String((e as Error).message || e).slice(0, 200) }); } }
   }
   return json({ mode, res });

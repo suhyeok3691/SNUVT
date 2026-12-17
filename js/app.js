@@ -896,7 +896,7 @@ async function jpCacheGet() { try { const db = await jpIdb(); return await new P
 async function jpCacheDel() { try { const db = await jpIdb(); db.transaction("kv", "readwrite").objectStore("kv").delete(JP_CACHE); } catch (e) { /* 없음 */ } }
 async function jpCacheSet(d) { try { const db = await jpIdb(); db.transaction("kv", "readwrite").objectStore("kv").put(d, JP_CACHE); } catch (e) { /* 저장 못 해도 이번엔 보임 */ } }
 async function jpFetch() {
-  const [s, src, res, pt, rk, st, mt, bt, vp] = await Promise.all([sb.from("jp_schools").select("*"), sb.from("jp_sources").select("id,kind,ref,label,role,full_done,synced_at"), sb.from("jp_results").select("tourn,gender,year,place,school_id,name_ja"), sb.from("jp_pref_top").select("pref,gender,tourn,year,name,place"), sb.from("jp_rank").select("school_id,gender,pts,rk,best_tourn,best_year,best_lvl,hist"), sb.from("jp_stars").select("school_id,gender,name,name_ko,roman,pos,team_pos,height,senior_year,tags"), sb.from("jp_matches").select("tourn,gender,year,rnd,a_name,a_pref,b_name,b_pref,a_sets,b_sets").in("rnd", ["F", "SF", "3rd", "QF"]), sb.from("jp_block_top").select("region,kind,year,gender,name,pref,place,school_id"), sb.rpc("jp_videos_pack")]);
+  const [s, src, res, pt, rk, st, mt, bt, vp] = await Promise.all([sb.from("jp_schools").select("*"), sb.from("jp_sources").select("id,kind,ref,label,role,full_done,synced_at,off_at"), sb.from("jp_results").select("tourn,gender,year,place,school_id,name_ja"), sb.from("jp_pref_top").select("pref,gender,tourn,year,name,place"), sb.from("jp_rank").select("school_id,gender,pts,rk,best_tourn,best_year,best_lvl,hist"), sb.from("jp_stars").select("school_id,gender,name,name_ko,roman,pos,team_pos,height,senior_year,tags"), sb.from("jp_matches").select("tourn,gender,year,rnd,a_name,a_pref,b_name,b_pref,a_sets,b_sets").in("rnd", ["F", "SF", "3rd", "QF"]), sb.from("jp_block_top").select("region,kind,year,gender,name,pref,place,school_id"), sb.rpc("jp_videos_pack")]);
   for (const r of [s, vp]) if (r.error) throw r.error;
   return { at: Date.now(), schools: s.data || [], sources: src.data || [], results: res.data || [], prefTop: pt.data || [], rank: rk.data || [], stars: st.data || [], top: mt.data || [], blockTop: bt.data || [], vids: vp.data || [] };
 }
@@ -1328,9 +1328,9 @@ async function jpSearch(base, k) {
 }
 // 채널·재생목록 관리 (관리자)
 function jpSourcesHtml() {
-  const J = jp(), n = {}; for (const v of J.videos) n[v.source] = (n[v.source] || 0) + 1;
-  return `<details class="sec jp-src" data-keep="jp-src" ${keepOpen("jp-src", false)}><summary class="small muted">모으는 채널 ${J.sources.length}</summary><div class="row"><button class="btn small" type="button" data-act="jpsync">지금 가져오기</button></div>
-    <ul class="watch">${J.sources.map(s => `<li><span>${esc(s.label)}</span><span class="small muted">${s.role === "visit" ? "탐방" : "경기"} · ${n[s.id] || 0}개${s.full_done ? "" : " · 가져오는 중"}</span><button class="btn link danger small" type="button" data-act="jpsrcdel" data-id="${esc(s.id)}">빼기</button></li>`).join("")}</ul>
+  const J = jp(), n = {}, on = J.sources.filter(s => !s.off_at); for (const v of J.videos) n[v.source] = (n[v.source] || 0) + 1;
+  return `<details class="sec jp-src" data-keep="jp-src" ${keepOpen("jp-src", false)}><summary class="small muted">모으는 채널 ${on.length}</summary><div class="row"><button class="btn small" type="button" data-act="jpsync">지금 가져오기</button></div>
+    <ul class="watch">${on.map(s => `<li><span>${esc(s.label)}</span><span class="small muted">${s.role === "visit" ? "탐방" : "경기"} · ${n[s.id] || 0}개${s.full_done ? "" : " · 가져오는 중"}</span><button class="btn link danger small" type="button" data-act="jpsrcdel" data-id="${esc(s.id)}">빼기</button></li>`).join("")}</ul>
     <form class="f" id="jpSrcForm"><div class="fields"><label class="fl wide">유튜브 채널 또는 재생목록 주소<input id="jps-url" required maxlength="300" placeholder="https://www.youtube.com/@채널 또는 ...list=..."></label>
       <label class="fl">종류<select id="jps-role"><option value="match">경기 영상</option><option value="visit">학교 탐방·연습</option></select></label></div>
       <div class="row"><button class="btn primary" type="submit">추가</button></div></form></details>`;

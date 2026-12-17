@@ -4161,3 +4161,44 @@ alter table public.event_votes drop constraint event_votes_reason_check;
 alter table public.event_votes add constraint event_votes_reason_check check (reason is null or reason = any (array['class','exam','sick','personal','etc']));
 alter table public.cup_avail drop constraint cup_avail_reason_check;
 alter table public.cup_avail add constraint cup_avail_reason_check check (reason is null or reason = any (array['class','exam','sick','personal','etc']));
+
+-- 2026-12-18 일본 고교 영상: 비공개 영상 빼기 · 경기 영상 0개 채널 끄기
+-- oEmbed 403 = 비공개(섬네일도 없음) → 지워진 것과 같이 gone_at. 401 = 다른 사이트 재생만 막음(noembed, 그대로 보임)
+-- off_at = 꺼진 채널(살아 있는 영상 0개 · 없어진 채널): jp-sync 가 안 읽고, 앱 '모으는 채널'에서 빠짐. 영상이 다시 살아나면 자동으로 켜짐
+alter table public.jp_sources add column if not exists off_at timestamptz;
+create or replace function private.jp_alive_collect() returns int language plpgsql security definer set search_path = '' as $$
+declare k int := 0;
+begin
+  with res as (
+    select q.req, q.vid, s.status_code c from private.jp_alive_req q join net._http_response s on s.id = q.req
+  ), upd as (
+    update public.jp_videos v set alive_at = now(),
+      noembed = case when res.c = 200 then false when res.c = 401 then true else v.noembed end,
+      gone_at = case when res.c in (400, 403, 404) then coalesce(v.gone_at, now()) else null end
+    from res where v.id = res.vid and res.c in (200, 400, 401, 403, 404)
+    returning v.id
+  ), del as (
+    delete from private.jp_alive_req q using res where q.req = res.req returning q.req
+  ) select count(*) into k from upd;
+  delete from private.jp_alive_req where at < now() - interval '1 hour';
+  return k;
+end $$;
+-- 다 읽은 채널(full_done) 중 살아 있는 영상이 0개면 끄고, 꺼진 채널에 살아난 영상이 있으면 다시 켬
+create or replace function private.jp_sources_prune() returns int language plpgsql security definer set search_path = '' as $$
+declare k int := 0;
+begin
+  update public.jp_sources s set off_at = now()
+  where s.off_at is null and s.kind <> 'search' and s.full_done
+    and not exists (select 1 from public.jp_videos v where v.source = s.id and v.gone_at is null);
+  get diagnostics k = row_count;
+  update public.jp_sources s set off_at = null
+  where s.off_at is not null and exists (select 1 from public.jp_videos v where v.source = s.id and v.gone_at is null);
+  return k;
+end $$;
+revoke all on function private.jp_sources_prune() from public, anon, authenticated;
+select cron.schedule('jp-alive-10m', '*/10 * * * *', 'select private.jp_alive_collect(); select private.jp_sources_prune(); select private.jp_alive_send(80);');
+-- 지금 noembed 인 영상은 비공개(403)일 수 있어 바로 다시 확인 (80개씩 10분마다)
+update public.jp_videos set alive_at = null where noembed and gone_at is null;
+-- 핸들이 바뀐 채널 주소 고침(@kudeosab → @kudeoGames)
+update public.jp_sources set ref = '@kudeoGames' where id = 'a-kudeosab' and ref = '@kudeosab';
+select private.jp_sources_prune();
