@@ -1851,6 +1851,62 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.match(await c.text("#sheet .vote-who"), /참석 \d+ .*최수혁/, "누르면 참석 명단");
     clean(c); await c.ctx.close();
   },
+  // 교류전 · 대회 · 팀 행사 투표 마감(2026-12-17): 만들 때 마감(날짜 · 시각 또는 N일), 마감 뒤 변경은 사유 필수 → vote_late
+  async evdue(b) {
+    const c = await openApp(b, "coach"), q = c.page, ch = (id, v) => q.evaluate(([id, v]) => { const x = document.getElementById(id); x.value = v; x.dispatchEvent(new Event("change", { bubbles: true })); }, [id, v]);
+    // 교류전: 날짜 넣으면 기본 3일(오늘+3 23:59), 경기 전날 넘지 않음
+    await q.evaluate(() => openForm("friendly")); await q.waitForTimeout(200);
+    await ch("fr-date", "2026-11-15"); assert.strictEqual(await q.$eval("#vt-due", x => x.value), "2026-11-04T23:59");
+    await ch("fr-date", "2026-11-03"); assert.strictEqual(await q.$eval("#vt-due", x => x.value), "2026-11-02T23:59", "경기 전날까지");
+    await ch("fr-date", "2026-11-15");
+    if (process.env.SHOTDIR) { await q.fill("#fr-opp", "고려대"); const v = await q.$(".vdue"); await v.scrollIntoViewIfNeeded(); await q.screenshot({ path: process.env.SHOTDIR + "/evdue-form.png" }); }
+    await q.click('[data-act="duedays"][data-n="5"]'); assert.strictEqual(await q.$eval("#vt-due", x => x.value), "2026-11-06T23:59", "N일 버튼");
+    await q.fill("#fr-opp", "고려대"); await q.click("#friendlyForm button[type=submit]"); await q.waitForTimeout(300);
+    assert.strictEqual((await c.writes("friendlies")).at(-1)[2].vote_due, new Date("2026-11-06T23:59:00+09:00").toISOString());
+    // 마감이 경기보다 늦으면 저장 안 함
+    await q.evaluate(() => { closeSheet(); openForm("friendly"); }); await q.waitForTimeout(200);
+    await ch("fr-date", "2026-11-05"); await q.fill("#fr-opp", "한양대"); await ch("vt-due", "2026-11-06T12:00");
+    await q.click("#friendlyForm button[type=submit]"); await q.waitForTimeout(300);
+    assert.strictEqual((await c.writes("friendlies")).length, 1, "경기 뒤 마감은 막음");
+    // 대회: 경기 7일 전 23:59
+    await q.evaluate(() => { closeSheet(); openForm("tour"); }); await q.waitForTimeout(200);
+    await ch("ev-start", "2026-11-21"); assert.strictEqual(await q.$eval("#vt-due", x => x.value), "2026-11-14T23:59");
+    // 일정 창: 팀 행사일 때만 마감 칸
+    await q.evaluate(() => { closeSheet(); openForm("event"); }); await q.waitForTimeout(200);
+    assert.strictEqual(await q.isVisible(".vdue"), false);
+    await q.selectOption("#ev-kind", "party"); assert.strictEqual(await q.isVisible(".vdue"), true);
+    // 수정 창: 저장된 마감 그대로
+    await q.evaluate(async () => { window.__db.events.find(x => x.id === "e1").vote_due = "2026-11-10T21:00:00+09:00"; state.dirty = false; await loadAll(); closeSheet(); openEditForm("event", "e1"); }); await q.waitForTimeout(200);
+    assert.strictEqual(await q.$eval("#vt-due", x => x.value), "2026-11-10T21:00");
+    clean(c); await c.ctx.close();
+    // 부원: 마감 전 = 홈 줄에 마감, 마감 뒤 = 잠금 + 사유 필수
+    const a = await openApp(b, "player", { now: new Date("2026-11-05T10:00:00+09:00") }), p = a.page;
+    await p.evaluate(async () => { const db = window.__db;
+      db.friendlies.push({ id: "f9", team_id: "men", date: "2026-11-08", opponent: "고려대", format: "6", start_time: "14:00", end_time: "17:00", vote_to: null, vote_due: "2026-11-04T23:59:00+09:00" });
+      db.events.find(x => x.id === "e1").vote_due = "2026-11-14T23:59:00+09:00"; state.dirty = false; await loadAll(); });
+    await a.go("home");
+    assert.match(await a.text('.home-votes .mv-open[data-id="e1"]'), /마감 11\/14 23:59/);
+    if (process.env.SHOTDIR) { const n = await p.$(".home-votes"); await n.scrollIntoViewIfNeeded(); await n.screenshot({ path: process.env.SHOTDIR + "/evdue-home.png" }); }
+    assert.ok(await p.$('.home-votes .vote-btn.locked[data-id="f9"] svg.lk'), "마감 지난 투표는 잠금 버튼");
+    await p.evaluate(() => openVote("friendly", "f9")); await p.waitForTimeout(300);
+    assert.match(await a.text("#voteForm .vote-due.late"), /마감 11\/4 \(수\) 23:59/);
+    await p.click('#voteForm input[name="vt-go"][value="0"]');
+    if (process.env.SHOTDIR) await p.screenshot({ path: process.env.SHOTDIR + "/evdue-late.png" });
+    await p.click("#voteForm .vote-save"); await p.waitForTimeout(300);
+    assert.deepStrictEqual(await a.writes("event_votes"), [], "사유 없으면 안 냄");
+    await p.fill("#vt-late", "시험 일정"); await p.click("#voteForm .vote-save"); await p.waitForTimeout(400);
+    assert.deepStrictEqual(await p.evaluate(() => window.__w.filter(x => ["vote_late", "event_votes"].includes(x[0])).map(x => x[0])), ["vote_late", "event_votes"], "사유 먼저");
+    assert.deepStrictEqual(await p.evaluate(() => { const r = window.__w.find(x => x[0] === "vote_late")[2]; return [r.kind, r.ref_id, r.date, r.what, r.reason]; }), ["friendly", "f9", "2026-11-08", "out", "시험 일정"]);
+
+    clean(a); await a.ctx.close();
+    // 관리자 홈 확인 사항: 교류전 이름
+    const d = await openApp(b, "coach", { now: new Date("2026-11-05T10:00:00+09:00") }), r = d.page;
+    await r.evaluate(async () => { const db = window.__db; db.friendlies.push({ id: "f9", team_id: "men", date: "2026-11-08", opponent: "고려대", format: "6", vote_due: "2026-11-04T23:59:00+09:00" });
+      (db.vote_late = db.vote_late || []).push({ id: "vl9", player_id: "p2", kind: "friendly", date: "2026-11-08", ref_id: "f9", what: "out", reason: "시험 일정", created_at: "2026-11-05T09:30:00+09:00", seen_at: null }); state.dirty = false; await loadAll(); });
+    await d.go("home");
+    assert.match(await d.text(".late-box"), /홍길동 불참 11\/8 \(일\) 고려대[^·]* · 마감 후 변경 시험 일정/);
+    clean(d); await d.ctx.close();
+  },
   // 새 스타일(하나뿐): 예전 화면 고르기 없음 · 홈 '다가오는 일정' 가로 카드 → 누르면 그 대회
   async soft(b) {
     // 예전 화면 고르기(?ui=court)는 없앰: 예전에 court를 저장한 기기도 새 화면, 저장 값은 지움

@@ -243,7 +243,7 @@ function myVoteRows() {
       if (!frIn(vTgt(x.kind, x.id), me.id)) continue; // 지정 투표에서 빠진 교류전
       const v = evVotesOf(x.kind, x.id)[me.id], info = vcInfo(x.kind, x.id).trim();
       // 이름 누르면 투표 창(공지 글 전문 · 명단 · 댓글), 공지 글이 있으면 첫 줄을 이름 아래에
-      const name = `<button type="button" class="mv-open" data-act="voteopen" data-type="${x.kind}" data-id="${esc(x.id)}"><b>${esc(x.name)}</b> <span class="small muted">${esc(x.when)}</span>${info ? `<span class="mv-info">${esc(info.split("\n")[0])}</span>` : ""}</button>`;
+      const name = `<button type="button" class="mv-open" data-act="voteopen" data-type="${x.kind}" data-id="${esc(x.id)}"><b>${esc(x.name)}</b> <span class="small muted">${esc(x.when)}</span>${!v && evDue(x.kind, x.id) && !evDueLate(x.kind, x.id) ? ` <span class="small mv-due">${esc(dueFmt(evDue(x.kind, x.id), true))}</span>` : ""}${info ? `<span class="mv-info">${esc(info.split("\n")[0])}</span>` : ""}</button>`;
       rows.push({ d: x.d, todo: !v, html: `<span class="mv-n">${name}</span>${voteSeg(x.kind, x.id, vCur(v))}` });
     }
     for (const [d, os] of Object.entries(state.opens)) if (d >= t && d <= dAdd(t, 14)) for (const o of os) {
