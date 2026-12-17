@@ -1257,7 +1257,7 @@ const SUITES = {
     assert.deepStrictEqual([r.go, r.no, r.early], [r.n, 0, 1], "조퇴도 참");
     assert.match(r.who, /홍길동\s*19:30 도착/);
     await c.go("report"); await q.click('[data-act="attper"][data-k="last"]'); await q.waitForTimeout(200);
-    assert.match(await c.text(".att-list"), /홍길동 참 \d+\/\d+ · 조퇴 1/);
+    assert.match(await c.page.$eval('[data-act="attrow"][data-pid="p2"]', e => e.textContent), /\d+\/\d+.*조퇴 1/);
     clean(c); await c.ctx.close();
     // 부원: 남의 늦참은 이름 · 시각만(사유 없음)
     const m = await openApp(b, "player", { now: new Date("2026-11-04T10:00:00+09:00") }), mp = m.page;
@@ -1287,6 +1287,59 @@ const SUITES = {
     assert.match(h, /홍길동/); assert.match(h, /수업·시험/);
     clean(c); await c.ctx.close();
   },
+  // 출석률 마감 후 · 당일 변경(vote_late): 빠지는 쪽만 셈(참으로 바꾼 건 X) · 당일 = 그날 바꿈 · 종류 탭 따라 · 정렬 · 빠진 날 줄에 '당일 HH:MM' · 확인 사항은 최근 2주만
+  async attchg(b) {
+    const a = await openApp(b, "coach", { width: 390, height: 844 }), p = a.page;
+    const td = await p.evaluate(async () => { const db = window.__db, td = attSessions("2026-10-01", "2026-10-31").filter(s => s.k === "team").map(s => s.d);
+      db.absences = [{ id: "x1", player_id: "p2", date: td[2], reason: "sick", mode: "out" }, { id: "x2", player_id: "p2", date: td[3], reason: "class", mode: "out" }];
+      db.vote_late = [{ id: "v1", player_id: "p2", kind: "abs", date: td[2], what: "out", reason: "몸살", created_at: td[2] + "T16:20:00+09:00" },
+        { id: "v2", player_id: "p2", kind: "abs", date: td[3], what: "out", reason: "시험", created_at: td[1] + "T12:00:00+09:00" },
+        { id: "v3", player_id: "p1", kind: "abs", date: td[4], what: "in", reason: "갈 수 있음", created_at: td[4] + "T12:00:00+09:00" }];
+      await loadAll(); return td; });
+    await a.go("report"); await p.click('[data-act="attper"][data-k="last"]'); await p.waitForTimeout(200);
+    const g = await p.evaluate(() => ["all", "team", "match"].map(k => attRows("last", k).rows.map(r => [r.p.id, r.chg, r.day])));
+    assert.deepStrictEqual(g[0].find(x => x[0] === "p2"), ["p2", 2, 1], "마감 후 2 · 당일 1");
+    assert.deepStrictEqual(g[0].find(x => x[0] === "p1"), ["p1", 0, 0], "참으로 바꾼 건 안 셈");
+    assert.deepStrictEqual(g[2].find(x => x[0] === "p2"), ["p2", 0, 0], "교류전·대회 탭엔 없음");
+    // 당일 순 정렬 → 홍길동 맨 위, 다시 누르면 반대
+    await p.click('[data-act="attsort"][data-k="day"]'); await p.waitForTimeout(200);
+    assert.strictEqual(await p.$eval(".att-r", e => e.dataset.pid), "p2", "당일 많은 순");
+    assert.match(await a.text(".att-h"), /당일↓/);
+    await p.click('[data-act="attsort"][data-k="day"]'); await p.waitForTimeout(200);
+    assert.strictEqual(await p.$eval(".att-r", e => e.dataset.pid), "p1", "다시 누르면 적은 순");
+    await p.click('[data-act="attrow"][data-pid="p2"]'); await p.waitForTimeout(200);
+    const m = await a.text(".att-miss"); assert.ok(/당일 16:20/.test(m) && /몸살/.test(m) && /마감 후/.test(m) && /시험/.test(m), m);
+    // 홈 확인 사항: 2주 지난 건 안 뜸(출석률용으로 받기만)
+    await p.evaluate(async () => { window.__db.vote_late.push({ id: "v4", player_id: "p2", kind: "abs", date: "2026-10-30", what: "out", reason: "x", created_at: "2026-10-30T09:00:00+09:00" }); await loadAll(); });
+    const h = await p.evaluate(() => [lateNew().map(x => x.id).sort(), state.late.filter(x => x.date >= "2026-10-18").map(x => x.id).sort(), state.late.length]);
+    assert.deepStrictEqual(h[0], h[1], "확인 사항은 최근 2주만"); assert.ok(h[0].includes("v4") && h[0].length < 4 && h[2] === 4, JSON.stringify(h));
+    clean(a); await a.ctx.close();
+  },
+  // 출석률 화면 사진(SHOTDIR 있을 때만): 부원 10명 · 10월 불참 · 늦참 · 마감 후 변경 · 당일 변경
+  async attshot(b) {
+    const dir = process.env.SHOTDIR; if (!dir) return;
+    for (const [w, tag] of [[390, "m"], [1200, "d"]]) {
+      const a = await openApp(b, "coach", { width: w, height: w === 390 ? 844 : 900, fonts: true }), p = a.page;
+      if (process.env.DARK) await p.emulateMedia({ colorScheme: "dark" });
+      await p.evaluate(async () => { const db = window.__db, NM = ["김도현", "곽성현", "손수호", "이석훈", "박준서", "권병석", "기태원", "김세훈", "박혁찬", "이민재"];
+        NM.forEach((n, i) => db.players.push({ id: "q" + i, name: n, pos: ["OH", "MB", "OP", "S", "L"][i % 5], sort: 10 + i, adjust: {} }));
+        db.events.push({ id: "e9", name: "가을배", kind: "minor", start_date: "2026-10-18", end_date: "2026-10-18" });
+        const td = attSessions("2026-10-01", "2026-10-31").filter(s => s.k === "team").map(s => s.d), ab = [], vl = [];
+        const RS = ["class", "sick", "personal"];
+        NM.forEach((n, i) => { for (let j = 0; j < i % 4 + (i === 7 ? 3 : 0); j++) { const d = td[(i * 3 + j * 2) % td.length]; ab.push({ id: `a${i}${j}`, player_id: "q" + i, date: d, reason: RS[j % 3], note: "", mode: "out" });
+            if ((i + j) % 3 === 0) vl.push({ id: `l${i}${j}`, player_id: "q" + i, kind: "abs", date: d, what: "out", reason: "개인 사정", created_at: (j % 2 ? d : td[0]) + "T15:00:00+09:00" }); }
+          if (i % 3 === 1) { const d = td[(i + 5) % td.length]; ab.push({ id: `p${i}`, player_id: "q" + i, date: d, reason: "class", note: "", mode: "late", at_time: "19:30" }); } });
+        vl.push({ id: "lx", player_id: "q7", kind: "abs", date: td[9], what: "out", reason: "몸살", created_at: td[9] + "T16:20:00+09:00" });
+        db.absences = ab; db.vote_late = vl;
+        db.event_votes = [{ kind: "event", ref_id: "e9", player_id: "p1", going: true }, ...NM.map((n, i) => ({ kind: "event", ref_id: "e9", player_id: "q" + i, going: i % 4 !== 2, reason: i % 4 === 2 ? "personal" : null })).filter((x, i) => i !== 5)];
+        await loadAll(); });
+      await a.go("report"); await p.waitForTimeout(300);
+      await p.click('[data-act="attper"][data-k="last"]'); await p.waitForTimeout(300);
+      await p.screenshot({ path: `${dir}/${process.env.TAG || "att"}-${tag}.png`, fullPage: true });
+      const r = await p.$('[data-act="attrow"][data-pid="q7"]'); if (r) { await r.click(); await p.waitForTimeout(300); await p.screenshot({ path: `${dir}/${process.env.TAG || "att"}-${tag}-open.png`, fullPage: true }); }
+      await a.ctx.close();
+    }
+  },
   // 출석률(관리 → 리포트): 정규 훈련 = 불참 안 냈으면 참 · 대회 · 교류전 = 투표(사유 있어도 불참, 미응답도 전체) · 이번 달 / 지난달 / 시즌 · 누르면 빠진 날 · attend 권한만
   async attrate(b) {
     const a = await openApp(b, "coach", { width: 390, height: 844 }), p = a.page;
@@ -1305,13 +1358,14 @@ const SUITES = {
     assert.deepStrictEqual([p1.go, p1.no, p1.none, p1.pct], [nTeam + 1, 0, 0, 100], "최수혁 전부 참");
     assert.deepStrictEqual([p2.go, p2.no, p2.none], [nTeam - 2, 3, 0], "홍길동 불참 3(사유 상관없이)");
     assert.strictEqual(r.rows[0].p.id, "p1", "높은 순");
-    const t = await a.text(".att"); assert.ok(/전체/.test(t) && /훈련/.test(t) && /교류전·대회/.test(t) && /100%/.test(t) && new RegExp(`참 ${nTeam - 2}/${nTeam + 1}`).test(t), t);
+    const t = await a.text(".att"); assert.ok(/전체/.test(t) && /훈련/.test(t) && /교류전·대회/.test(t) && /100%/.test(t), t);
+    assert.match(await p.$eval('[data-act="attrow"][data-pid="p2"]', e => e.textContent), new RegExp(`${nTeam - 2}/${nTeam + 1}`));
     // 종류 나눠 보기: 훈련만 = 정규 훈련 불참 2, 교류전 · 대회만 = 대회 불참 1
     const kinds = await p.evaluate(() => ["team", "match"].map(k => { const x = attRows("last", k).rows.find(y => y.p.id === "p2"); return [x.no, x.n]; }));
     assert.deepStrictEqual(kinds.map(x => x[0]), [2, 1], "종류별 불참");
     assert.strictEqual(kinds[0][1] + kinds[1][1], nTeam + 1, "종류 합 = 전체");
     await p.click('[data-act="attkind"][data-k="match"]'); await p.waitForTimeout(200);
-    assert.match(await a.text(".att-list"), new RegExp("홍길동 참 0/1 · 불참 1"));
+    assert.match(await p.$eval('[data-act="attrow"][data-pid="p2"]', e => e.textContent), /홍길동0\/1[^]*0%1/);
     await p.click('[data-act="attkind"][data-k="all"]'); await p.waitForTimeout(200);
     await p.click('[data-act="attrow"][data-pid="p2"]'); await p.waitForTimeout(200);
     assert.strictEqual(await p.$$eval(".att-miss > div", l => l.length), 3, "빠진 날 3줄");
@@ -1323,8 +1377,8 @@ const SUITES = {
     { const o = await p.evaluate(() => { const x = attRows("last", "open").rows.find(y => y.p.id === "p2"), al = attRows("last").rows.find(y => y.p.id === "p2"); return [x.go, x.n, x.pct, x.miss.length, al.n]; });
       assert.deepStrictEqual(o, [1, 2, 50, 0, nTeam + 1], "자율 훈련 1/2 · 전체엔 안 셈"); }
     await p.click('[data-act="attkind"][data-k="open"]'); await p.waitForTimeout(200);
-    assert.match(await a.text(".att-list"), /홍길동 참여 1\/2/);
-    assert.match(await a.text(".att-stats"), /자율 훈련 25%/);
+    assert.match(await p.$eval('[data-act="attrow"][data-pid="p2"]', e => e.textContent), /홍길동1\/2/);
+    assert.match(await a.text(".att-kinds"), /자율 훈련 25%/);
     await p.click('[data-act="attkind"][data-k="all"]'); await p.waitForTimeout(200);
     // 미응답: 투표 안 하면 전체에 들어감
     await p.evaluate(async () => { window.__db.event_votes = [{ kind: "event", ref_id: "e9", player_id: "p1", going: true }]; await loadAll(); });
