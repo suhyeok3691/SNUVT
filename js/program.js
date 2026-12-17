@@ -5,7 +5,7 @@
 
 // 팀 설정: 남자부 기본. 여자부는 네트 224cm, 정규 훈련 요일이 학기마다 남자부와 반대 (1학기 수·금, 2학기 월·목)
 const TEAM = { id: "men", label: "남자부", net: 243, swap: false };
-function setTeam(t) { if (t) Object.assign(TEAM, { id: t.id || TEAM.id, label: t.label || TEAM.label, net: Number(t.net_cm || t.net) || TEAM.net, swap: !!(t.swap_days ?? t.swap) }); }
+function setTeam(t) { if (t) Object.assign(TEAM, { id: t.id || TEAM.id, label: t.label || TEAM.label, net: Number(t.net_cm || t.net) || TEAM.net, swap: !!(t.swap_days ?? t.swap), notion: t.notion_url ?? t.notion ?? TEAM.notion }); }
 const POS = { OH: "아웃사이드 히터", MB: "미들블로커", OP: "아포짓", S: "세터", Li: "리베로" };
 const POS_ORDER = ["OH", "MB", "OP", "S", "Li"];
 const DAYS = ["월", "화", "수", "목", "금", "토", "일"]; // 0 = 월요일

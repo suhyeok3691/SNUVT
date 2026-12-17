@@ -105,7 +105,7 @@ function confirmDel(msg, yes = "네, 삭제", enter = false) {
   });
 }
 const DOW_KO = ["일", "월", "화", "수", "목", "금", "토"];
-const VIEWS = ["home", "practice", "notes", "video", "jp", "scout", "train", "plan", "season", "comps", "cup", "fr", "campus", "money", "sched", "report", "roster", "intake"];
+const VIEWS = ["home", "notion", "practice", "notes", "video", "jp", "scout", "train", "plan", "season", "comps", "cup", "fr", "campus", "money", "sched", "report", "roster", "intake"];
 // 섹션 (위 탭 묶음): 훈련 · 피지컬 · 일정 · 대회 · 관리. 공지는 홈 맨 위, 설정은 오른쪽 위
 const SECTIONS = {
   schedule: { label: "일정", views: [["season", "일정"], ["sched", "일정 관리", "attend"]] }, // 2026-12-11: 다가오는 + 전체 일정 → '일정' 하나(대회 목록은 대회 메뉴), 트라이아웃 · OB전 · 비시즌은 일정 관리
@@ -113,12 +113,12 @@ const SECTIONS = {
   analysis: { label: "전력분석", views: [["scout", "전력분석"]] },
   video: { label: "영상", views: [["video", "팀 영상"], ["jp", "일본 고교"]] },
   admin: { label: "관리", views: [["roster", "부원", "roster"], ["report", "출석률", "attend"]] }, // 2026-12-11: 명단 + 부원 하나(줄 → 고치기), 리포트 → 출석률
-  practice: { label: "훈련", views: [["practice", "훈련 계획"], ["notes", "훈련 노트"], ["train", "피지컬"]] }, // 2026-12-11: 피지컬은 훈련 안 탭(기록 · 측정 없앰)
+  practice: { label: "훈련", views: [["notion", "노션", "@notion"], ["practice", "훈련 계획"], ["notes", "훈련 노트"], ["train", "피지컬"]] }, // 2027~: 노션 = 주장 노션 훈련(팀에 노션 링크 있을 때만, js/notion.js) // 2026-12-11: 피지컬은 훈련 안 탭(기록 · 측정 없앰)
 };
 // 위 탭 없이 다른 탭 안에 들어간 화면 (지금은 없음 — 교내 대회도 '대회' 위 탭 하나)
 const TAB_OF = { plan: "train", fr: "cup", campus: "cup", comps: "season", intake: "roster" };
 const tabOf = v => TAB_OF[v] || v;
-const SECTION_OF = { scout: "analysis", practice: "practice", notes: "practice", video: "video", jp: "video", train: "practice", plan: "practice", season: "schedule", comps: "schedule", cup: "cup", fr: "cup", campus: "cup", money: "cup", sched: "schedule", report: "admin", roster: "admin", intake: "admin" };
+const SECTION_OF = { scout: "analysis", notion: "practice", practice: "practice", notes: "practice", video: "video", jp: "video", train: "practice", plan: "practice", season: "schedule", comps: "schedule", cup: "cup", fr: "cup", campus: "cup", money: "cup", sched: "schedule", report: "admin", roster: "admin", intake: "admin" };
 // 새 틀(?ui=soft): 앱 · 웹 모두 예전 메뉴 순서 그대로(묶지 않음). 앱 = 아래 탭, 웹(1024px~) = 위 메뉴 한 줄
 // 직책: 관리자·주장 = 전체 / 부주장·훈련 담당·총무·피지컬 담당 = 맡은 일만 (서버 규칙 private.can 과 같게)
 const TITLES = { admin: "관리자", captain: "주장", vice: "부주장", treasurer: "총무", ops: "훈련 담당", trainer: "피지컬 담당", analyst: "전력분석 담당", media: "영상 담당" };
@@ -143,7 +143,7 @@ const can = perm => {
   if (v === "mine") return myStaff().some(t => STAFF_PERMS[t].includes(perm));
   return (STAFF_PERMS[v] || []).includes(perm);
 };
-const secViews = sec => sec.views.filter(v => !v[2] || [].concat(v[2]).some(can));
+const secViews = sec => sec.views.filter(v => !v[2] || (v[2] === "@notion" ? nsOn() : [].concat(v[2]).some(can)));
 const ICON = {
   physical: '<path d="M6.5 7v10M17.5 7v10M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/>',
   home: '<path d="M4 11.5 12 4.5l8 7V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/>',
@@ -1380,6 +1380,7 @@ function viewSettings() {
     <section class="panel set-sec"><h3>화면</h3>
       <div class="seg fill" role="radiogroup" aria-label="화면 밝기">${[["light", "밝게"], ["dark", "어둡게"], ["auto", "기기 따라"]].map(([v, l]) => `<button type="button" class="seg-tab ${theme === v ? "on solid" : ""}" data-act="themeset" data-t="${v}" aria-pressed="${theme === v}">${l}</button>`).join("")}</div>
     </section>
+    ${nsSettingsHtml()}
     ${state.coach && arOn() ? `<section class="panel set-sec"><h3>지난 기록</h3>
       <div class="seg fill" role="radiogroup" aria-label="2026 기록">${[[false, "숨김"], [true, "2026 보기"]].map(([v, l]) => `<button type="button" class="seg-tab ${(lsGet(AR_KEY) === true) === v ? "on solid" : ""}" data-act="arset" data-v="${v ? 1 : 0}" aria-pressed="${(lsGet(AR_KEY) === true) === v}">${l}</button>`).join("")}</div>
     </section>` : ""}
@@ -3501,7 +3502,7 @@ function render(soft) {
   else {
     const v = state.view;
     document.documentElement.dataset.view = v;
-    html = v === "train" ? viewPlan() : v === "comps" ? viewSeason() : v === "cup" || v === "fr" ? viewCup() : v === "campus" ? viewCampus() : v === "money" ? viewMoney() : v === "sched" ? viewSched() : v === "report" ? viewReport() : v === "practice" ? viewPractice() : v === "notes" ? viewNotes() : v === "video" ? viewVideo() : v === "scout" ? viewScout() : v === "jp" ? viewJp() : v === "roster" ? viewRoster() : v === "plan" ? viewPlan() : v === "season" ? viewSeason() : v === "intake" ? viewIntake() : viewHome();
+    html = v === "train" ? viewPlan() : v === "comps" ? viewSeason() : v === "cup" || v === "fr" ? viewCup() : v === "campus" ? viewCampus() : v === "money" ? viewMoney() : v === "sched" ? viewSched() : v === "report" ? viewReport() : v === "notion" ? viewNotion() : v === "practice" ? viewPractice() : v === "notes" ? viewNotes() : v === "video" ? viewVideo() : v === "scout" ? viewScout() : v === "jp" ? viewJp() : v === "roster" ? viewRoster() : v === "plan" ? viewPlan() : v === "season" ? viewSeason() : v === "intake" ? viewIntake() : viewHome();
   }
   const q = state.session ? queue().length : 0;
   const bar = state.loaded && (state.net === false || q) ? `<div class="netbar">${state.net === false ? "오프라인 · 마지막으로 불러온 내용" : "기록 올리는 중"}${q ? ` · 올라갈 기록 ${q}건` : ""}</div>` : "";
@@ -3812,6 +3813,7 @@ document.addEventListener("click", async ev => {
   if (act.startsWith("lv")) return liveClick(b, act);
   if (act.startsWith("rp")) return rpClick(b, act);
   if (act.startsWith("st")) return stClick(b, act);
+  if (act.startsWith("ns")) return nsClick(b, act);
   if (act.startsWith("sc")) {
     const S = sc(), x = S.sel, v = b.dataset.v;
     if (act === "scnew") return openScoutForm("");

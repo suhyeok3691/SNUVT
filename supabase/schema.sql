@@ -3680,3 +3680,14 @@ alter table public.notices add column if not exists vote_ref uuid;
 alter table public.notices add constraint notices_vote_check check ((vote_kind is null and vote_ref is null) or (vote_kind in ('event', 'friendly') and vote_ref is not null));
 create unique index if not exists notices_vote_ref on public.notices (vote_ref) where vote_ref is not null;
 create policy "schedule vote notices" on public.notices for all to authenticated using (vote_ref is not null and private.can('schedule')) with check (vote_ref is not null and private.can('schedule'));
+
+-- 2026-12-17 노션 훈련(2027 주장): 팀마다 노션 페이지 링크 하나. 서버 함수 notion-training 이 이 페이지와 하위만 읽음
+alter table public.teams add column if not exists notion_url text;
+create or replace function public.set_notion_url(u text) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if not private.can('practice') then raise exception '권한 없음' using errcode = '42501'; end if;
+  if coalesce(u, '') <> '' and u !~* '[0-9a-f]{32}' then raise exception '노션 링크를 확인해 주세요' using errcode = '23514'; end if;
+  update public.teams set notion_url = nullif(btrim(u), '') where id = private.my_team();
+end $$;
+revoke all on function public.set_notion_url(text) from public, anon;
+grant execute on function public.set_notion_url(text) to authenticated;
