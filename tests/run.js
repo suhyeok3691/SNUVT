@@ -2804,7 +2804,7 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
       await a.ctx.close();
     }
   },
-  // 노션 훈련 → 훈련 계획: 12/16 주장 글 변환 · AI 답 변환(시작 18:00 · 참여 인원 뺌 · 특이사항 = 목표 · 시간 범위 = 분 · 빈 5분 = 휴식 · 아래 줄 = 드릴) · 날짜 찾기 · 앱에서 부르면 계획 채움 · 노션 계획은 편집 버튼 없음 · 노션 링크 설정
+  // 노션 훈련 → 훈련 계획: 12/16 주장 글 변환 · AI 답 변환 · 부원 이름 → 명단 칩(시작 18:00 · 참여 인원 뺌 · 특이사항 = 목표 · 시간 범위 = 분 · 빈 5분 = 휴식 · 아래 줄 = 드릴) · 날짜 찾기 · 앱에서 부르면 계획 채움 · 노션 계획은 편집 버튼 없음 · 노션 링크 설정
   async notion(b) {
     const { toPlan, findDays, parseDate } = await nsParse();
     const plan = toPlan("12월 16일", NS_SRC());
@@ -2829,13 +2829,23 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.deepStrictEqual([ai.title, ai.goal, ai.start, ai.blocks.map(x => [x.title, x.minutes])], [null, "캐치 위주", "18:00", [["워밍업", 30], ["휴식", 5], ["리시브", 45]]]);
     assert.strictEqual(ai.blocks[2].groups[0].drills[0].note, "코트 늦게 열리면 생략");
     assert.strictEqual(fromAI({ blocks: "x" }), null);
+    // 부원 이름 → 명단 연결: '공격: 곽성현, …' 줄(규칙) · AI people → d.n = 역할, d.p = [{ i, n }]. 이름 없는 줄 · '전원' · 반 넘게 모르는 이름이면 그대로
+    const { linkPeople, matchName } = await nsParse();
+    const RO = [["p1", "최수혁"], ["p9", "이석훈"], ["k1", "곽성현"], ["k2", "김도현"], ["k3", "손수호"], ["k4", "박준서"]].map(([id, name]) => ({ id, name }));
+    assert.strictEqual(matchName("수혁", RO).id, "p1"); assert.strictEqual(matchName("홍", RO), null);
+    const linked = linkPeople(JSON.parse(JSON.stringify(plan)), RO), lk = linked.blocks[3].groups[0].drills;
+    assert.deepStrictEqual(lk.map(d => [d.n, (d.p || []).map(x => x.i).join(",")]), [["한쪽 코트에 수비3 블락3, 반대 코트에 찬스 캐치1, 세터1, 공격1", ""], ["10개씩 때리고 체인지", ""], ["공격", "k1,k2,k3,k4"], ["블락", "k1,k2,k3,p9,p1,k4"], ["세터", "p9,p1"], ["수비: 전원", ""]]);
+    const aiP = linkPeople(fromAI({ blocks: [{ title: "6:6", start: "", end: "", minutes: 30, drills: [{ name: "세터", minutes: 0, note: "", people: ["수혁", "김모름"] }] }] }), RO);
+    assert.deepStrictEqual(aiP.blocks[0].groups[0].drills[0].p, [{ i: "p1", n: "최수혁" }, { i: null, n: "김모름" }]);
     for (const role of ["coach", "player"]) {
       const a = await openApp(b, role), p = a.page;
-      await nsFakeSync(p, "2026-11-03", plan);
+      await nsFakeSync(p, "2026-11-03", linked);
       await a.go("notes"); await a.go("practice"); await p.waitForTimeout(800);
       const t = await a.text("main");
-      for (const w of ["워밍업 + 맨투맨", "18:00", "18:30", "3인 서브 + 캐치", "19:15", "휴식", "19:20", "공격 + 수비", "세터: 이석훈, 최수혁", "이단", "21:00", "서브 연습 or 간단 게임", "21:30", "6인제"]) assert.ok(t.includes(w), `${role} ${w}`);
+      for (const w of ["워밍업 + 맨투맨", "18:00", "18:30", "3인 서브 + 캐치", "19:15", "휴식", "19:20", "공격 + 수비", "세터", "이석훈", "이단", "21:00", "서브 연습 or 간단 게임", "21:30", "6인제"]) assert.ok(t.includes(w), `${role} ${w}`);
       assert.ok(!t.includes("곽성현, 권병석"), "참여 인원 안 나옴");
+      assert.ok(!t.includes("세터: 이석훈"), "이름은 칩으로");
+      assert.strictEqual(await p.locator(".pr-who .chip.me").count(), role === "coach" ? 2 : 0, "내 이름 칩 강조(블락 · 세터)");
       assert.strictEqual(await p.evaluate(() => window.__nsCalls), 1, "한 번만 부름");
       assert.strictEqual(await p.locator('[data-act="predit"]').count(), 0, "노션 계획은 편집 없음");
       clean(a); await a.ctx.close();
@@ -2853,7 +2863,7 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
   // 노션 계획 화면 사진 (SHOTDIR 있을 때만)
   async notionshot(b) {
     const dir = process.env.SHOTDIR; if (!dir) return;
-    const { toPlan } = await nsParse(), plan = toPlan("12월 16일", NS_SRC());
+    const { toPlan, linkPeople } = await nsParse(), plan = linkPeople(toPlan("12월 16일", NS_SRC()), [["p1", "최수혁"], ["p2", "이석훈"], ["k1", "곽성현"], ["k2", "김도현"], ["k3", "손수호"], ["k4", "박준서"]].map(([id, name]) => ({ id, name })));
     for (const [w, tag] of [[390, "m"], [1280, "d"]]) for (const role of ["player", "coach"]) {
       const a = await openApp(b, role, { width: w, height: w === 390 ? 844 : 860, fonts: true }), p = a.page;
       if (process.env.DARK) await p.emulateMedia({ colorScheme: "dark" });
