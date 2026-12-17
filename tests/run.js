@@ -30,6 +30,7 @@ async function openApp(browser, role, { width = 390, height = 844, now = NOW, fo
   await page.goto("http://local.test/#home", { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => document.querySelector("main") && !/불러오는 중/.test(document.querySelector("main").innerText), null, { timeout: 15000 }).catch(() => {});
   await page.waitForTimeout(1200);
+  await page.evaluate(() => { try { state.attFrom = ""; } catch (e) {} }); // 출석률 집계 시작(12/21)은 tvote 에서만 따로 봄
   // 시계가 멈춰 있어서 앱의 '뒤로 가기 두 번 막기'(450ms 안)가 매번 걸림 → 화면 바꿀 때마다 풀어 줌
   const go = async v => { await page.evaluate(v => { try { popAt = 0; } catch (e) {} location.hash = "#" + v; }, v); await page.waitForTimeout(400); };
   const text = sel => page.evaluate(s => (document.querySelector(s) || {}).innerText || "", sel).then(t => t.replace(/\s+/g, " "));
@@ -1439,6 +1440,9 @@ const SUITES = {
       db.absences = [{ id: "z1", player_id: "p2", date: "2026-12-23", mode: "out", reason: "class" }, { id: "z2", player_id: "p1", date: "2026-12-30", mode: "in", reason: "etc" }]; await loadAll();
       const rr = attRows("month", "team").rows; return ["p1", "p2"].map(id => { const y = rr.find(z => z.p.id === id); return [y.go, y.no, y.none]; }); });
     assert.deepStrictEqual(x, [[5, 0, 1], [4, 1, 1]], "미응답 셈(12월 예전 훈련 4번은 참)");
+    // 기본 집계 시작 12/21(SNUVT 시범 도입): 그 전 훈련 · 투표는 출석률에 안 셈
+    const y = await r.evaluate(() => { delete state.attFrom; const rr = attRows("month", "team"); return [rr.from, ["p1", "p2"].map(id => { const z = rr.rows.find(q => q.p.id === id); return [z.go, z.no, z.none]; })]; });
+    assert.deepStrictEqual(y, ["2026-12-21", [[1, 0, 1], [0, 1, 1]]], "12/21부터 집계");
     await d.go("home"); await r.waitForTimeout(200);
     clean(d); await d.ctx.close();
   },
