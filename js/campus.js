@@ -233,15 +233,7 @@ function pickHtml(c) {
   }
   return out.join("");
 }
-/* ---------- 홈: 내 투표 (한 줄씩, 응답한 건 접어 둠) ---------- */
-// 홈 '할 일': 앞에 받은 줄(승인 대기 · 학사일정) + 미응답 투표. 할 일이 없으면 '내 투표 · 모두 응답'(접힘)
-function myVotesHtml(jobs = []) {
-  const { todo, done } = myVoteRows(), li = r => `<li class="mv-row">${r.html}</li>`, n = jobs.length + todo.length;
-  if (!n && !done.length) return "";
-  return `<section class="panel my-votes${n ? " home-todo" : ""}"><div class="mv-head"><h3>${n ? "할 일" : "내 투표"}</h3>${n ? `<span class="chip warn">${n}</span>` : `<span class="chip ok">모두 응답</span>`}</div>
-    ${n ? `<ul class="mv-list">${jobs.map(h => `<li class="mv-row">${h}</li>`).join("")}${todo.map(li).join("")}</ul>` : ""}
-    ${done.length ? `<details class="mv-done" data-keep="mv-done" ${keepOpen("mv-done", false)}><summary class="small muted">응답한 투표 ${done.length}</summary><ul class="mv-list">${done.map(li).join("")}</ul></details>` : ""}</section>`;
-}
+/* ---------- 홈: 내 투표 ---------- */
 // 내 투표 줄: 대회 · 교류전 · 자율 훈련 · 교내 대회 가능일 (todo = 아직 응답 안 함)
 function myVoteRows() {
   const me = playerOf(state.myPid), t = iso(today()), rows = [];
@@ -249,8 +241,10 @@ function myVoteRows() {
     const line = (name, when, right) => `<span class="mv-n"><b>${esc(name)}</b> <span class="small muted">${esc(when)}</span></span>${right}`;
     for (const x of voteItems()) {
       if (!frIn(vTgt(x.kind, x.id), me.id)) continue; // 지정 투표에서 빠진 교류전
-      const v = evVotesOf(x.kind, x.id)[me.id];
-      rows.push({ d: x.d, todo: !v, html: line(x.name, x.when, voteSeg(x.kind, x.id, vCur(v))) });
+      const v = evVotesOf(x.kind, x.id)[me.id], info = vcInfo(x.kind, x.id).trim();
+      // 이름 누르면 투표 창(공지 글 전문 · 명단 · 댓글), 공지 글이 있으면 첫 줄을 이름 아래에
+      const name = `<button type="button" class="mv-open" data-act="voteopen" data-type="${x.kind}" data-id="${esc(x.id)}"><b>${esc(x.name)}</b> <span class="small muted">${esc(x.when)}</span>${info ? `<span class="mv-info">${esc(info.split("\n")[0])}</span>` : ""}</button>`;
+      rows.push({ d: x.d, todo: !v, html: `<span class="mv-n">${name}</span>${voteSeg(x.kind, x.id, vCur(v))}` });
     }
     for (const [d, os] of Object.entries(state.opens)) if (d >= t && d <= dAdd(t, 14)) for (const o of os) {
       const v = o.votes[me.id];

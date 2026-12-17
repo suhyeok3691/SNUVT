@@ -295,7 +295,7 @@ const SUITES = {
   // 다른 팀(여자부) 훈련 합류: 월·목만, 그 팀 교류전(11/5)·훈련 없음(11/9) 빠짐, 바뀐 시간(11/12 19:00) 반영, 시간 남기기
   // 모빈 참고(2026-12-09): 공지 ⋯ 관리 · 홈 투표 참 · 불참 바로 누름(참 = 바로 저장, 불참 = 사유 창) · 큰 날짜 접힘 · 일정 아젠다 · 아래 창 끌어내려 닫기
   async mobbin(b) {
-    const a = await openApp(b, "player"), p = a.page;
+    const a = await openApp(b, "player", { height: 600 }), p = a.page;
     await p.click('.home-votes [data-act="votequick"][data-go="1"]'); await p.waitForTimeout(800);
     const w = (await a.writes("event_votes")).at(-1);
     assert.deepStrictEqual([w[2].ref_id, w[2].going], ["e2", true], "참 한 번에 저장");
@@ -305,7 +305,7 @@ const SUITES = {
     assert.ok(!(await p.$eval("#confirmBox", x => x.hidden)), "창 열림");
     await p.click('#voteForm [data-cf="0"]');
     assert.strictEqual(await p.$eval("#ltitle", x => x.textContent), "", "처음엔 위 띠 제목 없음");
-    await p.evaluate(() => scrollTo(0, 400)); await p.waitForTimeout(200);
+    await p.evaluate(() => scrollTo(0, 200)); await p.waitForTimeout(200);
     assert.strictEqual(await p.$eval("#ltitle", x => x.textContent), "11.01", "큰 날짜가 위 띠로");
     await a.go("season"); await p.waitForTimeout(200);
     assert.strictEqual(await p.evaluate(() => document.documentElement.classList.contains("hero-gone")), false, "다른 화면은 섹션 제목");
@@ -1086,9 +1086,11 @@ const SUITES = {
     await p.evaluate(async () => { window.__db.notices = [{ id: "n8", title: "크리스마스배", body: "옛 글", vote_kind: "event", vote_ref: "e8", created_at: "2026-10-31T10:00:00+09:00" }, { id: "n9", title: "지운 행사", body: "x", vote_kind: "event", vote_ref: "gone", created_at: "2026-10-31T10:00:00+09:00" }]; state.dirty = false; await loadAll(); });
     await a.go("home");
     assert.deepStrictEqual(await p.$$eval('.home-votes .vote-seg [data-type="event"][data-id="e8"]', l => l.map(x => x.textContent)), ["참", "늦참", "조퇴", "불참"], "팀 행사는 늦참 · 조퇴도");
-    assert.match(await a.text(".notices:not(.home-votes) .nt-list"), /투표 크리스마스배[^]*날짜: 11월 6일 드레스코드: 빨강 초록 참 늦참 조퇴 불참 댓글/, "홈 공지에 일정 글 + 투표");
+    // 2026-12-17: 투표 공지는 공지 카드에 따로 안 나오고 투표 카드 그 줄에 글 첫 줄(일정 하나 = 홈 한 곳)
+    assert.doesNotMatch(await a.text(".notices:not(.home-votes)"), /크리스마스배/, "투표 공지는 공지 카드에 없음");
+    assert.strictEqual(await a.text('.home-votes .mv-open[data-id="e8"] .mv-info'), "날짜: 11월 6일", "투표 줄에 공지 글 첫 줄");
     assert.doesNotMatch(await a.text(".notices:not(.home-votes)"), /지운 행사/, "지운 일정 공지는 숨김");
-    if (process.env.SHOTDIR) { await p.setViewportSize({ width: 390, height: 844 }); const n = await p.$(".notices:not(.home-votes)"); await n.scrollIntoViewIfNeeded(); await n.screenshot({ path: process.env.SHOTDIR + "/votecmt-home-notice.png" }); await p.setViewportSize({ width: 1280, height: 800 }); }
+    if (process.env.SHOTDIR) { await p.setViewportSize({ width: 390, height: 844 }); const n = await p.$(".home-votes"); await n.scrollIntoViewIfNeeded(); await n.screenshot({ path: process.env.SHOTDIR + "/votecmt-home-votes.png" }); await p.setViewportSize({ width: 1280, height: 800 }); }
     assert.strictEqual((await p.$$('.vote-seg [data-type="event"][data-id="e1"]')).length, 2, "대회는 참 · 불참만");
     await p.evaluate(() => openVote("event", "e8")); await p.waitForTimeout(400);
     assert.strictEqual(await p.$eval("#voteForm .vote-info", x => x.textContent), "날짜: 11월 6일\n드레스코드: 빨강 초록");
@@ -1855,12 +1857,8 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     await p.evaluate(() => localStorage.setItem("snuvt-ui", "court"));
     await p.goto("http://local.test/?ui=court#home", { waitUntil: "domcontentloaded" }); await p.waitForTimeout(1500);
     assert.deepStrictEqual(await p.evaluate(() => [document.documentElement.dataset.ui, localStorage.getItem("snuvt-ui")]), ["soft", null]);
-    assert.deepStrictEqual(await p.$$eval(".up-card .up-name", l => l.map(x => x.textContent)).then(l => l.slice(0, 2)), ["9인제 OO배", "연세대와 교류전"]);
-    assert.match(await a.text(".up-card .up-dd"), /D-3/);
-    // 종류마다 다른 배경 그림: 9인제 = 코트, 교류전 = 네트, 주요 대회 = 트로피 (배경 그림 + 그라데이션, 서로 다름)
-    const bgs = await p.$$eval(".up-card", l => l.map(x => [x.className.match(/bg-(\w+)/)?.[1], getComputedStyle(x.querySelector(".up-top")).backgroundImage]));
-    const kinds = bgs.map(x => x[0]); assert.ok(["minor", "fr", "major"].every(k => kinds.includes(k)), kinds.join());
-    assert.ok(bgs.every(x => /svg/.test(x[1]) && /gradient/.test(x[1])), "배경 그림 없음"); assert.strictEqual(new Set(bgs.map(x => x[1])).size, new Set(kinds).size);
+    // 홈 다가오는 일정 카드 줄은 없앰(2026-12-17, 일정 하나 = 홈 한 곳: 투표 카드 · 달력)
+    assert.strictEqual(await p.$("main .up-card, main .up-rail"), null);
     // 새 틀 홈: 안 한 투표는 공지 안 맨 위 카드로 (따로 '할 일'에 섞지 않음)
     assert.match(await a.text(".home-votes .nt-vote"), /9인제 OO배/);
     assert.doesNotMatch(await a.text(".home-todo").catch(() => ""), /9인제 OO배/);
@@ -1898,9 +1896,10 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     await a.go("cup");
     assert.strictEqual(await p.$eval("main .sec-head > .btn.add", e => getComputedStyle(e).position), "fixed");
     await a.go("home");
-    await p.evaluate(() => { try { popAt = 0; } catch (e) {} }); await p.click(".up-card"); await p.waitForTimeout(400);
-    assert.strictEqual(await p.evaluate(() => state.view), "cup");
-    assert.match(await a.text("main"), /9인제 OO배/);
+    // 투표 줄 이름 누르면 투표 창
+    await p.click('.home-votes .mv-open[data-type="event"]'); await p.waitForTimeout(400);
+    assert.match(await a.text("#voteForm .cf-h"), /9인제 OO배/);
+    await p.click('#voteForm [data-cf="0"]');
     clean(a); await a.ctx.close();
     // 웹(넓은 화면): 위 메뉴 한 줄 · 예전 배치 그대로(피지컬 · 전력분석 따로)
     const w = await openApp(b, "coach", { width: 1280, height: 800 }), q = w.page;
@@ -2471,6 +2470,41 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.ok((await r.evaluate(() => state.events.map(e => e.name))).includes("서울대배"));
     await r.evaluate(() => openSettings()); assert.doesNotMatch(await o.text("#setpanel"), /지난 기록/);
     clean(o); await o.ctx.close();
+  },
+  // 홈 컴팩트(2026-12-17): 긴 공지 세 줄 → 누르면 전부 · 휴대폰 360px 투표 줄도 칸이 이름 옆(한 줄)
+  async homecompact(b) {
+    const a = await openApp(b, "player", { width: 360, height: 740 }), p = a.page;
+    await p.evaluate(async () => { const db = window.__db;
+      db.events.push({ id: "e8", name: "크리스마스배", kind: "party", start_date: "2026-11-06", end_date: "2026-11-06", start_time: "18:00", end_time: "20:00", info: "장소: 체육관" });
+      db.notices = [{ id: "n1", title: "동계 훈련", body: "1\n2\n3\n4\n5", created_at: "2026-10-31T10:00:00+09:00" }, { id: "n8", title: "크리스마스배", body: "장소: 체육관", vote_kind: "event", vote_ref: "e8", created_at: "2026-10-31T10:00:00+09:00" }];
+      state.dirty = false; await loadAll(); });
+    await a.go("home");
+    assert.deepStrictEqual(await p.$$eval(".notices:not(.home-votes) .nt-head b", l => l.map(x => x.textContent.trim())), ["동계 훈련"], "공지 카드엔 일반 공지만");
+    const h = () => p.$eval(".notices .nbody", e => e.getBoundingClientRect().height);
+    const h0 = await h(); await p.click(".notices .nbody"); await p.waitForTimeout(100); const h1 = await h();
+    assert.ok(h1 > h0 * 1.4, `긴 공지 펼침 ${h0} → ${h1}`);
+    const rows = await p.$$eval(".home-votes .mv-row", l => l.map(r => { const n = r.querySelector(".mv-n").getBoundingClientRect(), v = r.querySelector(".vote-seg").getBoundingClientRect(); return v.left >= n.right - 1 && v.right <= 360; }));
+    assert.ok(rows.length >= 2 && rows.every(Boolean), "칸이 이름 옆 · 화면 안");
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= 360), "옆으로 안 밀림");
+    clean(a); await a.ctx.close();
+  },
+  // 홈 사진(SHOTDIR): 투표 공지 · 일반 공지 · 팀 행사가 있는 부원 홈, 휴대폰 · 웹 전체
+  async homeshot(b) {
+    const dir = process.env.SHOTDIR; if (!dir) return;
+    for (const role of ["player", "coach"]) for (const [w, tag] of [[390, "m"], [1280, "d"]]) {
+      const a = await openApp(b, role, { width: w, height: w === 390 ? 844 : 860, fonts: true }), p = a.page;
+      if (process.env.DARK) await p.emulateMedia({ colorScheme: "dark" });
+      await p.evaluate(async () => { const db = window.__db;
+        db.events.push({ id: "e8", name: "크리스마스배", kind: "party", start_date: "2026-11-06", end_date: "2026-11-06", start_time: "18:00", end_time: "20:00", info: "날짜: 11월 6일 18:00\n장소: 체육관\n드레스코드: 빨강 초록" });
+        Object.assign(db.friendlies.find(x => x.id === "f1"), { info: "9인제 · 네트 220\n늦참 · 조퇴는 댓글", vote_to: null });
+        db.notices = [{ id: "n1", title: "동계 훈련 안내", body: "12/22부터 방학 합동 자율 훈련\n월 수 목 금 18:00", pinned: true, created_at: "2026-10-30T10:00:00+09:00" },
+          { id: "n8", title: "크리스마스배", body: "", vote_kind: "event", vote_ref: "e8", created_at: "2026-10-31T10:00:00+09:00" },
+          { id: "n7", title: "연세대와 교류전", body: "", vote_kind: "friendly", vote_ref: "f1", created_at: "2026-10-31T11:00:00+09:00" }];
+        state.dirty = false; await loadAll(); });
+      await a.go("home"); await p.waitForTimeout(600);
+      await p.screenshot({ path: `${dir}/${process.env.TAG || "now"}-${role}-${tag}.png`, fullPage: true });
+      await a.ctx.close();
+    }
   },
 };
 

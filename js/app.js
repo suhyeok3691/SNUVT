@@ -1420,23 +1420,7 @@ function viewHome() {
   // 큰 날짜 + 오늘 할 것 → 할 일(승인 대기 · 학사일정 · 미응답 투표 한 구역) → 공지 → 달력
   const jobs = [pendingHtml(), tm.length ? homeGo(`data-act="termedit" data-id="${tm[0]}"`, "학사일정", `${termLab(tm[0])} 개강·종강 넣기`) : ""].filter(Boolean);
   // 새 틀: 공지가 맨 위(관리자는 가입 승인 · 학사일정 '할 일' 다음), 투표는 공지 안에 같이
-  return `${homeHero(me)}<div class="home-cols"><div class="hc">${jobs.length ? `<section class="panel my-votes home-todo"><div class="mv-head"><h3>할 일</h3><span class="chip warn">${jobs.length}</span></div><ul class="mv-list">${jobs.map(h => `<li class="mv-row">${h}</li>`).join("")}</ul></section>` : ""}${lateCheckHtml()}${noticesHtml()}${homeVotesHtml(myVoteRows())}${painAsk(me)}${upRailHtml()}<div id="pushNudge"></div></div><div class="hc"><section class="panel home-cal">${calHtml(me, true)}</section>${todayAbsHtml()}</div></div>`; // 새 틀: 남녀부 똑같이 — 선수로 등록 안 된 팀(관리자만)이어도 아래 기능 타일 없음(메뉴가 있음)
-}
-// 다가오는 일정 카드 (가로로 넘김, 종류마다 다른 배경 그림 bg-major · minor · ob · fr · cup · try): 30일 안 대회 · 교류전 · 교내 대회 · OB전 · 트라이아웃
-function upRailHtml() {
-  const t = iso(today()), to = dAdd(t, 30), out = [];
-  for (const e of normEvents(events())) if (e.end >= t && e.start <= to && ["major", "minor", "ob", "tryout"].includes(e.kind))
-    out.push({ d: e.dates ? evNext(e, t) : e.start, end: e.end, k: e.kind === "ob" ? "fr" : e.kind === "tryout" ? "try" : "match", bg: e.kind === "tryout" ? "try" : e.kind, name: e.name, sub: [evWhen(e, () => evTime(e) ? "" : EVENT_KINDS[e.kind] || ""), evTime(e)].filter(Boolean).join(" · "), attrs: e.id && (e.kind === "major" || e.kind === "minor") ? `data-act="upgo" data-v="cup" data-k="event:${esc(e.id)}"` : `data-act="view" data-v="season"` });
-  for (const e of normEvents(events())) if (e.id && e.kind === "party" && e.end >= t && e.start <= to)
-    out.push({ d: e.start, end: e.end, k: "party", bg: "ob", name: e.name, sub: [evWhen(e, () => ""), evTime(e)].filter(Boolean).join(" · "), attrs: `data-act="voteopen" data-type="event" data-id="${esc(e.id)}"` });
-  for (const [d, fs] of Object.entries(state.friendlies)) if (d >= t && d <= to) for (const f of fs)
-    out.push({ d, end: d, k: "fr", bg: "fr", name: frName(f.opponent), sub: [frTime(f), f.place].filter(Boolean).join(" · "), attrs: `data-act="upgo" data-v="fr" data-k="friendly:${esc(f.id)}"` });
-  for (const c of state.cups || []) if (c.end >= t && c.start <= to) out.push({ d: c.start, end: c.end, k: "cup", bg: "cup", name: c.name, sub: c.place || "", attrs: `data-act="view" data-v="campus"` });
-  if (!out.length) return "";
-  out.sort((a, b) => a.d.localeCompare(b.d));
-  const card = x => { const n = dDiff(x.d, t), dt = parseD(x.d);
-    return `<button type="button" class="up-card k-${x.k} bg-${x.bg}" ${x.attrs}><span class="up-top" aria-hidden="true"><span class="up-dd">${n > 0 ? "D-" + n : x.end > t && n < 0 ? "진행 중" : "오늘"}</span><b class="up-date">${String(dt.getMonth() + 1).padStart(2, "0")}.${String(dt.getDate()).padStart(2, "0")}</b><span class="up-dow">${DOW_KO[dt.getDay()]}요일</span></span><span class="up-body"><b class="up-name">${esc(x.name)}</b><span class="up-sub">${esc(x.sub)}</span><span class="vh">${longDate(dt)}</span></span></button>`; };
-  return `<section class="panel up-rail"><div class="sec-head"><h3>다가오는 일정</h3><button class="btn link small" type="button" data-act="view" data-v="season">전체 ›</button></div><div class="up-row">${out.slice(0, 10).map(card).join("")}</div></section>`;
+  return `${homeHero(me)}<div class="home-cols"><div class="hc">${jobs.length ? `<section class="panel my-votes home-todo"><div class="mv-head"><h3>할 일</h3><span class="chip warn">${jobs.length}</span></div><ul class="mv-list">${jobs.map(h => `<li class="mv-row">${h}</li>`).join("")}</ul></section>` : ""}${lateCheckHtml()}${noticesHtml()}${homeVotesHtml(myVoteRows())}${painAsk(me)}<div id="pushNudge"></div></div><div class="hc"><section class="panel home-cal">${calHtml(me, true)}</section>${todayAbsHtml()}</div></div>`; // 새 틀: 남녀부 똑같이 — 선수로 등록 안 된 팀(관리자만)이어도 아래 기능 타일 없음(메뉴가 있음)
 }
 // 홈 '할 일' 한 줄: 이름 · 설명 · ›
 const homeGo = (attrs, name, sub) => `<button type="button" class="mv-go" ${attrs}><span class="mv-n"><b>${esc(name)}</b> <span class="small muted">${esc(sub)}</span></span><span class="go" aria-hidden="true">›</span></button>`;
@@ -2311,7 +2295,7 @@ function attendLi({ date, i, open, guest }, me) {
 const sortedNotices = () => [...state.notices].sort((a, b) => (b.pinned - a.pinned) || String(b.created).localeCompare(String(a.created)));
 const SEEN_KEY = () => "snuvt-notice-seen-" + uid();
 // 공지는 홈 맨 위: 고정 + 최근 2주, 나머지는 '지난 공지'로 접어 둠. 관리자는 여기서 올리고 고정·삭제
-// votes(새 틀): 내 투표 줄을 공지 맨 위에 같이 띄움 — 안 한 투표는 공지처럼, 응답한 건 접어 둠
+// 투표 공지(대회 · 교류전 · 팀 행사 글, n.vr)는 공지 카드에 안 띄움 → 투표 카드 그 줄에 글 첫 줄, 전문 · 댓글은 투표 창 (2026-12-17 한 일정 = 홈 한 곳)
 // 홈 투표: 공지 다음 따로 한 카드 — 안 한 투표 먼저, 응답한 투표도 접지 않고 그대로(내 답 보이고 바로 바꿈)
 function homeVotesHtml(votes) {
   const vt = votes ? votes.todo : [], vd = votes ? votes.done : [];
@@ -2320,22 +2304,18 @@ function homeVotesHtml(votes) {
   return `<section class="panel notices home-votes"><div class="row between"><h3>투표</h3>${vt.length ? `<span class="chip warn">미응답 ${vt.length}</span>` : ""}</div>
     <article class="notice nt-vote"><ul class="mv-list">${[...vt, ...vd].map(vli).join("")}</ul></article></section>`;
 }
-function noticesHtml(votes) {
-  const list = sortedNotices().filter(n => !n.vr || vnRef(n)), t = Date.now(), seen = lsGet(SEEN_KEY()) || "";
+function noticesHtml() {
+  const list = sortedNotices().filter(n => !n.vr), t = Date.now(), seen = lsGet(SEEN_KEY()) || "";
   const recent = list.filter(n => n.pinned || t - new Date(n.created).getTime() < 14 * 864e5), old = list.filter(n => !recent.includes(n));
   if (list.length) setTimeout(() => lsSet(SEEN_KEY(), list.map(n => String(n.created)).sort().at(-1)), 0);
-  const vt = votes ? votes.todo : [], vd = votes ? votes.done : [];
-  if (!list.length && !can("notice") && !vt.length && !vd.length) return "";
-  const vli = r => `<li class="mv-row">${r.html}</li>`;
-  const vHtml = vt.length ? `<article class="notice nt-vote"><div class="nt-head"><b><span class="chip new">투표</span> 응답해 주세요</b><span class="small muted">${vt.length}개</span></div><ul class="mv-list">${vt.map(vli).join("")}</ul></article>` : "";
-  const vDone = vd.length ? `<details class="mv-done" data-keep="mv-done" ${keepOpen("mv-done", false)}><summary class="small muted">응답한 투표 ${vd.length}</summary><ul class="mv-list">${vd.map(vli).join("")}</ul></details>` : "";
+  if (!list.length && !can("notice")) return "";
   const isNew = n => !n.pinned && String(n.created) > seen;
   const card = n => `<article class="notice ${n.pinned ? "pinned" : ""} ${isNew(n) ? "new" : ""}">
-      <div class="nt-head"><b>${n.pinned ? `${PIN_SVG}` : isNew(n) ? `<i class="nt-dot" aria-label="새 공지"></i>` : ""}${n.vr ? `<span class="chip">투표</span> ` : ""}${esc(n.title)}</b><span class="nt-meta"><span class="small muted">${md(new Date(n.created))}</span>${can("notice") ? `<button class="nt-more" type="button" data-act="ntmore" data-id="${esc(n.id)}" aria-label="공지 관리">${MORE_SVG}</button>` : ""}</span></div>
-      ${(n.vr ? vcInfo(n.vk, n.vr) || n.body : n.body) ? `<p class="nbody">${esc(n.vr ? vcInfo(n.vk, n.vr) || n.body : n.body)}</p>` : ""}${n.vr ? vnVote(n) : ""}
+      <div class="nt-head"><b>${n.pinned ? `${PIN_SVG}` : isNew(n) ? `<i class="nt-dot" aria-label="새 공지"></i>` : ""}${esc(n.title)}</b><span class="nt-meta"><span class="small muted">${md(new Date(n.created))}</span>${can("notice") ? `<button class="nt-more" type="button" data-act="ntmore" data-id="${esc(n.id)}" aria-label="공지 관리">${MORE_SVG}</button>` : ""}</span></div>
+      ${n.body ? `<p class="nbody" data-act="ntbody">${esc(n.body)}</p>` : ""}
     </article>`;
   return `<section class="panel notices"><div class="row between"><h3>공지</h3>${can("notice") ? `<button class="btn add" type="button" data-act="addform" data-f="notice">+ 공지</button>` : ""}</div>
-    ${vHtml}${recent.length ? `<div class="nt-list">${recent.map(card).join("")}</div>` : vt.length ? "" : `<p class="small muted">${list.length ? "최근 공지 없음" : "공지 없음"}</p>`}${vDone}
+    ${recent.length ? `<div class="nt-list">${recent.map(card).join("")}</div>` : `<p class="small muted">${list.length ? "최근 공지 없음" : "공지 없음"}</p>`}
     ${old.length ? `<details data-keep="old-notices" ${keepOpen("old-notices", false)}><summary class="small muted">지난 공지 ${old.length}</summary><div class="nt-list">${old.map(card).join("")}</div></details>` : ""}
   </section>`;
 }
@@ -3004,12 +2984,6 @@ function openVote(type, id) {
 /* ---------- 투표 공지 글 · 댓글 (2026-12-16): 대회 · 교류전 · 팀 행사 투표 창 아래, 부원 모두 보고 씀, 지우기는 내 댓글만 ---------- */
 // 투표 공지: 공지 글이 있는 대회 · 교류전 · 팀 행사를 저장하면 홈 공지에도(notices.vote_kind · vote_ref, 처음 올릴 때 알림), 글은 일정의 info를 그대로 보여 줌
 const vnRef = n => n.vk === "event" ? evById(n.vr) : n.vk === "friendly" ? frById(n.vr) : null;
-function vnVote(n) {
-  const me = playerOf(state.myPid), x = vnRef(n); if (!me || me.military || !x || !frIn(x, me.id)) return "";
-  const end = n.vk === "event" ? x.end : Object.entries(state.friendlies).find(([, fs]) => fs.includes(x))?.[0]; if (!end || end < iso(today())) return "";
-  const cur = vCur(evVotesOf(n.vk, n.vr)[me.id]);
-  return `<div class="nt-vote">${voteSeg(n.vk, n.vr, cur)}<button type="button" class="btn link small" data-act="voteopen" data-type="${n.vk}" data-id="${esc(n.vr)}">댓글 ›</button></div>`;
-}
 async function vnSync(kind, id, title, info) {
   if (!id || !info) return "";
   const ex = state.notices.find(n => n.vr === id);
@@ -3678,7 +3652,6 @@ document.addEventListener("click", async ev => {
   if (act === "view") { ev.preventDefault(); closeDrawer(); navClose(); if (document.documentElement.classList.contains("am-open")) amOpen(false);
     if (navWide() && b.closest(".nav-i")) { const tb = document.getElementById("tabbar"); tb.classList.add("nohover"); tb.addEventListener("mouseleave", () => tb.classList.remove("nohover"), { once: true }); document.activeElement.blur(); } // 고른 뒤엔 펼친 메뉴 닫기
     return go(b.dataset.v); }
-  if (act === "upgo") { const C = cupState(); C.key = b.dataset.k; C.edit = false; C.set = 1; return go(b.dataset.v); } // 다가오는 일정 카드 → 그 대회 · 교류전
   if (act === "addinj") { document.getElementById(b.dataset.prefix + "-inj").insertAdjacentHTML("beforeend", injRowHtml()); state.dirty = true; return; }
   if (act === "delinj") { b.closest(".inj-row").remove(); state.dirty = true; return; }
   if (act === "ex") return openSheet(b.dataset.n, b.dataset.r, b.dataset.c);
@@ -3948,6 +3921,7 @@ document.addEventListener("click", async ev => {
   if (act === "libcat") { document.querySelectorAll(".lib-cats .chip").forEach(x => x.classList.toggle("on", x === b)); document.getElementById("bx-q").value = ""; document.getElementById("lib").innerHTML = libList(b.dataset.c, ""); return; }
   if (act === "libpick") { document.getElementById("bx-name").value = b.dataset.n; document.getElementById("bx-rx").value = b.dataset.r || ""; document.querySelectorAll(".lib-box").forEach(x => x.classList.toggle("on", x === b)); document.getElementById("bx-rx").focus(); return; }
   if (act === "ntmore") return openNoticeMenu(b.dataset.id);
+  if (act === "ntbody") return b.classList.toggle("open"); // 긴 공지: 세 줄 → 전부
   if (act === "ntpin" || act === "ntdel" || act === "ptdel") {
     if (act !== "ptdel") closeSheet();
     try {
@@ -4914,7 +4888,7 @@ async function pushNudge() {
 }
 // 소개 카드: 앱을 열 때마다 뜨고, '다시 보지 않기'를 누르면 다시 안 뜸(profiles.intro_seen + 이 기기)
 const INTRO = [
-  ["home", "홈", [["오늘", "당일 일정 · 불참 신청"], ["할 일", "미응답 투표"], ["달력", "날짜별 일정"]]],
+  ["home", "홈", [["오늘", "당일 일정 · 불참 신청"], ["공지 · 투표", "팀 공지 · 참석 투표 · 댓글"], ["달력", "날짜별 일정"]]],
   ["schedule", "일정", [["달력", "월별 일정"], ["다가오는 일정", "1주 내 일정 · 참석"], ["일정 관리", "훈련 변경 · 자율 훈련"]]],
   ["record", "훈련", [["훈련 계획", "시간대별 훈련 구성"], ["훈련 노트", "훈련 회고"], ["피지컬", "요일별 운동 처방 · 무게 자동 계산"]]],
   ["video", "영상", [["팀 영상", "경기 영상"], ["일본 고교", "일본 고교 배구 영상"]]],
