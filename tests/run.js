@@ -2386,49 +2386,30 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.ok(hi >= 0 && ui > hi, "비공개 먼저 저장"); assert.strictEqual(r[hi][1].on_, true); assert.strictEqual(r[ui][1].info.height, "");
     clean(a); await a.ctx.close();
   },
-  // 통증 · 부상은 홈 팀 현황 · 지난주 요약에 안 뜸, 본인 피지컬엔 그대로 반영
-  async painhide(b) {
-    const a = await openApp(b, "coach"), p = a.page;
-    const r = await p.evaluate(() => {
-      const pid = activePlayers()[0].id, d = iso(today());
-      (state.painChecks[pid] = state.painChecks[pid] || []).push({ id: "pcx", player_id: pid, date: d, area: "knee", during: 8, morning: 8, rest: true });
-      return { gone: typeof teamStatusHtml + typeof weekSummaryHtml, mods: modsFor(activePlayers()[0]).length };
-    });
-    assert.strictEqual(r.gone, "undefinedundefined", "팀 현황 · 지난주 요약 없음(기록 안 함)");
-    assert.ok(r.mods > 0, "피지컬엔 반영");
-    await a.go("home"); assert.doesNotMatch(await a.text("main"), /쉴 때도 아픔|통증 늘어남/);
-    clean(a); await a.ctx.close();
-  },
-  // 한 달에 한 번 통증 체크: 이번 달 기록 없으면 홈에 · 지금 아픈 곳 칸(지난 상태 채워 둠) · 저장 = 내 통증 갱신 + 체크(아픈 곳 없으면 none → 모든 부위 0)
-  async painmonth(b) {
+  // 부상 · 통증 · 운동 강도 없앰(2026-12-17): 홈 통증 체크 · 설정 부상 · 부원 고치기 통증 · 부상 칸 · 운동 기록 알림 없음, 피지컬은 통증 · 부상 기록과 상관없이 같은 처방
+  async nohealth(b) {
     const DEC = new Date("2026-12-09T10:00:00+09:00");
     const a = await openApp(b, "player", { now: DEC }), p = a.page;
-    await p.evaluate(() => { window.__rpc = []; const o = sb.rpc.bind(sb); sb.rpc = (n, x) => { window.__rpc.push([n, x]); return o(n, x); }; });
     await a.go("home");
-    assert.ok(await p.$(".td-pain"), "이번 달 기록 없으면 뜸");
-    await p.evaluate(() => { state.notices.unshift({ id: "nx", title: "12월 회식", body: "금요일 9시", created: new Date().toISOString(), pinned: false }); render(); }); await p.waitForTimeout(300);
-    assert.ok(await p.evaluate(() => { const n = document.querySelector(".hc .notice"), q = document.querySelector(".td-pain"); return !!n && !!(n.compareDocumentPosition(q) & Node.DOCUMENT_POSITION_FOLLOWING); }), "공지 · 투표 다음");
-    if (process.env.SHOTDIR) await p.screenshot({ path: process.env.SHOTDIR + "/painmonth.png" });
-    await p.click('[data-act="painmonth"]'); await p.waitForTimeout(200);
-    assert.ok(await p.isVisible("#sheet #painMonthForm"), "지금 아픈 곳 칸");
-    assert.ok(await p.isChecked("#pm-knee-on"), "지난 무릎 체크 채워 둠");
-    if (process.env.SHOTDIR) await p.screenshot({ path: process.env.SHOTDIR + "/painmonth-sheet.png" });
-    await p.uncheck("#pm-knee-on"); await p.check("#pm-shoulder-on"); await p.selectOption("#pm-shoulder-d", "2");
-    await p.click('#painMonthForm button[type="submit"]'); await p.waitForTimeout(600);
-    const r = (await p.evaluate(() => window.__rpc)).find(x => x[0] === "update_my_pain");
-    assert.ok(r, "내 통증 갱신"); assert.strictEqual(r[1].pain.knee.d, 0); assert.strictEqual(r[1].pain.shoulder.d, 2);
-    const w = (await a.writes("pain_checks")).filter(x => x[1] === "insert");
-    assert.deepStrictEqual(w.map(x => x[2].area), ["none", "shoulder"], "none 먼저 · 아픈 부위");
-    await p.evaluate(() => openPainMonth(state.myPid));
-    assert.ok(!(await p.isChecked("#pm-knee-on")) && await p.isChecked("#pm-shoulder-on"), "저장한 상태 그대로");
-    await p.uncheck("#pm-shoulder-on");
-    await p.click('#painMonthForm button[type="submit"]'); await p.waitForTimeout(600);
-    assert.strictEqual((await a.writes("pain_checks")).filter(x => x[1] === "insert").at(-1)[2].area, "none", "아픈 곳 없으면 none");
-    const n = await p.evaluate(() => effectiveModules({}, [], { knee: { d: 8, m: 8, r: true } }, [{ area: "knee", date: "2026-12-01", during: 8, morning: 8, rest: true }, { area: "none", date: "2026-12-09", during: 0, morning: 0, rest: false }]).length);
-    assert.strictEqual(n, 0, "없음이면 모든 부위 0");
+    assert.strictEqual(await p.$(".td-pain"), null, "홈 통증 체크 없음");
+    assert.doesNotMatch(await a.text("main"), /통증|부상/);
+    await p.evaluate(() => openSettings()); await p.waitForTimeout(300);
+    assert.strictEqual(await p.$("#mi-inj"), null, "설정 부상 칸 없음");
+    assert.strictEqual(await p.$("#pu-e"), null, "운동 기록 알림 없음");
+    assert.doesNotMatch(await p.evaluate(() => document.body.innerText), /부상|통증|RPE/);
+    assert.strictEqual(await p.evaluate(() => typeof openPainMonth + typeof injuryEditor + typeof painRows + typeof effectiveModules), "undefinedundefinedundefinedundefined");
     clean(a); await a.ctx.close();
-    const c = await openApp(b, "player"); await c.go("home");
-    assert.ok(!(await c.page.$(".td-pain")), "이번 달 기록 있으면 안 뜸");
+    const c = await openApp(b, "coach"), q = c.page;
+    // 가짜 표의 p2: 무릎 통증 · 무릎 재활 중 · 손가락 부상 → 처방은 기록 없는 것과 같음
+    const r = await q.evaluate(() => { const pl = playerOf("p2"), out = [];
+      for (let i = 0; i < 28; i++) { const d = dAdd("2026-10-26", i), x = planOn(pl, d); state.health.p2 = {}; const y = planOn(pl, d); state.health.p2 = undefined;
+        out.push([JSON.stringify(x.blocks) === JSON.stringify(y.blocks), JSON.stringify([x.title, x.notes, x.blocks])]); }
+      return out; });
+    assert.ok(r.every(x => x[0]), "통증 · 부상 기록과 상관없음");
+    assert.ok(r.every(x => !/통증|재활|부상 이력|RPE|발목 테이핑/.test(x[1])), "처방에 통증 · 재활 · RPE 없음");
+    await c.go("roster"); await q.click('[data-act="pedit"][data-pid="p2"]'); await q.waitForTimeout(300);
+    assert.strictEqual(await q.$(".pf-health"), null, "부원 고치기 통증 · 부상 칸 없음");
+    assert.doesNotMatch(await c.text("main"), /통증|부상|발목 다친/);
     clean(c); await c.ctx.close();
   },
   // 홈 투표: 공지와 따로 한 카드 · 공지 다음 · 응답한 투표도 접지 않고 그대로(내 답 보임)
@@ -2634,7 +2615,7 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
       await a.ctx.close();
     }
   },
-  // 노션 훈련 → 훈련 계획: 12/16 주장 글 변환(시작 18:00 · 참여 인원 뺌 · 특이사항 = 목표 · 시간 범위 = 분 · 빈 5분 = 휴식 · 아래 줄 = 드릴) · 날짜 찾기 · 앱에서 부르면 계획 채움 · 노션 계획은 편집 버튼 없음 · 노션 링크 설정
+  // 노션 훈련 → 훈련 계획: 12/16 주장 글 변환 · AI 답 변환(시작 18:00 · 참여 인원 뺌 · 특이사항 = 목표 · 시간 범위 = 분 · 빈 5분 = 휴식 · 아래 줄 = 드릴) · 날짜 찾기 · 앱에서 부르면 계획 채움 · 노션 계획은 편집 버튼 없음 · 노션 링크 설정
   async notion(b) {
     const { toPlan, findDays, parseDate } = await nsParse();
     const plan = toPlan("12월 16일", NS_SRC());
@@ -2652,6 +2633,13 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     // 머리 줄 아래 들여쓴 줄(실제 노션 모양) · 체크리스트 · 공지 글은 블록 아님
     const P2 = (t, ch) => ({ k: "p", r: T(t), ch }), nested = toPlan("훈련", [P2("⏰ 훈련 시간", [P2("19:00~21:00")]), P2("❗특이사항/훈련 목적", [P2("9인제")]), P2("✅ 체크리스트", [{ k: "todo", r: T("식당 예약 (~12/18)") }]), P2("시간: 18:00~20:00"), { k: "ul", r: T("리시브 (19:00~20:00)") }, { k: "ul", r: T("게임 (20:00~21:00)") }]);
     assert.deepStrictEqual([nested.start, nested.goal, nested.blocks.map(x => x.title)], ["19:00", "9인제", ["리시브", "게임"]]);
+    // AI 변환: 원문 글(들여쓰기) · AI 답 → 계획(시각 → 분, 5분 빔 = 휴식, 설명 = 드릴 note, 이상한 답 = null)
+    const { toText, fromAI } = await nsParse();
+    assert.strictEqual(toText([{ k: "ul", r: T("워밍업 (18:00~18:30)"), ch: [{ k: "ul", r: T("맨투맨") }] }, { k: "hr" }]), "- 워밍업 (18:00~18:30)\n  - 맨투맨\n---");
+    const ai = fromAI({ is_training: true, title: "12/16 훈련", goal: "캐치 위주", start: "", blocks: [{ title: "워밍업", start: "18:00", end: "18:30", minutes: 0, drills: [] }, { title: "리시브", start: "18:35", end: "", minutes: 45, drills: [{ name: "3인 캐치", minutes: 0, note: "코트 늦게 열리면 생략" }] }] });
+    assert.deepStrictEqual([ai.title, ai.goal, ai.start, ai.blocks.map(x => [x.title, x.minutes])], [null, "캐치 위주", "18:00", [["워밍업", 30], ["휴식", 5], ["리시브", 45]]]);
+    assert.strictEqual(ai.blocks[2].groups[0].drills[0].note, "코트 늦게 열리면 생략");
+    assert.strictEqual(fromAI({ blocks: "x" }), null);
     for (const role of ["coach", "player"]) {
       const a = await openApp(b, role), p = a.page;
       await nsFakeSync(p, "2026-11-03", plan);
@@ -2663,9 +2651,9 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
       assert.strictEqual(await p.locator('[data-act="predit"]').count(), 0, "노션 계획은 편집 없음");
       clean(a); await a.ctx.close();
     }
-    // 링크 저장 → set_notion_url (관리자 · 주장 · 훈련 담당)
+    // 설정 화면엔 노션 칸 없음 · 링크 저장 함수 set_notion_url 은 남김
     const c = await openApp(b, "coach"), q = c.page;
-    assert.ok((await q.evaluate(() => nsSettingsHtml())).includes("노션 훈련"), "설정 칸");
+    assert.ok(!(await q.evaluate(() => viewSettings())).includes("노션 훈련"), "설정 화면엔 노션 칸 없음(2026-12-17 사용자)");
     await q.evaluate(() => { sb.functions.invoke = async () => ({ data: { changed: 0 } }); document.body.insertAdjacentHTML("beforeend", nsSettingsHtml()); document.getElementById("nsUrl").value = "https://www.notion.so/x-42869527e1a280fea1faec3a360882a5"; document.querySelector('[data-act="nssave"]').click(); });
     await q.waitForTimeout(300);
     assert.deepStrictEqual(await q.evaluate(() => (window.__rpcs || []).filter(r => r[0] === "set_notion_url").map(r => r[1].u)), ["https://www.notion.so/x-42869527e1a280fea1faec3a360882a5"]);
