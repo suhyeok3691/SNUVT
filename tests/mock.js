@@ -35,6 +35,8 @@ for (const t of ["jp_pref_top","jp_sources","jp_results","jp_matches","jp_block_
 db.scout_matches=[{id:"m1",title:"테스트 경기",date:"2026-10-30",team:"A대",opponent:"B대",division:"6",stage:"예선",lineup:{us:{slots:[1,2,3,4,5,6],pos:["S","OH","MB","OP","OH","MB"],libero:[7]},opp:{slots:[11,12,13,14,15,16],pos:["S","OH","MB","OP","OH","MB"],libero:[17]},sets:{1:{rot:1,opp_rot:1,serve:"us"}}}}];
 db.scout_events=[]; db.scout_points=[];
 db.settle_trips=[];db.settle_items=[];
+// 학번: 부원은 본인 것만, 관리자는 모두 (RLS 흉내)
+db.player_sids=role==='coach'?[{player_id:P1,sid:'2023-12345'},{player_id:P2,sid:'2025-54321'}]:[{player_id:P2,sid:'2025-54321'}];
 db.friendlies=[{id:"f1",team_id:"men",date:"2026-11-08",opponent:"연세대",format:"6",start_time:"14:00",end_time:"17:00",vote_to:["p1"]}];
 // 여자부 (다른 팀) 일정 재료 · 우리 팀 훈련에 오는 여자부
 const GUEST_CAL={team:{id:"women",label:"여자부",swap_days:true},events:[],off:["2026-11-09"],times:[{key:"2026-11-12",start:"19:00",end:"21:00"}],fr:["2026-11-05"]};
