@@ -3931,3 +3931,8 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 -- ============ 2026-12-17 부상 · 통증 · 운동 강도(RPE) 기능 없앰 =====
+
+-- 2026-12-17 정규 · 자율 훈련 댓글: vote_comments kind open(자율 훈련 세션 id) · train(정규 훈련 날짜) → ref_id text
+alter table public.vote_comments alter column ref_id type text using ref_id::text;
+alter table public.vote_comments drop constraint vote_comments_kind_check;
+alter table public.vote_comments add constraint vote_comments_kind_check check (kind in ('event', 'friendly', 'open', 'train'));

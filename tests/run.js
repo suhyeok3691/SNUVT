@@ -1225,6 +1225,39 @@ const SUITES = {
     assert.match(r.who, /홍길동<small>10\/17만/);
     clean(c); await c.ctx.close();
   },
+  // 정규 · 자율 훈련 댓글(2026-12-17): 'train'(날짜) · 'open'(세션 id), 달력 줄 '댓글 N' · 출석 변경 창 아래 · 사유는 한 줄 네 칸, 설명 칸은 '기타'만
+  async trcmt(b) {
+    const a = await openApp(b, "player", { now: new Date("2026-11-04T10:00:00+09:00") }), p = a.page;
+    const d = await p.evaluate(() => upcoming("2026-11-10", 14).find(u => !u.open && !u.guest && u.i.slot === "team" && !u.i.teamOff).date);
+    await p.evaluate(async d => { window.__db.vote_comments = [{ id: "t1", kind: "train", ref_id: d, player_id: "p1", body: "공 새로 옴", created_at: "2026-11-03T21:00:00+09:00" }, { id: "t0", kind: "event", ref_id: "e8", player_id: "p1", body: "다른 투표", created_at: "2026-11-03T21:00:00+09:00" }];
+      state.dirty = false; await loadAll(); state.calDay = d; render(); }, d); await p.waitForTimeout(300);
+    assert.strictEqual(await a.text('.cal-detail [data-act="vcopen"]'), "댓글 1");
+    await p.click('.cal-detail [data-act="vcopen"]'); await p.waitForTimeout(300);
+    assert.deepStrictEqual(await p.$$eval("#sheet #vcBox .vc-list li p", l => l.map(x => x.textContent)), ["공 새로 옴"]);
+    await p.fill("#vc-in", "18:20 도착"); await p.press("#vc-in", "Enter"); await p.waitForTimeout(300);
+    { const w = (await a.writes("vote_comments")).at(-1); assert.deepStrictEqual([w[1], w[2].kind, w[2].ref_id, w[2].body], ["insert", "train", d, "18:20 도착"]); }
+    assert.deepStrictEqual(await p.$$eval("#sheet #vcBox .vc-list li p", l => l.map(x => x.textContent)), ["공 새로 옴", "18:20 도착"]);
+    // 내 댓글만 지움, 창은 그대로
+    assert.strictEqual(await p.$$eval("#sheet [data-act=vcdel]", l => l.length), 1);
+    await p.click("#sheet [data-act=vcdel]"); await p.waitForTimeout(200); await p.click('[data-cf="1"]'); await p.waitForTimeout(400);
+    assert.deepStrictEqual(await p.$$eval("#sheet #vcBox .vc-list li p", l => l.map(x => x.textContent)), ["공 새로 옴"]);
+    // 출석 변경 창: 사유 한 줄 네 칸, 메모 칸 없음 · 기타만 설명
+    await p.evaluate(d => openAbsent(d), d); await p.waitForTimeout(300);
+    assert.ok(await p.$("#sheet #vcBox"), "출석 변경 창 아래 댓글");
+    assert.ok(await p.evaluate(() => { const r = [...document.querySelectorAll("#absForm .rsn")].map(x => Math.round(x.getBoundingClientRect().top)); return r.length === 4 && new Set(r).size === 1; }), "사유 한 줄");
+    assert.ok(await p.$("#abs-note[hidden]"), "기타 아니면 설명 칸 숨김");
+    await p.click('#absForm .rsn input[value="sick"]'); await p.click('#absForm button[type="submit"]'); await p.waitForTimeout(400);
+    { const w = (await a.writes("absences")).at(-1)[2]; assert.deepStrictEqual([w.reason, w.note], ["sick", null]); }
+    await p.evaluate(d => openAbsent(d), d); await p.waitForTimeout(300);
+    await p.click('#absForm .rsn input[value="etc"]'); await p.waitForTimeout(100);
+    assert.ok(!(await p.$("#abs-note[hidden]")), "기타면 설명 칸");
+    await p.fill("#abs-note", "가족 행사"); await p.click('#absForm button[type="submit"]'); await p.waitForTimeout(400);
+    { const w = (await a.writes("absences")).at(-1)[2]; assert.deepStrictEqual([w.reason, w.note], ["etc", "가족 행사"]); }
+    // 자율 훈련 투표 창에도 댓글
+    const oid = await p.evaluate(() => (Object.values(state.opens).flat().find(o => o.date >= "2026-11-04") || {}).id);
+    if (oid) { await p.evaluate(id => { closeSheet(); openVote("open", id); }, oid); await p.waitForTimeout(300); assert.ok(await p.$('#voteForm #vcBox[data-type="open"]'), "자율 훈련 댓글"); }
+    clean(a); await a.ctx.close();
+  },
   // 늦참 · 조퇴(2026-12-11): 정규 훈련 · 대회 투표에 늦참 · 조퇴 + 시각(필수) · 사유 → 출석률은 참, 늦참 · 조퇴 횟수 따로 · 오늘 출석 "19:30 도착" · 부원은 시각만(사유 X)
   async latevote(b) {
     { // 360px 휴대폰: 홈 투표(네 칸 포함)가 화면 밖으로 안 나감
