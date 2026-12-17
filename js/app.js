@@ -1783,8 +1783,8 @@ function loadScript(src) {
 const seasonRange = () => { const t = iso(today()), y = Number(t.slice(0, 4)), m = Number(t.slice(5, 7)), sy = m >= 3 ? y : y - 1; return { t, sy, from: `${sy}-03-01`, to: `${sy + 1}-02-28` }; };
 const addBtn = (form, label) => `<button class="btn add" type="button" data-act="addform" data-f="${form}">+ ${label}</button>`;
 function viewSeason() {
-  // 새 틀: 달력을 크게 먼저, 다가오는 일정은 1주만 짧게 (2주 목록이 화면을 너무 차지해서)
-  const n = 7, wk = "1주";
+  // 달력 먼저, 다가오는 일정은 2주(줄은 촘촘하게)
+  const n = 14, wk = "2주";
   const { t } = seasonRange(), me = playerOf(state.myPid), l = upcomingAll(t, n, me, true);
   const list = `<section class="sec sched-list"><h3>다가오는 일정 <span class="small muted">${wk}</span></h3>${l.length ? agendaHtml(l) : emptyLine(`${wk} 안에 일정 없음`)}</section>`, cal = `<section class="sec sched-cal">${calHtml(me)}</section>`;
   return `<div class="sched-cols">${cal + list}</div>`;
@@ -2121,14 +2121,14 @@ const openLabel = o => ["자율 훈련", o.joint ? "남녀 합동" : "", o.start
 // 2주 안 전체 일정: 훈련·자율·교류전·OB전 + 대회·트라이아웃 + 교내 대회 (날짜순)
 function upcomingAll(from, n, me, raw) {
   const to = dAdd(from, n - 1), out = upcoming(from, n).map(x => ({ d: x.date, o: 1, html: attendLi(x, me) }));
-  const row = (d, k, label, sub, side) => `<li><div class="at-when"><b>${longDate(parseD(d))}</b><span class="small"><i class="dot k-${k}"></i>${esc(label)}${sub ? ` <span class="muted">${esc(sub)}</span>` : ""}</span></div><div class="at-side">${side || ""}</div></li>`;
+  const row = (d, k, label, sub, side, more) => `<li><div class="at-when"><b>${longDate(parseD(d))}</b><span class="small"><i class="dot k-${k}"></i>${esc(label)}${sub ? ` <span class="muted">${esc(sub)}</span>` : ""}</span>${more || ""}</div><div class="at-side">${side || ""}</div></li>`;
   for (const e of normEvents(events())) if (e.id && ["major", "minor", "tryout"].includes(e.kind) && e.end >= from && e.start <= to) {
     const d = e.dates ? evNext(e, from) : e.start >= from ? e.start : from, v = me && evVotesOf("event", e.id)[me.id], vote = e.kind !== "tryout" && me && !me.military && frIn(e, me.id);
     out.push({ d, o: 0, html: row(d, e.kind === "tryout" ? "try" : "match", e.name, [evWhen(e, () => ""), evTime(e), e.region].filter(Boolean).join(" · "), vote ? voteBtn("event", e.id, vCur(v)) : "") });
   }
   for (const e of normEvents(events())) if (e.id && e.kind === "party" && e.end >= from && e.start <= to) {
     const d = e.start >= from ? e.start : from, v = me && evVotesOf("event", e.id)[me.id], vote = me && !me.military && frIn(e, me.id);
-    out.push({ d, o: 0, html: row(d, "party", e.name, [evWhen(e, () => ""), evTime(e)].filter(Boolean).join(" · "), vote ? voteBtn("event", e.id, vCur(v)) : `<button type="button" class="btn link small" data-act="voteopen" data-type="event" data-id="${esc(e.id)}">›</button>`) });
+    out.push({ d, o: 0, html: row(d, "party", e.name, [evWhen(e, () => ""), evTime(e)].filter(Boolean).join(" · "), vote ? voteBtn("event", e.id, vCur(v)) : `<button type="button" class="btn link small" data-act="voteopen" data-type="event" data-id="${esc(e.id)}">›</button>`, voteCnt("event", e.id)) });
   }
   for (const c of state.cups || []) for (const d of cupDays(c)) if (d >= from && d <= to) {
     const ms = c.matches.filter(m => m.date === d), r = myRefs(c).find(x => x.m.date === d);
@@ -2787,13 +2787,20 @@ function voteItems() {
   return out.sort((a, b) => a.d.localeCompare(b.d));
 }
 // 참·불참 숫자·명단은 일정·출석 담당과 관리자만 바로 보고, 일반 부원은 투표 창을 열어야 보임
-const seeVotes = () => can("schedule") || can("attend");
+// 팀 행사는 부원 모두 숫자 · 명단 봄(2026-12-17)
+const seeVotes = (kind, id) => can("schedule") || can("attend") || isParty(kind, id);
+// 참 · 늦참 · 조퇴 · 불참 · 미응답 숫자(누르면 투표 창 명단)
+function voteCnt(kind, id) {
+  const vs = evVotesOf(kind, id), ps = votersOf(kind, id), c = { go: 0, late: 0, early: 0, no: 0, none: 0 };
+  for (const p of ps) { const v = vs[p.id]; c[!v ? "none" : !v.going ? "no" : PART[v.mode] ? v.mode : "go"]++; }
+  return `<button type="button" class="ev-cnt vc-sm" data-act="voteopen" data-type="${kind}" data-id="${esc(id)}"><span class="c-go">참 ${c.go}</span>${c.late ? `<span class="c-part">늦참 ${c.late}</span>` : ""}${c.early ? `<span class="c-part">조퇴 ${c.early}</span>` : ""}<span class="c-no">불참 ${c.no}</span><span class="muted">미응답 ${c.none}</span></button>`;
+}
 function voteBox(kind, id) {
   const vs = evVotesOf(kind, id), ps = votersOf(kind, id), mine = state.myPid ? vs[state.myPid] : null, f = vTgt(kind, id);
-  if (f && f.to && !seeVotes() && !f.to.includes(state.myPid)) return `<div class="ev-vote"><span class="small muted">투표 대상: 지정 ${f.to.length}명 (나는 대상 아님)</span></div>`;
+  if (f && f.to && !seeVotes(kind, id) && !f.to.includes(state.myPid)) return `<div class="ev-vote"><span class="small muted">투표 대상: 지정 ${f.to.length}명 (나는 대상 아님)</span></div>`;
   const yes = ps.filter(p => vs[p.id] && vs[p.id].going).length, no = ps.filter(p => vs[p.id] && !vs[p.id].going).length, none = ps.length - yes - no;
   // 명단은 투표 창에서 (목록에는 숫자만)
-  if (!seeVotes()) return state.myPid ? `<div class="ev-vote">${voteBtn(kind, id, vCur(mine))}</div>` : "";
+  if (!seeVotes(kind, id)) return state.myPid ? `<div class="ev-vote">${voteBtn(kind, id, vCur(mine))}</div>` : "";
   return `<div class="ev-vote">${f && f.to ? `<span class="chip">지정 ${f.to.length}명</span>` : ""}${state.myPid && frIn(f, state.myPid) ? voteBtn(kind, id, vCur(mine)) : ""}<button type="button" class="ev-cnt" data-act="voteopen" data-type="${kind}" data-id="${esc(id)}"><span class="c-go">참 ${yes}</span><span class="c-no">불참 ${no}</span><span class="muted">미응답 ${none}</span></button></div>`;
 }
 // 투표 창 아래 명단: 참 · 불참(사유는 일정 담당만) · 미응답
@@ -2803,13 +2810,14 @@ function voteWhoHtml(type, id) {
   if (type === "cup") { const [cid, d] = id.split("|"), c = cupById(cid); if (!c) return "";
     const av = Object.values(availOf(c, d)).sort((a, b) => a.name.localeCompare(b.name, "ko")); go = av.filter(v => v.going).map(v => ({ n: v.name, t: v.team })); no = av.filter(v => !v.going).map(v => ({ n: v.name, t: v.team, r: rs(v) })); }
   else { const ps = sortedPlayers().filter(p => !p.military);
-    if (type === "open") { const o = Object.values(state.opens).flat().find(x => x.id === id) || { votes: {} }; go = ps.filter(p => o.votes[p.id] === true).map(p => ({ n: p.name, r: partTxt((o.part || {})[p.id]) })); no = ps.filter(p => o.votes[p.id] === false).map(p => ({ n: p.name })); none = ps.filter(p => o.votes[p.id] === undefined).map(p => ({ n: p.name }));
-      for (const x of jointOther(o)) (x.going ? go : no).push({ n: x.name, t: x.team, r: x.going ? partTxt(x) : "" }); }
-    else { const vs = evVotesOf(type, id), ps2 = votersOf(type, id); go = ps2.filter(p => vs[p.id] && vs[p.id].going).map(p => { const v = vs[p.id], some = vCur(v) === "some"; return { n: p.name, r: [partTxt(v), some ? v.days.map(d => md(parseD(d))).join(" · ") + "만" : "", v.mode || some ? rs(v) : ""].filter(Boolean).join(" · ") }; }); no = ps2.filter(p => vs[p.id] && !vs[p.id].going).map(p => ({ n: p.name, r: rs(vs[p.id]) })); none = ps2.filter(p => !vs[p.id]).map(p => ({ n: p.name })); } }
+    if (type === "open") { const o = Object.values(state.opens).flat().find(x => x.id === id) || { votes: {} }; go = ps.filter(p => o.votes[p.id] === true).map(p => ({ n: p.name, m: ((o.part || {})[p.id] || {}).mode, r: partTxt((o.part || {})[p.id]) })); no = ps.filter(p => o.votes[p.id] === false).map(p => ({ n: p.name })); none = ps.filter(p => o.votes[p.id] === undefined).map(p => ({ n: p.name }));
+      for (const x of jointOther(o)) (x.going ? go : no).push({ n: x.name, t: x.team, m: x.going ? x.mode : "", r: x.going ? partTxt(x) : "" }); }
+    else { const vs = evVotesOf(type, id), ps2 = votersOf(type, id); go = ps2.filter(p => vs[p.id] && vs[p.id].going).map(p => { const v = vs[p.id], some = vCur(v) === "some"; return { n: p.name, m: v.mode, r: [partTxt(v), some ? v.days.map(d => md(parseD(d))).join(" · ") + "만" : "", v.mode || some ? rs(v) : ""].filter(Boolean).join(" · ") }; }); no = ps2.filter(p => vs[p.id] && !vs[p.id].going).map(p => ({ n: p.name, r: rs(vs[p.id]) })); none = ps2.filter(p => !vs[p.id]).map(p => ({ n: p.name })); } }
   const me = (playerOf(state.myPid) || {}).name;
   const chip = x => `<span class="who-c ${x.n === me ? "me" : ""}">${x.t === "women" ? "<em>여</em>" : x.t === "men" && (type === "cup" || type === "open") ? "<em>남</em>" : ""}${esc(x.n)}${x.r ? `<small>${esc(x.r)}</small>` : ""}</span>`;
   const grp = (cls, lab, l) => l.length ? `<div class="who-g ${cls}"><b>${lab} ${l.length}</b><div>${l.map(chip).join("")}</div></div>` : "";
-  return `<div class="vote-who">${grp("go", "참", go)}${grp("no", "불참", no)}${grp("none", "미응답", none)}${!go.length && !no.length && !none.length ? `<p class="small muted">투표 없음</p>` : ""}</div>`;
+  const late = go.filter(x => x.m === "late"), early = go.filter(x => x.m === "early"); go = go.filter(x => !PART[x.m]);
+  return `<div class="vote-who">${grp("go", "참", go)}${grp("go part", "늦참", late)}${grp("go part", "조퇴", early)}${grp("no", "불참", no)}${grp("none", "미응답", none)}${!go.length && !late.length && !early.length && !no.length && !none.length ? `<p class="small muted">투표 없음</p>` : ""}</div>`;
 }
 // 관리자: 승인 대기는 홈 맨 위에 작게
 function pendingHtml() {
