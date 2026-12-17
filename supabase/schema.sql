@@ -3916,5 +3916,5 @@ begin
   return n;
 end $$;
 revoke all on function private.vote_remind() from public, anon, authenticated;
--- 예약 작업은 push 함수(kind remind) 배포 뒤에 켬:
--- select cron.schedule('vote-remind-10m', '*/10 * * * *', $$select private.vote_remind();$$);
+-- push 함수 v7(kind remind) 배포 뒤 켬(2026-12-17, 사용자 승인):
+select cron.schedule('vote-remind-10m', '*/10 * * * *', $$select private.vote_remind();$$);
