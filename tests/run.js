@@ -886,6 +886,16 @@ const SUITES = {
       await a.ctx.close();
     }
   },
+  // 일본 고교 모으는 채널: 꺼진 채널(off_at = 살아 있는 영상 0개 · 없어진 채널)은 목록 · 개수에서 빠짐 (2026-12-18)
+  async jpsrcoff(b) {
+    const a = await openApp(b, "coach"), p = a.page;
+    await p.evaluate(() => { window.__db.jp_sources.push({ id: "c1", kind: "channel", ref: "@c1", label: "살아있는채널", role: "match", full_done: true }, { id: "c2", kind: "channel", ref: "@c2", label: "빈채널", role: "match", full_done: true, off_at: "2026-10-30T00:00:00Z" }); });
+    await a.go("jp"); await p.waitForTimeout(400);
+    await p.evaluate(() => { const d = document.querySelector(".jp-src"); if (d) d.open = true; });
+    const t = await a.text(".jp-src");
+    assert.match(t, /모으는 채널 1/); assert.match(t, /살아있는채널/); assert.doesNotMatch(t, /빈채널/);
+    await a.ctx.close();
+  },
   // 일본 고교 대회 탭: 거르기 하나(휴대폰 = 아래 창) · 전국 대회 | 현 예선 · 현 예선은 지역별 현 목록 → 현 화면 (2026-12-17)
   async jpyosen(b) {
     const a = await openApp(b, "coach"), p = a.page;
@@ -1367,6 +1377,8 @@ const SUITES = {
     await p.evaluate(d => openAbsent(d), d); await p.waitForTimeout(300);
     await p.click('#absForm .rsn input[value="etc"]'); await p.waitForTimeout(100);
     assert.ok(!(await p.$("#abs-note[hidden]")), "기타면 설명 칸");
+    { const n = (await a.writes("absences")).length; await p.click('#absForm button[type="submit"]'); await p.waitForTimeout(300); assert.strictEqual((await a.writes("absences")).length, n, "기타는 설명 없으면 안 냄"); }
+    assert.deepStrictEqual(await p.$$eval("#absForm .rsn span", l => l.map(x => x.textContent)), ["수업", "시험", "부상", "기타"]);
     await p.fill("#abs-note", "가족 행사"); await p.click('#absForm button[type="submit"]'); await p.waitForTimeout(400);
     { const w = (await a.writes("absences")).at(-1)[2]; assert.deepStrictEqual([w.reason, w.note], ["etc", "가족 행사"]); }
     // 자율 훈련 투표 창에도 댓글
@@ -1424,7 +1436,7 @@ const SUITES = {
       state.dirty = false; await loadAll();
       const x = attRows("last").rows.find(y => y.p.id === "p2");
       return { today: todayAbsHtml(), go: x.go, no: x.no, early: x.early, n: x.n, who: (openAttWho("2026-11-04"), document.querySelector("#sheet .vote-who").innerText) + (closeSheet(), "") }; });
-    assert.match(r.today, /홍길동[^]*19:30 도착[^]*수업·시험/); assert.doesNotMatch(r.today, /불참 1/);
+    assert.match(r.today, /홍길동[^]*19:30 도착[^]*수업/); assert.doesNotMatch(r.today, /불참 1/);
     assert.deepStrictEqual([r.go, r.no, r.early], [r.n, 0, 1], "조퇴도 참");
     assert.match(r.who, /홍길동\s*19:30 도착/);
     await c.go("report"); await q.click('[data-act="attper"][data-k="last"]'); await q.waitForTimeout(200);
@@ -1455,7 +1467,7 @@ const SUITES = {
       db.absences = [{ id: "ab1", player_id: "p2", date: x.date, reason: "class", note: "" }];
       state.dirty = false; await loadAll();
       return attendLi(upcoming(iso(today()), 14).find(u => u.date === x.date && !u.open && !u.guest), playerOf("p1")); });
-    assert.match(h, /홍길동/); assert.match(h, /수업·시험/);
+    assert.match(h, /홍길동/); assert.match(h, /수업/);
     clean(c); await c.ctx.close();
   },
   // 정규 훈련 직접 투표(2026-12-21 주부터): 기본 참 없음 · 홈 투표 줄 네 칸 · 참 = mode in 바로 저장 · 불참은 창 · 열림 = 전 주 마지막 훈련 끝(없으면 전 주 월요일) · 출석률 미응답 · 마감 뒤 참도 사유
@@ -1578,7 +1590,7 @@ const SUITES = {
       db.events.push({ id: "e9", name: "가을배", kind: "minor", start_date: "2026-10-18", end_date: "2026-10-18" });
       const td = attSessions("2026-10-01", "2026-10-31").filter(s => s.k === "team").map(s => s.d);
       db.absences = [{ id: "ab1", player_id: "p2", date: td[0], reason: "class", note: "" }, { id: "ab2", player_id: "p2", date: td[1], reason: "sick", note: "" }];
-      db.event_votes = [{ kind: "event", ref_id: "e9", player_id: "p1", going: true }, { kind: "event", ref_id: "e9", player_id: "p2", going: false, reason: "personal" }];
+      db.event_votes = [{ kind: "event", ref_id: "e9", player_id: "p1", going: true }, { kind: "event", ref_id: "e9", player_id: "p2", going: false, reason: "personal", note: "가족 행사" }];
       await loadAll(); });
     await a.go("report"); await p.waitForTimeout(300);
     assert.ok(await p.$(".att"), "출석률 칸");
@@ -1600,7 +1612,8 @@ const SUITES = {
     await p.click('[data-act="attkind"][data-k="all"]'); await p.waitForTimeout(200);
     await p.click('[data-act="attrow"][data-pid="p2"]'); await p.waitForTimeout(200);
     assert.strictEqual(await p.$$eval(".att-miss > div", l => l.length), 3, "빠진 날 3줄");
-    assert.ok(/가을배/.test(await a.text(".att-miss")) && /수업·시험/.test(await a.text(".att-miss")), "빠진 날 이름 · 사유");
+    assert.ok(/가을배/.test(await a.text(".att-miss")) && /수업/.test(await a.text(".att-miss")), "빠진 날 이름 · 사유");
+    assert.match(await a.text(".att-miss"), /기타 · 가족 행사/, "예전 개인 사정 = 기타 · 적은 설명");
     if (process.env.SHOTDIR) await p.screenshot({ path: path.join(process.env.SHOTDIR, "attrate.png"), fullPage: true });
     // 자율 훈련은 따로: 전체 · 정규 훈련에 안 들어감 · 참여 횟수 / 열린 횟수 · 안 간 날은 빠진 날 아님
     await p.evaluate(async () => { const db = window.__db; db.open_sessions = [{ id: "o8", date: "2026-10-06", start_time: "19:00", end_time: "21:00" }, { id: "o9", date: "2026-10-13", start_time: "19:00", end_time: "21:00" }];
