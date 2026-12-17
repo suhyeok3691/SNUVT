@@ -5,6 +5,7 @@ import { fromAI, toText } from "./parse.js";
 const KEY = Deno.env.get("ANTHROPIC_API_KEY") || "";
 const MODEL = Deno.env.get("NOTION_AI_MODEL") || "claude-opus-5-5";
 export const aiOn = () => !!KEY;
+export let aiErr = ""; // 마지막 실패 이유(키 값은 안 담김) → 함수 응답 teams[].ai
 const client = KEY ? new Anthropic({ apiKey: KEY, maxRetries: 1, timeout: 60e3 }) : null;
 
 const str = { type: "string" }, int = { type: "integer" };
@@ -34,6 +35,7 @@ export async function aiPlan(title: string, src: any[], dateStart: number | null
   const text = toText(src);
   if (!text.trim()) return null;
   try {
+    aiErr = "";
     const r = await client.beta.messages.create({
       model: MODEL,
       max_tokens: 8000,
@@ -44,14 +46,16 @@ export async function aiPlan(title: string, src: any[], dateStart: number | null
       messages: [{ role: "user", content: `제목: ${title || ""}\n\n${text}` }],
     // deno-lint-ignore no-explicit-any
     } as any);
-    if (r.stop_reason !== "end_turn") return null;
+    if (r.stop_reason !== "end_turn") { aiErr = "stop " + r.stop_reason; return null; }
     // deno-lint-ignore no-explicit-any
     const t = (r.content as any[]).filter((b) => b.type === "text").map((b) => b.text).join("");
     const o = JSON.parse(t);
     if (!o.is_training) return { title: null, goal: null, blocks: [], start: null };
     return fromAI(o, dateStart);
   } catch (e) {
-    console.error("notion ai", String((e as Error).message || e));
+    // deno-lint-ignore no-explicit-any
+    const x = e as any; aiErr = `${x.status || ""} ${String(x.message || e).slice(0, 200)}`.trim();
+    console.error("notion ai", aiErr);
     return null;
   }
 }

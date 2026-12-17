@@ -251,7 +251,7 @@ function ctPad(m, ev) {
 function ctBy(e) {
   const me = e.author && e.author === uid(), nm = me ? ((playerOf(state.myPid) || {}).name || "나") : (((sc().authors || {})[e.match_id] || {})[e.author] || "");
   const d = e.created_at ? new Date(e.created_at) : null, p2 = n => String(n).padStart(2, "0");
-  return [nm, d && !isNaN(d) ? `${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}` : ""].filter(Boolean).join(" · ");
+  return [nm, d && !isNaN(d) ? `${d.getMonth() + 1}/${d.getDate()} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}` : ""].filter(Boolean).join(" · ");
 }
 function ctLabel(e) {
   const m = scMatch(), a = CT_ACT[e.action], who = ctRos(m, e.side) ? (() => { const p = playerOf(e.player_id); return p ? `${pNo(p)}${esc(p.name)}` : SNU_NAME; })() : `${esc(ctTN(m, e.side))} #${e.opp_no ?? "?"}${(n => n ? ` ${esc(n)}` : "")(e.opp_no != null ? ctName(e.side, e.opp_no).nm : "")}`;
