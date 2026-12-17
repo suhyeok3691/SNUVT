@@ -89,6 +89,30 @@ const SUITES = {
       await a.ctx.close();
     }
   },
+  // 작은 버튼 통일(2026-12-17): 목록 · 고정 · 접기 같은 보조 버튼 = 연파랑 알약 하나, 뒤로는 왼쪽 · 나머지 오른쪽 (사진: SHOTDIR, TAG=before|after)
+  async smallbtn(b) {
+    const dir = process.env.SHOTDIR, tag = process.env.TAG || "after";
+    for (const [w, k] of [[390, "m"], [1200, "d"]]) {
+      let a = await openApp(b, "coach", { width: w, height: 844, fonts: !!dir }), p = a.page;
+      await a.go("scout"); await p.click('[data-act="scopen"][data-id="m1"]'); await p.waitForTimeout(600);
+      await p.evaluate(() => { scMatch().yt = "https://youtu.be/abcdefghijk"; render(); }); await p.waitForTimeout(500);
+      assert.ok(await p.$('#dock [data-act="dockpin"]'), "영상 띠 버튼");
+      const st = await p.$eval('[data-act="scback"]', e => { const c = getComputedStyle(e); return { bg: c.backgroundColor, r: parseFloat(c.borderTopLeftRadius), h: e.offsetHeight, t: e.textContent.trim() }; });
+      if (tag === "after") { assert.notStrictEqual(st.bg, "rgba(0, 0, 0, 0)", "보조 버튼 바탕 있음"); assert.ok(st.r >= 14, "알약 둥글기"); assert.strictEqual(st.t, "목록", "‹ 글자 대신 화살표 아이콘"); }
+      if (dir) await p.screenshot({ path: `${dir}/${tag}-${k}-scout.png`, clip: { x: 0, y: 0, width: w, height: k === "m" ? 560 : 420 } });
+      if (dir && k === "m") { await p.emulateMedia({ colorScheme: "dark" }); await p.waitForTimeout(200); await p.screenshot({ path: `${dir}/${tag}-${k}-scout-dark.png`, clip: { x: 0, y: 0, width: w, height: 560 } }); await p.emulateMedia({ colorScheme: "light" }); }
+      if (dir && k === "m") await p.screenshot({ path: `${dir}/${tag}-${k}-scout-full.png`, fullPage: true });
+      clean(a); await a.ctx.close(); a = await openApp(b, "coach", { width: w, height: 844, fonts: !!dir }); p = a.page;
+      await a.go("cup"); await p.click('[data-act="cupopen"][data-k="event:e1"]'); await p.waitForTimeout(500);
+      if (dir) await p.screenshot({ path: `${dir}/${tag}-${k}-cup.png`, clip: { x: 0, y: 0, width: w, height: 520 } });
+      clean(a); await a.ctx.close(); a = await openApp(b, "coach", { width: w, height: 844, fonts: !!dir }); p = a.page;
+      await a.go("roster"); await p.click('[data-act="pedit"][data-pid="p2"]'); await p.waitForTimeout(500);
+      if (dir) await p.screenshot({ path: `${dir}/${tag}-${k}-roster.png`, clip: { x: 0, y: 0, width: w, height: 420 } });
+      clean(a); await a.ctx.close(); a = await openApp(b, "coach", { width: w, height: 844, fonts: !!dir }); p = a.page;
+      await a.go("season"); await p.waitForTimeout(300); const e = await p.$('[data-act="editevent"]'); if (e) { await e.click(); await p.waitForTimeout(400); if (dir) await p.screenshot({ path: `${dir}/${tag}-${k}-sheet.png` }); }
+      clean(a); await a.ctx.close();
+    }
+  },
   // 웹 편집 화면 사진 (SHOTDIR 있을 때만): 훈련 계획 편집 · 부원 고치기 · 일정 관리 · 정산
   async shotsedit(b) {
     const dir = process.env.SHOTDIR; if (!dir) return;

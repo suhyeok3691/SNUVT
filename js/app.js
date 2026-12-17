@@ -1116,7 +1116,7 @@ function viewJp() {
     const prefsOf = i => Object.keys(JP_PREF).filter(pf => JP_PREF[pf][1] === i);
     const inPref = pf => list.filter(s => s.pref === pf);
     const top = l => l.slice(0, 3).map(s => esc(s.name_ko)).join(" · ");
-    const back = (act, v, lab) => `<button class="btn link small" type="button" data-act="${act}" data-v="${v}">‹ ${lab}</button>`;
+    const back = (act, v, lab) => `<button class="btn link small back" type="button" data-act="${act}" data-v="${v}">${lab}</button>`;
     let inner;
     if (J.pref && JP_PREF[J.pref]) {
       const l = inPref(J.pref), reg = JP_PREF[J.pref][1];
@@ -1191,7 +1191,7 @@ function jpSchoolPage(s) {
   const nat = ["haruko", "ih", "kokutai"].includes(sel);
   const secs = sel === "old" || !nat && !["kokutai", "sakura", "block"].includes(sel) ? [["", curL]] : jpRoundSections(curL, nat, sel);
   const q = s.name_ja.replace(/高校$/, "");
-  return `<section class="sec"><div class="row"><button class="btn link small" type="button" data-act="jpback">‹ 목록</button></div>
+  return `<section class="sec"><div class="row"><button class="btn link small back" type="button" data-act="jpback">목록</button></div>
     <div class="jp-head"><h2 class="dyn">${esc(s.name_ko)}</h2><span class="small muted">${esc(s.name_ja)} · ${JP_PREF[s.pref] ? JP_PREF[s.pref][0] : esc(s.pref)}${s.gender === "w" ? " · 여자부" : s.gender === "mw" ? " · 남녀" : ""}</span></div>
     ${(() => { const gs = s.gender === "mw" ? ["m", "w"] : [s.gender], two = gs.length > 1;
       const hs = gs.flatMap(g => ((jpRank(s.id, g) || {}).hist || []).map(h => ({ ...h, g }))).sort((a, b) => b.y - a.y || b.l - a.l);
@@ -1726,7 +1726,7 @@ function viewIntake() {
   const p = pid ? { id: pid, ...state.players[pid] } : {};
   const h = (pid && state.health[pid]) || {};
   const opt = (v, cur) => `value="${v}" ${String(cur ?? "") === String(v) ? "selected" : ""}`;
-  return `<div class="intake-wrap"><section class="sec"><div class="row"><button class="btn link small" type="button" data-act="view" data-v="roster">‹ 부원</button></div><h2 class="dyn">${pid ? esc(p.name) : "새 선수"}</h2></section>
+  return `<div class="intake-wrap"><section class="sec"><div class="row"><button class="btn link small back" type="button" data-act="view" data-v="roster">부원</button></div><h2 class="dyn">${pid ? esc(p.name) : "새 선수"}</h2></section>
   <section class="intake-one">
     <div class="sec">
       <form class="f panel" id="playerForm" data-pid="${esc(pid || "")}">
@@ -2290,7 +2290,7 @@ function viewScout() {
   if (!m) return scoutList();
   const ev = S.events[m.id];
   if (!ev) scoutEvents(m.id);
-  return `<section class="sec sc-page"><div class="sc-top"><button class="btn link small" type="button" data-act="scback">‹ 목록</button>
+  return `<section class="sec sc-page"><div class="sc-top"><button class="btn link small back" type="button" data-act="scback">목록</button>
       <span class="row nowrap">${can("analysis") ? `<button class="btn link small" type="button" data-act="scedit" data-id="${esc(m.id)}">경기 정보</button>` : ""}</span></div>
     <div class="sc-title"><b>${esc(m.title)}</b><span class="small muted">${scMeta(m)}</span></div>
     ${m.yt || m.vod ? "" : `<p class="small muted">영상 링크 없음</p>`}${scVodHtml(m)}
@@ -3004,7 +3004,7 @@ function cupPage(x) {
       sets = tabs + (x.kind === "friendly" ? setMembers(x, d, can("schedule")) : "") + (x.fmt === "9" ? `<h4 class="cup-sub">서브 타순</h4>${serveSheet(x, d, can("schedule"))}` : "") + (six ? lineup6(x, d, L[C.set - 1], can("schedule")) : "");
     }
   }
-  return `<section class="sec"><div class="row"><button class="btn link small" type="button" data-act="cupback">‹ 목록</button></div>
+  return `<section class="sec"><div class="row"><button class="btn link small back" type="button" data-act="cupback">목록</button></div>
     <div class="jp-head"><h2 class="dyn">${esc(x.name)}</h2><span class="small muted">${esc(x.when)} · ${x.fmt === "9" ? "9인제" : "6인제"}</span>${(f => f.length ? `<span class="ev-file-list">${f.map((y, i) => `<button type="button" class="btn link small" data-act="evfile" data-p="${esc(y.path)}">${esc(evFileLab(f, i))}</button>`).join("")}</span>` : "")(x.kind === "event" ? ((normEvents(events()).find(e => e.id === x.id) || {}).files || []) : [])}${(c => c || can("schedule") ? `<span class="ev-acts">${c}${can("schedule") ? `<button class="btn link small" type="button" data-act="edit${x.kind}" data-id="${esc(x.id)}">수정</button>` : ""}</span>` : "")(x.kind === "event" ? evCutBox(x.id) : "")}</div>
     <div class="panel">${vcInfo(x.kind, x.id) ? `<p class="vote-info">${esc(vcInfo(x.kind, x.id))}</p>` : ""}${voteBox(x.kind, x.id)}</div>
     <section class="panel sec"><div class="sec-head"><h3>엔트리</h3>${can("schedule") && !C.edit ? `<button class="btn small" type="button" data-act="cupedit">선정</button>` : ""}</div>${entry}</section>

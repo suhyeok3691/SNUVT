@@ -118,7 +118,7 @@ function scoutReport() {
   const R = rpS(), r = rpCur(); if (!r) { R.open = null; return scoutList(); }
   const S = sc(); if (S.all !== true) { scoutAll(); return loaderHtml(); }
   const ed = rpCanEdit(), D = rpData(r), { t, msAll, ms, te, nSets, posVotes, posOf, nos, rowOf, team, lm, lside, setter, ace, order, svTop, pinch, rstat, gS, gC, stS, stC, opts, rec, hole, our } = D;
-  const head = `<div class="sc-top"><button class="btn link small" type="button" data-act="rpback">‹ 리포트</button><span class="row nowrap"><button class="btn link small" type="button" data-act="rpppt">PPT 만들기</button><button class="btn link small" type="button" data-act="rpprint">인쇄</button></span></div>`;
+  const head = `<div class="sc-top"><button class="btn link small back" type="button" data-act="rpback">리포트</button><span class="row nowrap"><button class="btn link small" type="button" data-act="rpppt">PPT 만들기</button><button class="btn link small" type="button" data-act="rpprint">인쇄</button></span></div>`;
   const title = ed ? `<input class="rp-title" data-rk="__title" maxlength="80" value="${esc(r.title || "")}" aria-label="리포트 이름">` : `<h2 class="rp-title">${esc(r.title || t + " 분석")}</h2>`;
   const per = `${r.date_from ? shortDate(parseD(r.date_from)) : "처음"} ~ ${r.date_to ? shortDate(parseD(r.date_to)) : "지금"}`;
   const range = ed ? `<div class="rp-range"><label class="fl">시작<input type="date" data-rf="date_from" value="${esc(r.date_from || "")}"></label><label class="fl">끝<input type="date" data-rf="date_to" value="${esc(r.date_to || "")}"></label>

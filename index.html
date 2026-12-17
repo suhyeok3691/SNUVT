@@ -2590,6 +2590,23 @@ i.dot.k-party { background: var(--blue); }
 .dtp-days .sel, .dtp-days .sel:hover:not(:disabled) { background: var(--fill); color: #fff; box-shadow: none; }
 .dtp-foot { border-top: 0; padding-top: 4px; }
 .dtp-band { border-radius: 12px; }
+/* 2026-12-17 작은 보조 버튼 통일: 목록 · 고정 · 접기 · 수정 · 닫기 등 = 연파랑 알약 하나, 뒤로 = 왼쪽 화살표 알약 */
+:root[data-ui="soft"] .btn.link.small, :root[data-ui="soft"] .btn.link[data-act$="close"], :root[data-ui="soft"] .btn.link[data-act="qpcancel"], :root[data-ui="soft"] .btn.link[data-act="runback"] {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 30px; padding: 4px 12px; border-radius: 999px;
+  background: var(--blue-soft); border: 0; color: var(--blue); font-size: 13px; font-weight: 650; line-height: 1.2; text-decoration: none; white-space: nowrap; }
+:root[data-ui="soft"] .btn.link.small:hover, :root[data-ui="soft"] .btn.link[data-act$="close"]:hover, :root[data-ui="soft"] .btn.link[data-act="qpcancel"]:hover, :root[data-ui="soft"] .btn.link[data-act="runback"]:hover { background: color-mix(in srgb, var(--blue) 16%, var(--surface)); text-decoration: none; }
+:root[data-ui="soft"] .btn.link.small:disabled { opacity: .4; }
+:root[data-ui="soft"] .btn.link.small.danger { background: var(--crit-soft); color: var(--crit); }
+:root[data-ui="soft"] .btn.link.small.danger.armed { background: var(--crit); color: #fff; }
+:root[data-ui="soft"] .btn.link.small.locked { background: var(--surface-2); color: var(--muted); }
+:root[data-ui="soft"] .btn.link.back { padding-left: 9px; }
+:root[data-ui="soft"] .btn.link.back::before { content: ""; width: 7px; height: 7px; border: solid currentColor; border-width: 0 0 2px 2px; transform: rotate(45deg); margin: 0 1px 0 3px; flex: none; }
+@media (max-width: 759px) { :root[data-ui="soft"] .btn.link.small, :root[data-ui="soft"] .btn.link[data-act$="close"] { min-height: 34px; padding-inline: 14px; } :root[data-ui="soft"] .btn.link.back { padding-left: 11px; } }
+/* 글 속 · 표 속 글자 버튼은 그대로 */
+:root[data-ui="soft"] td .btn.link.small, :root[data-ui="soft"] .wk-sum .btn.link.small, :root[data-ui="soft"] .ct-info .btn.link.small.ct-pts, :root[data-ui="soft"] .btn.link.small.cmp-rfb { display: inline; min-height: 0; padding: 0; background: none; border-radius: 0; }
+:root[data-ui="soft"] .btn.link.small.cmp-rfb.me { background: var(--yellow-soft); padding: 0 4px; border-radius: 6px; }
+:root[data-ui="soft"] .btn.link.small.mnote-x { background: var(--surface); color: var(--ink); }
+.dock-bar { gap: 6px; } .sc-top { min-height: 34px; }
 </style>
 </head>
 <body>
@@ -2615,12 +2632,12 @@ i.dot.k-party { background: var(--blue); }
 <script src="js/guide.js?v=200"></script>
 <script src="js/motion.js?v=7"></script>
 <script src="js/library.js?v=202"></script>
-<script src="js/campus.js?v=261"></script>
-<script src="js/court.js?v=260"></script>
-<script src="js/live.js?v=255"></script>
-<script src="js/report.js?v=10"></script>
+<script src="js/campus.js?v=262"></script>
+<script src="js/court.js?v=261"></script>
+<script src="js/live.js?v=256"></script>
+<script src="js/report.js?v=11"></script>
 <script src="js/money.js?v=9"></script>
 <script src="js/notion.js?v=2"></script>
-<script src="js/app.js?v=506"></script>
+<script src="js/app.js?v=507"></script>
 </body>
 </html>

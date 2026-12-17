@@ -306,16 +306,16 @@ function ctSheet() {
   const n = c.v != null ? ctName(c.side, c.v) : null, who = n ? `${esc(ctTN(m, c.side))} ${esc(n.no ? "#" + n.no : "")} ${esc(n.nm)}${libAct ? ` <span class="chip">L</span>` : ""}` : "";
   let body, title, back = "";
   if (c.spot) { const a = CT_ACT[c.spot], out = ctOutAtk(c.spot, c.spotDet);
-    title = `${who} · ${esc(a.name)}${out ? " (Out)" : ""}`; back = `<button type="button" class="btn link small" data-act="ctback">‹ 뒤로</button>`;
+    title = `${who} · ${esc(a.name)}${out ? " (Out)" : ""}`; back = `<button type="button" class="btn link small back" data-act="ctback">뒤로</button>`;
     body = `<p class="small muted ct-spot-h">${out ? "아웃된 자리" : a.skill === "serve" ? "서브가 떨어진 자리" : "공이 떨어진 자리"} · ${esc(ctTN(m, ctOther(c.side)))} 코트</p>
       ${c.spot === "inplay" ? `<div class="ct-stype" role="radiogroup" aria-label="강타 · 연타">${CT_SHOT.map(([k, l, key]) => `<button type="button" class="${(c.shot || "") === k ? "on" : ""}" role="radio" aria-checked="${(c.shot || "") === k}" data-act="ctshotin" data-v="${k}">${l}${matchMedia("(hover: hover)").matches ? ` <kbd>${key.toUpperCase()}</kbd>` : ""}</button>`).join("")}</div>` : ""}
       <div class="lv-cwrap ct-spot">${ctCourtSvg([], true)}</div>
       <div class="row"><button type="button" class="btn" data-act="ctnospot">건너뛰기</button></div>`; }
-  else if (c.cat === "sub") { body = ctSubHtml(m, s); title = `${esc(ctTN(m, c.side))} 교체`; if (c.v != null && (libAct || (c.side === "us" ? s.usSlots : s.opSlots).some(x => ctSame(x, c.v)))) back = `<button type="button" class="btn link small" data-act="ctback">‹ 뒤로</button>`; }
+  else if (c.cat === "sub") { body = ctSubHtml(m, s); title = `${esc(ctTN(m, c.side))} 교체`; if (c.v != null && (libAct || (c.side === "us" ? s.usSlots : s.opSlots).some(x => ctSame(x, c.v)))) back = `<button type="button" class="btn link small back" data-act="ctback">뒤로</button>`; }
   else if (!c.cat) { title = who;
     body = `<div class="ct-catg">${grid(cats.map(([k, l]) => ["ctcat", `data-v="${k}"`, `ct-cat ${c.side}`, l]))}</div>${c.v != null ? `<div class="row"><button type="button" class="btn link small" data-act="ctcat" data-v="sub">교체</button></div>` : ""}`; }
   else { const cat = CT_MENU.find(x => x[0] === c.cat) || CT_MENU[0], det = c.act && CT_ACT[c.act].det;
-    title = `${who} · ${esc(det ? CT_ACT[c.act].name : cat[1])}`; back = `<button type="button" class="btn link small" data-act="ctback">‹ 뒤로</button>`;
+    title = `${who} · ${esc(det ? CT_ACT[c.act].name : cat[1])}`; back = `<button type="button" class="btn link small back" data-act="ctback">뒤로</button>`;
     const st = c.cat === "serve" && !det ? ctStype(c) : null, kb = matchMedia("(hover: hover)").matches;
     const stRow = c.cat === "serve" && !det ? `<div class="ct-stype" role="radiogroup" aria-label="서브 종류">${CT_STYPE.map(([k, l, key]) => `<button type="button" class="${st === k ? "on" : ""}" role="radio" aria-checked="${st === k}" data-act="ctstype" data-v="${k}">${l}${kb ? ` <kbd>${key.toUpperCase()}</kbd>` : ""}</button>`).join("")}</div>` : "";
     // 공격 종류 칩 (공격 동작 · 범실 이유 단계 둘 다)
