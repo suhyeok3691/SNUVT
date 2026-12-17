@@ -31,7 +31,7 @@
 ```
 index.html              화면 틀과 디자인(CSS). 스크립트 주소의 ?v= 가 캐시 번호
 sw.js                   휴대폰 앱 설치 · 오프라인 · 알림 (앱 전체를 맡으려면 맨 위에 있어야 함)
-manifest.webmanifest    앱 이름 · 아이콘
+manifest.webmanifest    앱 이름 · 아이콘(icon-192·512 = 투명 배경, icon-maskable · apple-touch-icon = 흰 배경)
 js/                     화면 동작 스크립트
 img/                    로고 · 아이콘
 supabase/schema.sql     DB 전체 정의 (표·함수·정책·트리거·예약 작업)
