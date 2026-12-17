@@ -214,7 +214,7 @@ export function linkPeople(plan, roster) {
     names = names.map((x) => String(x).trim()).filter(Boolean);
     const hit = names.map((n) => { const r = matchName(n, roster); return { i: r ? r.id : null, n: r ? r.name : n }; });
     const ok = hit.filter((x) => x.i).length;
-    if (!ok || (fromColon && ok * 2 < hit.length)) { delete d.p; continue; }
+    if (!hit.length || (fromColon && (!ok || ok * 2 < hit.length))) { delete d.p; continue; } // AI가 준 이름은 명단에 없어도 칩으로
     d.n = label; d.p = hit.slice(0, 30);
   }
   return plan;
