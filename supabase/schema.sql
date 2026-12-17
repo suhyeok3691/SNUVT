@@ -3931,3 +3931,29 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 -- ============ 2026-12-17 부상 · 통증 · 운동 강도(RPE) 기능 없앰 =====
+
+-- 2026-12-17 1년차(club_year = 1)는 전력분석 권한 기본. 직책(titles)에 저장하지 않고 년차에서 바로 셈 → 2년차가 되면 저절로 빠짐(직접 맡긴 직책은 그대로)
+CREATE OR REPLACE FUNCTION private.can(perm text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select coalesce((
+    select case
+      when p.role = 'coach' then true
+      when p.role <> 'player' then false
+      when perm = 'schedule' then pl.titles && array['vice']
+      when perm = 'notice' then pl.titles && array['vice', 'treasurer']
+      when perm = 'roster' then pl.titles && array['vice', 'treasurer']
+      when perm = 'sid' then pl.titles && array['vice']
+      when perm = 'training' then pl.titles && array['trainer']
+      when perm = 'practice' then pl.titles && array['ops']
+      when perm = 'attend' then pl.titles && array['ops', 'vice']
+      when perm = 'analysis' then pl.titles && array['analyst'] or (pl.club_year = 1 and not coalesce(pl.alumni, false))
+      when perm = 'video' then pl.titles && array['vice', 'media']
+      when perm = 'money' then pl.titles && array['vice', 'treasurer']
+      else false end
+    from public.profiles p left join public.players pl on pl.id = p.player_id
+    where p.id = auth.uid()), false)
+$function$;

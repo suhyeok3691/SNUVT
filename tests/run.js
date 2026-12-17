@@ -2391,6 +2391,22 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.strictEqual(await p.evaluate(() => [normNy("3년차"), normNy(""), normNy("12")].join()), "3,,");
     clean(a); await a.ctx.close();
   },
+  // 1년차 = 전력분석 담당 기본(저장 안 함, 2년차면 빠짐) · 명단 아래 운영진 칸 없음
+  async firstyear(b) {
+    const a = await openApp(b, "coach"), p = a.page;
+    await a.go("roster");
+    assert.ok(!/운영진/.test(await a.text("main")), "운영진 칸 없음");
+    assert.ok(!/전력분석 담당/.test(await a.text("table.roster tbody")), "년차 없으면 직책 없음");
+    await p.evaluate(() => { state.players.p2.ny = 1; render(); }); await p.waitForTimeout(300);
+    assert.match(await a.text("table.roster tbody"), /홍길동.*전력분석 담당/, "1년차 전력분석");
+    await p.click('[data-act="pedit"][data-pid="p2"]'); await p.waitForTimeout(300);
+    assert.ok(await p.$eval('input[name="pf-t"][value="analyst"]', e => e.checked && e.disabled), "고치기 칸 체크 · 잠김");
+    assert.ok(await p.evaluate(() => titlesOf({ ny: 2, titles: [] }).length === 0 && titlesOf({ ny: 2, titles: ["analyst"] }).join() === "analyst"), "2년차는 직접 맡긴 것만");
+    clean(a); await a.ctx.close();
+    const m = await openApp(b, "player"), q = m.page;
+    assert.ok(!(await q.evaluate(() => can("analysis"))), "년차 없는 부원은 권한 없음");
+    clean(m); await m.ctx.close();
+  },
   // 여자부는 키 · 몸무게 각각 비공개 → 칸 비우고 저장 안 함 (비공개 먼저 저장)
   async bodypriv(b) {
     const a = await openApp(b, "coach"), p = a.page;
