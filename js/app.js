@@ -3892,14 +3892,13 @@ document.addEventListener("click", async ev => {
     return;
   }
   if (act === "pushon") return pushOn();
+  if (act === "pushoff") return pushOff();
   if (act === "intronext") return intro.i >= INTRO.length - 1 ? introEnd() : introGo(intro.i + 1);
   if (act === "introdot") return introGo(+b.dataset.i);
   if (act === "introend") return introEnd();
   if (act === "intronever") return introEnd(true);
   if (act === "introshow") { closeSettings(); return introCheck(true); } // 관리자: 설정 → 계정 → 소개 카드
-  if (act === "nudgeon") return pushOn({ nt: true });
-  if (act === "nudgeoff") { lsSet(NUDGE_KEY(), 1); return pushNudge(); }
-  if (act === "pushoff") return pushOff();
+  if (act === "nudgeon") return pushOn();
   if (act === "rolepick") { closeDrawer(); closeSettings(); return openRolePick(); }
   if (act === "viewas") return setView(b.dataset.k);
   if (act === "refresh") { await loadProfile(); if (state.role === "pending") toast("아직 승인 전"); return; }
@@ -4707,27 +4706,30 @@ async function pushSub() {
 async function fillPushBox() {
   const box = document.getElementById("pushBox"); if (!box) return;
   let msg = "", row = null;
-  if (!playerOf(state.myPid)) msg = "선수 정보 연결 후 사용 가능";
+  if (!playerOf(state.myPid)) msg = "선수 정보 없음";
   else if (!pushOk()) msg = "이 브라우저는 알림 미지원";
-  else if (Notification.permission === "denied") msg = "알림 차단됨 · 휴대폰 설정에서 이 앱(사이트) 알림을 허용해 주세요.";
+  else if (Notification.permission === "denied") msg = "알림 차단됨";
   else {
     const sub = await pushSub().catch(() => null);
-    if (sub) { const r = await sb.from("push_subs").select("notice").eq("endpoint", sub.endpoint).maybeSingle(); row = r.data || null; }
+    if (sub) { const r = await sb.from("push_subs").select("notice,vote").eq("endpoint", sub.endpoint).maybeSingle(); row = r.data || null; }
   }
   const el = document.getElementById("pushBox"); if (!el) return;
-  const on = !!row;
-  const rowH = (id, v, l, sub, sel) => `<div class="push-row"><label class="check"><input type="checkbox" id="${id}" ${v ? "checked" : ""}> <span><b>${l}</b><span class="small muted">${sub}</span></span></label>${sel || ""}</div>`;
-  el.innerHTML = msg ? `<p class="small">${esc(msg)}</p>` : `
-    <div class="push-rows">${rowH("pu-n", on ? row.notice !== false : true, "공지", "새 공지가 올라오면 바로")}</div>
-    <div class="row"><button class="btn primary" type="button" data-act="pushon">${on ? "저장" : "알림 켜기"}</button>${on ? `<button class="btn" type="button" data-act="pushoff">끄기</button>` : ""}</div>`;
+  // 알림 종류(2026-12-17): 처음엔 다 켬(닫을 수 없는 창), 여기서 칩으로 바로 끄고 켬 · 이 기기 끄기
+  const ck = (id, v, l) => `<label class="chip-check"><input type="checkbox" id="${id}" data-push="1" ${v ? "checked" : ""}><span>${l}</span></label>`;
+  el.innerHTML = msg ? `<p class="small">${esc(msg)}</p>` : row ? `<div class="push-kinds">${ck("pu-n", row.notice !== false, "공지")}${ck("pu-v", row.vote !== false, "훈련 · 투표")}<button class="btn link small" type="button" data-act="pushoff">끄기</button></div>` : `<div class="row"><button class="btn primary" type="button" data-act="pushon">알림 켜기</button></div>`;
 }
-// o 가 없으면 설정 창의 칸에서, 홈 안내에서 켜면 기본값(공지)
+// 알림 켜기: 공지 · 훈련 · 투표 다 켬
+document.addEventListener("change", async ev => {
+  const x = ev.target; if (!x || !x.dataset || !x.dataset.push) return;
+  try { const sub = await pushSub(); if (!sub) return;
+    ok(await sb.from("push_subs").update({ [x.id === "pu-n" ? "notice" : "vote"]: x.checked, updated_at: new Date().toISOString() }).eq("endpoint", sub.endpoint)); toast("저장됨");
+  } catch (e) { x.checked = !x.checked; toast(failMsg(e)); }
+});
 async function pushOn(o) {
   const g = id => document.getElementById(id);
-  o = o || { nt: g("pu-n").checked };
-  const { nt } = o;
+  const e = false, eh = 22, nt = true, vt = true; // 켤 때는 다 켬, 끄는 건 설정 칩
   const perm = await Notification.requestPermission();
-  if (perm !== "granted") { toast("알림 허용 안 됨"); return fillPushBox(); }
+  if (perm !== "granted") { toast("알림 허용 안 됨"); nudge.st = null; pushNudge(); return fillPushBox(); }
   try {
     let sub = await pushSub();
     if (!sub) {
@@ -4737,10 +4739,10 @@ async function pushOn(o) {
       sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(k.data) });
     }
     const j = sub.toJSON();
-    const r = await sb.from("push_subs").upsert({ endpoint: sub.endpoint, user_id: uid(), player_id: state.myPid, p256dh: j.keys.p256dh, auth: j.keys.auth, morning: false, evening: false, notice: nt, train_days: trainDays(state.myPid), updated_at: new Date().toISOString() }, { onConflict: "endpoint" });
+    const r = await sb.from("push_subs").upsert({ endpoint: sub.endpoint, user_id: uid(), player_id: state.myPid, p256dh: j.keys.p256dh, auth: j.keys.auth, morning: false, evening: e, notice: nt, vote: vt, evening_at: eh, train_days: trainDays(state.myPid), updated_at: new Date().toISOString() }, { onConflict: "endpoint" });
     if (r.error) throw r.error;
-    lsSet(PUSH_DAY(), iso(today())); nudge.st = "none";
-    toast(nt ? "알림 켜짐" : "알림 모두 꺼짐");
+    lsSet(PUSH_DAY(), iso(today())); lsDel(PUSH_OFF()); nudge.st = "none";
+    toast("알림 켜짐");
     fillPushBox(); pushNudge();
   } catch (err) { toast("알림 켜기 실패 · 잠시 뒤 다시 해 주세요"); }
 }
@@ -4748,26 +4750,30 @@ async function pushOff(quiet) {
   try {
     const sub = await pushSub();
     if (sub) { await sb.from("push_subs").delete().eq("endpoint", sub.endpoint); await sub.unsubscribe(); }
-    if (!quiet) { toast("이 기기 알림 꺼짐"); fillPushBox(); }
+    if (!quiet) { lsSet(PUSH_OFF(), 1); toast("이 기기 알림 꺼짐"); fillPushBox(); }
   } catch (err) { if (!quiet) toast("끄기 실패"); }
 }
 const PUSH_DAY = () => "snuvt-pushday-" + uid();
-// 홈 맨 위 알림 안내: 이 기기에서 알림을 안 켠 부원에게만, "나중에"를 누르면 이 기기에선 다시 안 뜸 (아이폰 Safari 는 홈 화면 추가 안내)
-const NUDGE_KEY = () => "snuvt-pushnudge-" + uid(), nudge = { st: null };
+// 알림은 무조건 켬(2026-12-17 사용자): 이 기기에서 안 켠 부원에게 닫을 수 없는 '알림 켜기' 창(브라우저가 누름 한 번은 꼭 요구).
+// 차단했거나 아이폰 Safari(홈 화면에 추가 전)면 창 대신 홈 맨 아래 한 줄
+const nudge = { st: null }, PUSH_OFF = () => "snuvt-pushoff-" + uid(); // 설정에서 직접 끈 기기는 창 다시 안 띄움
 async function pushNudge() {
-  if (!document.getElementById("pushNudge")) return;
   let st = "none";
-  if (playerOf(state.myPid) && !lsGet(NUDGE_KEY())) {
-    if (nudge.st == null) {
+  if (playerOf(state.myPid) && !lsGet(PUSH_OFF())) {
+    if (nudge.st == null || nudge.st === "denied") {
       if (!pushOk()) nudge.st = isIOS() && !standalone() ? "ios" : "none";
-      else if (Notification.permission === "denied") nudge.st = "none";
+      else if (Notification.permission === "denied") nudge.st = "denied";
       else { const sub = await pushSub().catch(() => null); nudge.st = sub ? "none" : "ask"; }
     }
     st = nudge.st;
   }
+  const g = document.getElementById("pushGate");
+  if (st === "ask" && !document.getElementById("intro") && state.session) {
+    if (!g) document.body.insertAdjacentHTML("beforeend", `<div class="cf-wrap" id="pushGate"><div class="cf-card push-gate" role="dialog" aria-modal="true" aria-labelledby="pgH"><p id="pgH" class="cf-h">공지 · 투표 알림</p><button class="btn primary" type="button" data-act="nudgeon">알림 켜기</button></div></div>`);
+  } else if (g) g.remove();
   const el = document.getElementById("pushNudge"); if (!el) return;
-  el.innerHTML = st === "ask" ? `<section class="panel nudge"><div><b>알림 켜기</b></div><div class="row nowrap"><button class="btn primary small" type="button" data-act="nudgeon">켜기</button><button class="btn link small" type="button" data-act="nudgeoff">나중에</button></div></section>`
-    : "";
+  el.innerHTML = st === "denied" ? `<section class="panel nudge"><b>알림 차단됨</b></section>`
+    : st === "ios" ? `<section class="panel nudge"><b>알림 꺼짐 · 홈 화면에 추가</b></section>` : "";
 }
 // 소개 카드: 앱을 열 때마다 뜨고, '다시 보지 않기'를 누르면 다시 안 뜸(profiles.intro_seen + 이 기기)
 const INTRO = [
