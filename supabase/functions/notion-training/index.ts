@@ -16,7 +16,8 @@ type Blk = { k: string; r?: Rt[]; ch?: Blk[]; on?: boolean; id?: string; d?: str
 type Row = { id: string; t: string; d?: string; e: string; cat?: string; who?: string };
 type Page = { id: string; t: string; e: string; blocks: Blk[]; parent: string | null };
 
-const hex = (s: string) => (String(s).replace(/-/g, "").match(/[0-9a-f]{32}/i) || [""])[0].toLowerCase();
+// 노션 id: 하이픈 있는 UUID 또는 32자리(링크 "2027-4286…" 앞 글자와 붙지 않게 UUID 모양 그대로 찾음)
+const hex = (s: string) => ((String(s).match(/[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}(?![0-9a-f])/i) || [""])[0]).replace(/-/g, "").toLowerCase();
 const dash = (h: string) => h.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
 let calls = 0;
 async function api(path: string, body?: unknown) {
