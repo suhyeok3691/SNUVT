@@ -113,6 +113,32 @@ const SUITES = {
       await a.ctx.close();
     }
   },
+  // 작은 버튼 통일(2026-12-17): 목록 · 고정 · 접기 같은 보조 버튼 = 연파랑 알약 하나, 뒤로는 왼쪽 · 나머지 오른쪽 (사진: SHOTDIR, TAG=before|after)
+  async smallbtn(b) {
+    const dir = process.env.SHOTDIR, tag = process.env.TAG || "after";
+    for (const [w, k] of [[390, "m"], [1200, "d"]]) {
+      let a = await openApp(b, "coach", { width: w, height: 844, fonts: !!dir }), p = a.page;
+      await a.go("scout"); await p.click('[data-act="scopen"][data-id="m1"]'); await p.waitForTimeout(600);
+      await p.evaluate(() => { scMatch().yt = "https://youtu.be/abcdefghijk"; render(); }); await p.waitForTimeout(500);
+      assert.ok(await p.$('#dock [data-act="dockpin"]'), "영상 띠 버튼");
+      { const bk = await p.$eval('#dock .back', e => { const r = e.getBoundingClientRect(), v = document.querySelector("#dock .vid-frame").getBoundingClientRect(); return { x: r.left, y: r.top, vy: v.top }; });
+        assert.ok(bk.x < 60 && bk.y < bk.vy, "목록 = 맨 왼쪽 위(영상 위)"); assert.strictEqual(await p.$eval(".sc-page > .sc-top", e => getComputedStyle(e).display), "none", "아래 목록 줄 없음"); }
+      const st = await p.$eval('[data-act="scback"]', e => { const c = getComputedStyle(e); return { bg: c.backgroundColor, r: parseFloat(c.borderTopLeftRadius), h: e.offsetHeight, t: e.textContent.trim() }; });
+      if (tag === "after") { assert.notStrictEqual(st.bg, "rgba(0, 0, 0, 0)", "보조 버튼 바탕 있음"); assert.ok(st.r >= 14, "알약 둥글기"); assert.strictEqual(st.t, "목록", "‹ 글자 대신 화살표 아이콘"); }
+      if (dir) await p.screenshot({ path: `${dir}/${tag}-${k}-scout.png`, clip: { x: 0, y: 0, width: w, height: k === "m" ? 560 : 420 } });
+      if (dir && k === "m") { await p.emulateMedia({ colorScheme: "dark" }); await p.waitForTimeout(200); await p.screenshot({ path: `${dir}/${tag}-${k}-scout-dark.png`, clip: { x: 0, y: 0, width: w, height: 560 } }); await p.emulateMedia({ colorScheme: "light" }); }
+      if (dir && k === "m") await p.screenshot({ path: `${dir}/${tag}-${k}-scout-full.png`, fullPage: true });
+      clean(a); await a.ctx.close(); a = await openApp(b, "coach", { width: w, height: 844, fonts: !!dir }); p = a.page;
+      await a.go("cup"); await p.click('[data-act="cupopen"][data-k="event:e1"]'); await p.waitForTimeout(500);
+      if (dir) await p.screenshot({ path: `${dir}/${tag}-${k}-cup.png`, clip: { x: 0, y: 0, width: w, height: 520 } });
+      clean(a); await a.ctx.close(); a = await openApp(b, "coach", { width: w, height: 844, fonts: !!dir }); p = a.page;
+      await a.go("roster"); await p.click('[data-act="pedit"][data-pid="p2"]'); await p.waitForTimeout(500);
+      if (dir) await p.screenshot({ path: `${dir}/${tag}-${k}-roster.png`, clip: { x: 0, y: 0, width: w, height: 420 } });
+      clean(a); await a.ctx.close(); a = await openApp(b, "coach", { width: w, height: 844, fonts: !!dir }); p = a.page;
+      await a.go("season"); await p.waitForTimeout(300); const e = await p.$('[data-act="editevent"]'); if (e) { await e.click(); await p.waitForTimeout(400); if (dir) await p.screenshot({ path: `${dir}/${tag}-${k}-sheet.png` }); }
+      clean(a); await a.ctx.close();
+    }
+  },
   // 웹 편집 화면 사진 (SHOTDIR 있을 때만): 훈련 계획 편집 · 부원 고치기 · 일정 관리 · 정산
   async shotsedit(b) {
     const dir = process.env.SHOTDIR; if (!dir) return;
@@ -917,6 +943,9 @@ const SUITES = {
     const t = await a.text(".ct-rec");
     assert.match(t, /김분석 · 11\/1 10:02:03/, "다른 사람 기록: 이름 · 시각(한국 시간)");
     assert.match(t, new RegExp((await p.evaluate(() => playerOf(state.myPid).name)) + " · \\d+\\/\\d+ \\d{2}:\\d{2}:\\d{2}"), "내 기록: 내 이름 · 날짜 · 시각");
+    // 시즌 · 리포트에서 모든 경기를 한 번에 받은 뒤(이름 표 없음)에도 이름을 다시 받아 옴
+    await p.evaluate(() => { const S = sc(); S.authors = {}; S.authorsMiss = {}; state.dirty = false; render(); }); await p.waitForTimeout(500);
+    assert.match(await a.text(".ct-rec"), /김분석 · 11\/1 10:02:03/, "이름 표 없을 때 다시 받음");
     clean(a); await a.ctx.close();
   },
   // 로테이션별 득실: R 누르면 그 로테에서 서 있는 자리 (앞줄 4·3·2 / 뒷줄 5·6·1, 세터 앞줄 · 뒷줄)
@@ -1367,6 +1396,63 @@ const SUITES = {
     assert.match(h, /홍길동/); assert.match(h, /수업·시험/);
     clean(c); await c.ctx.close();
   },
+  // 정규 훈련 직접 투표(2026-12-21 주부터): 기본 참 없음 · 홈 투표 줄 네 칸 · 참 = mode in 바로 저장 · 불참은 창 · 열림 = 전 주 마지막 훈련 끝(없으면 전 주 월요일) · 출석률 미응답 · 마감 뒤 참도 사유
+  async tvote(b) {
+    const a = await openApp(b, "member", { now: new Date("2026-12-18T23:00:00+09:00") }), p = a.page;
+    await p.evaluate(async () => { if (!events().some(e => e.id === "e7")) { window.__db.events.push({ id: "e7", name: "겨울배", kind: "major", start_date: "2027-01-09", end_date: "2027-01-10", must_weeks: 3 }); } await loadAll(); });
+    const op = await p.evaluate(() => [infoOn("2026-12-23").slot, tvOpenAt("2026-12-23").toISOString(), tvOpenAt("2026-12-30").toISOString().slice(0, 10), tvOpen("2026-12-23"), tvOpen("2026-12-30"), tvCur("p2", "2026-12-23"), tvCur("p2", "2026-12-09")]);
+    assert.deepStrictEqual(op, ["team", "2026-12-13T15:00:00.000Z", "2026-12-23", true, false, "", "go"], "열림 · 미응답 · 예전은 참");
+    // 알림용: 다음 3주의 훈련 날 · 열림 시각을 서버에 적음(tv_weeks_sync, 바뀌었을 때만)
+    { const rs = await p.evaluate(() => (window.__rpcs || []).filter(x => x[0] === "tv_weeks_sync").map(x => x[1].rows));
+      assert.ok(rs.length >= 1, "tv_weeks_sync 부름"); const w = rs.at(-1);
+      assert.deepStrictEqual(w.map(x => x.wk), ["2026-12-21", "2026-12-28", "2027-01-04"]);
+      assert.deepStrictEqual([w[0].dates, w[0].open, w[1].dates, w[2].dates], [["2026-12-23"], "2026-12-13T15:00:00.000Z", ["2026-12-30"], ["2027-01-06", "2027-01-08"]], JSON.stringify(w)); }
+    await a.go("home"); await p.waitForTimeout(300);
+    const row = await p.evaluate(() => [...document.querySelectorAll(".home-votes .mv-row")].map(x => x.innerText.replace(/\s+/g, " ")).filter(t => /정규 훈련/.test(t)));
+    assert.strictEqual(row.length, 1, "열린 주만: " + row); assert.match(row[0], /12\/23/); assert.match(row[0], /참 늦참 조퇴 불참/);
+    assert.ok(await p.$('.home-votes .mv-todo [data-type="team"][data-id="2026-12-23"]'), "미응답 줄");
+    await p.click('[data-act="votequick"][data-type="team"][data-id="2026-12-23"][data-go="1"]'); await p.waitForTimeout(400);
+    let w = (await a.writes("absences")).map(x => JSON.stringify(x)).join(); assert.match(w, /"mode":"in"/, w);
+    assert.ok(await p.$('[data-type="team"][data-id="2026-12-23"][data-go="1"].on'), "참 눌림");
+    assert.strictEqual(await p.evaluate(() => tvCur("p2", "2026-12-23")), "go");
+    // 불참 → 창(사유 칸), 내면 mode out
+    await p.click('[data-act="votequick"][data-type="team"][data-id="2026-12-23"][data-go="0"]'); await p.waitForTimeout(300);
+    assert.match(await a.text("#sheet"), /정규 훈련 투표/); assert.ok(await p.$eval("#absForm .abs-rsn", e => !e.hidden), "사유 칸");
+    await p.click('#absForm button[type="submit"]'); await p.waitForTimeout(400);
+    assert.strictEqual(await p.evaluate(() => tvCur("p2", "2026-12-23")), "no");
+    assert.deepStrictEqual(await a.writes("vote_late"), [], "마감 전은 사유 없음");
+    clean(a); await a.ctx.close();
+    // 마감 뒤(12/21): 참도 바로 저장 안 하고 사유 창 → vote_late in
+    const c = await openApp(b, "member", { now: new Date("2026-12-21T10:00:00+09:00") }), q = c.page;
+    await q.evaluate(async () => { if (!events().some(e => e.id === "e7")) window.__db.events.push({ id: "e7", name: "겨울배", kind: "major", start_date: "2027-01-09", end_date: "2027-01-10", must_weeks: 3 }); await loadAll(); });
+    await c.go("home"); await q.waitForTimeout(300);
+    await q.click('.home-votes [data-act="absopen"][data-date="2026-12-23"].vote-btn'); await q.waitForTimeout(300);
+    assert.ok(await q.$("#abs-late"), "변경 사유 칸");
+    await q.click('#absForm input[name="abs-m"][value="in"]'); await q.fill("#abs-late", "일정 바뀜"); await q.click('#absForm button[type="submit"]'); await q.waitForTimeout(400);
+    const vl = await c.writes("vote_late"); assert.ok(vl.length && JSON.stringify(vl).includes('"what":"in"'), JSON.stringify(vl));
+    clean(c); await c.ctx.close();
+    // 출석률(12/31 관리자): 12/9 · 12/11 예전 방식 참, 12/23 · 12/30 은 투표 없으면 미응답
+    const d = await openApp(b, "coach", { now: new Date("2026-12-31T10:00:00+09:00") }), r = d.page;
+    const x = await r.evaluate(async () => { const db = window.__db; if (!events().some(e => e.id === "e7")) db.events.push({ id: "e7", name: "겨울배", kind: "major", start_date: "2027-01-09", end_date: "2027-01-10", must_weeks: 3 });
+      db.absences = [{ id: "z1", player_id: "p2", date: "2026-12-23", mode: "out", reason: "class" }, { id: "z2", player_id: "p1", date: "2026-12-30", mode: "in", reason: "etc" }]; await loadAll();
+      const rr = attRows("month", "team").rows; return ["p1", "p2"].map(id => { const y = rr.find(z => z.p.id === id); return [y.go, y.no, y.none]; }); });
+    assert.deepStrictEqual(x, [[5, 0, 1], [4, 1, 1]], "미응답 셈(12월 예전 훈련 4번은 참)");
+    await d.go("home"); await r.waitForTimeout(200);
+    clean(d); await d.ctx.close();
+  },
+  // 정규 훈련 투표 사진(SHOTDIR 있을 때만): 홈 투표 줄 · 투표 창, 휴대폰 · 웹
+  async tvshot(b) {
+    const dir = process.env.SHOTDIR; if (!dir) return;
+    for (const [w, tag] of [[390, "m"], [1200, "d"]]) {
+      const a = await openApp(b, "member", { width: w, height: w === 390 ? 844 : 900, fonts: true, now: new Date("2026-12-18T23:00:00+09:00") }), p = a.page;
+      await p.evaluate(async () => { window.__db.events.push({ id: "e7", name: "겨울배", kind: "major", start_date: "2027-01-09", end_date: "2027-01-10", must_weeks: 3 }); await loadAll(); });
+      await a.go("home"); await p.waitForTimeout(400);
+      const el = await p.$(".home-votes"); if (el) await el.screenshot({ path: `${dir}/tv-${tag}-home.png` });
+      await p.click('[data-act="votequick"][data-type="team"][data-id="2026-12-23"][data-go="late"]'); await p.waitForTimeout(400);
+      await p.screenshot({ path: `${dir}/tv-${tag}-sheet.png` });
+      await a.ctx.close();
+    }
+  },
   // 출석률 마감 후 · 당일 변경(vote_late): 빠지는 쪽만 셈(참으로 바꾼 건 X) · 당일 = 그날 바꿈 · 종류 탭 따라 · 정렬 · 빠진 날 줄에 '당일 HH:MM' · 확인 사항은 최근 2주만
   async attchg(b) {
     const a = await openApp(b, "coach", { width: 390, height: 844 }), p = a.page;
@@ -1789,6 +1875,46 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.match(await a.text(".sc-season .sc-team"), /\d\.\d\d/, "리시브 점수 2.15 꼴");
     if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT, fullPage: true });
     clean(a); await a.ctx.close();
+  },
+  // 시즌 달별 변화(2026-12-17): 달마다 팀 지표 + 지난달 대비 오름 · 내림. SHOTDIR 있으면 휴대폰 · 웹 사진(TAG=before|after)
+  async seasonmonth(b) {
+    const dir = process.env.SHOTDIR, tag = process.env.TAG || "after";
+    for (const [w, wt] of [[390, "m"], [1280, "d"]]) {
+      const a = await openApp(b, "coach", { width: w, height: w === 390 ? 844 : 860, fonts: true }), p = a.page;
+      if (process.env.DARK) await p.emulateMedia({ colorScheme: "dark" });
+      await a.go("scout"); await p.waitForTimeout(300);
+      await p.evaluate(() => {
+        const S = sc(), names = ["김도현", "박준서", "이민재", "정우진", "한서준", "오지훈"], pos = ["OH", "MB", "OP", "OH", "MB", "Li"];
+        names.forEach((n, i) => { state.players["px" + i] = { name: n, pos: pos[i], number: 2 + i * 3, sort: 10 + i }; });
+        let t = Date.parse("2026-09-01T10:00:00Z"), k = 7; const R = () => (k = (k * 9301 + 49297) % 233280) / 233280;
+        // 달마다 실력: 공격 성공 · 리시브 · 서브 범실 (9월 → 11월 좋아짐, 리시브는 10월에 잠깐 떨어짐)
+        const lv = { "09": [.34, .35, .25], "10": [.42, .25, .2], "11": [.5, .45, .12] };
+        for (const [mid, date, opp] of [["q1", "2026-09-13", "경희대"], ["q2", "2026-09-27", "고려대"], ["q3", "2026-10-11", "한양대"], ["q4", "2026-11-08", "국민대"], ["q5", "2026-11-22", "연세대"]]) {
+          const [pk, pr, pe] = lv[date.slice(5, 7)], ev = [], pts = [];
+          S.matches.push({ id: mid, title: "대회", date, team: null, opponent: opp, division: "6", kind: "match", lineup: {} });
+          for (const set of [1, 2]) for (let r = 0; r < 40; r++) {
+            const who = { player_id: "px" + Math.floor(R() * 5), opp_no: null }, pick = R();
+            const mk = (action, skill, grade, point) => ev.push({ id: mid + "-" + ev.length, match_id: mid, set_no: set, side: "us", action, skill, grade, point, created_at: new Date(t += 1000).toISOString(), ...who });
+            if (pick < .45) { const g = R(); mk(g < pk ? "kill" : g < pk + .3 ? "inplay" : "aerr", "attack", g < pk ? "#" : g < pk + .3 ? "!" : "=", g < pk ? "us" : g < pk + .3 ? null : "opp"); }
+            else if (pick < .65) { const g = R(); mk(g < .1 ? "ace" : g < 1 - pe ? "s2" : "serr", "serve", g < .1 ? "#" : g < 1 - pe ? "!" : "=", g < .1 ? "us" : g < 1 - pe ? null : "opp"); }
+            else if (pick < .82) { const g = R(); mk(g < pr ? "r3" : g < pr + .3 ? "r2" : g < .92 ? "r1" : "rerr", "receive", g < pr ? "#" : g < pr + .3 ? "+" : g < .92 ? "!" : "=", g < .92 ? null : "opp"); }
+            else if (pick < .93) { const g = R(); mk(g < .6 ? "dig" : "derr", "dig", g < .6 ? "+" : "=", g < .6 ? null : "opp"); }
+            else mk("blk", "block", "#", "us");
+            pts.push({ id: mid + "p" + pts.length, match_id: mid, set_no: set, rot: 1 + Math.floor(R() * 6), opp_rot: 1, serve: "us", won: R() < .5 });
+          }
+          S.events[mid] = ev; S.points[mid] = pts;
+        }
+        S.all = true; S.ltab = "season"; S.mk = "match"; state.dirty = false; render();
+      });
+      await p.waitForTimeout(300);
+      if (tag === "after") {
+        const t = await a.text(".ss-month");
+        for (const x of ["9월", "10월", "11월", "공격 효율", "리시브 점수"]) assert.ok(t.includes(x), x);
+        assert.ok(await p.$(".ss-month .up"), "오른 지표 표시"); assert.ok(await p.$(".ss-month .dn"), "내린 지표 표시");
+      }
+      if (dir) { await p.screenshot({ path: `${dir}/${tag}-${wt}.png`, fullPage: true }); }
+      clean(a); await a.ctx.close();
+    }
   },
   // 고치기에서 서브 · 공격 떨어진 자리 넣기 · 고치기 · 지우기 / 번호로 넣은 서울대(SNUVT) 쪽 기록도 시즌 누적에
   async spotedit(b) {

@@ -111,7 +111,7 @@ function viewCampus() {
   const c = curCup(), adm = can("schedule"), t = iso(today()), tab = state.cmpTab || "games";
   const pick = (state.cups || []).length > 1 ? `<div class="sc-row">${state.cups.map(x => `<button type="button" class="chip sc-chip ${c && x.id === c.id ? "on" : ""}" data-act="cmppick" data-id="${x.id}">${esc(x.name)}</button>`).join("")}</div>` : "";
   const addCup = adm ? `<button class="btn add" type="button" data-act="cmpform" data-f="cup">+ 교내 대회</button>` : "";
-  const back = `<div class="row"><button class="btn link small" type="button" data-act="view" data-v="cup">‹ 목록</button></div>`; // 2026-12-11: 대회 목록 안 화면
+  const back = `<div class="row"><button class="btn link small back" type="button" data-act="view" data-v="cup">목록</button></div>`; // 2026-12-11: 대회 목록 안 화면
   if (!c) return `<section class="sec">${back}<div class="sec-head"><h3>교내 대회</h3>${addCup}</div>${emptyLine("교내 대회 없음")}</section>`;
   const head = `<section class="sec">${back}${pick}
     <div class="panel cmp-head"><div class="cmp-ttl"><h2 class="dyn">${esc(c.name)}</h2><span class="small muted">${cupRange(c)}${c.place ? ` · ${esc(c.place)}` : ""}</span></div>
@@ -246,6 +246,10 @@ function myVoteRows() {
       const name = `<button type="button" class="mv-open" data-act="voteopen" data-type="${x.kind}" data-id="${esc(x.id)}"><b>${esc(x.name)}</b> <span class="small muted">${esc(x.when)}</span>${!v && evDue(x.kind, x.id) && !evDueLate(x.kind, x.id) ? ` <span class="small mv-due">${esc(dueFmt(evDue(x.kind, x.id), true))}</span>` : ""}${info ? `<span class="mv-info">${esc(info.split("\n")[0])}</span>` : ""}</button>`;
       rows.push({ d: x.d, todo: !v, html: `<span class="mv-n">${name}</span>${voteSeg(x.kind, x.id, vCur(v))}` });
     }
+    // 정규 훈련 투표: 열린 주(전 주 마지막 훈련 끝난 뒤)의 남은 훈련 날
+    for (let d = t; d <= dAdd(t, 14); d = dAdd(d, 1)) { const i = infoOn(d); if (i.slot !== "team" || i.teamOff || !tvOpen(d)) continue;
+      const cur = tvCur(me.id, d), tt = teamTimeOn(d), due = voteLate(d) ? "" : dueTxt(d, null).replace(/ \([^)]*\)/, "");
+      rows.push({ d, todo: !cur, html: `<span class="mv-n"><button type="button" class="mv-open" data-act="absopen" data-date="${d}"><b>정규 훈련</b> <span class="small muted">${esc(md(parseD(d)) + " (" + DOW_KO[parseD(d).getDay()] + ")" + (tt.start ? " " + tt.start : ""))}</span>${!cur && due ? ` <span class="small mv-due">${esc(due)}</span>` : ""}</button></span>${voteSeg("team", d, cur)}` }); }
     for (const [d, os] of Object.entries(state.opens)) if (d >= t && d <= dAdd(t, 14)) for (const o of os) {
       const v = o.votes[me.id];
       rows.push({ d, todo: v === undefined, html: line("자율 훈련", `${md(parseD(d))}${o.start ? " " + o.start : ""}`, voteSeg("open", o.id, oCur(o, me.id))) });

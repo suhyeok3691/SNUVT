@@ -1,4 +1,4 @@
-// 휴대폰 알림 보내기 (서버 예약 작업·공지 · 마감 후 변경 트리거 · 투표 마감 재촉이 부름). x-cron 비밀값이 맞아야만 동작.
+// 휴대폰 알림 보내기 (서버 예약 작업·공지 · 마감 후 변경 트리거 · 투표 마감 재촉 · 정규 훈련 투표 열림이 부름). x-cron 비밀값이 맞아야만 동작.
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
@@ -34,7 +34,8 @@ Deno.serve(async (req) => {
     const pids = Array.isArray(body.players) ? body.players.map(String) : [];
     const { data, error } = await sb.rpc("push_targets_players", { pids });
     if (error) return json({ error: error.message }, 500);
-    targets = data || []; msg = { title: "투표 마감 임박", body: String(body.title || "").slice(0, 120), tag: "remind", url: "./#home" };
+    // 정규 훈련 투표 열림(private.tv_push)은 head · tag 를 따로 줌
+    targets = data || []; msg = { title: String(body.head || "투표 마감 임박").slice(0, 40), body: String(body.title || "").slice(0, 120), tag: String(body.tag || "remind").slice(0, 20), url: "./#home" };
   } else if (body.kind === "test" && body.sub) { targets = [body.sub]; msg = { title: "알림 테스트", body: "알림이 잘 와요", tag: "test", url: "./#home" }; }
   else if (msg) {
     // 공지는 그 팀에게만 (team 없으면 전체: 저녁 알림은 사람마다 따로라 상관없음)
