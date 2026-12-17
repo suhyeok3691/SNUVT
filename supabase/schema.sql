@@ -3880,7 +3880,6 @@ end $$;
 -- 앱은 health 의 부상 · 통증 칸, logs, pain_checks 를 더 읽지도 쓰지도 않음(예전 데이터는 그대로 둠).
 -- 저녁 운동 기록(RPE · 통증) 알림 예약 해제
 select cron.unschedule('push-hourly');
-=======
 -- 2026-12-17 투표 마감 하루 전 재촉: 교류전 · 대회 · 팀 행사 마감 24시간 전에 미응답자에게 휴대폰 알림 한 번(공지 알림 켠 기기)
 alter table public.friendlies add column if not exists vote_reminded timestamptz;
 alter table public.events add column if not exists vote_reminded timestamptz;
@@ -4028,3 +4027,8 @@ end $function$;
 alter table public.vote_comments alter column ref_id type text using ref_id::text;
 alter table public.vote_comments drop constraint vote_comments_kind_check;
 alter table public.vote_comments add constraint vote_comments_kind_check check (kind in ('event', 'friendly', 'open', 'train'));
+
+-- 2026-12-18 정규 훈련 직접 투표: 2026-12-21 주부터 기본 참 없음 → 참도 absences 한 줄(mode 'in', reason 'etc').
+-- team_absent 는 mode 'out' 만이라 그대로, team_part(mode <> 'out')는 'in' 줄도 돌려줌 → 앱이 참 명단으로 씀.
+alter table public.absences drop constraint absences_mode_check;
+alter table public.absences add constraint absences_mode_check check (mode in ('in', 'out', 'late', 'early') and (mode in ('in', 'out') or at_time is not null));
