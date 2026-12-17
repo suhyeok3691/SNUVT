@@ -309,7 +309,7 @@ function lvBy(gid, r) {
   if (r.author && !me && !(map && r.author in map) && !L.authorsBusy && !miss[k]) { miss[k] = 1; setTimeout(() => lvAuthors(gid), 0); }
   const nm = me ? ((playerOf(state.myPid) || {}).name || "나") : ((map || {})[r.author] || "");
   const d = r.created_at ? new Date(r.created_at) : null, p2 = n => String(n).padStart(2, "0");
-  return [nm, d && !isNaN(d) ? `${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}` : ""].filter(Boolean).join(" · ");
+  return [nm, d && !isNaN(d) ? `${d.getMonth() + 1}/${d.getDate()} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}` : ""].filter(Boolean).join(" · ");
 }
 async function lvLoadRallies(gid, quiet) {
   const L = lv();

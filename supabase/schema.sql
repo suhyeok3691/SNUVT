@@ -4028,3 +4028,33 @@ end $function$;
 alter table public.vote_comments alter column ref_id type text using ref_id::text;
 alter table public.vote_comments drop constraint vote_comments_kind_check;
 alter table public.vote_comments add constraint vote_comments_kind_check check (kind in ('event', 'friendly', 'open', 'train'));
+
+-- 2026-12-17 1년차 전력분석 기본을 관리자 · 주장이 뺄 수 있게: players.analyst_off = true 면 1년차라도 기본 전력분석 없음
+alter table public.players add column if not exists analyst_off boolean not null default false;
+comment on column public.players.analyst_off is '1년차 기본 전력분석 끔(관리자 · 주장이 부원 고치기에서 뺌)';
+CREATE OR REPLACE FUNCTION private.can(perm text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select coalesce((
+    select case
+      when p.role = 'coach' then true
+      when p.role <> 'player' then false
+      when perm = 'schedule' then pl.titles && array['vice']
+      when perm = 'notice' then pl.titles && array['vice', 'treasurer']
+      when perm = 'roster' then pl.titles && array['vice', 'treasurer']
+      when perm = 'sid' then pl.titles && array['vice']
+      when perm = 'training' then pl.titles && array['trainer']
+      when perm = 'practice' then pl.titles && array['ops']
+      when perm = 'attend' then pl.titles && array['ops', 'vice']
+      when perm = 'analysis' then pl.titles && array['analyst'] or (pl.club_year = 1 and not pl.analyst_off and not coalesce(pl.alumni, false))
+      when perm = 'video' then pl.titles && array['vice', 'media']
+      when perm = 'money' then pl.titles && array['vice', 'treasurer']
+      else false end
+    from public.profiles p left join public.players pl on pl.id = p.player_id
+    where p.id = auth.uid()), false)
+$function$;
+-- 지금 1년차가 직접 맡은 전력분석은 기본 규칙으로 돌림
+update public.players set titles = array_remove(titles, 'analyst') where club_year = 1 and 'analyst' = any(titles) and not coalesce(alumni, false);
