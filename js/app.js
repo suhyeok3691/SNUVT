@@ -1099,6 +1099,32 @@ function jpSearchSchools(q) {
   const l = J.schools.filter(s => jpGenderOk(J.g, s.gender) && (byP.has(s.id) || jpNorm(s.name_ko).includes(q) || jpNorm(s.name_ko_old || "").includes(q) || jpNorm(s.kana || "").includes(q) || jpNorm(s.name_ja).includes(q) || (JP_PREF[s.pref] || [""])[0].includes(q) || s.pref.includes(q))).sort(jpByRank(J.g)).slice(0, 40);
   return l.length ? `<div class="boxes">${l.map(s => jpSchoolRow(s, cnt)).join("")}</div>` : emptyLine("찾는 학교 없음");
 }
+// 일본 지도(js/jpmap.js): 현마다 진하기 = 개수, 지역을 고르면 그 지역으로 확대 + 현 이름 (2026-12-17)
+// info(k) → { n, has }, reg = 고른 지역(없으면 전국), mode = "y"(현 예선) | "s"(학교)
+function jpMapHtml(info, reg, mode) {
+  const M = typeof JPMAP === "undefined" ? null : JPMAP; if (!M) return "";
+  const J = jp(), keys = Object.keys(JP_PREF).filter(k => M.p[k]), I = Object.fromEntries(keys.map(k => [k, info(k)])), max = Math.max(1, ...keys.map(k => I[k].n));
+  let tf = "translate(0px, 0px) scale(1)", sc = 1;
+  if (reg != null) {
+    const ks = keys.filter(k => JP_PREF[k][1] === reg && k !== "沖縄"), bb = ks.reduce((a, k) => { const b = M.b[k]; return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]; }, [1e9, 1e9, -1e9, -1e9]);
+    const pad = 16, bw = bb[2] - bb[0] + pad * 2, bh = bb[3] - bb[1] + pad * 2;
+    sc = Math.min(5, M.w / bw, M.h / bh);
+    const tx = M.w / 2 - sc * (bb[0] + bb[2]) / 2, ty = M.h / 2 - sc * (bb[1] + bb[3]) / 2;
+    tf = `translate(${tx.toFixed(1)}px, ${ty.toFixed(1)}px) scale(${sc.toFixed(3)})`;
+  }
+  const lv = k => { const n = I[k].n; if (!n) return I[k].has ? 1 : 0; const r = Math.sqrt(n / max); return r > .6 ? 3 : r > .3 ? 2 : 1; };
+  const paths = keys.map(k => { const inR = reg == null || JP_PREF[k][1] === reg, live = reg == null ? true : inR && (I[k].n || I[k].has);
+    return `<path class="jm-p l${lv(k)}${inR ? "" : " dim"}${live ? " on" : ""}" d="${M.p[k]}"${live ? ` data-act="jpmap" data-k="${mode}" data-v="${k}"` : ""}><title>${JP_PREF[k][0]}${I[k].n ? ` ${I[k].n}` : ""}</title></path>`; }).join("");
+  const labels = reg == null ? "" : keys.filter(k => JP_PREF[k][1] === reg).map(k => { const [x, y] = M.c[k], fs = 21 / sc;
+    return `<text class="jm-t${I[k].n || I[k].has ? "" : " no"}" x="${x}" y="${y}" font-size="${fs.toFixed(2)}">${JP_PREF[k][0]}${I[k].n ? `<tspan x="${x}" dy="${(fs * 1.15).toFixed(2)}" class="jm-n">${I[k].n}</tspan>` : ""}</text>`; }).join("");
+  const prev = J.mapTf && J.mapTf[mode] || tf;
+  J.mapTf = { ...(J.mapTf || {}), [mode]: tf };
+  requestAnimationFrame(jpMapAnim);
+  const [bx, by, bw2, bh2] = M.box;
+  return `<div class="jp-map"><svg viewBox="0 0 ${M.w} ${M.h}" role="img" aria-label="일본 지도"><g class="jm-g" style="transform:${prev}" data-tf="${tf}"><rect class="jm-box" x="${bx}" y="${by}" width="${bw2}" height="${bh2}" rx="8"/>${paths}${labels}</g></svg>
+    ${reg != null ? `<button class="btn small jm-all" type="button" data-act="jpmapall" data-k="${mode}">‹ 전국</button><span class="jm-rn">${JP_REGIONS[reg]}</span>` : ""}</div>`;
+}
+function jpMapAnim() { document.querySelectorAll(".jm-g[data-tf]").forEach(g => { if (g.style.transform === g.dataset.tf) return; if (reduceMotion()) { g.style.transform = g.dataset.tf; return; } g.getBoundingClientRect(); g.classList.add("mv"); g.style.transform = g.dataset.tf; }); }
 // 대회 탭: 고른 대회 · 연도 · 남녀로 보여 줄 영상 (연도 -2 = 역대 결과, -1 = 연도 모름)
 const JP_T = ["haruko", "ih", "kokutai", "sakura", "block"];
 function jpTournCtx() {
@@ -1162,17 +1188,17 @@ function viewJp() {
       const l = inPref(J.pref), reg = JP_PREF[J.pref][1];
       inner = `<div class="row">${back("jpreg", reg, JP_REGIONS[reg])}</div><div class="jp-head"><h3>${JP_PREF[J.pref][0]}</h3><span class="small muted">${l.length}개교</span></div>
         ${l.length ? `<div class="boxes box-cols">${l.map(s => jpSchoolRow(s, cnt)).join("")}</div>` : emptyLine("이 현의 학교 없음")}`;
-    } else if (J.reg != null && JP_REGIONS[J.reg]) {
-      inner = `<div class="row">${back("jpreg", "", "전체 지역")}</div><div class="jp-head"><h3>${JP_REGIONS[J.reg]}</h3></div>
-        <div class="boxes box-cols">${(ps => ps.some(pf => inPref(pf).length) ? ps.filter(pf => inPref(pf).length) : ps)(prefsOf(J.reg)).map(pf => { const l = inPref(pf); return `<button type="button" class="panel jp-box ${l.length ? "" : "jp-zero"}" data-act="jppref" data-v="${pf}"><b>${JP_PREF[pf][0]}</b><span class="small muted">${l.length ? `${l.length}개교 · ${top(l)}` : "학교 없음"}</span></button>`; }).join("")}</div>`;
     } else {
       const regs = JP_REGIONS.map((name, i) => ({ i, name, l: list.filter(s => JP_PREF[s.pref] && JP_PREF[s.pref][1] === i) }));
       const ranked = list.filter(s => jpRank(s.id, J.g)), more = J.rankMore ? 100 : 20;
+      const rg = J.reg != null && JP_REGIONS[J.reg] ? J.reg : null;
+      const side = rg != null ? `<div class="boxes">${(ps => ps.some(pf => inPref(pf).length) ? ps.filter(pf => inPref(pf).length) : ps)(prefsOf(rg)).map(pf => { const l = inPref(pf); return `<button type="button" class="panel jp-box ${l.length ? "" : "jp-zero"}" data-act="jppref" data-v="${pf}"><b>${JP_PREF[pf][0]}</b><span class="small muted">${l.length ? `${l.length}개교 · ${top(l)}` : "학교 없음"}</span></button>`; }).join("")}</div>`
+        : `<div class="boxes">${(regs.some(r => r.l.length) ? regs.filter(r => r.l.length) : regs).map(r => `<button type="button" class="panel jp-box ${r.l.length ? "" : "jp-zero"}" data-act="jpreg" data-v="${r.i}"><b>${r.name}</b><span class="small muted">${r.l.length ? `${r.l.length}개교 · ${top(r.l)}` : "학교 없음"}</span></button>`).join("")}</div>`;
       inner = `${ranked.length ? `<div class="jp-head"><h3>랭킹</h3><span class="small muted">최근 대회 성적</span></div>
         <div class="boxes box-cols">${ranked.slice(0, more).map(s => jpSchoolRow(s, cnt)).join("")}</div>` : ""}
         ${ranked.length > more ? `<div class="row"><button class="btn small" type="button" data-act="jprankmore">더 보기</button></div>` : ""}
-        <div class="jp-head"><h3>지역별</h3></div>
-        <div class="boxes box-cols">${(regs.some(r => r.l.length) ? regs.filter(r => r.l.length) : regs).map(r => `<button type="button" class="panel jp-box ${r.l.length ? "" : "jp-zero"}" data-act="jpreg" data-v="${r.i}"><b>${r.name}</b><span class="small muted">${r.l.length ? `${r.l.length}개교 · ${top(r.l)}` : "학교 없음"}</span></button>`).join("")}</div>`;
+        <div class="jp-head" id="jp-regs"><h3>지역별</h3></div>
+        <div class="jp-mapwrap">${jpMapHtml(k => ({ n: inPref(k).length, has: false }), rg, "s")}${side}</div>`;
     }
     body = `<div class="row between">${gsel}</div>
       <label class="fl wide jp-q"><input id="jpq" type="search" placeholder="학교 · 선수 찾기" value="${esc(J.q || "")}" autocomplete="off"></label>
@@ -1251,9 +1277,11 @@ function jpYosenPref(l, tourn, yr, g) {
     if (!prefs.length && !byP["?"]) return emptyLine("영상 없음");
     const row = k => { const n = byP[k] ? jpCount(byP[k]) : 0, w = res.filter(r => r.pref === k && r.place === 1);
       return `<button type="button" class="jp-prow" data-act="jpypref" data-v="${esc(k)}"><b>${k === "?" ? "현 모름" : esc(JP_PREF[k][0])}</b><span class="jp-pw">${w.length ? `<span class="jp-pk">우승</span>${esc(w.map(r => ko(r.name)).join(" · "))}` : ""}</span><span class="jp-pn">${n ? `${n}경기` : ""}</span><span class="jp-chev" aria-hidden="true">›</span></button>`; };
-    const regs = JP_REGIONS.map((rn, i) => [rn, prefs.filter(k => JP_PREF[k][1] === i)]).filter(([, x]) => x.length);
-    if (byP["?"]) regs.push(["기타", ["?"]]);
-    return `<div class="jp-pgrid">${regs.map(([rn, x]) => `<section class="jp-pgrp"><h4>${rn}</h4><div class="jp-plist">${x.map(row).join("")}</div></section>`).join("")}</div>`;
+    const yr2 = J.yreg != null && JP_REGIONS[J.yreg] ? J.yreg : null;
+    const regs = JP_REGIONS.map((rn, i) => [rn, prefs.filter(k => JP_PREF[k][1] === i), i]).filter(([, x, i]) => x.length && (yr2 == null || i === yr2));
+    if (byP["?"] && yr2 == null) regs.push(["기타", ["?"]]);
+    const map = jpMapHtml(k => ({ n: byP[k] ? jpCount(byP[k]) : 0, has: res.some(r => r.pref === k) }), yr2, "y");
+    return `<div class="jp-mapwrap">${map}<div class="jp-pgrid">${regs.length ? regs.map(([rn, x]) => `<section class="jp-pgrp"><h4>${rn}</h4><div class="jp-plist">${x.map(row).join("")}</div></section>`).join("") : emptyLine("영상 없음")}</div></div>`;
   }
   const r = res.filter(x => x.pref === sel), name = sel === "?" ? "현 모름" : JP_PREF[sel][0];
   const card = r.length ? `<div class="panel jp-honor">${[[1, "우승", "warn"], [2, "준우승", ""], [3, "4강", ""]].map(([pl, lab, cl]) => { const t = r.filter(x => x.place === pl); return t.length ? `<div class="jp-res"><span class="jp-rl">${lab}</span><div class="jp-chips">${t.map(x => `<span class="chip ${cl}">${esc(ko(x.name))}</span>`).join("")}</div></div>` : ""; }).join("")}</div>` : "";
@@ -3791,13 +3819,17 @@ document.addEventListener("click", async ev => {
     else if (act === "jpsyear") J.syear = v ? Number(v) : null;
     else if (act === "jpschool") { if (!J.school) pushInner(); J.school = b.dataset.id; J.open = null; J.stourn = null; J.syear = null; state.dirty = false; render(); window.scrollTo(0, 0); return; }
     else if (act === "jpback") { if (history.state && history.state.inner) return history.back(); J.school = null; J.open = null; state.dirty = false; render(); window.scrollTo(0, 0); return; }
-    else if (act === "jptourn") { J.tourn = v; J.year = 0; J.stage = null; J.ypref = null; J.search = null; }
+    else if (act === "jptourn") { J.tourn = v; J.year = 0; J.stage = null; J.ypref = null; J.yreg = null; J.search = null; }
     else if (act === "jprg") { J.rg = v === "" ? null : Number(v); J.year = 0; }
     else if (act === "jpypref") { if (!J.ypref) pushInner(); J.ypref = v; J.search = null; J.open = null; state.dirty = false; render(); window.scrollTo(0, 0); return; }
     else if (act === "jpprefback") { if (history.state && history.state.inner) return history.back(); J.ypref = null; J.open = null; state.dirty = false; render(); window.scrollTo(0, 0); return; }
     else if (act === "jpyear") { J.year = Number(v); J.stage = null; J.ypref = null; J.search = null; }
     else if (act === "jpstage") { J.stage = v; J.ypref = null; J.search = null; J.open = null; }
     else if (act === "jpfilt") return jpFiltSheet();
+    else if (act === "jpmap") { const r = JP_PREF[v] ? JP_PREF[v][1] : null;
+      if (b.dataset.k === "y") { if (J.yreg === r) { pushInner(); J.ypref = v; J.search = null; J.open = null; state.dirty = false; render(); window.scrollTo(0, 0); return; } J.yreg = r; }
+      else { if (J.reg === r) J.pref = v; else { J.reg = r; J.pref = null; } } }
+    else if (act === "jpmapall") { if (b.dataset.k === "y") J.yreg = null; else { J.reg = null; J.pref = null; } }
     else if (act === "jpsearch") return jpSearch(b.dataset.base, b.dataset.k);
     else if (act === "jpsync") { try { ok(await sb.rpc("jp_sync_now")); toast("가져오는 중 · 몇 분 뒤 반영"); } catch (e) { toast(failMsg(e)); } return; }
     else if (act === "jpsrcdel") {

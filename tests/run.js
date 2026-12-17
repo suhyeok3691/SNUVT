@@ -825,6 +825,7 @@ const SUITES = {
     const d = JSON.parse(fs.readFileSync(fx, "utf8")), tag0 = process.env.TAG || "now";
     for (const [w, tag] of [[390, "m"], [1280, "d"]]) {
       const a = await openApp(b, "coach", { width: w, height: w === 390 ? 844 : 900, fonts: true }), p = a.page;
+      if (process.env.DARK) await p.emulateMedia({ colorScheme: "dark" });
       await a.go("jp"); await p.waitForTimeout(400);
       await p.evaluate(d => { const J = jp(); jpApply(J, { results: [], prefTop: d.pt.map(([pref, gender, tourn, year, name, place]) => ({ pref, gender, tourn, year, name, place })), stars: [], top: [], blockTop: [], rank: d.rk.map(([school_id, gender, pts, rk, best_tourn, best_year, best_lvl]) => ({ school_id, gender, pts, rk, best_tourn, best_year, best_lvl, hist: [] })), schools: d.s, sources: [], vids: d.v }); state.dirty = false; render(); }, d);
       const shot = async (n, f) => { await p.evaluate(f); await p.evaluate(() => { state.dirty = false; render(); window.scrollTo(0, 0); }); await p.waitForTimeout(300); await p.screenshot({ path: `${dir}/${tag0}-${n}-${tag}.png`, fullPage: !/sheet/.test(n) }); };
@@ -853,6 +854,20 @@ const SUITES = {
     assert.strictEqual((await p.$$('[data-act="jpsearch"]')).length, 1, "유튜브 찾기 하나");
     await p.evaluate(() => { try { popAt = 0; } catch (e) {} }); await p.click('[data-act="jpprefback"]'); await p.waitForTimeout(300);
     assert.ok(await p.$('[data-act="jpypref"][data-v="大阪"]'), "뒤로 → 현 목록");
+    // 지도: 현을 누르면 그 지역으로 확대(목록도 그 지역만) → 한 번 더 누르면 현 화면 → 뒤로 오면 확대 그대로 · ‹ 전국
+    const tapMap = k => p.evaluate(k => document.querySelector(`.jp-map path[data-v="${k}"]`).dispatchEvent(new MouseEvent("click", { bubbles: true })), k);
+    assert.strictEqual(await p.$$eval(".jp-map path", l => l.length), 47, "47개 현");
+    assert.ok(await p.$('.jp-map path.l3[data-v="大阪"]'), "영상 있는 현 진하게");
+    await tapMap("大阪"); await p.waitForTimeout(300);
+    assert.match(await a.text(".jm-rn"), /긴키/); assert.match(await a.text(".jp-map"), /오사카/, "확대하면 현 이름");
+    assert.strictEqual(await p.$('[data-act="jpypref"][data-v="熊本"]'), null, "목록도 그 지역만");
+    assert.strictEqual(await p.$('.jp-map path[data-v="熊本"][data-act]'), null, "다른 지역은 못 누름");
+    await tapMap("大阪"); await p.waitForTimeout(300);
+    assert.match(await a.text(".jp-head"), /오사카/, "두 번째 = 현 화면");
+    await p.evaluate(() => { try { popAt = 0; } catch (e) {} }); await p.click('[data-act="jpprefback"]'); await p.waitForTimeout(300);
+    assert.match(await a.text(".jm-rn"), /긴키/, "돌아오면 그 지역");
+    await p.click('[data-act="jpmapall"]'); await p.waitForTimeout(200);
+    assert.ok(await p.$('[data-act="jpypref"][data-v="熊本"]'), "전국으로");
     // 아래 창에서 연도 · 대회 바꾸기
     await p.evaluate(() => { jp().videos.push({ id: "n1", source: "search", title: "清風 vs 近江 春高2026 決勝", year: 2026, tourn: "haruko", gender: "m", rnd: "F", schools: ["seifu", "omi"], ch: "t", len: "1:00:00" }); });
     await p.click(".jp-filt-m"); await p.waitForTimeout(200);
@@ -864,6 +879,20 @@ const SUITES = {
     await p.evaluate(() => { jp().videos.push({ id: "y3", source: "search", title: "清風 vs 近江 | 大阪 決勝 | 春の高校バレー2026", year: 2026, tourn: "haruko", gender: "m", rnd: "yosen:F", schools: ["seifu"], ch: "t", len: "1:00:00" }); state.dirty = false; render(); });
     assert.match(await a.text(".jp-stage .on"), /전국 대회/, "열린 대회는 전국 먼저");
     assert.match(await main(), /결승/);
+    clean(a); await a.ctx.close();
+  },
+  // 일본 고교 학교 탭 지도: 현 → 지역 확대 + 그 지역 현 칸 → 현 → 학교 목록
+  async jpmapschool(b) {
+    const a = await openApp(b, "coach", { width: 1280, height: 900 }), p = a.page;
+    await a.go("jp"); await p.waitForTimeout(400);
+    await p.evaluate(() => { const J = jp(); J.tab = "school"; J.g = "m"; state.dirty = false; render(); }); await p.waitForTimeout(200);
+    const tapMap = k => p.evaluate(k => document.querySelector(`.jp-map path[data-v="${k}"]`).dispatchEvent(new MouseEvent("click", { bubbles: true })), k);
+    const [mx, lx] = await p.evaluate(() => [".jp-map", ".jp-mapwrap > .boxes"].map(s => document.querySelector(s).getBoundingClientRect().left));
+    assert.ok(lx > mx + 300, "웹은 지도 옆에 목록");
+    await tapMap("大阪"); await p.waitForTimeout(300);
+    assert.ok(await p.$('.jp-mapwrap [data-act="jppref"][data-v="大阪"]'), "그 지역 현 칸");
+    await tapMap("大阪"); await p.waitForTimeout(300);
+    assert.match(await a.text("main"), /세이후/, "현 → 학교");
     clean(a); await a.ctx.close();
   },
   // 영상 분석 경기 종류: 대회 · 교류전을 나눠 봄 (경기 목록 · 시즌 · 팀별), Match Setup 에서 고름

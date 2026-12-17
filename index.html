@@ -2620,6 +2620,25 @@ i.dot.k-party { background: var(--blue); }
 .jp-opts.two { grid-template-columns: 1fr 1fr; } .jp-opts.yrs { grid-template-columns: repeat(4, 1fr); }
 .jp-opt { padding: 11px 6px; border: 0; border-radius: var(--r-in, 12px); background: var(--surface-2); font: inherit; font-size: 14px; font-weight: 600; color: var(--ink); cursor: pointer; }
 .jp-opt.on { background: var(--fill); color: #fff; }
+/* 일본 지도 (2026-12-17) */
+.jp-mapwrap { display: grid; gap: 14px; }
+@media (min-width: 760px) { .jp-mapwrap { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; } .jp-mapwrap > .jp-map { position: sticky; top: 84px; } .jp-mapwrap .jp-pgrid { grid-template-columns: 1fr; } }
+.jp-map { position: relative; border-radius: var(--r-card, 20px); background: var(--surface-2); padding: 10px; }
+.jp-map svg { display: block; width: 100%; height: auto; max-height: 72vh; overflow: hidden; }
+.jm-g.mv { transition: transform .5s cubic-bezier(.2, .8, .2, 1); }
+.jm-p { fill: color-mix(in srgb, var(--muted) 14%, var(--surface)); stroke: var(--surface-2); stroke-width: 1; vector-effect: non-scaling-stroke; stroke-linejoin: round; transition: fill .15s, opacity .3s; }
+.jm-p.l1 { fill: color-mix(in srgb, var(--blue) 30%, var(--surface)); }
+.jm-p.l2 { fill: color-mix(in srgb, var(--blue) 60%, var(--surface)); }
+.jm-p.l3 { fill: color-mix(in srgb, var(--blue) 92%, var(--surface)); }
+.jm-p.dim { opacity: .25; }
+.jm-p.on { cursor: pointer; }
+@media (hover: hover) { .jm-p.on:hover { fill: var(--fill); } }
+.jm-box { fill: none; stroke: color-mix(in srgb, var(--muted) 40%, transparent); stroke-width: 1; vector-effect: non-scaling-stroke; stroke-dasharray: 3 3; }
+.jm-t { fill: var(--ink); font-weight: 700; text-anchor: middle; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; vector-effect: non-scaling-stroke; pointer-events: none; }
+.jm-t.no { fill: var(--muted); font-weight: 600; }
+.jm-n { fill: var(--blue); font-weight: 800; }
+.jm-all { position: absolute; top: 12px; left: 12px; }
+.jm-rn { position: absolute; top: 18px; right: 16px; font-size: 14px; font-weight: 800; }
 </style>
 </head>
 <body>
@@ -2651,6 +2670,7 @@ i.dot.k-party { background: var(--blue); }
 <script src="js/report.js?v=10"></script>
 <script src="js/money.js?v=9"></script>
 <script src="js/notion.js?v=2"></script>
-<script src="js/app.js?v=520"></script>
+<script src="js/jpmap.js?v=1"></script>
+<script src="js/app.js?v=521"></script>
 </body>
 </html>
