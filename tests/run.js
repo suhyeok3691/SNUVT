@@ -2765,6 +2765,45 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.ok(w, "players 저장"); assert.strictEqual(w[2].pos, "MB"); assert.deepStrictEqual(w[2].pos_more.sort(), ["OP", "S"]);
     clean(c); await c.ctx.close();
   },
+  // 학번: 본인(설정) · 관리자(부원 고치기 · 명단 열)만, 숫자 9자리 → 2026-12345, 총무는 sid 권한 없음
+  async sid(b) {
+    const a = await openApp(b, "player"), p = a.page;
+    await p.evaluate(() => openSettings()); await p.waitForTimeout(200);
+    assert.strictEqual(await p.$eval("#pr-sid", e => e.value), "2025-54321", "내 학번");
+    await p.fill("#pr-sid", "123"); await p.click('#profileForm button[type="submit"]'); await p.waitForTimeout(400);
+    assert.strictEqual((await a.writes("player_sids")).length, 0, "틀린 학번은 저장 안 함");
+    await p.fill("#pr-sid", "202612345"); await p.click('#profileForm button[type="submit"]'); await p.waitForTimeout(500);
+    const w = await a.writes("player_sids");
+    assert.strictEqual(w.length, 1); assert.strictEqual(w[0][2].player_id, "p2"); assert.strictEqual(w[0][2].sid, "2026-12345");
+    assert.ok(await p.evaluate(() => STAFF_PERMS.vice.includes("sid") && !STAFF_PERMS.treasurer.includes("sid") && !STAFF_PERMS.ops.includes("sid")), "부주장만");
+    clean(a); await a.ctx.close();
+    const c = await openApp(b, "coach", { width: 1280, height: 860 }), q = c.page;
+    await c.go("roster");
+    assert.match(await c.text("table.roster thead"), /학번/);
+    assert.match(await c.text("table.roster tbody"), /2023-12345[\s\S]*2025-54321/);
+    await q.evaluate(() => { state.viewAs = "treasurer"; render(); }); await q.waitForTimeout(200);
+    assert.doesNotMatch(await c.text("table.roster thead"), /학번/, "총무 화면엔 학번 열 없음");
+    await q.evaluate(() => { state.viewAs = "admin"; render(); }); await q.waitForTimeout(200);
+    await q.click('[data-act="pedit"][data-pid="p2"]'); await q.waitForTimeout(300);
+    assert.strictEqual(await q.$eval("#pf-sid", e => e.value), "2025-54321");
+    await q.fill("#pf-sid", "2025-11111"); await q.check("#hf-consent");
+    await q.click('#playerForm button[type="submit"]'); await q.waitForTimeout(600);
+    const w2 = await c.writes("player_sids");
+    assert.strictEqual(w2.length, 1); assert.strictEqual(w2[0][2].sid, "2025-11111");
+    clean(c); await c.ctx.close();
+  },
+  // 학번 사진(SHOTDIR): 설정 내 정보(휴대폰) · 명단(웹)
+  async sidshot(b) {
+    const dir = process.env.SHOTDIR; if (!dir) return;
+    let a = await openApp(b, "player", { width: 390, height: 844, fonts: true }), p = a.page;
+    await p.evaluate(() => openSettings()); await p.waitForTimeout(400);
+    await p.evaluate(() => document.getElementById("pr-sid").scrollIntoView({ block: "center" })); await p.waitForTimeout(200);
+    await p.screenshot({ path: `${dir}/sid-settings-m.png` }); await a.ctx.close();
+    a = await openApp(b, "coach", { width: 1280, height: 860, fonts: true }); p = a.page;
+    await a.go("roster"); await p.waitForTimeout(400);
+    await p.evaluate(() => document.querySelector("table.roster").scrollIntoView({ block: "center" })); await p.waitForTimeout(200);
+    await p.screenshot({ path: `${dir}/sid-roster-d.png` }); await a.ctx.close();
+  },
   // 포지션 사진(SHOTDIR): 설정 내 정보(휴대폰) · 부원 고치기(웹) · 명단(웹)
   async posshot(b) {
     const dir = process.env.SHOTDIR; if (!dir) return; const T = process.env.TAG || "now";

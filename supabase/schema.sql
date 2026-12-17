@@ -3932,6 +3932,27 @@ $$;
 
 -- ============ 2026-12-17 부상 · 통증 · 운동 강도(RPE) 기능 없앰 =====
 
+-- 2026-12-17 학번 (player_sids): 본인 · 관리자(주장) · 부주장만 봄 [private.can('sid')], 쓰기 = 본인 · 관리자. 스냅샷 · 졸업 지우기 목록에도 넣음
+-- 2026-12-17 학번: 본인 · 관리자(주장) · 부주장만 봄 [private.can('sid')]. 쓰기 = 본인 · 관리자
+create table if not exists public.player_sids (
+  player_id uuid primary key references public.players(id) on delete cascade,
+  sid text check (sid is null or sid ~ '^[0-9]{4}-[0-9]{5}$'),
+  updated_at timestamptz not null default now()
+);
+alter table public.player_sids enable row level security;
+create policy "team scope" on public.player_sids as restrictive
+  using ((private.player_team(player_id) = (select private.my_team())))
+  with check ((private.player_team(player_id) = (select private.my_team())));
+create policy "sid read" on public.player_sids for select to authenticated
+  using ((player_id = (select private.my_player_id())) or private.can('sid'));
+create policy "sid insert" on public.player_sids for insert to authenticated
+  with check ((player_id = (select private.my_player_id())) or private.is_coach());
+create policy "sid update" on public.player_sids for update to authenticated
+  using ((player_id = (select private.my_player_id())) or private.is_coach())
+  with check ((player_id = (select private.my_player_id())) or private.is_coach());
+grant select, insert, update on public.player_sids to authenticated;
+create trigger keep_deleted before delete on public.player_sids for each row execute function private.keep_deleted();
+
 -- 2026-12-17 1년차(club_year = 1)는 전력분석 권한 기본. 직책(titles)에 저장하지 않고 년차에서 바로 셈 → 2년차가 되면 저절로 빠짐(직접 맡긴 직책은 그대로)
 CREATE OR REPLACE FUNCTION private.can(perm text)
  RETURNS boolean
@@ -3957,3 +3978,49 @@ AS $function$
     from public.profiles p left join public.players pl on pl.id = p.player_id
     where p.id = auth.uid()), false)
 $function$;
+
+CREATE OR REPLACE FUNCTION private.take_snapshot()
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare t text; k integer := 0;
+begin
+  foreach t in array array['teams','profiles','players','player_private','player_contacts','player_sids','health','tests','pain_checks','lift_sets','logs','day_picks','program_edits',
+    'events','terms','team_off','practice_times','practice_plans','friendlies','event_votes','entries','lineups','absences','open_sessions','open_votes','guest_votes',
+    'notices','videos','training_notes','cups','cup_teams','cup_matches','cup_avail','cup_photos','scout_matches','scout_events','scout_points','live_games','live_rallies','scout_reports',
+    'settle_trips','settle_items','vote_late','vote_comments'] loop
+    if to_regclass('public.' || t) is null then continue; end if;
+    execute format('insert into private.snapshots (tbl, n, data) select %L, count(*), coalesce(jsonb_agg(to_jsonb(x)), ''[]''::jsonb) from public.%I x', t, t);
+    k := k + 1;
+  end loop;
+  delete from private.snapshots where taken_at < now() - interval '15 days';
+  delete from private.trash where deleted_at < now() - interval '60 days';
+  delete from public.client_errors where at < now() - interval '60 days';
+  return k;
+end $function$;
+
+-- 졸업 · 탈퇴 때 학번도 지움
+CREATE OR REPLACE FUNCTION private.wipe_personal(pid uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+  delete from public.player_contacts where player_id = pid;
+  delete from public.player_sids where player_id = pid;
+  delete from public.player_private where player_id = pid;
+  delete from public.health where player_id = pid;
+  delete from public.training_notes where player_id = pid;
+  delete from public.pain_checks where player_id = pid;
+  delete from public.absences where player_id = pid;
+  delete from public.program_edits where player_id = pid;
+  delete from public.day_picks where player_id = pid;
+  delete from public.open_votes where player_id = pid;
+  delete from public.event_votes where player_id = pid;
+  delete from public.vote_late where player_id = pid;
+  delete from public.push_subs where player_id = pid or user_id in (select id from public.profiles where player_id = pid);
+  update public.players set height = null, weight = null, adjust = '{}'::jsonb where id = pid;
+end $function$;
