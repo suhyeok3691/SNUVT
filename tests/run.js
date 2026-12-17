@@ -531,6 +531,7 @@ const SUITES = {
     assert.strictEqual(await p.$(".wl-form, .well-card, [name^='wl-']"), null, "컨디션 설문 없음");
     assert.strictEqual(await p.$(".tiles-grid"), null, "홈 큰 칸 없음");
     assert.doesNotMatch(await a.text("main"), /컨디션/);
+    assert.doesNotMatch(await a.text(".home-today"), /피지컬/, "홈에 피지컬 줄 없음(2026-12-17)");
     await a.go("train");
     assert.doesNotMatch(await a.text("main"), /아침 컨디션/);
     clean(a); await a.ctx.close();

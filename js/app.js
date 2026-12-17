@@ -1432,7 +1432,7 @@ function heroLine(t) {
 // 홈 맨 위: 큰 날짜(등번호 숫자) + 요일 · 오늘 팀 일정, 그 아래 오늘 할 것(훈련 계획 · 불참 · 피지컬)
 function homeHero(me) {
   const d = today(), { k, line, tm } = heroLine(iso(d));
-  return `<section class="home-today"><div class="home-hero"><b class="hh-d" aria-label="${longDate(d)}">${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}</b><span class="hh-t"><span class="hh-w">${["일", "월", "화", "수", "목", "금", "토"][d.getDay()]}요일</span><span class="hh-k${k ? " k-" + k : ""}">${esc(line)}${tm ? ` <span class="muted">${tm}</span>` : ""}</span></span>${me ? todoActs(me) : ""}</div>${me ? todoHtml(me, line) : ""}</section>`;
+  return `<section class="home-today"><div class="home-hero"><b class="hh-d" aria-label="${longDate(d)}">${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}</b><span class="hh-t"><span class="hh-w">${["일", "월", "화", "수", "목", "금", "토"][d.getDay()]}요일</span><span class="hh-k${k ? " k-" + k : ""}">${esc(line)}${tm ? ` <span class="muted">${tm}</span>` : ""}</span></span>${me ? todoActs(me) : ""}</div>${me ? todoHtml(me) : ""}</section>`;
 }
 // 오늘 할 것 ① 팀 훈련 불참 — 큰 날짜 줄 오른쪽 빈자리에 (일정 이름은 날짜 옆에 있어서 다시 안 씀)
 function todoActs(me) {
@@ -1442,7 +1442,7 @@ function todoActs(me) {
   else if (i.absent) acts.push(`<span class="chip warn">불참</span>`);
   return acts.length ? `<span class="hh-acts">${acts.join("")}</span>` : "";
 }
-// 오늘 할 것 ② 줄: 오늘 훈련 계획 ›(공개됐을 때) · 오늘 피지컬 › — 피지컬이 그날 팀 훈련·교류전·대회 그 자체면 안 보임
+// 오늘 할 것 ② 줄: 오늘 훈련 계획 ›(공개됐을 때)
 // 한 달에 한 번 통증 체크: 이번 달 기록이 없으면 홈 오늘 칸에 → 지금 아픈 곳 칸(지난 상태 채워 둠)을 고쳐 저장
 function painAsk(me) {
   if (!me || !canEditSelf(me)) return "";
@@ -1466,12 +1466,11 @@ function openPainMonth(pid) {
     <form class="f" id="painMonthForm" data-pid="${esc(p.id)}" data-close="1"><h4 class="sub-h">지금 아픈 곳</h4>${painRows("pm", painNow(p.id))}<div class="row"><button class="btn primary" type="submit">저장</button></div></form>`;
   el.hidden = false; document.body.classList.add("noscroll");
 }
-function todoHtml(me, line) {
+// 오늘 할 것: 오늘 훈련 계획 ›(공개됐을 때). 피지컬은 홈에 안 띄움(2026-12-17, 훈련 메뉴에서)
+function todoHtml(me) {
   const t = iso(today()), i = infoFor(me.id, t);
-  let plan = null; try { plan = planOn(me, t); } catch (e) { /* 계산 실패 */ }
   const pr = (isTeamDay(i) || prOpen(t)) && ((state.practice[t] && state.practice[t].published !== false) || jointPlan(t)) ? `<button type="button" class="td-row td-pr" data-act="prgo" data-d="${t}"><span>오늘 <b>훈련 계획</b></span><span class="go" aria-hidden="true">›</span></button>` : "";
-  const phys = plan && plan.slot !== "rest" && !(isTeamDay(i) && plan.slot === i.slot) && plan.title !== line ? `<button type="button" class="td-row td-go" data-act="view" data-v="train"><span>피지컬 · <b>${esc(plan.title)}</b></span><span class="go" aria-hidden="true">›</span></button>` : "";
-  return pr || phys ? `<div class="todo-card">${pr}${phys}</div>` : "";
+  return pr ? `<div class="todo-card">${pr}</div>` : "";
 }
 // 오늘 할 것: 권장가 표시되고, 눌러서 바꿈 (권장를 다시 누르면 원래대로)
 function picksHtml(plan, pid, date) {
