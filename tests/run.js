@@ -8,7 +8,7 @@ const fs = require("fs"), path = require("path"), assert = require("assert");
 const { mockScript } = require("./mock.js");
 const ROOT = path.join(__dirname, "..") + path.sep;
 const NOW = new Date("2026-11-01T10:00:00+09:00");
-const VIEWS = ["home", "notion", "practice", "notes", "video", "jp", "scout", "train", "plan", "season", "comps", "cup", "fr", "campus", "money", "sched", "report", "roster", "intake"];
+const VIEWS = ["home", "practice", "notes", "video", "jp", "scout", "train", "plan", "season", "comps", "cup", "fr", "campus", "money", "sched", "report", "roster", "intake"];
 const TYPES = { js: "text/javascript", html: "text/html", css: "text/css", png: "image/png", webmanifest: "application/manifest+json", json: "application/json" };
 
 async function openApp(browser, role, { width = 390, height = 844, now = NOW, fonts = false, init = null } = {}) {
@@ -39,27 +39,21 @@ async function openApp(browser, role, { width = 390, height = 844, now = NOW, fo
 const clean = a => { assert.deepStrictEqual(a.errs, [], "화면 오류"); assert.deepStrictEqual(a.missing, [], "없는 파일"); };
 
 
-// 노션 훈련 가짜 응답 (notion-training 서버 함수 모양)
-const NS_FAKE = () => {
-  const R = "42869527e1a280fea1faec3a360882a5", T = t => [{ t }], B = t => [{ t, b: 1 }];
-  const pages = {
-    root: { id: R, root: R, t: "2027 남자부 훈련", e: "2026-12-17T13:20:00Z", parent: null, blocks: [
-      { k: "co", ic: "📌", r: [{ t: "정규 훈련 " }, { t: "18:00–22:00", b: 1 }, { t: " · 10분 전 도착" }] },
-      { k: "h2", r: T("이번 주 목표") },
-      { k: "ul", r: T("서브 리시브 A패스 60% 이상") }, { k: "ul", r: T("속공 타이밍 맞추기 (세터 · 미들)") },
-      { k: "db", id: "d1", r: T("훈련 일지"), items: [
-        { id: "a1aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", t: "12/19 (토) 리시브 · 속공", d: "2026-12-19", e: "2026-12-17T12:00:00Z" },
-        { id: "b2bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", t: "12/17 (목) 서브 · 블로킹", d: "2026-12-17", e: "2026-12-16T12:00:00Z" },
-        { id: "c3cccccccccccccccccccccccccccccc", t: "12/15 (화) 체력 · 수비", d: "2026-12-15", e: "2026-12-14T12:00:00Z" }] },
-      { k: "page", id: "e4eeeeeeeeeeeeeeeeeeeeeeeeeeeeee", r: T("겨울 합숙 계획"), d: "2026-12-10T09:00:00Z" } ] },
-    a1aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: { id: "a1aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", root: R, t: "12/19 (토) 리시브 · 속공", e: "2026-12-17T12:00:00Z", parent: null, blocks: [
-      { k: "table", head: true, rows: [T("시간").concat(T("훈련")).concat(T("비고")), [{ t: "18:00" }, { t: "몸풀기 · 스트레칭" }, { t: "15분" }], [{ t: "18:15" }, { t: "토스 · 패스" }, { t: "2인 1조" }], [{ t: "18:40" }, { t: "서브 리시브" }, { t: "A패스 기록" }], [{ t: "19:30" }, { t: "속공 (A · B퀵)" }, { t: "세터 · 미들" }], [{ t: "20:30" }, { t: "6:6 게임" }, { t: "25점 3세트" }], [{ t: "21:45" }, { t: "정리 운동" }, { t: "" }]] },
-      { k: "h3", r: T("준비물") }, { k: "todo", r: T("무릎 보호대"), on: true }, { k: "todo", r: T("개인 물병"), on: false },
-      { k: "tg", r: B("리시브 포인트"), ch: [{ k: "p", r: T("공 밑으로 먼저 들어가고, 팔은 마지막에 각도만") }] },
-      { k: "q", r: T("오늘 MVP는 리시브 성공률로 뽑음") }] },
-  };
-  return pages;
-};
+// 노션 훈련: 2026-12-16 주장 노션 글 그대로(노션 API를 줄인 블록 모양) → parse.js 로 계획
+const NS_SRC = () => { const T = t => [{ t }], P = t => ({ k: "p", r: T(t) }), U = (t, ch) => ({ k: "ul", r: T(t), ch: (ch || []).map(x => U(x)) });
+  return [P("⏰ 훈련 시간"), P("18:00~21:30"), P("👤 참여 인원"), P("남자부: 곽성현, 권병석, 기태원, 김도현, 김세훈, 박혁찬, 손수호, 이석훈, 최수혁, 박준서 (19:00)"), P("여자부: 김연서, 류은재 (21:00), 나나미 (21:00)"), P("❗특이사항/훈련 목적"), P("6인제"), P("리베로 많으니 캐치/수비 위주로 훈련"), P("다른 포지션들도 캐치/수비 연습하면서 본인 포지션 연습"),
+    U("워밍업 + 맨투맨 (18:00~18:30)"), U("3인 서브 + 캐치 (18:30~19:15)", ["서브캐치3, 세터1, 나머지 서브", "서브 강하게 (80% 이상) or 목적타"]),
+    U("공격 + 수비 (19:20~20:05)", ["한쪽 코트에 수비3 블락3, 반대 코트에 찬스 캐치1, 세터1, 공격1", "10개씩 때리고 체인지", "공격: 곽성현, 김도현, 손수호, 박준서", "블락: 곽성현, 김도현, 손수호, 이석훈, 최수혁, 박준서", "세터: 이석훈, 최수혁", "수비: 전원"]),
+    U("이단 (20:10~20:55)", ["두 줄로 수비, 이단", "때려주는 사람 강타, 연타, 페인트 섞어서"]), U("서브 연습 or 간단 게임 (21:00~21:30)")]; };
+const nsParse = () => import(path.join(ROOT, "supabase/functions/notion-training/parse.js"));
+// 앱에 노션 링크 + 서버 함수 흉내(부르면 노션 계획 한 줄을 가짜 표에 넣고 changed 1)
+async function nsFakeSync(p, date, plan) {
+  await p.evaluate(([date, plan]) => { TEAM.notion = "42869527e1a280fea1faec3a360882a5"; window.__nsCalls = 0;
+    sb.functions.invoke = async n => { if (n !== "notion-training") return { data: {} }; window.__nsCalls++;
+      const db = window.__db; db.practice_plans = (db.practice_plans || []).filter(r => r.date !== date);
+      db.practice_plans.push({ date, title: plan.title, goal: plan.goal, blocks: plan.blocks, start_time: plan.start, published: true, notion_id: "p1", notion_at: "x" }); return { data: { changed: 1 } }; };
+    state.prDate = date; }, [date, plan]);
+}
 const SUITES = {
   // 디자인 확인용 화면 사진 (SHOTDIR 있을 때만): node run.js shots → SHOTDIR/역할-화면.png
   async shots(b) {
@@ -2528,44 +2522,48 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
       await a.ctx.close();
     }
   },
-  // 노션 훈련 (2027~): 팀에 노션 링크 있을 때만 '노션' 탭, 하위 페이지 · 표 줄 열기 · 뒤로, 설정 링크 저장
+  // 노션 훈련 → 훈련 계획: 12/16 주장 글 변환(시작 18:00 · 참여 인원 뺌 · 특이사항 = 목표 · 시간 범위 = 분 · 빈 5분 = 휴식 · 아래 줄 = 드릴) · 날짜 찾기 · 앱에서 부르면 계획 채움 · 노션 계획은 편집 버튼 없음 · 노션 링크 설정
   async notion(b) {
-    const a = await openApp(b, "player"), p = a.page;
-    assert.ok(!await p.evaluate(() => secViews(SECTIONS.practice).some(v => v[0] === "notion")), "링크 없으면 탭 없음");
-    await p.evaluate(src => { const P = eval("(" + src + ")")(); window.__nsCalls = []; TEAM.notion = "https://app.notion.com/p/2027-42869527e1a280fea1faec3a360882a5";
-      sb.functions.invoke = async (n, o) => { window.__nsCalls.push([n, o && o.body]); const id = o && o.body && o.body.page; return { data: n === "notion-training" ? P[id || "root"] : {} }; }; }, NS_FAKE.toString());
-    assert.ok(await p.evaluate(() => secViews(SECTIONS.practice)[0][0] === "notion"), "노션 탭이 훈련 첫 탭");
-    await a.go("notion"); await p.waitForTimeout(500);
-    let t = await a.text("main");
-    for (const w of ["2027 남자부 훈련", "이번 주 목표", "서브 리시브 A패스 60% 이상", "훈련 일지", "12/19 (토) 리시브 · 속공", "12월 19일 (토)", "겨울 합숙 계획"]) assert.ok(t.includes(w), w);
-    await p.click('[data-act="nsopen"][data-id^="a1"]'); await p.waitForTimeout(500);
-    t = await a.text("main");
-    for (const w of ["서브 리시브", "6:6 게임", "무릎 보호대", "리시브 포인트"]) assert.ok(t.includes(w), w);
-    assert.deepStrictEqual(await p.evaluate(() => window.__nsCalls.map(c => (c[1] && c[1].page) || "root")), ["root", "a1aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]);
-    await p.click('[data-act="nsback"]'); await p.waitForTimeout(300);
-    assert.ok((await a.text("main")).includes("이번 주 목표"), "뒤로 → 첫 페이지");
-    clean(a); await a.ctx.close();
-    // 코치: 설정에서 링크 저장 → set_notion_url
+    const { toPlan, findDays, parseDate } = await nsParse();
+    const plan = toPlan("12월 16일", NS_SRC());
+    assert.strictEqual(plan.start, "18:00");
+    assert.strictEqual(plan.goal, "6인제 · 리베로 많으니 캐치/수비 위주로 훈련 · 다른 포지션들도 캐치/수비 연습하면서 본인 포지션 연습");
+    assert.deepStrictEqual(plan.blocks.map(x => [x.title, x.minutes, x.groups[0].drills.length]), [["워밍업 + 맨투맨", 30, 0], ["3인 서브 + 캐치", 45, 2], ["휴식", 5, 0], ["공격 + 수비", 45, 6], ["휴식", 5, 0], ["이단", 45, 2], ["휴식", 5, 0], ["서브 연습 or 간단 게임", 30, 0]]);
+    const now = new Date("2026-12-17T22:00:00+09:00");
+    assert.strictEqual(parseDate("12월 16일", now), "2026-12-16"); assert.strictEqual(parseDate("1/5 (화)", now), "2027-01-05"); assert.strictEqual(parseDate("6:6 게임", now), null);
+    const T = t => [{ t }];
+    assert.deepStrictEqual(findDays({ blocks: [{ k: "page", id: "a", r: T("12월 16일"), d: "x" }, { k: "page", id: "b", r: T("공지") }, { k: "db", items: [{ id: "c", t: "훈련", d: "2026-12-18", e: "y" }] }, { k: "h2", r: T("12/19 (토)") }, { k: "ul", r: T("18:00 몸풀기") }] }, now).map(d => d.date), ["2026-12-16", "2026-12-18", "2026-12-19"]);
+    for (const role of ["coach", "player"]) {
+      const a = await openApp(b, role), p = a.page;
+      await nsFakeSync(p, "2026-11-03", plan);
+      await a.go("notes"); await a.go("practice"); await p.waitForTimeout(800);
+      const t = await a.text("main");
+      for (const w of ["워밍업 + 맨투맨", "18:00", "18:30", "3인 서브 + 캐치", "19:15", "휴식", "19:20", "공격 + 수비", "세터: 이석훈, 최수혁", "이단", "21:00", "서브 연습 or 간단 게임", "21:30", "6인제"]) assert.ok(t.includes(w), `${role} ${w}`);
+      assert.ok(!t.includes("곽성현, 권병석"), "참여 인원 안 나옴");
+      assert.strictEqual(await p.evaluate(() => window.__nsCalls), 1, "한 번만 부름");
+      assert.strictEqual(await p.locator('[data-act="predit"]').count(), 0, "노션 계획은 편집 없음");
+      clean(a); await a.ctx.close();
+    }
+    // 링크 저장 → set_notion_url (관리자 · 주장 · 훈련 담당)
     const c = await openApp(b, "coach"), q = c.page;
-    await q.evaluate(() => openSettings ? openSettings() : null).catch(() => {});
-    const html = await q.evaluate(() => nsSettingsHtml());
-    assert.ok(html.includes("노션 훈련"), "설정 칸");
-    await q.evaluate(() => { document.body.insertAdjacentHTML("beforeend", nsSettingsHtml()); document.getElementById("nsUrl").value = "https://www.notion.so/x-42869527e1a280fea1faec3a360882a5"; document.querySelector('[data-act="nssave"]').click(); });
+    assert.ok((await q.evaluate(() => nsSettingsHtml())).includes("노션 훈련"), "설정 칸");
+    await q.evaluate(() => { sb.functions.invoke = async () => ({ data: { changed: 0 } }); document.body.insertAdjacentHTML("beforeend", nsSettingsHtml()); document.getElementById("nsUrl").value = "https://www.notion.so/x-42869527e1a280fea1faec3a360882a5"; document.querySelector('[data-act="nssave"]').click(); });
     await q.waitForTimeout(300);
     assert.deepStrictEqual(await q.evaluate(() => (window.__rpcs || []).filter(r => r[0] === "set_notion_url").map(r => r[1].u)), ["https://www.notion.so/x-42869527e1a280fea1faec3a360882a5"]);
-    assert.ok(await q.evaluate(() => nsOn()), "저장 뒤 탭 켜짐");
     clean(c); await c.ctx.close();
+    const d = await openApp(b, "player");
+    assert.strictEqual(await d.page.evaluate(() => nsSettingsHtml()), "", "부원은 링크 칸 없음"); await d.ctx.close();
   },
-  // 노션 화면 사진 (SHOTDIR 있을 때만)
+  // 노션 계획 화면 사진 (SHOTDIR 있을 때만)
   async notionshot(b) {
     const dir = process.env.SHOTDIR; if (!dir) return;
-    for (const [w, tag] of [[390, "m"], [1280, "d"]]) for (const pg of ["root", "a1"]) {
-      const a = await openApp(b, "player", { width: w, height: w === 390 ? 844 : 860, fonts: true }), p = a.page;
+    const { toPlan } = await nsParse(), plan = toPlan("12월 16일", NS_SRC());
+    for (const [w, tag] of [[390, "m"], [1280, "d"]]) for (const role of ["player", "coach"]) {
+      const a = await openApp(b, role, { width: w, height: w === 390 ? 844 : 860, fonts: true }), p = a.page;
       if (process.env.DARK) await p.emulateMedia({ colorScheme: "dark" });
-      await p.evaluate(src => { const P = eval("(" + src + ")")(); TEAM.notion = "42869527e1a280fea1faec3a360882a5"; sb.functions.invoke = async (n, o) => ({ data: P[(o && o.body && o.body.page) || "root"] }); }, NS_FAKE.toString());
-      await a.go("notion"); await p.waitForTimeout(600);
-      if (pg === "a1") { await p.click('[data-act="nsopen"][data-id^="a1"]'); await p.waitForTimeout(600); await p.evaluate(() => document.querySelector(".ns-tg").open = true); }
-      await p.screenshot({ path: `${dir}/notion-${pg}-${tag}${process.env.DARK ? "-dark" : ""}.png`, fullPage: true });
+      await nsFakeSync(p, "2026-11-03", plan);
+      await a.go("notes"); await a.go("practice"); await p.waitForTimeout(900);
+      await p.screenshot({ path: `${dir}/plan-${role}-${tag}${process.env.DARK ? "-dark" : ""}.png`, fullPage: true });
       await a.ctx.close();
     }
   },

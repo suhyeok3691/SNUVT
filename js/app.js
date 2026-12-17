@@ -105,7 +105,7 @@ function confirmDel(msg, yes = "네, 삭제", enter = false) {
   });
 }
 const DOW_KO = ["일", "월", "화", "수", "목", "금", "토"];
-const VIEWS = ["home", "notion", "practice", "notes", "video", "jp", "scout", "train", "plan", "season", "comps", "cup", "fr", "campus", "money", "sched", "report", "roster", "intake"];
+const VIEWS = ["home", "practice", "notes", "video", "jp", "scout", "train", "plan", "season", "comps", "cup", "fr", "campus", "money", "sched", "report", "roster", "intake"];
 // 섹션 (위 탭 묶음): 훈련 · 피지컬 · 일정 · 대회 · 관리. 공지는 홈 맨 위, 설정은 오른쪽 위
 const SECTIONS = {
   schedule: { label: "일정", views: [["season", "일정"], ["sched", "일정 관리", "attend"]] }, // 2026-12-11: 다가오는 + 전체 일정 → '일정' 하나(대회 목록은 대회 메뉴), 트라이아웃 · OB전 · 비시즌은 일정 관리
@@ -113,12 +113,12 @@ const SECTIONS = {
   analysis: { label: "전력분석", views: [["scout", "전력분석"]] },
   video: { label: "영상", views: [["video", "팀 영상"], ["jp", "일본 고교"]] },
   admin: { label: "관리", views: [["roster", "부원", "roster"], ["report", "출석률", "attend"]] }, // 2026-12-11: 명단 + 부원 하나(줄 → 고치기), 리포트 → 출석률
-  practice: { label: "훈련", views: [["notion", "노션", "@notion"], ["practice", "훈련 계획"], ["notes", "훈련 노트"], ["train", "피지컬"]] }, // 2027~: 노션 = 주장 노션 훈련(팀에 노션 링크 있을 때만, js/notion.js) // 2026-12-11: 피지컬은 훈련 안 탭(기록 · 측정 없앰)
+  practice: { label: "훈련", views: [["practice", "훈련 계획"], ["notes", "훈련 노트"], ["train", "피지컬"]] }, // 2026-12-11: 피지컬은 훈련 안 탭(기록 · 측정 없앰)
 };
 // 위 탭 없이 다른 탭 안에 들어간 화면 (지금은 없음 — 교내 대회도 '대회' 위 탭 하나)
 const TAB_OF = { plan: "train", fr: "cup", campus: "cup", comps: "season", intake: "roster" };
 const tabOf = v => TAB_OF[v] || v;
-const SECTION_OF = { scout: "analysis", notion: "practice", practice: "practice", notes: "practice", video: "video", jp: "video", train: "practice", plan: "practice", season: "schedule", comps: "schedule", cup: "cup", fr: "cup", campus: "cup", money: "cup", sched: "schedule", report: "admin", roster: "admin", intake: "admin" };
+const SECTION_OF = { scout: "analysis", practice: "practice", notes: "practice", video: "video", jp: "video", train: "practice", plan: "practice", season: "schedule", comps: "schedule", cup: "cup", fr: "cup", campus: "cup", money: "cup", sched: "schedule", report: "admin", roster: "admin", intake: "admin" };
 // 새 틀(?ui=soft): 앱 · 웹 모두 예전 메뉴 순서 그대로(묶지 않음). 앱 = 아래 탭, 웹(1024px~) = 위 메뉴 한 줄
 // 직책: 관리자·주장 = 전체 / 부주장·훈련 담당·총무·피지컬 담당 = 맡은 일만 (서버 규칙 private.can 과 같게)
 const TITLES = { admin: "관리자", captain: "주장", vice: "부주장", treasurer: "총무", ops: "훈련 담당", trainer: "피지컬 담당", analyst: "전력분석 담당", media: "영상 담당" };
@@ -143,7 +143,7 @@ const can = perm => {
   if (v === "mine") return myStaff().some(t => STAFF_PERMS[t].includes(perm));
   return (STAFF_PERMS[v] || []).includes(perm);
 };
-const secViews = sec => sec.views.filter(v => !v[2] || (v[2] === "@notion" ? nsOn() : [].concat(v[2]).some(can)));
+const secViews = sec => sec.views.filter(v => !v[2] || [].concat(v[2]).some(can));
 const ICON = {
   physical: '<path d="M6.5 7v10M17.5 7v10M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/>',
   home: '<path d="M4 11.5 12 4.5l8 7V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/>',
@@ -658,7 +658,8 @@ function prDateNow() {
   return (days.find(d => d.date >= t) || days.at(-1) || {}).date || null;
 }
 function viewPractice() {
-  const days = practiceDays(), date = prDateNow(), canEd = can("practice");
+  const days = practiceDays(), date = prDateNow(), canEd = can("practice") && !(state.practice[date] || {}).notion; // 노션에서 온 계획은 노션에서 고침(js/notion.js)
+  nsSync();
   let edit = canEd && state.prEdit;
   if (!date) return emptyLine("앞으로 훈련 날 없음");
   const jp = !state.practice[date] && jointPlan(date), plan = state.practice[date] || jp || null, me = playerOf(state.myPid), info = infoOn(date), op = prOpen(date);
@@ -666,14 +667,14 @@ function viewPractice() {
   // 날짜 띠: 피지컬 요일 띠와 같은 모양(요일 위 · 날짜 아래 · 계획 있으면 아래 띠 · 고른 날은 파랑)
   const t = iso(today());
   const chips = `<div class="pr-days">${days.map(d => `<button type="button" class="pr-day ${d.date === date ? "on" : ""} ${d.date < t ? "past" : ""} ${state.practice[d.date] ? "has" : ""}" data-act="prday" data-d="${d.date}" aria-pressed="${d.date === date}"><span>${DOW_KO[parseD(d.date).getDay()]}</span><b>${md(parseD(d.date))}</b>${d.date === t ? '<span class="tdy">오늘</span>' : ""}</button>`).join("")}</div>`;
-  const right = canEd && jp ? `<button class="btn small" type="button" data-act="prnew" data-k="joint">복사해서 편집</button>` : canEd && plan ? `${edit ? `<label class="check"><input type="checkbox" data-act="prpub" ${plan.published ? "checked" : ""}> 선수에게 공개</label>` : ""}<button class="btn ${edit ? "primary" : ""} small" type="button" data-act="predit">${edit ? "완료" : "편집"}</button>` : "";
+  const right = plan && plan.notion ? `<span class="chip">노션</span>` : canEd && jp ? `<button class="btn small" type="button" data-act="prnew" data-k="joint">복사해서 편집</button>` : canEd && plan ? `${edit ? `<label class="check"><input type="checkbox" data-act="prpub" ${plan.published ? "checked" : ""}> 선수에게 공개</label>` : ""}<button class="btn ${edit ? "primary" : ""} small" type="button" data-act="predit">${edit ? "완료" : "편집"}</button>` : "";
   const head = dayHead(date, (plan && plan.title) || "훈련 계획", right, op ? openLabel(op) + (jp ? ` · ${jp.team === "women" ? "여자부" : "남자부"} 계획` : "") : tdLabel(info));
   if (!plan) return `${chips}<section class="sec dayv">${head}
     ${canEd ? `<div class="panel pr-empty"><p>훈련 계획 없음</p><div class="row"><button class="btn primary" type="button" data-act="prnew" data-k="tpl">기본 틀로 시작</button>${Object.keys(state.practice).some(d => d < date) ? `<button class="btn" type="button" data-act="prnew" data-k="copy">지난 훈련 복사</button>` : ""}<button class="btn" type="button" data-act="prnew" data-k="blank">빈 계획</button></div>
       </div>` : emptyLine("훈련 계획 미공개")}</section>`;
   const total = plan.blocks.reduce((a, b) => a + (Number(b.minutes) || prMin(b)), 0);
   // 보기: 시작 시각이 붙은 흐름(18:00 → 18:20 …)
-  const m0 = ((op && op.start) || info.teamTime || "18:00").match(/(\d{1,2}):(\d{2})/) || [0, 18, 0];
+  const m0 = (plan.start || (op && op.start) || info.teamTime || "18:00").match(/(\d{1,2}):(\d{2})/) || [0, 18, 0];
   let clock = Number(m0[1]) * 60 + Number(m0[2]);
   const hhmm = x => `${Math.floor(x / 60) % 24}:${String(x % 60).padStart(2, "0")}`;
   const blocks = plan.blocks.map((b, bi) => {
@@ -685,7 +686,7 @@ function viewPractice() {
         ? `<div class="box"><span class="bn">${esc(d.n)}</span><span class="br">${d.m ? d.m + "분" : ""}</span><button type="button" class="bx" data-act="prdrop" data-b="${bi}" data-g="${gi}" data-i="${di}" aria-label="${esc(d.n)} 제외">✕</button></div>`
         : `<li ${drillOf(d.n) ? `class="tap" data-act="drinfo" data-n="${esc(d.n)}" role="button" tabindex="0"` : ""}><span class="nm">${esc(d.n)}${d.note ? `<span class="small muted"> · ${esc(d.note)}</span>` : ""}</span><span class="rx">${d.m ? d.m + "분" : ""}</span></li>`).join("");
       return `<div class="pr-grp ${mine ? "mine" : ""}">${groups.length > 1 || (g.pos && g.pos.length) ? `<div class="pr-gname">${esc(g.name || "그룹")}${mine ? ` <span class="tag-in">내 포지션</span>` : ""}</div>` : ""}
-        ${edit ? `<div class="boxes">${drills}<button type="button" class="box add-box" data-act="prdrill" data-b="${bi}" data-g="${gi}">＋ 드릴 추가</button></div>` : `<ul class="pr-drills">${drills || `<li class="small muted">드릴 없음</li>`}</ul>`}</div>`;
+        ${edit ? `<div class="boxes">${drills}<button type="button" class="box add-box" data-act="prdrill" data-b="${bi}" data-g="${gi}">＋ 드릴 추가</button></div>` : drills ? `<ul class="pr-drills">${drills}</ul>` : plan.notion ? "" : `<ul class="pr-drills"><li class="small muted">드릴 없음</li></ul>`}</div>`;
     }).join("");
     if (!edit) return `<li class="pr-blk tl ${groups.length > 1 ? "split-blk" : ""}"><span class="tl-t num">${at}</span><div class="tl-b">
       <div class="pr-bh"><b>${esc(b.title)}</b><span class="small muted">${Number(b.minutes) || prMin(b)}분${groups.length > 1 ? " · 포지션별" : ""}</span></div>
@@ -3502,7 +3503,7 @@ function render(soft) {
   else {
     const v = state.view;
     document.documentElement.dataset.view = v;
-    html = v === "train" ? viewPlan() : v === "comps" ? viewSeason() : v === "cup" || v === "fr" ? viewCup() : v === "campus" ? viewCampus() : v === "money" ? viewMoney() : v === "sched" ? viewSched() : v === "report" ? viewReport() : v === "notion" ? viewNotion() : v === "practice" ? viewPractice() : v === "notes" ? viewNotes() : v === "video" ? viewVideo() : v === "scout" ? viewScout() : v === "jp" ? viewJp() : v === "roster" ? viewRoster() : v === "plan" ? viewPlan() : v === "season" ? viewSeason() : v === "intake" ? viewIntake() : viewHome();
+    html = v === "train" ? viewPlan() : v === "comps" ? viewSeason() : v === "cup" || v === "fr" ? viewCup() : v === "campus" ? viewCampus() : v === "money" ? viewMoney() : v === "sched" ? viewSched() : v === "report" ? viewReport() : v === "practice" ? viewPractice() : v === "notes" ? viewNotes() : v === "video" ? viewVideo() : v === "scout" ? viewScout() : v === "jp" ? viewJp() : v === "roster" ? viewRoster() : v === "plan" ? viewPlan() : v === "season" ? viewSeason() : v === "intake" ? viewIntake() : viewHome();
   }
   const q = state.session ? queue().length : 0;
   const bar = state.loaded && (state.net === false || q) ? `<div class="netbar">${state.net === false ? "오프라인 · 마지막으로 불러온 내용" : "기록 올리는 중"}${q ? ` · 올라갈 기록 ${q}건` : ""}</div>` : "";
@@ -4770,7 +4771,7 @@ function buildState(raw) {
   for (const r of raw.player_private || []) if (state.players[r.player_id]) Object.assign(state.players[r.player_id], { height: r.height == null ? null : Number(r.height), weight: r.weight == null ? null : Number(r.weight), weightPrivate: !!r.weight_private, heightPrivate: !!r.height_private });
   state.videos = (raw.videos || []).map(r => ({ id: r.id, kind: r.kind, cat: r.category, title: r.title, yt: r.yt, date: r.date, note: r.note || "", year: r.year ?? null, both: !!r.both_teams }));
   state.notes = (raw.training_notes || []).map(r => ({ id: r.id, pid: r.player_id, date: r.date, good: r.good || "", fix: r.fix || "", next: r.next || "", body: r.body || "", shared: !!r.shared }));
-  state.practice = Object.fromEntries((raw.practice_plans || []).map(r => [r.date, { title: r.title || "", goal: r.goal || "", blocks: Array.isArray(r.blocks) ? r.blocks : [], published: r.published !== false }]));
+  state.practice = Object.fromEntries((raw.practice_plans || []).map(r => [r.date, { title: r.title || "", goal: r.goal || "", blocks: Array.isArray(r.blocks) ? r.blocks : [], published: r.published !== false, start: r.start_time ? String(r.start_time).slice(0, 5) : null, notion: !!r.notion_id }]));
   state.edits = (raw.program_edits || []).map(r => ({ id: r.id, pid: r.player_id || null, slot: r.slot, block: r.block, op: r.op, name: r.name, rx: r.rx || "", cue: r.cue || "" }));
   const tests = {};
   for (const r of raw.tests || []) {

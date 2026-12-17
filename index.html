@@ -2590,40 +2590,7 @@ i.dot.k-party { background: var(--blue); }
   :root[data-ui="soft"] .home-votes .vote-seg button { min-width: 40px; min-height: 34px; padding: 0 10px; font-size: 13px; }
   :root[data-ui="soft"] .home-votes .vote-seg.four button { min-width: 0; padding: 0 7px; }
 }
-/* 노션 훈련 (js/notion.js): 노션 글을 앱 글자 · 선 모양으로. 상자 대신 선, 강조색은 파랑 하나 */
-.ns-doc { padding: 14px 18px 16px; line-height: 1.6; font-size: 15px; overflow-wrap: anywhere; }
-.ns-doc > :first-child { margin-top: 0; }
-.ns-doc p { margin: 6px 0; }
-.ns-doc h3.ns-h1 { font-size: 19px; font-weight: 800; margin: 20px 0 6px; letter-spacing: -.01em; }
-.ns-doc h4 { font-size: 16px; font-weight: 700; margin: 16px 0 4px; }
-.ns-doc h4.ns-h3 { font-size: 15px; }
-.ns-doc ul, .ns-doc ol { margin: 4px 0; padding-left: 22px; }
-.ns-doc li { margin: 2px 0; }
-.ns-doc ul.ns-todo { list-style: none; padding-left: 0; }
-.ns-doc ul.ns-todo li { display: flex; gap: 8px; align-items: baseline; }
-.ns-box { flex: none; width: 14px; height: 14px; border: 1.5px solid var(--muted); border-radius: 4px; transform: translateY(2px); }
-.ns-todo li.on { color: var(--muted); text-decoration: line-through; }
-.ns-todo li.on .ns-box { background: var(--blue); border-color: var(--blue); }
-.ns-doc details.ns-tg { margin: 4px 0; }
-.ns-doc details.ns-tg > summary { cursor: pointer; font-weight: 600; }
-.ns-doc details.ns-tg > :not(summary) { margin-left: 18px; }
-.ns-doc blockquote { margin: 8px 0; padding: 0 0 0 12px; border-left: 3px solid var(--line); }
-.ns-co { display: flex; gap: 8px; margin: 8px 0; padding: 10px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-.ns-doc hr { border: 0; border-top: 1px solid var(--line); margin: 12px 0; }
-.ns-doc a { color: var(--blue); }
-.ns-doc code { font-size: 13px; background: var(--surface-2); padding: 1px 4px; border-radius: 4px; }
-.ns-tbl { overflow-x: auto; margin: 8px 0; }
-.ns-tbl table { border-collapse: collapse; width: 100%; font-size: 14px; }
-.ns-tbl :is(th, td) { text-align: left; padding: 7px 10px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
-.ns-tbl th { font-weight: 700; }
-.ns-doc figure { margin: 10px 0; } .ns-doc figure img { max-width: 100%; border-radius: var(--r-in, 12px); }
-.ns-doc figcaption { font-size: 13px; color: var(--muted); }
-.ns-list { display: grid; margin: 4px 0; }
-.ns-list .menu-item:last-child { border-bottom: 1px solid var(--line); }
-.ns-row > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ns .ns-back { display: flex; width: fit-content; margin: 0 auto 4px -4px; }
-.ns-list + .ns-list .menu-item:first-child { border-top: 0; }
-@media (min-width: 1024px) { .ns { max-width: 860px; } }
+/* 노션 훈련 링크 (설정) */
 .ns-set { gap: 8px; flex-wrap: nowrap; } .ns-set input { flex: 1; min-width: 0; }
 </style>
 </head>
@@ -2655,7 +2622,7 @@ i.dot.k-party { background: var(--blue); }
 <script src="js/live.js?v=255"></script>
 <script src="js/report.js?v=10"></script>
 <script src="js/money.js?v=9"></script>
-<script src="js/notion.js?v=1"></script>
+<script src="js/notion.js?v=2"></script>
 <script src="js/app.js?v=481"></script>
 </body>
 </html>

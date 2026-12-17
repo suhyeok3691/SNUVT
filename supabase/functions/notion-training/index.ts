@@ -1,7 +1,10 @@
-// 2027 주장 노션 훈련 페이지를 앱 모양으로 돌려줌 (읽기만, 저장 안 함)
-// 팀(teams.notion_url)의 노션 페이지와 그 아래 하위 페이지 · 표(데이터베이스) 줄만 읽음 — 다른 페이지 id는 거절
-// 노션 키는 Supabase 함수 비밀값 NOTION_TOKEN (주장이 만든 내부 통합, 콘텐츠 읽기만). 1분 캐시 → 주장이 고치면 1분 안에 반영
+// 2027 주장 노션 훈련 → 앱 훈련 계획(practice_plans) 자동 채우기
+// 팀(teams.notion_url) 노션 페이지에서 날짜별 훈련(날짜 든 제목 · 하위 페이지 · 표 줄)을 찾아 그날 계획으로 저장(parse.js)
+// - 노션에서 온 계획만(notion_id 있음) 고치고 지움. 앱에서 만든 계획 · 지난 날은 안 건드림
+// - 부름: 예약 작업(x-cron, 두 팀 다) · 앱(로그인, 내 팀만, 팀마다 1분에 한 번)
+// 노션 키는 Supabase 함수 비밀값 NOTION_TOKEN (주장이 만든 내부 통합, 콘텐츠 읽기만)
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
+import { findDays, toPlan } from "./parse.js";
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "Content-Type": "application/json" } });
@@ -17,7 +20,7 @@ const hex = (s: string) => (s.match(/[0-9a-f]{32}/i) || [""])[0].toLowerCase();
 const dash = (h: string) => h.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
 let calls = 0;
 async function api(path: string, body?: unknown) {
-  if (++calls > 60) throw new Error("too many");
+  if (++calls > 150) throw new Error("too many");
   for (let n = 0; n < 3; n++) {
     const r = await fetch("https://api.notion.com/v1/" + path, { method: body ? "POST" : "GET", headers: { Authorization: `Bearer ${TOKEN}`, "Notion-Version": NV, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
     if (r.status === 429) { await new Promise(res => setTimeout(res, 800 * (n + 1))); continue; }
@@ -64,41 +67,67 @@ async function dbRows(id: string): Promise<Row[]> {
   const rows: Row[] = (j.results || []).filter((p: any) => p.object === "page" && !p.archived).map((p: any) => ({ id: hex(p.id), t: titleOf(p), d: dateOf(p), e: p.last_edited_time }));
   return rows.sort((a, b) => (b.d || b.e).localeCompare(a.d || a.e));
 }
-// 부모 줄 (페이지 → 페이지 / 표 → 페이지). 팀 노션 페이지 아래인지 확인
-const parents = new Map<string, string | null>();
-async function parentOf(id: string): Promise<string | null> {
-  if (parents.has(id)) return parents.get(id)!;
-  const up1 = (pa: any) => pa.page_id ? hex(pa.page_id) : pa.database_id ? hex(pa.database_id) : pa.block_id ? hex(pa.block_id) : null;
-  let o: any; try { o = await api(`pages/${dash(id)}`); } catch (_) { try { o = await api(`blocks/${dash(id)}`); } catch (_) { o = await api(`databases/${dash(id)}`); } }
-  const up = up1(o.parent || {}); parents.set(id, up); return up;
-}
-async function under(id: string, root: string) { let x: string | null = id; for (let n = 0; n < 10 && x; n++) { if (x === root) return true; x = await parentOf(x).catch(() => null); } return false; }
+const svc = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+const pid = (h: string) => dash(h);
+const iso = (d: Date) => new Date(d.getTime() + 9 * 3600e3).toISOString().slice(0, 10); // 한국 날짜
+const lastRun = new Map<string, number>();
 
-const cache = new Map<string, { at: number; v: Page }>();
-async function page(id: string): Promise<Page> {
-  const c = cache.get(id); if (c && Date.now() - c.at < 60 * 1000) return c.v;
-  const p = await api(`pages/${dash(id)}`);
-  const v: Page = { id, t: titleOf(p), e: p.last_edited_time, blocks: await children(dash(id), 0), parent: null };
-  const pa = p.parent || {}; v.parent = pa.page_id ? hex(pa.page_id) : null;
-  cache.set(id, { at: Date.now(), v }); return v;
+async function syncTeam(team: string, url: string) {
+  const root = hex(url); if (!root) return { team, changed: 0, skipped: "no_page" };
+  const now = new Date(), from = iso(new Date(now.getTime() - 86400e3)), to = iso(new Date(now.getTime() + 90 * 86400e3));
+  const rp = await api(`pages/${pid(root)}`), rootBlocks = await children(pid(root), 0);
+  let days = findDays({ blocks: rootBlocks }, now);
+  // 날짜 없는 하위 페이지(예: '1월 3주차') 안도 한 번 더 찾음 (10개까지)
+  for (const b of rootBlocks.filter((x) => x.k === "page" && !days.some((d) => d.ref === x.id)).slice(0, 10)) {
+    try { const sub = await children(pid(b.id!), 0); days.push(...findDays({ blocks: sub }, now).map((d) => (d.src ? { ...d, edited: (b as any).d } : d))); } catch (_) { /* 못 읽는 페이지 */ }
+  }
+  const seen = new Set<string>(); days = days.filter((d) => d.date >= from && d.date <= to && !seen.has(d.date) && (seen.add(d.date), true));
+  const { data: have } = await svc.from("practice_plans").select("date,notion_id,notion_at").eq("team_id", team).gte("date", from).lte("date", to);
+  const cur = new Map((have || []).map((r: any) => [String(r.date), r]));
+  let changed = 0; const keep = new Set<string>();
+  for (const d of days) {
+    const old: any = cur.get(d.date);
+    if (old && !old.notion_id) continue; // 앱에서 만든 계획은 그대로
+    const ref = d.ref || `${root}#${d.date}`, at = String(d.ref ? d.edited || "" : rp.last_edited_time || "");
+    keep.add(d.date);
+    if (old && old.notion_id === ref && old.notion_at === at && at) continue;
+    const src = d.ref ? await children(pid(d.ref), 0) : d.src;
+    const p = toPlan(d.title, src);
+    if (!p.blocks.length && !p.goal) { keep.delete(d.date); continue; }
+    const row = { team_id: team, date: d.date, title: p.title, goal: p.goal, blocks: p.blocks, start_time: p.start, published: true, author: null, notion_id: ref, notion_at: at, updated_at: new Date().toISOString() };
+    const { error } = await svc.from("practice_plans").upsert(row, { onConflict: "team_id,date" });
+    if (!error) changed++;
+  }
+  // 노션에서 없어진 날(오늘 뒤) → 앱 계획도 지움 (노션에서 온 것만)
+  const today = iso(now);
+  const gone = (have || []).filter((r: any) => r.notion_id && String(r.date) >= today && !keep.has(String(r.date))).map((r: any) => r.date);
+  if (gone.length) { const { error } = await svc.from("practice_plans").delete().eq("team_id", team).in("date", gone); if (!error) changed += gone.length; }
+  return { team, changed, days: days.length };
 }
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (!TOKEN) return json({ error: "no_token" }, 200);
   calls = 0;
-  const auth = req.headers.get("Authorization") || "";
-  const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
-  const { data: u } = await sb.auth.getUser(); if (!u || !u.user) return json({ error: "login" }, 401);
-  const { data: pr } = await sb.from("profiles").select("team_id,role").eq("id", u.user.id).maybeSingle();
-  if (!pr || pr.role === "pending") return json({ error: "member" }, 403);
-  const { data: tm } = await sb.from("teams").select("notion_url").eq("id", pr.team_id).maybeSingle();
-  const root = hex((tm && tm.notion_url) || ""); if (!root) return json({ error: "no_page" }, 200);
-  let body: any = {}; try { body = await req.json(); } catch (_) { /* 빈 몸 */ }
-  const want = hex(String(body.page || "")) || root;
-  try {
-    if (want !== root && !(await under(want, root))) return json({ error: "outside" }, 403);
-    const v = await page(want);
-    return json({ ...v, root, parent: want === root ? null : v.parent });
-  } catch (e) { return json({ error: String((e as Error).message || e) }, 200); }
+  let teams: { id: string; notion_url: string | null }[] = [];
+  const cronH = req.headers.get("x-cron");
+  if (cronH) {
+    const { data: kd } = await svc.rpc("push_keys"); const k = (Array.isArray(kd) ? kd[0] : kd) || {};
+    if (!k.cron || cronH !== k.cron) return json({ error: "forbidden" }, 403);
+    const { data } = await svc.from("teams").select("id,notion_url").not("notion_url", "is", null); teams = data || [];
+  } else {
+    const auth = req.headers.get("Authorization") || "";
+    const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
+    const { data: u } = await sb.auth.getUser(); if (!u || !u.user) return json({ error: "login" }, 401);
+    const { data: pr } = await svc.from("profiles").select("team_id,role").eq("id", u.user.id).maybeSingle();
+    if (!pr || pr.role === "pending") return json({ error: "member" }, 403);
+    if (Date.now() - (lastRun.get(pr.team_id) || 0) < 60e3) return json({ changed: 0, cached: true });
+    const { data } = await svc.from("teams").select("id,notion_url").eq("id", pr.team_id); teams = data || [];
+  }
+  const out = [];
+  for (const t of teams) {
+    lastRun.set(t.id, Date.now());
+    try { out.push(await syncTeam(t.id, t.notion_url || "")); } catch (e) { out.push({ team: t.id, changed: 0, error: String((e as Error).message || e) }); }
+  }
+  return json({ changed: out.reduce((a, x: any) => a + (x.changed || 0), 0), teams: out });
 });

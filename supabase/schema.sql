@@ -3681,8 +3681,11 @@ alter table public.notices add constraint notices_vote_check check ((vote_kind i
 create unique index if not exists notices_vote_ref on public.notices (vote_ref) where vote_ref is not null;
 create policy "schedule vote notices" on public.notices for all to authenticated using (vote_ref is not null and private.can('schedule')) with check (vote_ref is not null and private.can('schedule'));
 
--- 2026-12-17 노션 훈련(2027 주장): 팀마다 노션 페이지 링크 하나. 서버 함수 notion-training 이 이 페이지와 하위만 읽음
+-- 2026-12-17 노션 훈련(2027 주장) → 훈련 계획 자동 채우기. 팀마다 노션 페이지 링크 하나, 서버 함수 notion-training 이 날짜별 훈련을 practice_plans 에 씀
 alter table public.teams add column if not exists notion_url text;
+alter table public.practice_plans add column if not exists start_time text;   -- 노션 '훈련 시간' 시작 (HH:MM), 없으면 그날 정규 훈련 시각
+alter table public.practice_plans add column if not exists notion_id text;    -- 노션에서 온 계획(페이지 id 또는 '첫페이지#날짜'). 앱에서 만든 계획은 null → 동기화가 안 건드림
+alter table public.practice_plans add column if not exists notion_at text;    -- 노션 마지막 수정 시각(바뀐 것만 다시 씀)
 create or replace function public.set_notion_url(u text) returns void language plpgsql security definer set search_path = '' as $$
 begin
   if not private.can('practice') then raise exception '권한 없음' using errcode = '42501'; end if;
@@ -3691,3 +3694,12 @@ begin
 end $$;
 revoke all on function public.set_notion_url(text) from public, anon;
 grant execute on function public.set_notion_url(text) to authenticated;
+create or replace function private.notion_call() returns bigint language sql security definer set search_path = '' as $$
+  select net.http_post(
+    url := 'https://juhcaodotxspzzzfzrnt.supabase.co/functions/v1/notion-training',
+    body := '{}'::jsonb,
+    headers := jsonb_build_object('Content-Type', 'application/json',
+      'x-cron', (select decrypted_secret from vault.decrypted_secrets where name = 'push_cron')),
+    timeout_milliseconds := 60000)
+$$;
+select cron.schedule('notion-sync-5m', '*/5 * * * *', 'select private.notion_call() where exists (select 1 from public.teams where notion_url is not null)');
