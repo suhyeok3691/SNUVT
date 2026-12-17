@@ -4022,6 +4022,7 @@ document.addEventListener("click", async ev => {
     return;
   }
   if (act === "pushon") return pushOn();
+  if (act === "pushoff") { if (await confirmDel("정말 알림을 끌까요?\n투표 · 공지를 못 봐서 생기는 불이익은 본인 책임", "끄기")) return pushOff(); return; }
   if (act === "intronext") return intro.i >= INTRO.length - 1 ? introEnd() : introGo(intro.i + 1);
   if (act === "introdot") return introGo(+b.dataset.i);
   if (act === "introend") return introEnd();
@@ -4907,17 +4908,16 @@ async function fillPushBox() {
   else if (Notification.permission === "denied") msg = "알림 차단됨";
   else {
     const sub = await pushSub().catch(() => null);
-    if (sub) { const r = await sb.from("push_subs").select("evening,notice,evening_at").eq("endpoint", sub.endpoint).maybeSingle(); row = r.data || null; }
+    if (sub) { const r = await sb.from("push_subs").select("endpoint").eq("endpoint", sub.endpoint).maybeSingle(); row = r.data || null; }
   }
   const el = document.getElementById("pushBox"); if (!el) return;
-  // 알림은 늘 켬(2026-12-17): 끄기 · 종류 고르기 없음, 켜졌는지만
-  el.innerHTML = msg ? `<p class="small">${esc(msg)}</p>` : row ? `<p class="small">켜짐</p>` : `<div class="row"><button class="btn primary" type="button" data-act="pushon">알림 켜기</button></div>`;
+  // 알림은 켜야 함(2026-12-17): 켜짐 + 작은 '알림 끄기'(확인 창: 불이익 감수)
+  el.innerHTML = msg ? `<p class="small">${esc(msg)}</p>` : row ? `<div class="push-kinds"><span class="small">켜짐</span><button class="btn link small" type="button" data-act="pushoff">알림 끄기</button></div>` : `<div class="row"><button class="btn primary" type="button" data-act="pushon">알림 켜기</button></div>`;
 }
-// 알림 켜기: 공지 · 투표 알림(notice)은 늘 켬
+// 알림 켜기: 공지 · 훈련 · 투표 다 켬
 async function pushOn(o) {
   const g = id => document.getElementById(id);
-  o = o || { e: g("pu-e") ? g("pu-e").checked : false, eh: g("pu-eh") ? Number(g("pu-eh").value) : 22 };
-  const { e, eh } = o, nt = true; // 공지 · 투표 알림은 늘 켬
+  const e = false, eh = 22, nt = true, vt = true; // 켤 때는 다 켬, 끄는 건 설정 칩
   const perm = await Notification.requestPermission();
   if (perm !== "granted") { toast("알림 허용 안 됨"); nudge.st = null; pushNudge(); return fillPushBox(); }
   try {
@@ -4929,9 +4929,9 @@ async function pushOn(o) {
       sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(k.data) });
     }
     const j = sub.toJSON();
-    const r = await sb.from("push_subs").upsert({ endpoint: sub.endpoint, user_id: uid(), player_id: state.myPid, p256dh: j.keys.p256dh, auth: j.keys.auth, morning: false, evening: e, notice: nt, evening_at: eh, train_days: trainDays(state.myPid), updated_at: new Date().toISOString() }, { onConflict: "endpoint" });
+    const r = await sb.from("push_subs").upsert({ endpoint: sub.endpoint, user_id: uid(), player_id: state.myPid, p256dh: j.keys.p256dh, auth: j.keys.auth, morning: false, evening: e, notice: nt, vote: vt, evening_at: eh, train_days: trainDays(state.myPid), updated_at: new Date().toISOString() }, { onConflict: "endpoint" });
     if (r.error) throw r.error;
-    lsSet(PUSH_DAY(), iso(today())); nudge.st = "none";
+    lsSet(PUSH_DAY(), iso(today())); lsDel(PUSH_OFF()); nudge.st = "none";
     toast("알림 켜짐");
     fillPushBox(); pushNudge();
   } catch (err) { toast("알림 켜기 실패 · 잠시 뒤 다시 해 주세요"); }
@@ -4940,16 +4940,16 @@ async function pushOff(quiet) {
   try {
     const sub = await pushSub();
     if (sub) { await sb.from("push_subs").delete().eq("endpoint", sub.endpoint); await sub.unsubscribe(); }
-    if (!quiet) { toast("이 기기 알림 꺼짐"); fillPushBox(); }
+    if (!quiet) { lsSet(PUSH_OFF(), 1); toast("이 기기 알림 꺼짐"); fillPushBox(); }
   } catch (err) { if (!quiet) toast("끄기 실패"); }
 }
 const PUSH_DAY = () => "snuvt-pushday-" + uid();
 // 알림은 무조건 켬(2026-12-17 사용자): 이 기기에서 안 켠 부원에게 닫을 수 없는 '알림 켜기' 창(브라우저가 누름 한 번은 꼭 요구).
 // 차단했거나 아이폰 Safari(홈 화면에 추가 전)면 창 대신 홈 맨 아래 한 줄
-const nudge = { st: null };
+const nudge = { st: null }, PUSH_OFF = () => "snuvt-pushoff-" + uid(); // 설정에서 직접 끈 기기는 창 다시 안 띄움
 async function pushNudge() {
   let st = "none";
-  if (playerOf(state.myPid)) {
+  if (playerOf(state.myPid) && !lsGet(PUSH_OFF())) {
     if (nudge.st == null || nudge.st === "denied") {
       if (!pushOk()) nudge.st = isIOS() && !standalone() ? "ios" : "none";
       else if (Notification.permission === "denied") nudge.st = "denied";

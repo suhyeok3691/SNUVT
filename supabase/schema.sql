@@ -3918,3 +3918,10 @@ end $$;
 revoke all on function private.vote_remind() from public, anon, authenticated;
 -- push 함수 v7(kind remind) 배포 뒤 켬(2026-12-17, 사용자 승인):
 select cron.schedule('vote-remind-10m', '*/10 * * * *', $$select private.vote_remind();$$);
+
+-- 2026-12-17 알림 종류: 공지(notice) · 훈련 · 투표(vote = 투표 마감 임박). 처음엔 다 켬, 설정에서 끌 수 있음
+alter table public.push_subs add column if not exists vote boolean not null default true;
+create or replace function public.push_targets_players(pids uuid[]) returns table (endpoint text, p256dh text, auth text)
+language sql stable security definer set search_path = '' as $$
+  select s.endpoint, s.p256dh, s.auth from public.push_subs s where s.player_id = any(pids) and s.vote
+$$;
