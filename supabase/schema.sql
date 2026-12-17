@@ -3877,6 +3877,10 @@ begin
   return new;
 end $$;
 
+-- 앱은 health 의 부상 · 통증 칸, logs, pain_checks 를 더 읽지도 쓰지도 않음(예전 데이터는 그대로 둠).
+-- 저녁 운동 기록(RPE · 통증) 알림 예약 해제
+select cron.unschedule('push-hourly');
+=======
 -- 2026-12-17 투표 마감 하루 전 재촉: 교류전 · 대회 · 팀 행사 마감 24시간 전에 미응답자에게 휴대폰 알림 한 번(공지 알림 켠 기기)
 alter table public.friendlies add column if not exists vote_reminded timestamptz;
 alter table public.events add column if not exists vote_reminded timestamptz;
@@ -3925,3 +3929,5 @@ create or replace function public.push_targets_players(pids uuid[]) returns tabl
 language sql stable security definer set search_path = '' as $$
   select s.endpoint, s.p256dh, s.auth from public.push_subs s where s.player_id = any(pids) and s.vote
 $$;
+
+-- ============ 2026-12-17 부상 · 통증 · 운동 강도(RPE) 기능 없앰 =====

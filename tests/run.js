@@ -2386,49 +2386,30 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.ok(hi >= 0 && ui > hi, "비공개 먼저 저장"); assert.strictEqual(r[hi][1].on_, true); assert.strictEqual(r[ui][1].info.height, "");
     clean(a); await a.ctx.close();
   },
-  // 통증 · 부상은 홈 팀 현황 · 지난주 요약에 안 뜸, 본인 피지컬엔 그대로 반영
-  async painhide(b) {
-    const a = await openApp(b, "coach"), p = a.page;
-    const r = await p.evaluate(() => {
-      const pid = activePlayers()[0].id, d = iso(today());
-      (state.painChecks[pid] = state.painChecks[pid] || []).push({ id: "pcx", player_id: pid, date: d, area: "knee", during: 8, morning: 8, rest: true });
-      return { gone: typeof teamStatusHtml + typeof weekSummaryHtml, mods: modsFor(activePlayers()[0]).length };
-    });
-    assert.strictEqual(r.gone, "undefinedundefined", "팀 현황 · 지난주 요약 없음(기록 안 함)");
-    assert.ok(r.mods > 0, "피지컬엔 반영");
-    await a.go("home"); assert.doesNotMatch(await a.text("main"), /쉴 때도 아픔|통증 늘어남/);
-    clean(a); await a.ctx.close();
-  },
-  // 한 달에 한 번 통증 체크: 이번 달 기록 없으면 홈에 · 지금 아픈 곳 칸(지난 상태 채워 둠) · 저장 = 내 통증 갱신 + 체크(아픈 곳 없으면 none → 모든 부위 0)
-  async painmonth(b) {
+  // 부상 · 통증 · 운동 강도 없앰(2026-12-17): 홈 통증 체크 · 설정 부상 · 부원 고치기 통증 · 부상 칸 · 운동 기록 알림 없음, 피지컬은 통증 · 부상 기록과 상관없이 같은 처방
+  async nohealth(b) {
     const DEC = new Date("2026-12-09T10:00:00+09:00");
     const a = await openApp(b, "player", { now: DEC }), p = a.page;
-    await p.evaluate(() => { window.__rpc = []; const o = sb.rpc.bind(sb); sb.rpc = (n, x) => { window.__rpc.push([n, x]); return o(n, x); }; });
     await a.go("home");
-    assert.ok(await p.$(".td-pain"), "이번 달 기록 없으면 뜸");
-    await p.evaluate(() => { state.notices.unshift({ id: "nx", title: "12월 회식", body: "금요일 9시", created: new Date().toISOString(), pinned: false }); render(); }); await p.waitForTimeout(300);
-    assert.ok(await p.evaluate(() => { const n = document.querySelector(".hc .notice"), q = document.querySelector(".td-pain"); return !!n && !!(n.compareDocumentPosition(q) & Node.DOCUMENT_POSITION_FOLLOWING); }), "공지 · 투표 다음");
-    if (process.env.SHOTDIR) await p.screenshot({ path: process.env.SHOTDIR + "/painmonth.png" });
-    await p.click('[data-act="painmonth"]'); await p.waitForTimeout(200);
-    assert.ok(await p.isVisible("#sheet #painMonthForm"), "지금 아픈 곳 칸");
-    assert.ok(await p.isChecked("#pm-knee-on"), "지난 무릎 체크 채워 둠");
-    if (process.env.SHOTDIR) await p.screenshot({ path: process.env.SHOTDIR + "/painmonth-sheet.png" });
-    await p.uncheck("#pm-knee-on"); await p.check("#pm-shoulder-on"); await p.selectOption("#pm-shoulder-d", "2");
-    await p.click('#painMonthForm button[type="submit"]'); await p.waitForTimeout(600);
-    const r = (await p.evaluate(() => window.__rpc)).find(x => x[0] === "update_my_pain");
-    assert.ok(r, "내 통증 갱신"); assert.strictEqual(r[1].pain.knee.d, 0); assert.strictEqual(r[1].pain.shoulder.d, 2);
-    const w = (await a.writes("pain_checks")).filter(x => x[1] === "insert");
-    assert.deepStrictEqual(w.map(x => x[2].area), ["none", "shoulder"], "none 먼저 · 아픈 부위");
-    await p.evaluate(() => openPainMonth(state.myPid));
-    assert.ok(!(await p.isChecked("#pm-knee-on")) && await p.isChecked("#pm-shoulder-on"), "저장한 상태 그대로");
-    await p.uncheck("#pm-shoulder-on");
-    await p.click('#painMonthForm button[type="submit"]'); await p.waitForTimeout(600);
-    assert.strictEqual((await a.writes("pain_checks")).filter(x => x[1] === "insert").at(-1)[2].area, "none", "아픈 곳 없으면 none");
-    const n = await p.evaluate(() => effectiveModules({}, [], { knee: { d: 8, m: 8, r: true } }, [{ area: "knee", date: "2026-12-01", during: 8, morning: 8, rest: true }, { area: "none", date: "2026-12-09", during: 0, morning: 0, rest: false }]).length);
-    assert.strictEqual(n, 0, "없음이면 모든 부위 0");
+    assert.strictEqual(await p.$(".td-pain"), null, "홈 통증 체크 없음");
+    assert.doesNotMatch(await a.text("main"), /통증|부상/);
+    await p.evaluate(() => openSettings()); await p.waitForTimeout(300);
+    assert.strictEqual(await p.$("#mi-inj"), null, "설정 부상 칸 없음");
+    assert.strictEqual(await p.$("#pu-e"), null, "운동 기록 알림 없음");
+    assert.doesNotMatch(await p.evaluate(() => document.body.innerText), /부상|통증|RPE/);
+    assert.strictEqual(await p.evaluate(() => typeof openPainMonth + typeof injuryEditor + typeof painRows + typeof effectiveModules), "undefinedundefinedundefinedundefined");
     clean(a); await a.ctx.close();
-    const c = await openApp(b, "player"); await c.go("home");
-    assert.ok(!(await c.page.$(".td-pain")), "이번 달 기록 있으면 안 뜸");
+    const c = await openApp(b, "coach"), q = c.page;
+    // 가짜 표의 p2: 무릎 통증 · 무릎 재활 중 · 손가락 부상 → 처방은 기록 없는 것과 같음
+    const r = await q.evaluate(() => { const pl = playerOf("p2"), out = [];
+      for (let i = 0; i < 28; i++) { const d = dAdd("2026-10-26", i), x = planOn(pl, d); state.health.p2 = {}; const y = planOn(pl, d); state.health.p2 = undefined;
+        out.push([JSON.stringify(x.blocks) === JSON.stringify(y.blocks), JSON.stringify([x.title, x.notes, x.blocks])]); }
+      return out; });
+    assert.ok(r.every(x => x[0]), "통증 · 부상 기록과 상관없음");
+    assert.ok(r.every(x => !/통증|재활|부상 이력|RPE|발목 테이핑/.test(x[1])), "처방에 통증 · 재활 · RPE 없음");
+    await c.go("roster"); await q.click('[data-act="pedit"][data-pid="p2"]'); await q.waitForTimeout(300);
+    assert.strictEqual(await q.$(".pf-health"), null, "부원 고치기 통증 · 부상 칸 없음");
+    assert.doesNotMatch(await c.text("main"), /통증|부상|발목 다친/);
     clean(c); await c.ctx.close();
   },
   // 홈 투표: 공지와 따로 한 카드 · 공지 다음 · 응답한 투표도 접지 않고 그대로(내 답 보임)
@@ -2551,6 +2532,27 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     const c = await p.evaluate(() => { const b = document.querySelector('.cd[data-d="2026-12-25"]'); return { hol: b.classList.contains("hol"), cl: (b.querySelector(".cl") || {}).textContent, red: getComputedStyle(b.querySelector(".n")).color, plain: getComputedStyle(document.querySelector('.cd[data-d="2026-12-24"] .n')).color, det: document.querySelector(".cal-detail").innerText }; });
     assert.ok(c.hol); assert.strictEqual(c.cl, "성탄절"); assert.notStrictEqual(c.red, c.plain, "빨간 숫자"); assert.match(c.det, /성탄절/);
     clean(a); await a.ctx.close();
+  },
+  // 설정 화면 밝기 바꿀 때 들썩임 없음(탭 · 칸 · 위 메뉴 자리 그대로, 설정 창 다시 안 그림)
+  async themeswitch(b) {
+    for (const w of [390, 1280]) {
+      const a = await openApp(b, "coach", { width: w, height: 860 }), p = a.page;
+      await p.evaluate(() => openSettings()); await p.waitForTimeout(500);
+      await p.evaluate(() => { const t = document.querySelector('#setpanel [data-act="themeset"]'); t.scrollIntoView({ block: "center" }); });
+      const snap = () => p.evaluate(() => [...document.querySelectorAll('#setpanel .set-sec, #setpanel [data-act="themeset"], header.top a, header.top button, #setpanel .setpanel-body')].map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(","); }).concat(String(document.querySelector("#setpanel .setpanel").scrollTop)));
+      const mark = () => p.evaluate(() => { document.querySelector("#setpanel .setpanel-body").__keep = 1; document.getElementById("pushBox").__keep = 1; });
+      for (const t of ["dark", "light", "auto", "dark"]) {
+        await mark(); const s0 = await snap();
+        await p.click(`#setpanel [data-act="themeset"][data-t="${t}"]`);
+        const kept = await p.evaluate(() => !!document.getElementById("pushBox").__keep);
+        await p.waitForTimeout(60); const s1 = await snap(); await p.waitForTimeout(400); const s2 = await snap();
+        assert.ok(kept, `${w} ${t}: 알림 칸 다시 안 그림`);
+        assert.deepStrictEqual(s1, s0, `${w} ${t}: 누른 직후 자리 그대로`); assert.deepStrictEqual(s2, s0, `${w} ${t}: 끝나도 자리 그대로`);
+        assert.strictEqual(await p.evaluate(() => document.documentElement.dataset.theme || "auto"), t);
+        assert.deepStrictEqual(await p.evaluate(() => [...document.querySelectorAll('#setpanel [data-act="themeset"]')].filter(x => x.classList.contains("on")).map(x => x.dataset.t)), [t]);
+      }
+      clean(a); await a.ctx.close();
+    }
   },
   async fresh(b) {
     const NY = new Date("2027-01-04T10:00:00+09:00");
