@@ -1579,7 +1579,7 @@ const SUITES = {
       db.events.push({ id: "e9", name: "가을배", kind: "minor", start_date: "2026-10-18", end_date: "2026-10-18" });
       const td = attSessions("2026-10-01", "2026-10-31").filter(s => s.k === "team").map(s => s.d);
       db.absences = [{ id: "ab1", player_id: "p2", date: td[0], reason: "class", note: "" }, { id: "ab2", player_id: "p2", date: td[1], reason: "sick", note: "" }];
-      db.event_votes = [{ kind: "event", ref_id: "e9", player_id: "p1", going: true }, { kind: "event", ref_id: "e9", player_id: "p2", going: false, reason: "personal" }];
+      db.event_votes = [{ kind: "event", ref_id: "e9", player_id: "p1", going: true }, { kind: "event", ref_id: "e9", player_id: "p2", going: false, reason: "personal", note: "가족 행사" }];
       await loadAll(); });
     await a.go("report"); await p.waitForTimeout(300);
     assert.ok(await p.$(".att"), "출석률 칸");
@@ -1602,6 +1602,7 @@ const SUITES = {
     await p.click('[data-act="attrow"][data-pid="p2"]'); await p.waitForTimeout(200);
     assert.strictEqual(await p.$$eval(".att-miss > div", l => l.length), 3, "빠진 날 3줄");
     assert.ok(/가을배/.test(await a.text(".att-miss")) && /수업/.test(await a.text(".att-miss")), "빠진 날 이름 · 사유");
+    assert.match(await a.text(".att-miss"), /기타 · 가족 행사/, "예전 개인 사정 = 기타 · 적은 설명");
     if (process.env.SHOTDIR) await p.screenshot({ path: path.join(process.env.SHOTDIR, "attrate.png"), fullPage: true });
     // 자율 훈련은 따로: 전체 · 정규 훈련에 안 들어감 · 참여 횟수 / 열린 횟수 · 안 간 날은 빠진 날 아님
     await p.evaluate(async () => { const db = window.__db; db.open_sessions = [{ id: "o8", date: "2026-10-06", start_time: "19:00", end_time: "21:00" }, { id: "o9", date: "2026-10-13", start_time: "19:00", end_time: "21:00" }];
