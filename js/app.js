@@ -754,20 +754,20 @@ function openPrDrill(bi, gi) {
       <div id="pd-info"></div>
       <div class="row"><button class="btn primary" type="submit">추가</button></div>
     </form>
-    <input id="pd-q" class="bx-q" placeholder="찾기 (예: 리시브, 対人, 게임)" autocomplete="off">
+    <input id="pd-q" class="bx-q" placeholder="찾기 (예: 리시브, 대인, 게임)" autocomplete="off">
     <div class="lib-cats">${cats.map((c, i) => `<button type="button" class="chip ${i ? "" : "on"}" data-act="drcat" data-c="${esc(c)}">${esc(c)}</button>`).join("")}</div>
     <div class="lib" id="dlib">${drillList(cats[0], "")}</div>`;
   el.hidden = false; document.body.classList.add("noscroll");
 }
 // 드릴 설명 (방법 · 포인트) — 출처는 코드(DRILL_SRC)에만, 화면엔 안 보임 (2026-11-29)
-const drillInfoHtml = x => `<div class="dr-info"><span class="small muted">${esc(x.jp || "")}${x.jp ? " · " : ""}${x.m}분</span>${x.how ? `<p><b>방법</b> ${esc(x.how)}</p>` : ""}${x.pt ? `<p><b>포인트</b> ${esc(x.pt)}</p>` : ""}</div>`;
+const drillInfoHtml = x => `<div class="dr-info"><span class="small muted">${x.m}분</span>${x.how ? `<p><b>방법</b> ${esc(x.how)}</p>` : ""}${x.pt ? `<p><b>포인트</b> ${esc(x.pt)}</p>` : ""}</div>`;
 function openDrillInfo(n) {
   const x = drillOf(n); if (!x) return;
   const el = document.getElementById("sheet");
   el.querySelector(".sheet-body").innerHTML = `<div class="row between"><h3>${esc(x.n)}</h3><button class="btn link" type="button" data-act="sheetclose">닫기</button></div>${drillInfoHtml(x)}`;
   el.hidden = false; document.body.classList.add("noscroll");
 }
-const drillList = (cat, q) => DRILL_LIB.filter(x => q ? (x.n + " " + (x.jp || "")).includes(q) : x.c === cat).map(x => `<button type="button" class="box lib-box" data-act="drpick" data-n="${esc(x.n)}" data-m="${x.m}"><span class="bn">${esc(x.n)}${x.jp ? `<small>${esc(x.jp)}</small>` : ""}</span><span class="br">${x.m}분</span></button>`).join("") || `<p class="small muted">없음</p>`;
+const drillList = (cat, q) => DRILL_LIB.filter(x => q ? x.n.includes(q) : x.c === cat).map(x => `<button type="button" class="box lib-box" data-act="drpick" data-n="${esc(x.n)}" data-m="${x.m}"><span class="bn">${esc(x.n)}</span><span class="br">${x.m}분</span></button>`).join("") || `<p class="small muted">없음</p>`;
 /* ---------- 영상 (유튜브 재생목록·영상, 부원만) ---------- */
 const VID_CATS = { practice: "훈련", friendly: "교류전", camp: "전지훈련", match: "대회", etc: "기타" };
 const ytEmbed = v => v.kind === "playlist" ? `https://www.youtube-nocookie.com/embed/videoseries?list=${encodeURIComponent(v.yt)}` : `https://www.youtube-nocookie.com/embed/${encodeURIComponent(v.yt)}`;

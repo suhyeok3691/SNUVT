@@ -2236,7 +2236,7 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     clean(c); await c.ctx.close();
   },
   // 훈련 계획: 기본 틀이 드릴 목록 이름과 맞고, 드릴 설명이 뜸
-  // 일본 고교식 피지컬 (2026-11-29): 정규 훈련 날 補強 · 발목 보호대 · 매일 유연성 · 맨몸 하체 민첩성 · 볼 많은 주 점프 줄임 · 연속 점프 RSI
+  // 일본 고교식 피지컬 (2026-11-29): 정규 훈련 날 보강 운동 · 발목 보호대 · 매일 유연성 · 맨몸 하체 민첩성 · 볼 많은 주 점프 줄임 · 연속 점프 RSI
   async jpphys(b) {
     const a = await openApp(b, "coach"), p = a.page;
     const r = await p.evaluate(() => {
@@ -2251,8 +2251,8 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
         brace: team.notes.join("|"), liBrace: li.notes.join("|"), flex: ["gymA", "gymB", "bwU", "bwL"].map(s => keys(s).includes("flex")), agil: bwL.some(n => /민첩성/.test(n)),
         busy: busy.notes.join("|"), calm: calm.notes.join("|"), bs: sets(busy), cs: sets(calm), rsi: rsiLow && rsiLow.mod, warm: WARMUP.map(x => x.name).join("|") };
     });
-    assert.match(r.hok, /補強 · 훈련 끝나고 10분/); assert.match(r.hokT, /5분/, "대회 주 補強 5분");
-    assert.ok(r.order.indexOf("team") < r.order.indexOf("hokyo") && !r.order.includes("after"), "정규 훈련 → 補強 (훈련 후 기록 줄 없음)");
+    assert.equal(r.hok, "보강 운동 10분"); assert.match(r.hokT, /5분/, "대회 주 보강 운동 5분");
+    assert.ok(r.order.indexOf("team") < r.order.indexOf("hokyo") && !r.order.includes("after"), "정규 훈련 → 보강 운동 (훈련 후 기록 줄 없음)");
     assert.ok(/발목 (보호대|테이핑)/.test(r.brace), "발목 보호대 권장"); assert.ok(!/보호대/.test(r.liBrace), "리베로는 보호대 안내 없음");
     assert.deepStrictEqual(r.flex, [true, true, true, true], "피지컬 날마다 유연성 5분");
     assert.ok(r.agil, "맨몸 하체 민첩성");

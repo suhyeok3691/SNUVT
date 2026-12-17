@@ -690,7 +690,7 @@ function capAddons(out, slot) {
   out.blocks = out.blocks.filter(b => b.items.length || b.key === "team");
 }
 
-// 補強 (정규 훈련 끝나고 따로 10분, 2026-11-29): JVA 지침처럼 낮은 강도로 등 · 엉덩이 · 가슴 · 배 고르게 + 물구나무.
+// 보강 운동 (정규 훈련 다음 10분, 2026-11-29 · 2026-12-17 이름에서 한자 · "훈련 끝나고" 뺌): JVA 지침처럼 낮은 강도로 등 · 엉덩이 · 가슴 · 배 고르게 + 물구나무.
 // 다리 무게 · 점프 없음(다음 날 하체 웨이트 보호). 대회 주 · 회복 주 · 적응 주 · 가벼운 날은 한 바퀴 5분.
 function hokyo(c, w, o) {
   const { fx } = c, short = LIGHT(w) || o.light;
@@ -701,7 +701,7 @@ function hokyo(c, w, o) {
     { name: "힙 리프트", rx: "15회", cue: "엉덩이로 끝까지 · 맨몸" },
     hsItem(c, "2분"),
   ].filter(Boolean);
-  return { key: "hokyo", title: `補強 · 훈련 끝나고 ${short ? 5 : 10}분`, items, note: short ? "한 바퀴" : "두 바퀴" };
+  return { key: "hokyo", title: `보강 운동 ${short ? 5 : 10}분`, items, note: short ? "한 바퀴" : "두 바퀴" };
 }
 const SLOT_FN = {
   // ---- 점프 + 하체 근력
@@ -848,7 +848,7 @@ const SLOT_FN = {
     else if (c.p.pos !== "Li") out.notes.push("발목 보호대 권장"); // 駿台学園: 리베로 빼고 전원 (2026-11-29)
     out.kind = "정규 훈련"; out.logType = "team"; out.minutes = 240;
     out.title = o.light ? "정규 훈련 · 가볍게" : "정규 훈련";
-    if (fx.preIso) h.add({ key: "pre", scope: "me", title: "훈련 전", items: [{ name: "레그 익스텐션 등척성 (무릎 약 60°)", rx: "45초 × 5", cue: "세트 간 2분", mod: "무릎 통증" }] });
+    if (fx.preIso) h.add({ key: "pre", scope: "me", title: "무릎 등척성", items: [{ name: "레그 익스텐션 등척성 (무릎 약 60°)", rx: "45초 × 5", cue: "세트 간 2분", mod: "무릎 통증" }] });
     h.add({ key: "team", title: "정규 훈련", items: [{ name: "정규 훈련", rx: o.teamTime || "18:00–22:00" }] });
     if (o.teamTimeNote) out.notes.push(`오늘 훈련 시간 ${o.teamTime} · ${o.teamTimeNote}`);
     h.add(hokyo(c, w, o));
@@ -864,7 +864,7 @@ const SLOT_FN = {
     out.kind = "교류전"; out.logType = "match"; out.minutes = nine ? 120 : 150;
     out.title = frName(f.opponent);
     if (c.recentAnkle) out.notes.push("발목 테이핑");
-    if (fx.preIso) h.add({ key: "pre", scope: "me", title: "시작 전", items: [{ name: "레그 익스텐션 등척성 (무릎 약 60°)", rx: "45초 × 5", cue: "세트 간 2분", mod: "무릎 통증" }] });
+    if (fx.preIso) h.add({ key: "pre", scope: "me", title: "무릎 등척성", items: [{ name: "레그 익스텐션 등척성 (무릎 약 60°)", rx: "45초 × 5", cue: "세트 간 2분", mod: "무릎 통증" }] });
     h.add({ key: "match", title: "교류전", items: [
       { name: "팀 워밍업", rx: time ? `${f.start} 전 30분` : "평소대로", cue: fx.noJumps || fx.tierMax < 3 ? "통증·제한이 있으면 어프로치 점프는 빼기" : "끝나고 어프로치 점프 2–3회로 마무리" },
       { name: "교류전", rx: time || "—" },
