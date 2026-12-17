@@ -914,8 +914,8 @@ const SUITES = {
     await p.evaluate(() => { const S = sc(); S.events.m1.unshift({ id: "x-other", match_id: "m1", set_no: 1, side: "us", opp_no: 2, skill: "serve", action: "ace", grade: "#", score: "0:0", author: "u-analyst", created_at: "2026-11-01T01:02:03Z" }); state.dirty = false; render(); });
     await p.click('[data-act="ctrecall"]'); await p.waitForTimeout(150);
     const t = await a.text(".ct-rec");
-    assert.match(t, /김분석 · 10:02:03/, "다른 사람 기록: 이름 · 시각(한국 시간)");
-    assert.match(t, new RegExp((await p.evaluate(() => playerOf(state.myPid).name)) + " · \\d{2}:\\d{2}:\\d{2}"), "내 기록: 내 이름 · 시각");
+    assert.match(t, /김분석 · 11\/1 10:02:03/, "다른 사람 기록: 이름 · 시각(한국 시간)");
+    assert.match(t, new RegExp((await p.evaluate(() => playerOf(state.myPid).name)) + " · \\d+\\/\\d+ \\d{2}:\\d{2}:\\d{2}"), "내 기록: 내 이름 · 날짜 · 시각");
     clean(a); await a.ctx.close();
   },
   // 로테이션별 득실: R 누르면 그 로테에서 서 있는 자리 (앞줄 4·3·2 / 뒷줄 5·6·1, 세터 앞줄 · 뒷줄)
@@ -979,8 +979,8 @@ const SUITES = {
     // 최근 기록 줄마다 누가 · 언제 (내 기록 = 내 이름, 다른 사람 = live_authors 이름)
     await p.evaluate(() => { const g = lvGame(); lv().rallies[g.id].push({ id: "x-other", game_id: g.id, set_no: 1, side: "us", kind: "srv", res: "ok", author: "u-analyst", created_at: "2026-11-01T01:02:03Z" }); lv().recAll = true; state.dirty = false; render(); });
     await p.waitForTimeout(200);
-    { const t = await a.text(".sc-recent"); assert.match(t, /김분석 · 10:02:03/, "다른 사람 기록: 이름 · 시각");
-      assert.match(t, new RegExp((await p.evaluate(() => playerOf(state.myPid).name)) + " · \\d{2}:\\d{2}:\\d{2}"), "내 기록: 내 이름 · 시각"); }
+    { const t = await a.text(".sc-recent"); assert.match(t, /김분석 · 11\/1 10:02:03/, "다른 사람 기록: 이름 · 시각");
+      assert.match(t, new RegExp((await p.evaluate(() => playerOf(state.myPid).name)) + " · \\d+\\/\\d+ \\d{2}:\\d{2}:\\d{2}"), "내 기록: 내 이름 · 날짜 · 시각"); }
     await p.evaluate(() => { const g = lvGame(); lv().rallies[g.id] = lv().rallies[g.id].filter(r => r.id !== "x-other"); lv().recAll = false; state.dirty = false; render(); });
     await p.click('[data-act="lvnext"]'); await p.waitForTimeout(100);
     await pts(21); await p.click('[data-act="lvnext"]'); await p.waitForTimeout(100);
@@ -2479,7 +2479,15 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     await p.evaluate(() => { state.players.p2.ny = 1; render(); }); await p.waitForTimeout(300);
     assert.match(await a.text("table.roster tbody"), /홍길동.*전력분석 담당/, "1년차 전력분석");
     await p.click('[data-act="pedit"][data-pid="p2"]'); await p.waitForTimeout(300);
-    assert.ok(await p.$eval('input[name="pf-t"][value="analyst"]', e => e.checked && e.disabled), "고치기 칸 체크 · 잠김");
+    await p.fill("#pf-ny", "1");
+    assert.ok(await p.$eval('input[name="pf-t"][value="analyst"]', e => e.checked && !e.disabled), "고치기 칸 기본 체크 · 뺄 수 있음");
+    await p.evaluate(() => { window.__rpc = []; const o = sb.rpc.bind(sb); sb.rpc = (n, x) => { window.__rpc.push([n, x]); return o(n, x); }; document.querySelector('input[name="pf-t"][value="analyst"]').checked = false; });
+    if (!(await p.isChecked("#hf-consent"))) await p.check("#hf-consent");
+    await p.click('#playerForm button[type="submit"]'); await p.waitForTimeout(500);
+    const up = (await a.writes("players")).map(x => JSON.stringify(x)).join();
+    assert.match(up, /"analyst_off":true/, "빼면 analyst_off 저장");
+    assert.ok(!(await p.evaluate(() => window.__rpc)).some(x => x[0] === "set_member_titles"), "titles엔 저장 안 함");
+    assert.ok(await p.evaluate(() => titlesOf({ ny: 1, analystOff: true, titles: [] }).length === 0 && titlesOf({ ny: 1, titles: [] }).join() === "analyst"), "뺀 1년차는 없음");
     assert.ok(await p.evaluate(() => titlesOf({ ny: 2, titles: [] }).length === 0 && titlesOf({ ny: 2, titles: ["analyst"] }).join() === "analyst"), "2년차는 직접 맡긴 것만");
     clean(a); await a.ctx.close();
     const m = await openApp(b, "player"), q = m.page;
