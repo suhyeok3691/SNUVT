@@ -2208,13 +2208,18 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
 :root[data-ui="soft"] .pr-list .bx:hover, :root[data-ui="soft"] .blk.editing .bx:hover { color: var(--bad, #c0392b); }
 /* 훈련 노트: 목록 먼저 · 카드 누르면 고치기 */
 :root[data-ui="soft"] .nt-count { margin: 0 0 10px; }
-:root[data-ui="soft"] .notes-list { display: grid; gap: 10px; }
-@media (min-width: 900px) { :root[data-ui="soft"] .notes-list { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); align-items: start; } }
-:root[data-ui="soft"] .note[data-act] { cursor: pointer; }
-:root[data-ui="soft"] .note .nt-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+/* 2026-12-17: 자유 메모 한 칸 · 상자 대신 선으로 나눈 한 줄 목록(누른 뒤 테두리 안 남음) */
+:root[data-ui="soft"] .notes-list { display: block; max-width: 760px; border-top: 1px solid var(--line); }
+:root[data-ui="soft"] .notes-list .note { display: block; margin: 0; padding: 14px 2px 15px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; box-shadow: none; }
+:root[data-ui="soft"] .note[data-act] { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+:root[data-ui="soft"] .note[data-act]:hover .nt-h b { color: var(--brand); }
+:root[data-ui="soft"] .note:focus { outline: none; }
+:root[data-ui="soft"] .note:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: var(--r-in); }
+:root[data-ui="soft"] .note .nt-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
 :root[data-ui="soft"] .note .nt-h b { font-size: 15px; font-weight: 700; }
-:root[data-ui="soft"] .note p { margin: 4px 0; font-size: 14px; }
-:root[data-ui="soft"] .note .nk { display: inline-block; min-width: 62px; margin-right: 6px; font-size: 12px; font-weight: 700; color: var(--blue); }
+:root[data-ui="soft"] .note .nt-h .chip { flex: none; }
+:root[data-ui="soft"] .note .nbody { margin: 0; color: var(--ink); font-size: 14.5px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; }
+:root[data-ui="soft"] .notes-list + .sub-h { margin-top: 26px; }
 :root[data-ui="soft"] .sheet .pr-goal { margin: 4px 0 12px; }
 
 :root[data-ui="soft"] .blk h4 .bmin { margin-left: 4px; font-weight: 500; color: var(--muted); opacity: .8; }
@@ -2621,6 +2626,6 @@ i.dot.k-party { background: var(--blue); }
 <script src="js/report.js?v=10"></script>
 <script src="js/money.js?v=9"></script>
 <script src="js/notion.js?v=2"></script>
-<script src="js/app.js?v=505"></script>
+<script src="js/app.js?v=506"></script>
 </body>
 </html>
