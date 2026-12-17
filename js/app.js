@@ -2782,7 +2782,7 @@ async function scoutDock() {
   dock.classList.toggle("pin", pin && !mini); dock.classList.toggle("mini", mini);
   // top 은 고정(sticky)일 때만: 고정이 아닐 때 top 이 남으면 relative 로 그만큼 내려가 아래 탭 · 버튼을 덮음
   const hd = document.querySelector("header.top"); dock.style.top = pin && !mini ? (hd ? hd.offsetHeight : 0) + "px" : "";
-  const bar = `<div class="dock-bar"><span class="small muted">경기 영상</span><button type="button" class="btn link small" data-act="dockpin">${pin ? "고정 풀기" : "위에 고정"}</button><button type="button" class="btn link small" data-act="dockmini">${mini ? "펼치기" : "접기"}</button></div>`;
+  const bar = `<div class="dock-bar"><button class="btn link small back" type="button" data-act="scback">목록</button>${can("analysis") ? `<button class="btn link small" type="button" data-act="scedit" data-id="${esc(m.id)}">경기 정보</button>` : ""}<button type="button" class="btn link small" data-act="dockpin">${pin ? "고정 풀기" : "위에 고정"}</button><button type="button" class="btn link small" data-act="dockmini">${mini ? "펼치기" : "접기"}</button></div>`;
   if (dock.dataset.mid === m.id) { const b = dock.querySelector(".dock-bar"); if (b) b.outerHTML = bar; return; }
   dock.dataset.mid = m.id; scPlayer = null;
   dock.innerHTML = `${bar}<div class="vid-frame"><div id="scYt"></div></div>`;

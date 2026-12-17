@@ -121,6 +121,8 @@ const SUITES = {
       await a.go("scout"); await p.click('[data-act="scopen"][data-id="m1"]'); await p.waitForTimeout(600);
       await p.evaluate(() => { scMatch().yt = "https://youtu.be/abcdefghijk"; render(); }); await p.waitForTimeout(500);
       assert.ok(await p.$('#dock [data-act="dockpin"]'), "영상 띠 버튼");
+      { const bk = await p.$eval('#dock .back', e => { const r = e.getBoundingClientRect(), v = document.querySelector("#dock .vid-frame").getBoundingClientRect(); return { x: r.left, y: r.top, vy: v.top }; });
+        assert.ok(bk.x < 60 && bk.y < bk.vy, "목록 = 맨 왼쪽 위(영상 위)"); assert.strictEqual(await p.$eval(".sc-page > .sc-top", e => getComputedStyle(e).display), "none", "아래 목록 줄 없음"); }
       const st = await p.$eval('[data-act="scback"]', e => { const c = getComputedStyle(e); return { bg: c.backgroundColor, r: parseFloat(c.borderTopLeftRadius), h: e.offsetHeight, t: e.textContent.trim() }; });
       if (tag === "after") { assert.notStrictEqual(st.bg, "rgba(0, 0, 0, 0)", "보조 버튼 바탕 있음"); assert.ok(st.r >= 14, "알약 둥글기"); assert.strictEqual(st.t, "목록", "‹ 글자 대신 화살표 아이콘"); }
       if (dir) await p.screenshot({ path: `${dir}/${tag}-${k}-scout.png`, clip: { x: 0, y: 0, width: w, height: k === "m" ? 560 : 420 } });
