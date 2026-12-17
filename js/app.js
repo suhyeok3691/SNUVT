@@ -2294,9 +2294,17 @@ async function scoutEvents(mid) {
     const [ev, pt] = await Promise.all([scPaged("scout_events", q => q.eq("match_id", mid)), scPaged("scout_points", q => q.eq("match_id", mid))]);
     [S.events[mid], S.points[mid]] = ctQApply(mid, ev, pt);
   } catch (e) { S.events[mid] = S.events[mid] || []; S.points[mid] = S.points[mid] || []; }
-  // 기록 로그에 누가 기록했는지: 이 경기 기록자 → 이름 (서버 scout_authors, 같은 팀만)
-  try { const r = await sb.rpc("scout_authors", { mid }); if (!r.error && r.data) S.authors = Object.assign(S.authors || {}, { [mid]: Object.fromEntries(r.data.map(x => [x.author, x.name])) }); } catch (e) { /* 이름 없이 */ }
+  await scAuthors(mid);
   if (state.view === "scout" && state.scoutId === mid) render();
+}
+// 기록 로그에 누가 기록했는지: 이 경기 기록자 → 이름 (서버 scout_authors, 같은 팀만).
+// 시즌 · 리포트에서 모든 경기를 한 번에 받으면 scoutEvents를 안 거치므로 ctBy가 모르는 기록자를 보면 여기로 다시 받음
+async function scAuthors(mid, redraw) {
+  const S = sc(); S.authorsBusy = S.authorsBusy || {}; if (S.authorsBusy[mid]) return; S.authorsBusy[mid] = true;
+  let ch = false;
+  try { const r = await sb.rpc("scout_authors", { mid }); if (!r.error && r.data) { const m = Object.fromEntries(r.data.map(x => [x.author, x.name])); ch = JSON.stringify(m) !== JSON.stringify((S.authors || {})[mid] || null); S.authors = Object.assign(S.authors || {}, { [mid]: m }); } } catch (e) { /* 이름 없이 */ }
+  S.authorsBusy[mid] = false;
+  if (redraw && ch && state.view === "scout" && state.scoutId === mid && document.getElementById("sheet").hidden) { state.dirty = false; render(); }
 }
 async function scoutAll() {
   const S = sc(); if (S.all === "loading") return; S.all = "loading";

@@ -945,6 +945,9 @@ const SUITES = {
     const t = await a.text(".ct-rec");
     assert.match(t, /김분석 · 11\/1 10:02:03/, "다른 사람 기록: 이름 · 시각(한국 시간)");
     assert.match(t, new RegExp((await p.evaluate(() => playerOf(state.myPid).name)) + " · \\d+\\/\\d+ \\d{2}:\\d{2}:\\d{2}"), "내 기록: 내 이름 · 날짜 · 시각");
+    // 시즌 · 리포트에서 모든 경기를 한 번에 받은 뒤(이름 표 없음)에도 이름을 다시 받아 옴
+    await p.evaluate(() => { const S = sc(); S.authors = {}; S.authorsMiss = {}; state.dirty = false; render(); }); await p.waitForTimeout(500);
+    assert.match(await a.text(".ct-rec"), /김분석 · 11\/1 10:02:03/, "이름 표 없을 때 다시 받음");
     clean(a); await a.ctx.close();
   },
   // 로테이션별 득실: R 누르면 그 로테에서 서 있는 자리 (앞줄 4·3·2 / 뒷줄 5·6·1, 세터 앞줄 · 뒷줄)
