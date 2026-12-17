@@ -1932,7 +1932,7 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.match(await d.text(".late-box"), /홍길동 불참 11\/8 \(일\) 고려대[^·]* · 마감 후 변경 시험 일정/);
     clean(d); await d.ctx.close();
   },
-  // 알림 처음엔 다 켬(2026-12-17): 안 켠 기기는 닫을 수 없는 '알림 켜기' 창 · 아이폰 Safari는 홈 한 줄 · 설정에서 직접 끄면 다시 안 뜸
+  // 알림 켜야 함(2026-12-17): 안 켠 기기는 닫을 수 없는 '알림 켜기' 창 · 아이폰 Safari는 홈 한 줄 · 설정 '알림 끄기'는 불이익 확인 창 · 끈 기기는 다시 안 뜸
   async pushgate(b) {
     const a = await openApp(b, "player"), p = a.page;
     await a.go("home");
@@ -1945,7 +1945,13 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.strictEqual(await p.$("#pushGate"), null);
     assert.match(await a.text("#pushNudge"), /홈 화면에 추가/);
     await p.evaluate(() => openSettings()); await p.waitForTimeout(400);
-    if (process.env.SHOTDIR) { await p.evaluate(() => { const b = document.getElementById("pushBox"); b.innerHTML = `<div class="push-kinds"><label class="chip-check"><input type="checkbox" checked><span>공지</span></label><label class="chip-check"><input type="checkbox" checked><span>훈련 · 투표</span></label><button class="btn link small" type="button">끄기</button></div>`; b.scrollIntoView({ block: "center" }); }); await p.screenshot({ path: process.env.SHOTDIR + "/push-settings.png" }); }
+    if (process.env.SHOTDIR) { await p.evaluate(() => { const b = document.getElementById("pushBox"); b.innerHTML = `<div class="push-kinds"><span class="small">켜짐</span><button class="btn link small" type="button" data-act="pushoff">알림 끄기</button></div>`; b.scrollIntoView({ block: "center" }); }); await p.screenshot({ path: process.env.SHOTDIR + "/push-settings.png" }); }
+    // 알림 끄기 → 불이익 감수 확인 창, 아니요면 그대로
+    await p.evaluate(() => { const b = document.getElementById("pushBox"); b.innerHTML = `<button class="btn link small" type="button" data-act="pushoff">알림 끄기</button>`; });
+    await p.click('#pushBox [data-act="pushoff"]'); await p.waitForTimeout(300);
+    assert.match(await a.text("#confirmBox"), /정말 알림을 끌까요\? 투표 · 공지를 못 봐서 생기는 불이익은 본인 책임/);
+    if (process.env.SHOTDIR) await p.screenshot({ path: process.env.SHOTDIR + "/push-off.png" });
+    await p.click('#confirmBox [data-cf="0"]'); await p.waitForTimeout(200);
     // 설정에서 직접 끈 기기는 창 다시 안 뜸
     await p.evaluate(async () => { closeSettings(); lsSet(PUSH_OFF(), 1); nudge.st = "ask"; await pushNudge(); });
     assert.strictEqual(await p.$("#pushGate"), null, "끈 기기는 창 없음");
@@ -2698,7 +2704,13 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     let a = await openApp(b, "player", { width: 390, height: 844, fonts: true }), p = a.page;
     if (T !== "before") await more(p);
     await p.evaluate(() => openSettings()); await p.waitForTimeout(400);
-    if (process.env.SHOTDIR) { await p.evaluate(() => { const b = document.getElementById("pushBox"); b.innerHTML = `<div class="push-kinds"><label class="chip-check"><input type="checkbox" checked><span>공지</span></label><label class="chip-check"><input type="checkbox" checked><span>훈련 · 투표</span></label><button class="btn link small" type="button">끄기</button></div>`; b.scrollIntoView({ block: "center" }); }); await p.screenshot({ path: process.env.SHOTDIR + "/push-settings.png" }); }
+    if (process.env.SHOTDIR) { await p.evaluate(() => { const b = document.getElementById("pushBox"); b.innerHTML = `<div class="push-kinds"><span class="small">켜짐</span><button class="btn link small" type="button" data-act="pushoff">알림 끄기</button></div>`; b.scrollIntoView({ block: "center" }); }); await p.screenshot({ path: process.env.SHOTDIR + "/push-settings.png" }); }
+    // 알림 끄기 → 불이익 감수 확인 창, 아니요면 그대로
+    await p.evaluate(() => { const b = document.getElementById("pushBox"); b.innerHTML = `<button class="btn link small" type="button" data-act="pushoff">알림 끄기</button>`; });
+    await p.click('#pushBox [data-act="pushoff"]'); await p.waitForTimeout(300);
+    assert.match(await a.text("#confirmBox"), /정말 알림을 끌까요\? 투표 · 공지를 못 봐서 생기는 불이익은 본인 책임/);
+    if (process.env.SHOTDIR) await p.screenshot({ path: process.env.SHOTDIR + "/push-off.png" });
+    await p.click('#confirmBox [data-cf="0"]'); await p.waitForTimeout(200);
     await p.screenshot({ path: `${dir}/${T}-settings-m.png` }); await a.ctx.close();
     a = await openApp(b, "coach", { width: 1280, height: 860, fonts: true }); p = a.page;
     if (T !== "before") await more(p);
