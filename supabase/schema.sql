@@ -4153,3 +4153,74 @@ select cron.schedule('tv-push-10m', '*/10 * * * *', $c$select private.tv_push();
 
 -- 2026-12-18 push 함수 v10 배포(사용자 승인, remind 에 head · tag) → tv_push 열림 알림 켬('정규 훈련 투표 · 12/23 (수) · 12/20 23:59 마감', 그 주 투표 다 안 한 부원)
 -- (함수 본문 = 위 첫 tv_push 와 같음) 그리고: update public.team_vote_weeks set opened_at = null where opened_at is not null and due_at > now();
+
+-- 2026-12-18 현 예선 우승 학교 빠진 곳: (1) jp-pref 주간 작업을 12개 현씩 4번 나눠 부름(한 번에 47개면 시간 한도로 긴키 6개 현이 빠짐)
+select cron.alter_job((select jobid from cron.job where jobname = 'jp-pref-weekly'),
+  command := $$select private.jp_pref_call('[0,1,2,3,4,5,6,7,8,9,10,11]'::jsonb); select private.jp_pref_call('[12,13,14,15,16,17,18,19,20,21,22,23]'::jsonb); select private.jp_pref_call('[24,25,26,27,28,29,30,31,32,33,34,35]'::jsonb); select private.jp_pref_call('[36,37,38,39,40,41,42,43,44,45,46]'::jsonb)$$);
+-- (2) jp_pref_top: 결승 없이 대표 결정전만 있는 현(대표 2팀)은 이긴 팀 = 1 · 진 팀 = 3, 두 글자 이름(日高)은 끝 「高」를 안 뗌
+create or replace view public.jp_pref_top with (security_invoker = on) as
+ WITH m AS (
+         SELECT pref, gender, tourn, year, src, rnd,
+                CASE WHEN a_sets > b_sets THEN a_name ELSE b_name END AS w,
+                CASE WHEN a_sets > b_sets THEN b_name ELSE a_name END AS l
+           FROM jp_pref_matches
+          WHERE a_sets IS DISTINCT FROM b_sets
+        ), fl AS (
+         SELECT x.pref, x.gender, x.tourn, x.year, x.src, x.name, sum(x.win) AS wins
+           FROM ( SELECT pref, gender, tourn, year, src, w AS name, 1 AS win FROM m WHERE rnd = 'FL'
+                UNION ALL
+                 SELECT pref, gender, tourn, year, src, l, 0 FROM m WHERE rnd = 'FL') x
+          GROUP BY x.pref, x.gender, x.tourn, x.year, x.src, x.name
+        ), flr AS (
+         SELECT fl.*, rank() OVER (PARTITION BY fl.src, fl.gender ORDER BY fl.wins DESC) AS rk FROM fl
+        ), nof AS (
+         SELECT DISTINCT src, gender FROM m WHERE rnd = 'REP'
+         EXCEPT SELECT DISTINCT src, gender FROM m WHERE rnd IN ('F', 'FL')
+        ), t AS (
+         SELECT pref, gender, tourn, year, src, w AS name, 1 AS place FROM m WHERE rnd = 'F'
+        UNION ALL
+         SELECT pref, gender, tourn, year, src, l, 2 FROM m WHERE rnd = 'F'
+        UNION ALL
+         SELECT pref, gender, tourn, year, src, l, 3 FROM m WHERE rnd = 'SF'
+        UNION ALL
+         SELECT pref, gender, tourn, year, src, w, 3 FROM m WHERE rnd = 'SF'
+        UNION ALL
+         SELECT m.pref, m.gender, m.tourn, m.year, m.src, m.w, CASE WHEN EXISTS (SELECT 1 FROM nof WHERE nof.src = m.src AND nof.gender = m.gender) THEN 1 ELSE 3 END FROM m WHERE rnd = 'REP'
+        UNION ALL
+         SELECT m.pref, m.gender, m.tourn, m.year, m.src, m.l, 3 FROM m JOIN nof ON nof.src = m.src AND nof.gender = m.gender WHERE rnd = 'REP'
+        UNION ALL
+         SELECT pref, gender, tourn, year, src, name,
+                CASE WHEN rk = 1 AND NOT EXISTS (SELECT 1 FROM m WHERE m.src = flr.src AND m.gender = flr.gender AND m.rnd = 'F') THEN 1 ELSE 3 END
+           FROM flr WHERE rk <= 4
+        )
+ SELECT pref, gender, tourn, year, src,
+    btrim(regexp_replace(regexp_replace(name, '(高等学校|高校)$', ''), '(?<=..)高$', '')) AS name,
+    min(place) AS place
+   FROM t
+  GROUP BY pref, gender, tourn, year, src, (btrim(regexp_replace(regexp_replace(name, '(高等学校|高校)$', ''), '(?<=..)高$', '')));
+-- (3) 현 대회 4강 이상인데 학교 사전에 없던 학교 · 별칭 (짧은 이름은 「○○高校」 + re:^…$ 별칭이라 영상 제목 태그엔 안 걸림)
+insert into jp_schools (id, name_ja, name_ko, kana, pref, gender, aliases, note) values
+ ('yashiro', '社高校', '야시로', 'やしろ', '兵庫', 'mw', array['re:^社$'], 'manual'),
+ ('karatsu-shogyo', '唐津商業', '카라츠쇼교', 'からつしょうぎょう', '佐賀', 'mw', array['唐津商'], 'manual'),
+ ('honjo-daiichi', '本庄第一', '혼조다이이치', 'ほんじょうだいいち', '埼玉', 'mw', array[]::text[], 'manual'),
+ ('daisandai-fuzoku', '大阪産業大学附属', '다이산다이후조쿠', 'だいさんだいふぞく', '大阪', 'm', array['大産大附属', '大産大附'], 'manual'),
+ ('nara-hs', '奈良高校', '나라', 'なら', '奈良', 'mw', array['re:^奈良$'], 'manual'),
+ ('koriyama-nara', '郡山高校', '코리야마', 'こおりやま', '奈良', 'mw', array['re:^郡山$'], 'manual'),
+ ('tokushima-shogyo', '徳島商業', '토쿠시마쇼교', 'とくしましょうぎょう', '徳島', 'mw', array['徳島商'], 'manual'),
+ ('iyo', '伊予高校', '이요', 'いよ', '愛媛', 'mw', array['re:^伊予$'], 'manual'),
+ ('maki', '巻高校', '마키', 'まき', '新潟', 'mw', array['re:^巻$'], 'manual'),
+ ('seta-kogyo', '瀬田工業', '세타코교', 'せたこうぎょう', '滋賀', 'm', array['瀬田工'], 'manual'),
+ ('shoshi', '尚志高校', '쇼시', 'しょうし', '福島', 'mw', array['re:^尚志$'], 'manual'),
+ ('taira-kogyo', '平工業', '타이라코교', 'たいらこうぎょう', '福島', 'm', array['re:^平工$'], 'manual'),
+ ('hamamatsu-ichiritsu', '浜松市立', '하마마츠이치리츠', 'はままついちりつ', '静岡', 'mw', array[]::text[], 'manual'),
+ ('fujieda-junshin', '藤枝順心', '후지에다준신', 'ふじえだじゅんしん', '静岡', 'w', array[]::text[], 'manual'),
+ ('sakaide', '坂出高校', '사카이데', 'さかいで', '香川', 'mw', array['re:^坂出$'], 'manual'),
+ ('oko', '岡豊高校', '오코', 'おこう', '高知', 'mw', array['re:^岡豊$'], 'manual'),
+ ('hayato-kogyo', '隼人工業', '하야토코교', 'はやとこうぎょう', '鹿児島', 'm', array['隼人工'], 'manual'),
+ ('hidaka-wakayama', '日高高校', '히다카', 'ひだか', '和歌山', 'mw', array['re:^日高$'], 'manual')
+on conflict (id) do nothing;
+update jp_schools set aliases = aliases || array['京都先端附'] where id = 'kyoto-sentan' and not ('京都先端附' = any(aliases));
+update jp_schools set aliases = aliases || array['純心女子'] where id = 'junshin' and not ('純心女子' = any(aliases));
+update jp_schools set aliases = aliases || array['re:^信愛$'] where id = 'kumamoto-shinai' and not ('re:^信愛$' = any(aliases));
+update jp_schools set aliases = aliases || array['re:^常盤女子$'] where id = 'tokiwa' and not ('re:^常盤女子$' = any(aliases));
+update jp_schools set gender = 'mw' where id in ('mie', 'johoku') and gender <> 'mw';

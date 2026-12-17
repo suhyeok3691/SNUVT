@@ -1093,6 +1093,7 @@ function jpLinkPref(J) {
     if (cache[k]) (J.prefRes[cache[k]] = J.prefRes[cache[k]] || []).push(r);
   }
   for (const id in J.prefRes) J.prefRes[id].sort((a, b) => b.year - a.year || a.place - b.place);
+  J.prefSid = cache;
 }
 const jpPrefOf = (id, g) => ((jp().prefRes || {})[id] || []).filter(r => !g || r.gender === g);
 const jpPrefTxt = r => `현 ${JP_PREF_T[r.tourn] || ""} ${r.year} ${JP_PLACE[r.place]}`;
@@ -1294,11 +1295,12 @@ function jpYosenPref(l, tourn, yr, g) {
   const res = yr > 0 ? (J.prefTop || []).filter(r => r.tourn === tourn && r.year === yr && r.gender === g) : [];
   const prefs = Object.keys(JP_PREF).filter(k => byP[k] || res.some(r => r.pref === k));
   const sel = J.ypref && (prefs.includes(J.ypref) || (J.ypref === "?" && byP["?"])) ? J.ypref : null;
-  const ko = n => jpKo(n).replace(/(高等学校|高校|高)$/, "");
+  // 결과 학교 이름: 학교 사전과 맞춘 것(jpLinkPref)은 한글 이름, 아니면 제목 바꾸기 규칙
+  const sidOf = (pf, n) => (J.prefSid || {})[pf + "|" + n], ko = (n, pf) => { const s = pf && sidOf(pf, n) && jpSchool(sidOf(pf, n)); return s ? s.name_ko : jpKo(n).replace(/(高等学校|高校|高)$/, ""); };
   if (!sel) {
     if (!prefs.length && !byP["?"]) return emptyLine("영상 없음");
     const row = k => { const n = byP[k] ? jpCount(byP[k]) : 0, w = res.filter(r => r.pref === k && r.place === 1);
-      return `<button type="button" class="jp-prow" data-act="jpypref" data-v="${esc(k)}"><b>${k === "?" ? "현 모름" : esc(JP_PREF[k][0])}</b><span class="jp-pw">${w.length ? `<span class="jp-pk">우승</span>${esc(w.map(r => ko(r.name)).join(" · "))}` : ""}</span><span class="jp-pn">${n ? `${n}경기` : ""}</span><span class="jp-chev" aria-hidden="true">›</span></button>`; };
+      return `<button type="button" class="jp-prow" data-act="jpypref" data-v="${esc(k)}"><b>${k === "?" ? "현 모름" : esc(JP_PREF[k][0])}</b><span class="jp-pw">${w.length ? `<span class="jp-pk">${w.length > 1 ? "대표" : "우승"}</span>${esc(w.map(r => ko(r.name, k)).join(" · "))}` : ""}</span><span class="jp-pn">${n ? `${n}경기` : ""}</span><span class="jp-chev" aria-hidden="true">›</span></button>`; };
     const yr2 = J.yreg != null && JP_REGIONS[J.yreg] ? J.yreg : null;
     const regs = JP_REGIONS.map((rn, i) => [rn, prefs.filter(k => JP_PREF[k][1] === i), i]).filter(([, x, i]) => x.length && (yr2 == null || i === yr2));
     if (byP["?"] && yr2 == null) regs.push(["기타", ["?"]]);
@@ -1306,7 +1308,7 @@ function jpYosenPref(l, tourn, yr, g) {
     return `<div class="jp-mapwrap">${map}<div class="jp-pgrid">${regs.length ? regs.map(([rn, x]) => `<section class="jp-pgrp"><h4>${rn}</h4><div class="jp-plist">${x.map(row).join("")}</div></section>`).join("") : emptyLine("영상 없음")}</div></div>`;
   }
   const r = res.filter(x => x.pref === sel), name = sel === "?" ? "현 모름" : JP_PREF[sel][0];
-  const card = r.length ? `<div class="panel jp-honor">${[[1, "우승", "warn"], [2, "준우승", ""], [3, "4강", ""]].map(([pl, lab, cl]) => { const t = r.filter(x => x.place === pl); return t.length ? `<div class="jp-res"><span class="jp-rl">${lab}</span><div class="jp-chips">${t.map(x => `<span class="chip ${cl}">${esc(ko(x.name))}</span>`).join("")}</div></div>` : ""; }).join("")}</div>` : "";
+  const card = r.length ? `<div class="panel jp-honor">${[[1, "우승", "warn"], [2, "준우승", ""], [3, "4강", ""]].map(([pl, lab, cl]) => { const t = r.filter(x => x.place === pl); return t.length ? `<div class="jp-res"><span class="jp-rl">${pl === 1 && t.length > 1 ? "대표" : lab}</span><div class="jp-chips">${t.map(x => { const id = sidOf(sel, x.name); return id && jpSchool(id) ? `<button type="button" class="chip ${cl}" data-act="jpschool" data-id="${esc(id)}">${esc(ko(x.name, sel))}</button>` : `<span class="chip ${cl}">${esc(ko(x.name, sel))}</span>`; }).join("")}</div></div>` : ""; }).join("")}</div>` : "";
   const q = sel === "?" ? "" : `${JP_TOURN_Q[tourn] || ""} ${sel} 予選 ${tourn === "haruko" && yr > 0 ? "代表決定戦 " : ""}${yr > 0 ? yr : ""} ${g === "w" ? "女子" : "男子"}`.replace(/\s+/g, " ").trim();
   return `<div class="row"><button class="btn link small back" type="button" data-act="jpprefback">현 예선</button></div>
     <div class="jp-head"><h3>${esc(name)}</h3><span class="small muted">${esc(JP_TOURN[tourn])}${yr > 0 ? " " + yr : ""} · ${g === "w" ? "여자" : "남자"}</span></div>

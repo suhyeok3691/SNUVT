@@ -893,7 +893,7 @@ const SUITES = {
     await p.evaluate(() => { const J = jp(); J.videos.push(
       { id: "y1", source: "search", title: "清風 vs 近江 | 大阪 決勝 | 春の高校バレー2027", year: 2027, tourn: "haruko", gender: "m", rnd: "yosen:F", schools: ["seifu"], ch: "t", len: "1:00:00" },
       { id: "y2", source: "search", title: "川内商工 vs A | 鹿児島 準決勝 | 春の高校バレー2027", year: 2027, tourn: "haruko", gender: "m", rnd: "yosen:SF", schools: ["sendai-shoko"], ch: "t", len: "1:00:00" });
-      J.prefTop = [{ pref: "大阪", gender: "m", tourn: "haruko", year: 2027, name: "清風", place: 1 }, { pref: "熊本", gender: "m", tourn: "haruko", year: 2027, name: "鎮西", place: 1 }]; J.rep.unshift(["鎮西", "친제이", 2]);
+      J.prefTop = [{ pref: "大阪", gender: "m", tourn: "haruko", year: 2027, name: "清風", place: 1 }, { pref: "熊本", gender: "m", tourn: "haruko", year: 2027, name: "鎮西", place: 1 }]; J.rep.unshift(["鎮西", "친제이", 2]); J.prefTop.push({ pref: "熊本", gender: "m", tourn: "haruko", year: 2027, name: "清風", place: 1 }); jpLinkPref(J);
       J.tab = "tourn"; J.tourn = "haruko"; J.g = "m"; J.year = 0; J.stage = null; J.ypref = null; state.dirty = false; render(); });
     await p.waitForTimeout(200);
     const main = () => a.text("main");
@@ -902,8 +902,9 @@ const SUITES = {
     { const m = (await main()).match(/.{0,20}[\u3040-\u30ff\u4e00-\u9fff].{0,20}/); assert.strictEqual(m && m[0], null, "화면에 한자 · 일본어 없음"); }
     assert.match(await a.text('[data-act="jpypref"][data-v="熊本"]'), /구마모토/, "결과만 있는 현도 줄");
     assert.match(await a.text('[data-act="jpypref"][data-v="大阪"]'), /우승 ?세이후.*1경기/);
+    assert.match(await a.text('[data-act="jpypref"][data-v="熊本"]'), /대표 ?친제이 · 세이후/, "대표 2팀이면 대표");
     await p.click('[data-act="jpypref"][data-v="大阪"]'); await p.waitForTimeout(150);
-    assert.match(await a.text(".jp-head"), /오사카/); assert.match(await main(), /우승 ?세이후/); assert.ok(await p.$(".jp-list"), "그 현 영상");
+    assert.match(await a.text(".jp-head"), /오사카/); assert.match(await main(), /우승 ?세이후/); assert.ok(await p.$('.jp-honor [data-act="jpschool"][data-id="seifu"]'), "결과 학교 → 학교 화면"); assert.ok(await p.$(".jp-list"), "그 현 영상");
     assert.strictEqual((await p.$$('[data-act="jpsearch"]')).length, 1, "유튜브 찾기 하나");
     await p.evaluate(() => { try { popAt = 0; } catch (e) {} }); await p.click('[data-act="jpprefback"]'); await p.waitForTimeout(300);
     assert.ok(await p.$('[data-act="jpypref"][data-v="大阪"]'), "뒤로 → 현 목록");
