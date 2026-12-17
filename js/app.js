@@ -1251,13 +1251,14 @@ function jpSourcesHtml() {
       <div class="row"><button class="btn primary" type="submit">추가</button></div></form></details>`;
 }
 /* ---------- 훈련 노트 (쓰고 싶은 사람만, 기본은 나만 봄) ----------
- * 2026-11-29 개편: 지난 노트 목록 먼저, 쓰기는 '+ 오늘 노트' → 아래 창(그날 훈련 목표를 위에) */
+ * 2026-11-29 개편: 지난 노트 목록 먼저, 쓰기는 '+ 오늘 노트' → 아래 창(그날 훈련 목표를 위에)
+ * 2026-12-17: 잘된 것 · 고칠 것 · 다음 목표 칸 없앰 → 자유 메모 한 칸(body). 예전 칸 글은 줄바꿈으로 이어 보여 주고, 고쳐 저장하면 body로 합침 */
+const noteText = n => [n.good, n.fix, n.next, n.body].filter(Boolean).join("\n");
 function viewNotes() {
   const me = playerOf(state.myPid), t = iso(today());
   const mine = state.notes.filter(n => me && n.pid === me.id), shared = can("practice") ? state.notes.filter(n => n.shared && (!me || n.pid !== me.id)) : [];
   const month = mine.filter(n => n.date.slice(0, 7) === t.slice(0, 7)).length, has = mine.some(n => n.date === t);
-  const noteCard = n => `<article class="panel note" ${n.pid === state.myPid ? `data-act="noteedit" data-d="${n.date}" role="button" tabindex="0"` : ""}><div class="nt-h"><b>${longDate(parseD(n.date))}${n.pid !== state.myPid ? ` · ${esc((playerOf(n.pid) || {}).name || "")}` : ""}</b>${n.shared && n.pid === state.myPid ? `<span class="chip">공유</span>` : ""}</div>
-    ${n.good ? `<p><span class="nk">잘된 것</span>${esc(n.good)}</p>` : ""}${n.fix ? `<p><span class="nk">고칠 것</span>${esc(n.fix)}</p>` : ""}${n.next ? `<p><span class="nk">다음 목표</span>${esc(n.next)}</p>` : ""}${n.body ? `<p class="nbody">${esc(n.body)}</p>` : ""}</article>`;
+  const noteCard = n => `<article class="note" ${n.pid === state.myPid ? `data-act="noteedit" data-d="${n.date}" role="button" tabindex="0"` : ""}><div class="nt-h"><b>${longDate(parseD(n.date))}${n.pid !== state.myPid ? ` · ${esc((playerOf(n.pid) || {}).name || "")}` : ""}</b>${n.shared && n.pid === state.myPid ? `<span class="chip">공유</span>` : ""}</div><p class="nbody">${esc(noteText(n))}</p></article>`;
   return `<section class="sec"><div class="sec-head"><h2>훈련 노트</h2>${me ? `<button class="btn add primary" type="button" data-act="noteopen" data-d="${t}">${has ? "오늘 노트 고치기" : "+ 오늘 노트"}</button>` : ""}</div>
     ${me && mine.length ? `<p class="small muted nt-count">이번 달 ${month}개 · 전체 ${mine.length}개</p>` : ""}
     ${mine.length ? `<div class="notes-list">${mine.slice(0, 30).map(noteCard).join("")}</div>` : me ? emptyLine("노트 없음") : ""}
@@ -1274,10 +1275,7 @@ function openNote(d) {
     ${pr && (pr.goal || pr.title) ? `<p class="pr-goal"><span>${pr.goal ? "이날 목표" : "이날 훈련"}</span>${esc(pr.goal || pr.title)}</p>` : ""}
     <form class="f note-form" id="noteForm" data-close="1">
       <div class="fields"><label class="fl">날짜<input type="date" id="nt-date" value="${d}" max="${t}" required></label></div>
-      ${ta("nt-good", "오늘 잘된 것", cur.good, "예: 리시브 때 발이 먼저 갔다")}
-      ${ta("nt-fix", "고칠 것", cur.fix, "예: 공격 어프로치 마지막 두 걸음이 느림")}
-      ${ta("nt-next", "다음 훈련 목표", cur.next, "예: 오픈 스파이크 크로스 코스 5개 중 3개", 1, 300)}
-      ${ta("nt-body", "자유 메모", cur.body, "코치·선배 조언, 느낀 점", 3, 2000)}
+      ${ta("nt-body", "메모", cur.id ? noteText(cur) : "", "", 8, 2000)}
       <label class="check"><input type="checkbox" id="nt-share" ${cur.shared ? "checked" : ""}> 주장·훈련 담당에게 공유</label>
       <div class="row"><button class="btn primary" type="submit">${cur.id ? "고치기" : "저장"}</button></div>
     </form>`;
@@ -4145,8 +4143,8 @@ document.addEventListener("submit", async ev => {
       if (f.dataset.id) ok(await sb.from("videos").update(row).eq("id", f.dataset.id)); else ok(await sb.from("videos").insert(row));
       state.ytUpd = null; toast(f.dataset.id ? "수정됨" : "영상 추가됨");
     } else if (f.id === "noteForm") {
-      const row = { player_id: state.myPid, date: txt("nt-date"), good: txt("nt-good") || null, fix: txt("nt-fix") || null, next: txt("nt-next") || null, body: document.getElementById("nt-body").value.trim() || null, shared: document.getElementById("nt-share").checked, updated_at: new Date().toISOString() };
-      if (!row.good && !row.fix && !row.next && !row.body) { toast("한 칸이라도 써 주세요."); return; }
+      const row = { player_id: state.myPid, date: txt("nt-date"), good: null, fix: null, next: null, body: document.getElementById("nt-body").value.trim() || null, shared: document.getElementById("nt-share").checked, updated_at: new Date().toISOString() };
+      if (!row.body) { toast("메모를 써 주세요."); return; }
       ok(await sb.from("training_notes").upsert(row, { onConflict: "player_id,date" }));
       state.noteDate = row.date; toast("노트 저장됨");
     } else if (f.id === "prMetaForm") {

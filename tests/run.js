@@ -77,6 +77,30 @@ const SUITES = {
       clean(a); await a.ctx.close();
     }
   },
+  // 훈련 노트 자유 메모(2026-12-17): 메모 한 칸 · 예전 잘된 것 · 고칠 것은 줄바꿈으로 이어 보임 · 고쳐 저장하면 body로 합침 · 선 목록(상자 · 누른 뒤 테두리 없음)
+  async notememo(b) {
+    const dir = process.env.SHOTDIR;
+    for (const [w, tag] of [[390, "m"], [1200, "d"]]) {
+      const a = await openApp(b, "coach", { width: w, height: w === 390 ? 844 : 900, fonts: !!dir }), p = a.page;
+      await a.go("notes"); if (dir) { await p.waitForTimeout(300); await p.screenshot({ path: `${dir}/${tag}-notes.png` }); }
+      assert.strictEqual(await p.$$eval("main .note .nk", l => l.length), 0, "칸 이름 없음");
+      assert.strictEqual(await p.$eval('main .note[data-d="2026-10-30"] .nbody', e => e.textContent), "손가락 감각 좋았음\n상체 까짐, 어프로치 발 모으기");
+      assert.match(await a.text("main"), /리시브 자세 낮게/, "공유받은 노트");
+      const st = await p.$eval('main .note[data-d="2026-10-30"]', e => { const c = getComputedStyle(e); return [c.borderTopWidth, c.borderLeftWidth, c.borderBottomWidth, c.backgroundColor]; });
+      assert.deepStrictEqual(st.slice(0, 3), ["0px", "0px", "1px"], "상자 아님 · 아래 선만");
+      await p.click('main .note[data-d="2026-10-30"]'); await p.waitForTimeout(300);
+      assert.strictEqual(await p.$eval('main .note[data-d="2026-10-30"]', e => getComputedStyle(e).outlineStyle), "none", "누른 뒤 테두리 없음");
+      assert.deepStrictEqual(await p.$$eval("#noteForm textarea", l => l.map(x => x.id)), ["nt-body"], "메모 한 칸");
+      assert.strictEqual(await p.$eval("#nt-body", e => e.value), "손가락 감각 좋았음\n상체 까짐, 어프로치 발 모으기");
+      if (dir) await p.screenshot({ path: `${dir}/${tag}-note-sheet.png` });
+      if (tag === "m") {
+        await p.fill("#nt-body", "손가락 감각 좋았음\n상체 까짐"); await p.click('#noteForm button[type="submit"]'); await p.waitForTimeout(500);
+        const w = (await a.writes("training_notes")).pop(), row = Array.isArray(w[2]) ? w[2][0] : w[2];
+        assert.deepStrictEqual([row.good, row.fix, row.next, row.body], [null, null, null, "손가락 감각 좋았음\n상체 까짐"]);
+      } else { await p.click('[data-act="sheetclose"]'); await p.waitForTimeout(300); }
+      clean(a); await a.ctx.close();
+    }
+  },
   // 디자인 확인용 화면 사진 (SHOTDIR 있을 때만): node run.js shots → SHOTDIR/역할-화면.png
   async shots(b) {
     const dir = process.env.SHOTDIR; if (!dir) return;
@@ -2307,7 +2331,7 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.strictEqual(times[0], "18:00"); assert.strictEqual(times[1], "18:20"); assert.strictEqual(await q.$(".pr-tl .bx"), null, "보기엔 ✕ 없음");
     await c.go("notes"); assert.strictEqual(await q.$("main #noteForm"), null);
     await q.click('[data-act="noteopen"]'); await q.waitForTimeout(200);
-    await q.fill("#nt-good", "리시브 발 먼저"); await q.click('#noteForm button[type="submit"]'); await q.waitForTimeout(500);
+    await q.fill("#nt-body", "리시브 발 먼저"); await q.click('#noteForm button[type="submit"]'); await q.waitForTimeout(500);
     assert.ok((await c.writes("training_notes")).length, "노트 저장");
     clean(c); await c.ctx.close();
   },
