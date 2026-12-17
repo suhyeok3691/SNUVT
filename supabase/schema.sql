@@ -3876,3 +3876,45 @@ begin
     || ' ' || case when new.mode = 'late' then '늦참' when new.mode = 'early' then '조퇴' when new.what = 'out' then '불참' when new.what = 'in' then '참석' else '수정' end || ' · ' || new.reason));
   return new;
 end $$;
+
+-- 2026-12-17 투표 마감 하루 전 재촉: 교류전 · 대회 · 팀 행사 마감 24시간 전에 미응답자에게 휴대폰 알림 한 번(공지 알림 켠 기기)
+alter table public.friendlies add column if not exists vote_reminded timestamptz;
+alter table public.events add column if not exists vote_reminded timestamptz;
+
+create or replace function public.push_targets_players(pids uuid[]) returns table (endpoint text, p256dh text, auth text)
+language sql stable security definer set search_path = '' as $$
+  select s.endpoint, s.p256dh, s.auth from public.push_subs s where s.player_id = any(pids) and s.notice
+$$;
+revoke all on function public.push_targets_players(uuid[]) from public, anon, authenticated;
+grant execute on function public.push_targets_players(uuid[]) to service_role;
+
+create or replace function private.vote_remind() returns integer
+language plpgsql security definer set search_path = '' as $$
+declare x record; pids uuid[]; n int := 0;
+begin
+  for x in
+    select 'friendly'::text as k, f.id, f.team_id, f.vote_due as due, f.vote_to, '교류전 · ' || f.opponent as nm from public.friendlies f
+      where f.vote_due is not null and f.vote_reminded is null and f.vote_due > now() and f.vote_due <= now() + interval '24 hours'
+        and f.vote_due - f.created_at > interval '30 hours'
+    union all
+    select 'event', e.id, e.team_id, e.vote_due, e.vote_to, e.name from public.events e
+      where e.kind in ('major', 'minor', 'party') and e.vote_due is not null and e.vote_reminded is null and e.vote_due > now() and e.vote_due <= now() + interval '24 hours'
+        and e.vote_due - e.created_at > interval '30 hours'
+  loop
+    if x.k = 'friendly' then update public.friendlies set vote_reminded = now() where id = x.id;
+    else update public.events set vote_reminded = now() where id = x.id; end if;
+    select array_agg(p.id) into pids from public.players p
+      where p.team_id = x.team_id and not coalesce(p.military, false) and not coalesce(p.alumni, false)
+        and (x.vote_to is null or cardinality(x.vote_to) = 0 or p.id = any(x.vote_to))
+        and not exists (select 1 from public.event_votes v where v.kind = x.k and v.ref_id = x.id and v.player_id = p.id);
+    if pids is not null then
+      perform private.push_call('remind', jsonb_build_object('team', x.team_id, 'players', to_jsonb(pids),
+        'title', x.nm || ' · ' || to_char(x.due at time zone 'Asia/Seoul', 'FMMM/FMDD HH24:MI') || ' 마감'));
+      n := n + 1;
+    end if;
+  end loop;
+  return n;
+end $$;
+revoke all on function private.vote_remind() from public, anon, authenticated;
+-- 예약 작업은 push 함수(kind remind) 배포 뒤에 켬:
+-- select cron.schedule('vote-remind-10m', '*/10 * * * *', $$select private.vote_remind();$$);

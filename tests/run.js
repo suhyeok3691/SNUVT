@@ -1904,14 +1904,23 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.match(await a.text('.home-votes .mv-open[data-id="e1"]'), /마감 11\/14 23:59/);
     if (process.env.SHOTDIR) { const n = await p.$(".home-votes"); await n.scrollIntoViewIfNeeded(); await n.screenshot({ path: process.env.SHOTDIR + "/evdue-home.png" }); }
     assert.ok(await p.$('.home-votes .vote-btn.locked[data-id="f9"] svg.lk'), "마감 지난 투표는 잠금 버튼");
+    // 마감 24시간 안 · 미응답 → 나한테만 '투표 마감 임박' 카드, 투표하면 사라짐
+    assert.strictEqual(await p.$(".nt-remind"), null, "24시간 밖이면 없음");
+    await p.evaluate(async () => { window.__db.events.find(x => x.id === "e1").vote_due = "2026-11-06T09:00:00+09:00"; state.dirty = false; await loadAll(); });
+    await a.go("home");
+    assert.match(await a.text(".nt-remind"), /^투표 마감 임박 서울대배 .*마감 11\/6 \(금\) 09:00$/);
+    if (process.env.SHOTDIR) { const n = await p.$(".nt-remind"); await n.scrollIntoViewIfNeeded(); await n.screenshot({ path: process.env.SHOTDIR + "/evdue-remind.png" }); }
+    await p.click('.home-votes [data-act="votequick"][data-id="e1"][data-go="1"]'); await p.waitForTimeout(600);
+    await p.evaluate(async () => { state.dirty = false; await loadAll(); }); await a.go("home");
+    assert.strictEqual(await p.$(".nt-remind"), null, "투표하면 사라짐");
     await p.evaluate(() => openVote("friendly", "f9")); await p.waitForTimeout(300);
     assert.match(await a.text("#voteForm .vote-due.late"), /마감 11\/4 \(수\) 23:59/);
     await p.click('#voteForm input[name="vt-go"][value="0"]');
     if (process.env.SHOTDIR) await p.screenshot({ path: process.env.SHOTDIR + "/evdue-late.png" });
     await p.click("#voteForm .vote-save"); await p.waitForTimeout(300);
-    assert.deepStrictEqual(await a.writes("event_votes"), [], "사유 없으면 안 냄");
+    assert.deepStrictEqual((await a.writes("event_votes")).filter(x => x[2].ref_id === "f9"), [], "사유 없으면 안 냄");
     await p.fill("#vt-late", "시험 일정"); await p.click("#voteForm .vote-save"); await p.waitForTimeout(400);
-    assert.deepStrictEqual(await p.evaluate(() => window.__w.filter(x => ["vote_late", "event_votes"].includes(x[0])).map(x => x[0])), ["vote_late", "event_votes"], "사유 먼저");
+    assert.deepStrictEqual(await p.evaluate(() => window.__w.filter(x => ["vote_late", "event_votes"].includes(x[0]) && x[2].ref_id === "f9").map(x => x[0])), ["vote_late", "event_votes"], "사유 먼저");
     assert.deepStrictEqual(await p.evaluate(() => { const r = window.__w.find(x => x[0] === "vote_late")[2]; return [r.kind, r.ref_id, r.date, r.what, r.reason]; }), ["friendly", "f9", "2026-11-08", "out", "시험 일정"]);
 
     clean(a); await a.ctx.close();
