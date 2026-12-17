@@ -1569,7 +1569,7 @@ function attRows(k, kind = "all") {
       r[v]++;
       const pm = v === "go" && x && PART[x.mode] ? x.mode : "";
       if (pm) r[pm]++;
-      if (v !== "go" || pm) r.miss.push({ d: s.d, k: s.k, ref: s.k === "friendly" ? s.f.id : s.k === "event" ? s.id : s.k === "open" ? s.o.id : null, name: s.name, v: pm || v, at: pm ? partTxt(x) : "", why: x && x.reason ? ABS_REASONS[x.reason] || "" : "" });
+      if (v !== "go" || pm) r.miss.push({ d: s.d, k: s.k, ref: s.k === "friendly" ? s.f.id : s.k === "event" ? s.id : s.k === "open" ? s.o.id : null, name: s.name, v: pm || v, at: pm ? partTxt(x) : "", why: x && x.reason ? (ABS_REASONS[x.reason] || "") + (x.note ? " · " + x.note : "") : "" });
     }
     // 변경 기록: 같은 날 · 같은 일정의 마지막 변경 하나를 그 줄에 붙임
     for (const x of lates.filter(l => l.pid === p.id)) {
