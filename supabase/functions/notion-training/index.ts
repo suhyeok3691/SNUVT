@@ -103,8 +103,10 @@ async function syncTeam(team: string, url: string) {
     const t0 = (d as any).at as string | null, toM = (x: string | null) => x ? Number(x.slice(0, 2)) * 60 + Number(x.slice(3, 5)) : null;
     // deno-lint-ignore no-explicit-any
     let p: any = null, mark = at;
-    if (aiOn() && aiLeft-- > 0) p = await aiPlan(d.title, src, toM(t0));
-    if (p) mark = want; else { p = toPlan(d.title, src, 22 * 60, toM(t0)); if (aiOn()) mark = at + "|r"; }
+    // 규칙 변환에서 블록이 하나도 없으면 빈 틀 → AI 안 부름(비용 · 횟수 아낌)
+    const rule = toPlan(d.title, src, 22 * 60, toM(t0));
+    if (rule.blocks.length && aiOn() && aiLeft-- > 0) p = await aiPlan(d.title, src, toM(t0));
+    if (p) mark = want; else { p = rule; if (aiOn()) mark = at + "|r"; }
     linkPeople(p, roster);
     if (!p.blocks.length) { keep.delete(d.date); continue; } // 빈 틀(아직 안 쓴 날) · 훈련 아닌 글은 안 넣음
     const row = { team_id: team, date: d.date, title: p.title, goal: p.goal, blocks: p.blocks, start_time: p.start, published: true, author: null, notion_id: ref, notion_at: mark, updated_at: new Date().toISOString() };
