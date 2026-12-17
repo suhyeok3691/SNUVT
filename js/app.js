@@ -4734,7 +4734,18 @@ async function loadAll(soft) {
   state.loaded = true; state.offline = false;
   render(soft === true);
   if (state.net && queue().length) flushQueue();
-  if (state.net) jointEnsure();
+  if (state.net) { jointEnsure(); tvSync(); }
+}
+// 정규 훈련 투표 알림용: 다음 3주의 훈련 날 · 열림 시각을 서버에 적음(바뀌었을 때만, 서버 tv_push 가 알림)
+let _tvSent = "";
+async function tvSync() {
+  if (!state.myPid) return;
+  const mon = mondayOf(iso(today())), rows = [];
+  for (let k = 1; k <= 3; k++) { const wk = dAdd(mon, 7 * k), dates = [];
+    for (let j = 0; j < 7; j++) { const d = dAdd(wk, j), i = infoOn(d); if (tvOn(d) && i.slot === "team" && !i.teamOff) dates.push(d); }
+    rows.push({ wk, dates, open: tvOpenAt(wk).toISOString() }); }
+  const key = JSON.stringify(rows); if (key === _tvSent) return; _tvSent = key;
+  try { await sb.rpc("tv_weeks_sync", { rows }); } catch (e) { _tvSent = ""; }
 }
 // 방학 합동 자율 훈련은 3주 앞까지 자동으로 만들어 둠(팀마다 한 줄, 서버 joint_ensure)
 let _jointAsked = "";
