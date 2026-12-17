@@ -625,7 +625,7 @@ function viewPractice() {
       const mine = me && g.pos && g.pos.length && posAll(me).some(x => g.pos.includes(x));
       const drills = (g.drills || []).map((d, di) => edit
         ? `<div class="box"><span class="bn">${esc(d.n)}</span><span class="br">${d.m ? d.m + "분" : ""}</span><button type="button" class="bx" data-act="prdrop" data-b="${bi}" data-g="${gi}" data-i="${di}" aria-label="${esc(d.n)} 제외">✕</button></div>`
-        : `<li ${drillOf(d.n) ? `class="tap" data-act="drinfo" data-n="${esc(d.n)}" role="button" tabindex="0"` : ""}><span class="nm">${esc(d.n)}${d.note ? `<span class="small muted"> · ${esc(d.note)}</span>` : ""}</span><span class="rx">${d.m ? d.m + "분" : ""}</span></li>`).join("");
+        : `<li ${drillOf(d.n) ? `class="tap" data-act="drinfo" data-n="${esc(d.n)}" role="button" tabindex="0"` : ""}><span class="nm">${esc(d.n)}${d.note ? `<span class="small muted"> · ${esc(d.note)}</span>` : ""}${prWho(d)}</span><span class="rx">${d.m ? d.m + "분" : ""}</span></li>`).join("");
       return `<div class="pr-grp ${mine ? "mine" : ""}">${groups.length > 1 || (g.pos && g.pos.length) ? `<div class="pr-gname">${esc(g.name || "그룹")}${mine ? ` <span class="tag-in">내 포지션</span>` : ""}</div>` : ""}
         ${edit ? `<div class="boxes">${drills}<button type="button" class="box add-box" data-act="prdrill" data-b="${bi}" data-g="${gi}">＋ 드릴 추가</button></div>` : drills ? `<ul class="pr-drills">${drills}</ul>` : plan.notion ? "" : `<ul class="pr-drills"><li class="small muted">드릴 없음</li></ul>`}</div>`;
     }).join("");
@@ -1415,6 +1415,8 @@ function dayIndex(plan) {
 const runHead = (p, date, plan) => { const b = runBtn(p, date, plan, true); return b ? `<span class="run-head">${b}</span>` : ""; };
 const runDock = (p, date, plan) => { const b = runBtn(p, date, plan, true); return b ? `<div class="run-dock">${b}</div>` : ""; };
 // 고른 날 머리: 작은 날짜 줄 + 큰 제목 (피지컬 · 훈련 계획 같은 모양)
+// 노션 훈련 드릴의 부원(d.p = [{ i: 선수 id, n: 이름 }]) → 명단 이름 칩 · 포지션, 나는 강조
+const prWho = d => Array.isArray(d.p) && d.p.length ? `<span class="pr-who">${d.p.map(x => { const p = x.i && state.players[x.i]; return `<span class="chip${x.i && x.i === state.myPid ? " me" : ""}${p ? "" : " off"}">${esc(p ? p.name : x.n)}${p && p.pos ? `<small>${esc(p.pos)}</small>` : ""}</span>`; }).join("")}</span>` : "";
 const dayHead = (date, title, right = "", sub = "") => `<div class="dv-head"><div class="dv-txt"><p class="dv-date">${longDate(parseD(date))}${date === iso(today()) ? ' <span class="dv-today">오늘</span>' : ""}${sub ? ` · ${esc(sub)}` : ""}</p><h2 class="dv-title">${esc(title)}</h2></div>${right ? `<div class="dv-act">${right}</div>` : ""}</div>`;
 // 명단: 등번호 · 이름 · 포지션 · 년차 · 직책 · 연락처 (관리자 · 부주장 · 총무) · 학번(관리자 · 주장 · 부주장)
 function viewRoster() {
@@ -1463,10 +1465,15 @@ function attSessions(from, to) {
   for (const [d, os] of Object.entries(state.opens || {})) if (d >= from && d <= to) for (const o of os) out.push({ d, k: "open", o, name: "자율 훈련" });
   return out.sort((a, b) => a.d.localeCompare(b.d));
 }
+// 마감 후 변경(vote_late): 참 → 불참 · 늦참 · 조퇴처럼 빠지는 쪽만(참으로 바꾼 건 안 셈). 당일 = 그 훈련 · 경기 날 바꿈
+const ATT_LK = { abs: "team", open: "open", friendly: "match", event: "match" };
+const attLateIn = (x, kind) => kind === "open" ? x.kind === "open" : x.kind !== "open" && (kind === "all" || ATT_LK[x.kind] === kind);
+const kstDay = t => { const d = new Date(new Date(t).getTime() + 9 * 36e5); return d.toISOString().slice(0, 10); };
 function attRows(k, kind = "all") {
   const { from, to } = attRange(k), ss = attSessions(from, to).filter(s => attIn(s, kind));
+  const lates = (state.late || []).filter(x => x.what !== "in" && x.date >= from && x.date <= to && attLateIn(x, kind));
   const rows = activePlayers().map(p => {
-    const r = { p, go: 0, no: 0, none: 0, skip: 0, late: 0, early: 0, miss: [] };
+    const r = { p, go: 0, no: 0, none: 0, skip: 0, late: 0, early: 0, miss: [], chg: 0, day: 0 };
     for (const s of ss) {
       if (p.joined && s.d < p.joined) continue;
       let v, x = null;
@@ -1476,26 +1483,42 @@ function attRows(k, kind = "all") {
       r[v]++;
       const pm = v === "go" && x && PART[x.mode] ? x.mode : "";
       if (pm) r[pm]++;
-      if (v !== "go" || pm) r.miss.push({ d: s.d, name: s.name, v: pm || v, at: pm ? partTxt(x) : "", why: x && x.reason ? ABS_REASONS[x.reason] || "" : "" });
+      if (v !== "go" || pm) r.miss.push({ d: s.d, k: s.k, ref: s.k === "friendly" ? s.f.id : s.k === "event" ? s.id : s.k === "open" ? s.o.id : null, name: s.name, v: pm || v, at: pm ? partTxt(x) : "", why: x && x.reason ? ABS_REASONS[x.reason] || "" : "" });
     }
+    // 변경 기록: 같은 날 · 같은 일정의 마지막 변경 하나를 그 줄에 붙임
+    for (const x of lates.filter(l => l.pid === p.id)) {
+      const same = kstDay(x.at) === x.date; r.chg++; if (same) r.day++;
+      const lk = ATT_LK[x.kind], m = r.miss.find(m => m.d === x.date && (lk === "team" ? m.k === "team" : lk === "open" ? m.k === "open" && (!x.ref || m.ref === x.ref) : m.k !== "team" && m.k !== "open" && (!x.ref || m.ref === x.ref)));
+      const c = { same, at: x.at, why: x.reason };
+      if (m) { if (!m.chg || m.chg.at < x.at) m.chg = c; }
+      else r.miss.push({ d: x.date, name: x.kind === "abs" ? "정규 훈련" : x.kind === "open" ? "자율 훈련" : (x.kind === "friendly" ? (frById(x.ref) ? frName(frById(x.ref).opponent) : "교류전") : (evById(x.ref) || {}).name || "대회"), v: x.mode || "edit", at: x.mode ? PART[x.mode] : "변경", why: "", chg: c });
+    }
+    r.miss.sort((a, b) => a.d.localeCompare(b.d));
     r.n = r.go + r.no + r.none + r.skip; r.pct = r.n ? Math.round(100 * r.go / r.n) : null;
     return r;
-  }).sort((a, b) => (b.pct ?? -1) - (a.pct ?? -1) || a.p.name.localeCompare(b.p.name, "ko"));
+  });
+  const sk = ATT_SORT.some(x => x[0] === state.attSort) ? state.attSort : "pct", dir = state.attDir === "asc" ? 1 : -1;
+  rows.sort((a, b) => dir * ((a[sk] ?? -1) - (b[sk] ?? -1)) || (b.pct ?? -1) - (a.pct ?? -1) || a.p.name.localeCompare(b.p.name, "ko"));
   return { rows, ss, from, to };
 }
+// 정렬 칸: 출석률 · 불참 · 미응답 · 마감 후 · 당일 (같은 칸 다시 누르면 반대로)
+const ATT_SORT = [["pct", "출석률"], ["no", "불참"], ["none", "미응답"], ["chg", "마감 후"], ["day", "당일"]];
 function attendHtml() {
   if (!can("attend")) return "";
   const k = ATT_PER.some(x => x[0] === state.attPer) ? state.attPer : "month", kind = ATT_KIND.some(x => x[0] === state.attKind) ? state.attKind : "all", { rows, ss, from, to } = attRows(k, kind);
   const avg = kk => { const r = kk === kind ? rows : attRows(k, kk).rows, g = r.reduce((a, x) => a + x.go, 0), n = r.reduce((a, x) => a + x.n, 0); return n ? Math.round(100 * g / n) : null; };
-  const st = (l, v, u) => `<div class="rs"><span>${l}</span><b class="num">${v == null ? "—" : v}${v == null ? "" : `<small>${u}</small>`}</b></div>`;
-  const row = r => { const open = state.attOpen === r.p.id && r.miss.length;
-    return `<li class="att-r${open ? " open" : ""}" data-act="attrow" data-pid="${esc(r.p.id)}" role="button" tabindex="0"><div class="rl-m"><b>${esc(r.p.name)}</b><span>${kind === "open" ? "참여" : "참"} ${r.go}/${r.n}${r.late ? ` · 늦참 ${r.late}` : ""}${r.early ? ` · 조퇴 ${r.early}` : ""}${r.no ? ` · 불참 ${r.no}` : ""}${r.none ? ` · 미응답 ${r.none}` : ""}</span><i class="att-bar"><i style="width:${r.pct ?? 0}%"></i></i></div><div class="rl-v"><b class="num">${r.pct == null ? "—" : r.pct + "%"}</b></div></li>
-    ${open ? `<li class="att-miss">${r.miss.map(m => `<div><span class="num">${shortDate(parseD(m.d))}</span><b>${esc(m.name)}</b><em class="${m.v}">${m.v === "no" ? "불참" : PART[m.v] ? esc(m.at) : "미응답"}</em>${m.why ? `<small>${esc(m.why)}</small>` : ""}</div>`).join("")}</li>` : ""}`; };
-  return `<section class="sec att"><div class="row between"><h3>출석률</h3><span class="small muted">${md(parseD(from))} – ${md(parseD(to))}</span></div>
-    ${scSeg("attper", ATT_PER, k)}
-    <div class="rec-stats att-stats">${st("전체", avg("all"), "%")}${st("정규 훈련", avg("team"), "%")}${st("교류전·대회", avg("match"), "%")}${st("자율 훈련", avg("open"), "%")}</div>
-    ${scSeg("attkind", ATT_KIND, kind)}
-    ${rows.length && ss.length ? `<ul class="rlist att-list">${rows.map(row).join("")}</ul>` : emptyLine("이 기간엔 훈련 · 경기 없음")}</section>`;
+  const open = kind === "open", sk = ATT_SORT.some(x => x[0] === state.attSort) ? state.attSort : "pct", asc = state.attDir === "asc";
+  const cols = open ? ATT_SORT.filter(([c]) => c !== "no" && c !== "none") : ATT_SORT;
+  const n0 = (v, cls = "") => `<span class="num${v ? " " + cls : " z"}">${v || "–"}</span>`;
+  const tabs = `<div class="att-kinds" role="tablist">${ATT_KIND.map(([kk, l]) => { const v = avg(kk); return `<button type="button" class="att-k${kk === kind ? " on" : ""}" role="tab" aria-selected="${kk === kind}" data-act="attkind" data-k="${kk}"><span>${l}</span><b class="num">${v == null ? "–" : v + "<small>%</small>"}</b></button>`; }).join("")}</div>`;
+  const head = `<li class="att-h${open ? " o" : ""}"><span>이름</span><span class="w">${open ? "참여" : "참"}</span><span class="w">늦참 · 조퇴</span>${cols.map(([c, l]) => `<button type="button" class="${c === sk ? "on" : ""}" data-act="attsort" data-k="${c}">${l}${c === sk ? (asc ? "↑" : "↓") : ""}</button>`).join("")}</li>`;
+  const row = r => { const op = state.attOpen === r.p.id && r.miss.length;
+    return `<li class="att-r${open ? " o" : ""}${op ? " open" : ""}" data-act="attrow" data-pid="${esc(r.p.id)}" role="button" tabindex="0"><b class="nm">${esc(r.p.name)}</b><span class="num w">${r.go}/${r.n}</span><span class="w">${r.late || r.early ? `<span class="num">${[r.late && "늦참 " + r.late, r.early && "조퇴 " + r.early].filter(Boolean).join(" · ")}</span>` : `<span class="z">–</span>`}</span>
+      <span class="pc"><b class="num">${r.pct == null ? "–" : r.pct + "%"}</b><i class="att-bar"><i style="width:${r.pct ?? 0}%"></i></i></span>${open ? "" : n0(r.no) + n0(r.none)}${n0(r.chg, "hi")}${n0(r.day, "hi")}</li>
+    ${op ? `<li class="att-miss">${r.miss.map(m => `<div><span class="num">${shortDate(parseD(m.d))}</span><b>${esc(m.name)}</b><em class="${m.v}">${m.v === "no" ? "불참" : m.v === "none" ? "미응답" : esc(m.at)}</em>${m.chg ? `<i class="chip warn">${m.chg.same ? "당일 " + pad(new Date(m.chg.at).getHours()) + ":" + pad(new Date(m.chg.at).getMinutes()) : "마감 후"}</i>` : ""}${m.chg && m.chg.why ? `<small>${esc(m.chg.why)}</small>` : m.why ? `<small>${esc(m.why)}</small>` : ""}</div>`).join("")}</li>` : ""}`; };
+  return `<section class="sec att"><div class="att-top"><h3>출석률</h3><span class="small muted num">${md(parseD(from))} – ${md(parseD(to))}</span>${scSeg("attper", ATT_PER, k)}</div>
+    ${tabs}
+    ${rows.length && ss.length ? `<ul class="att-list">${head}${rows.map(row).join("")}</ul>` : emptyLine("이 기간엔 훈련 · 경기 없음")}</section>`;
 }
 /* ---------- 프로그램 ---------- */
 const rxMain = rx => fmtRx(rx).split(" · ")[0];
@@ -2301,6 +2324,7 @@ const lvKindOf = g => lvIsFr(g) ? "friendly" : "match"; // 실시간 기록: 교
 function scKindN(k) {
   const S = sc(), ms = S.matches.filter(m => scKindOf(m) === k);
   if (S.ltab === "match") return ms.length + (lv().games["scout:all"] || []).filter(g => lvKindOf(g) === k).length;
+  if (S.ltab === "report") return scOppTeams(k).length;
   if (S.ltab !== "season") return ms.length;
   return ms.filter(m => scSnuSide(m) && (!S.sy || (m.date && syOf(m.date) === S.sy)) && (!S.events[m.id] || ctReal(S.events[m.id]).length && ctUse(m, scSnuSide(m)))).length;
 }
@@ -2309,11 +2333,15 @@ function scoutList() {
   const canV = can("analysis"), canL = lvCan(), lvAll = lv().games["scout:all"];
   const addM = canV && canL ? `<button class="btn add" type="button" data-act="scadd">+ 경기</button>` : canV ? `<button class="btn add" type="button" data-act="scnew">+ 경기</button>` : canL ? `<button class="btn add" type="button" data-act="scnewlv">+ 경기</button>` : "";
   const head = `<div class="sec-head"><h2 class="vh">전력분석</h2>${S.matches.length ? `<button class="btn link small" type="button" data-act="scxlsx" data-id="">엑셀</button>` : ""}${S.ltab === "report" ? (canV ? `<button class="btn add" type="button" data-act="rpnew">+ 리포트</button>` : "") : S.ltab === "match" ? addM : ""}</div>`;
-  const chips = () => `<div class="sc-row sc-kind">${SC_KIND.map(([k, l]) => scChip("scmk", k, S.ltab === "season" && S.mk === "cmp" ? "cmp" : scMk(), `${l} <span class="sc-n-in">${scKindN(k)}</span>`)).join("")}${S.ltab === "season" ? scChip("scmk", "cmp", S.mk, "대회 vs 교류전") : ""}</div>`;
+  const chips = () => { // 팀별 기록: 0인 칩은 숨김, 고른 종류가 0이면 다른 쪽으로
+    if (S.ltab === "report") { const ks = SC_KIND.filter(([k]) => scKindN(k) > 0); if (!ks.length) return "";
+      if (!ks.some(([k]) => k === scMk())) { S.mk = ks[0][0]; S.oppSel = ""; }
+      return `<div class="sc-row sc-kind">${ks.map(([k, l]) => scChip("scmk", k, scMk(), `${l} <span class="sc-n-in">${scKindN(k)}</span>`)).join("")}</div>`; }
+    return `<div class="sc-row sc-kind">${SC_KIND.map(([k, l]) => scChip("scmk", k, S.ltab === "season" && S.mk === "cmp" ? "cmp" : scMk(), `${l} <span class="sc-n-in">${scKindN(k)}</span>`)).join("")}${S.ltab === "season" ? scChip("scmk", "cmp", S.mk, "대회 vs 교류전") : ""}</div>`; };
   const tabs = (S.ltab === "report" || !(S.matches.length || (S.ltab === "match" && (lvAll || []).length)) ? "" : chips());
   let body;
   if (S.ltab === "match") body = scoutMatchList();
-  else if (S.ltab === "report") body = `${scoutReports()}${S.matches.length ? `<section class="sec sc-opp-sec"><h3>팀별 기록</h3>${chips()}${S.all !== true ? (scoutAll(), loaderHtml(true)) : scoutOpp()}</section>` : ""}`;
+  else if (S.ltab === "report") body = `${scoutReports()}${S.matches.length ? `<section class="sec sc-opp-sec"><h3>팀별 기록</h3>${S.all !== true ? (scoutAll(), loaderHtml(true)) : chips() + scoutOpp()}</section>` : ""}`;
   else if (!S.matches.length) body = emptyLine("분석할 경기 없음");
   else if (S.all !== true) { scoutAll(); body = loaderHtml(true); }
   else body = S.mk === "cmp" ? scoutCompare() : scoutSeason();
@@ -2500,15 +2528,23 @@ function scoutSeason() {
       <div class="col"><section class="sec"><h3>패스에 따른 공격</h3>${scPassTable(evAll)}</section></div></div>`;
 }
 /* ---- 상대 스카우팅 ---- */
+// 팀별 기록에 뜨는 팀 = 그 종류(대회 · 교류전) 중 분석된 경기가 있는 팀. 칩 숫자도 이것 (2026-12-17)
+function scOppTeams(k) {
+  const S = sc(), okFor = (m, side) => ctUse(m, side) && (S.events[m.id] || []).some(e => e.side === side);
+  return [...new Set(S.matches.filter(m => scKindOf(m) === k).flatMap(m => ["opp", "us"].map(sd => [scTeamOf(m, sd), sd]).filter(([n, sd]) => n && okFor(m, sd)).map(([n]) => n)))].sort((a, b) => a.localeCompare(b, "ko"));
+}
+// 경기의 그 쪽 팀 이름: 명단으로 넣은 우리 팀(team 비움)도 "서울대배구부"로 같이 모음
+const scTeamOf = (m, side) => side === "opp" && !(m.opponent || "").trim() ? "" : teamNorm(ctTN(m, side));
 function scoutOpp() {
   // 팀 고르기엔 제대로 분석된 경기(분석 대상 · 기록 부족 아님 · 그 팀 기록 있음)가 하나라도 있는 팀만 (2026-12-11)
-  const S = sc(), okFor = (m, side) => ctUse(m, side) && (S.events[m.id] || []).some(e => e.side === side);
-  const opps = [...new Set(scMs().flatMap(m => [[(m.opponent || "").trim(), "opp"], [(m.team || "").trim(), "us"]].filter(([n, sd]) => n && okFor(m, sd)).map(([n]) => n)))].sort((a, b) => a.localeCompare(b, "ko"));
+  const S = sc(), opps = scOppTeams(scMk());
   if (!opps.length) return emptyLine("분석된 팀 없음");
   if (!opps.includes(S.oppSel)) S.oppSel = opps[0];
   // 그 팀이 분석 팀(us)이었던 경기 · 상대(opp)였던 경기를 같이 모음 (둘 다 등번호)
-  const sideIn = m => (m.team || "").trim() === S.oppSel ? "us" : (m.opponent || "").trim() === S.oppSel ? "opp" : null;
-  const ms = scMs().filter(m => sideIn(m)), use = ms.filter(m => ctUse(m, sideIn(m))), opp = use.flatMap(m => (S.events[m.id] || []).filter(e => e.side === sideIn(m)));
+  const sideIn = m => scTeamOf(m, "us") === S.oppSel ? "us" : scTeamOf(m, "opp") === S.oppSel ? "opp" : null;
+  // 명단 선수(player_id) 기록은 등번호로 바꿔서 같이 셈
+  const noOf = (m, e) => ctRos(m, e.side) ? ((playerOf(e.player_id) || {}).number ?? null) : e.opp_no;
+  const ms = scMs().filter(m => sideIn(m)), use = ms.filter(m => ctUse(m, sideIn(m))), opp = use.flatMap(m => (S.events[m.id] || []).filter(e => e.side === sideIn(m)).map(e => ({ ...e, opp_no: noOf(m, e) })));
   const nos = [...new Set(opp.map(e => e.opp_no))].sort((a, b) => (a ?? 999) - (b ?? 999));
   const prow = n => { const l = opp.filter(e => e.opp_no === n), s = scPlayerSum(l); if (!s.at && !s.sv && !s.bk) return "";
     const top = (() => { const c = {}; for (const e of l.filter(e => e.skill === "attack" && e.zone)) c[e.zone] = (c[e.zone] || 0) + 1; const k = Object.entries(c).sort((a, b) => b[1] - a[1])[0]; return k ? k[0] : "—"; })();
@@ -2517,7 +2553,7 @@ function scoutOpp() {
   return `<div class="sc-row"><select id="scOppSel" class="sm-select" aria-label="상대">${opps.map(o => `<option ${o === S.oppSel ? "selected" : ""}>${esc(o)}</option>`).join("")}</select><span class="small muted">${ms.length}경기 · ${opp.length}플레이${ms.length > use.length ? ` · 제외 ${ms.length - use.length}경기` : ""}</span></div>
     <section class="sec"><h3>선수</h3>${body ? `<div class="tw"><table><thead><tr><th>번호</th><th>공격</th><th>효율</th><th>주 코스</th><th>서브</th><th>블록</th></tr></thead><tbody>${body}</tbody></table></div>` : emptyLine("상대 입력 없음")}</section>
     ${(() => { // 시작 로테 · 로테별 득실 (이 팀)
-      const sr = ms.flatMap(scStartRows).filter(r => r.Team === S.oppSel), rr = ms.flatMap(scRotRows).filter(r => r.Team === S.oppSel); if (!sr.length && !rr.length) return "";
+      const sr = ms.flatMap(scStartRows).filter(r => teamNorm(r.Team) === S.oppSel), rr = ms.flatMap(scRotRows).filter(r => teamNorm(r.Team) === S.oppSel); if (!sr.length && !rr.length) return "";
       const cnt = {}; for (const r of sr) cnt[r["Start Rot"]] = (cnt[r["Start Rot"]] || 0) + 1;
       const agg = [1, 2, 3, 4, 5, 6].map(n => { const l = rr.filter(r => r.Rot === "R" + n); if (!l.length) return ""; const sum = k => l.reduce((a, r) => a + (Number(String(r[k]).split("/")[0]) || 0), 0), tot = k => l.reduce((a, r) => a + (Number(String(r[k]).split("/")[1]) || 0), 0), d = l.reduce((a, r) => a + r["+/-"], 0);
         return `<tr><td><b>R${n}</b></td><td class="num">${scPct(sum("Side-out"), tot("Side-out"))} <span class="small muted">${sum("Side-out")}/${tot("Side-out")}</span></td><td class="num">${scPct(sum("Break"), tot("Break"))} <span class="small muted">${sum("Break")}/${tot("Break")}</span></td><td class="num ${d > 0 ? "ct-up" : d < 0 ? "ct-dn" : ""}">${d > 0 ? "+" : ""}${d}</td></tr>`; }).join("");
@@ -3212,9 +3248,10 @@ const LATE_WHAT = { out: "불참", in: "참석", edit: "수정" };
 const lateOf = (pid, date) => (state.late || []).some(x => x.pid === pid && x.date === date);
 const lateChip = (pid, date) => lateOf(pid, date) ? ` <span class="chip warn late-c">마감 후</span>` : "";
 // 훈련 담당 · 부주장 · 관리자 · 주장 홈 '확인 사항': 마감 후 변경 줄 + [확인]
+const lateNew = () => (state.late || []).filter(x => !x.seen && x.date >= iso(addDays(today(), -14))); // 확인 사항은 최근 2주만(출석률용으로 시즌 전체를 받음)
 function lateCheckHtml() {
   if (!can("attend")) return "";
-  const l = (state.late || []).filter(x => !x.seen);
+  const l = lateNew();
   return l.length ? `<section class="panel late-box"><div class="mv-head"><h3>확인 사항</h3><span class="chip warn">${l.length}</span></div><ul class="late-list">${l.map(lateRow).join("")}</ul><div class="row"><button class="btn primary small" type="button" data-act="lateseen">확인</button></div></section>` : "";
 }
 const lateRow = x => { const p = playerOf(x.pid), o = x.kind === "open" ? openById(x.ref) : null, at = new Date(x.at), ev = x.kind === "friendly" ? frById(x.ref) : x.kind === "event" ? evById(x.ref) : null;
@@ -3633,6 +3670,7 @@ document.addEventListener("click", async ev => {
   if (act === "mopart") { const box = b.parentElement.nextElementSibling; for (const c of b.parentElement.children) { c.classList.toggle("on", c === b); c.setAttribute("aria-selected", c === b); } if (box) box.innerHTML = moSvg(b.dataset.k); return; }
   if (act === "attper") { state.attPer = b.dataset.k; state.attOpen = null; return render(); }
   if (act === "attkind") { state.attKind = b.dataset.k; state.attOpen = null; return render(); }
+  if (act === "attsort") { const c = b.dataset.k; state.attDir = state.attSort === c || (!state.attSort && c === "pct") ? (state.attDir === "asc" ? "desc" : "asc") : "desc"; state.attSort = c; return render(); }
   if (act === "attrow") { state.attOpen = state.attOpen === b.dataset.pid ? null : b.dataset.pid; return render(); }
   if (act === "tadd") return timerAdd(Number(b.dataset.s));
   if (act === "pick") {
@@ -3751,7 +3789,7 @@ document.addEventListener("click", async ev => {
   if (act === "absopen") return openAbsent(b.dataset.date);
   if (act === "attwho") return openAttWho(b.dataset.d, b.dataset.id);
   if (act === "lateseen") {
-    const ids = (state.late || []).filter(x => !x.seen).map(x => x.id);
+    const ids = lateNew().map(x => x.id);
     try { ok(await sb.rpc("vote_late_seen", { ids })); state.late.forEach(x => { x.seen = true; }); toast("확인됨"); state.dirty = false; render(); } catch (e) { toast(failMsg(e)); }
     return;
   }
@@ -4600,7 +4638,7 @@ async function loadAll(soft) {
       sb.rpc("guest_cal"),
       sb.from("guest_votes").select("host_team,date,start_time,end_time").gte("date", iso(addDays(today(), -14))),
       sb.rpc("guest_list"),
-      sb.from("vote_late").select("*").gte("date", iso(addDays(today(), -14))).order("created_at", { ascending: false }),
+      sb.from("vote_late").select("*").gte("date", [iso(addDays(today(), -14)), seasonRange().from].sort()[0]).order("created_at", { ascending: false }), // 출석률(시즌) 마감 후 · 당일 변경까지
       sb.rpc("team_absent", { since: [iso(addDays(today(), -120)), seasonRange().from].sort()[0] }), // 불참 명단(사유 없이)은 모두
       sb.rpc("team_votes"),
       sb.rpc("team_part", { since: [iso(addDays(today(), -120)), seasonRange().from].sort()[0] }), // 늦참 · 조퇴 명단(시각만)은 모두
