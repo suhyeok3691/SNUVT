@@ -547,6 +547,7 @@ const SUITES = {
     assert.strictEqual(await p.$(".wl-form, .well-card, [name^='wl-']"), null, "컨디션 설문 없음");
     assert.strictEqual(await p.$(".tiles-grid"), null, "홈 큰 칸 없음");
     assert.doesNotMatch(await a.text("main"), /컨디션/);
+    assert.doesNotMatch(await a.text(".home-today"), /피지컬/, "홈에 피지컬 줄 없음(2026-12-17)");
     await a.go("train");
     assert.doesNotMatch(await a.text("main"), /아침 컨디션/);
     clean(a); await a.ctx.close();
@@ -2573,6 +2574,52 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
       await p.screenshot({ path: `${dir}/plan-${role}-${tag}${process.env.DARK ? "-dark" : ""}.png`, fullPage: true });
       await a.ctx.close();
     }
+  },
+  // 포지션 여러 개: 설정에서 부원이 주 포지션 + 다른 포지션 고침 · 관리자 부원 고치기 · 명단 칩
+  async posmulti(b) {
+    const a = await openApp(b, "player"), p = a.page;
+    await p.evaluate(() => { window.__rpc = []; const o = sb.rpc.bind(sb); sb.rpc = (n, x) => { window.__rpc.push([n, x]); return o(n, x); }; openSettings(); });
+    await p.waitForTimeout(200);
+    assert.ok(await p.$eval('#pr-pos input[name="pr-pos-main"][value="MB"]', e => e.checked), "주 포지션 MB");
+    assert.ok(await p.$eval('#pr-pos input[name="pr-pos-more"][value="MB"]', e => e.disabled), "주 포지션은 다른 포지션에서 잠김");
+    await p.click('#pr-pos input[name="pr-pos-more"][value="OP"]'); await p.click('#pr-pos input[name="pr-pos-more"][value="OH"]');
+    await p.click('#profileForm button[type="submit"]'); await p.waitForTimeout(500);
+    let r = (await p.evaluate(() => window.__rpc)).find(x => x[0] === "update_my_profile");
+    assert.strictEqual(r[1].info.pos, "MB"); assert.deepStrictEqual(r[1].info.pos_more.sort(), ["OH", "OP"]);
+    // 주 포지션을 OP로 바꾸면 OP는 다른 포지션에서 빠짐
+    await p.evaluate(() => { window.__rpc = []; refreshSettings(); }); await p.waitForTimeout(200);
+    await p.click('#pr-pos input[name="pr-pos-more"][value="OP"]');
+    await p.click('#pr-pos input[name="pr-pos-main"][value="OP"]');
+    assert.ok(await p.$eval('#pr-pos input[name="pr-pos-more"][value="OP"]', e => e.disabled && !e.checked), "OP 잠김");
+    assert.ok(!(await p.$eval('#pr-pos input[name="pr-pos-more"][value="MB"]', e => e.disabled)), "MB 풀림");
+    await p.click('#profileForm button[type="submit"]'); await p.waitForTimeout(500);
+    r = (await p.evaluate(() => window.__rpc)).find(x => x[0] === "update_my_profile");
+    assert.strictEqual(r[1].info.pos, "OP"); assert.ok(!r[1].info.pos_more.includes("OP"));
+    clean(a); await a.ctx.close();
+    const c = await openApp(b, "coach"), q = c.page;
+    await q.evaluate(async () => { window.__db.players.find(x => x.id === "p2").pos_more = ["OP"]; state.dirty = false; await loadAll(); });
+    await c.go("roster"); assert.match(await c.text("table.roster tbody"), /홍길동.*MB · OP/, "명단 칩에 다른 포지션");
+    await q.click('[data-act="pedit"][data-pid="p2"]'); await q.waitForTimeout(300);
+    assert.ok(await q.$eval('#pf-pos input[name="pf-pos-more"][value="OP"]', e => e.checked), "관리자 폼에 다른 포지션");
+    await q.click('#pf-pos input[name="pf-pos-more"][value="S"]'); await q.check("#hf-consent");
+    await q.click('#playerForm button[type="submit"]'); await q.waitForTimeout(600);
+    const w = (await c.writes("players")).find(x => x[1] === "update");
+    assert.ok(w, "players 저장"); assert.strictEqual(w[2].pos, "MB"); assert.deepStrictEqual(w[2].pos_more.sort(), ["OP", "S"]);
+    clean(c); await c.ctx.close();
+  },
+  // 포지션 사진(SHOTDIR): 설정 내 정보(휴대폰) · 부원 고치기(웹) · 명단(웹)
+  async posshot(b) {
+    const dir = process.env.SHOTDIR; if (!dir) return; const T = process.env.TAG || "now";
+    const more = async p => { await p.evaluate(async () => { window.__db.players.find(x => x.id === "p2").pos_more = ["OP"]; state.dirty = false; await loadAll(); }); };
+    let a = await openApp(b, "player", { width: 390, height: 844, fonts: true }), p = a.page;
+    if (T !== "before") await more(p);
+    await p.evaluate(() => openSettings()); await p.waitForTimeout(400);
+    await p.screenshot({ path: `${dir}/${T}-settings-m.png` }); await a.ctx.close();
+    a = await openApp(b, "coach", { width: 1280, height: 860, fonts: true }); p = a.page;
+    if (T !== "before") await more(p);
+    await a.go("roster"); await p.waitForTimeout(400); await p.screenshot({ path: `${dir}/${T}-roster-d.png` });
+    await p.click('[data-act="pedit"][data-pid="p2"]').catch(() => {}); await p.waitForTimeout(500);
+    await p.screenshot({ path: `${dir}/${T}-player-d.png` }); await a.ctx.close();
   },
 };
 

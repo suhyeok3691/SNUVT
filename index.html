@@ -707,6 +707,13 @@ input[type="time"]::-webkit-date-and-time-value { text-align: left; }
 .seg-pick label + label span { border-left: 1px solid var(--line); }
 .seg-pick input:checked + span { background: var(--fill); color: #fff; }
 .seg-pick input:focus-visible + span { outline: 2px solid var(--blue); outline-offset: -2px; }
+.pos-pick { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.pos-pick span { font-family: var(--f-data); padding: 8px 0; }
+.pos-pick input[type="checkbox"]:checked + span { background: var(--blue-soft); color: var(--blue); }
+.pos-pick input:disabled + span { opacity: .3; }
+.pos-pick input:disabled { cursor: default; }
+.pos-fl { grid-column: 1 / -1; gap: 6px; }
+.pos-fl > span + .pos-pick + span { margin-top: 4px; }
 /* 명단: 칸 맞춘 표 */
 table.roster { width: 100%; }
 table.roster th, table.roster td { padding: 9px 10px; vertical-align: middle; }
@@ -2623,6 +2630,6 @@ i.dot.k-party { background: var(--blue); }
 <script src="js/report.js?v=10"></script>
 <script src="js/money.js?v=9"></script>
 <script src="js/notion.js?v=2"></script>
-<script src="js/app.js?v=481"></script>
+<script src="js/app.js?v=483"></script>
 </body>
 </html>
