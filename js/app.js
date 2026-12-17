@@ -1873,7 +1873,7 @@ function openTermForm(id) {
   el.hidden = false; document.body.classList.add("noscroll");
 }
 // 추가 창 (아래에서 올라옴)
-const DUE_FIELD = `<div class="fl wide vdue"><span>투표 마감</span><div class="vdue-row"><input type="datetime-local" id="vt-due" aria-label="투표 마감"><span class="vdue-n">${[1, 3, 5, 7].map(n => `<button type="button" class="btn small" data-act="duedays" data-n="${n}">${n}일</button>`).join("")}</span></div></div>`;
+const DUE_FIELD = `<div class="pair vdue"><label class="fl">투표 마감<input type="date" id="vt-due-d"></label><label class="fl">마감 시각<input type="time" id="vt-due-t"></label></div>`;
 const FORMS = {
   // 대회(주요 · 기타): 배구구에서 고르기 + 직접 입력, 방식 · 지역 · 경기 있는 날
   tour: ["대회 추가", `<form class="f" id="eventForm" data-tour="1" data-close="1"><div class="fields">
@@ -1901,7 +1901,7 @@ const FORMS = {
       <div class="pair"><label class="fl">시작<input type="date" id="ev-start" required></label><label class="fl">끝<input type="date" id="ev-end"></label></div>
       <div class="pair"><label class="fl">시작 시간<input type="time" id="ev-t1"></label><label class="fl">끝 시간<input type="time" id="ev-t2"></label></div>
       <label class="fl wide">공지<textarea id="ev-info" rows="5" maxlength="1500"></textarea></label>
-      ${DUE_FIELD.replace('class="fl wide vdue"', 'class="fl wide vdue" hidden')}
+      ${DUE_FIELD.replace('class="pair vdue"', 'class="pair vdue" hidden')}
     </div><div class="row"><button class="btn primary" type="submit">추가</button></div></form>`],
   friendly: ["교류전 추가", `<form class="f" id="friendlyForm" data-close="1"><div class="fields">
       <label class="fl">날짜<input type="date" id="fr-date" required></label>
@@ -1943,7 +1943,7 @@ function openEditForm(k, id) {
   if (k === "event") { const e = (state.events || []).find(x => x.id === id); if (!e) return; set("ev-name", e.name); set("ev-kind", e.kind); set("ev-fmt", e.format || "6"); set("ev-region", e.region || (e.trip === "day" ? "서울" : "") || "서울"); set("ev-start", e.start); set("ev-end", e.full ? e.full.end : e.end); set("ev-info", e.info || e.note || ""); set("ev-t1", e.t1); set("ev-t2", e.t2); set("ev-must", String(e.must ?? 2)); { const md0 = e.mdays || semTeamDays(e.start); document.querySelectorAll("#ev-mdays input").forEach(x => { x.checked = md0.includes(Number(x.value)); }); } if (document.getElementById("fr-to-list")) frToInit(e.to, e.id, "event"); { const ds = e.full ? e.full.dates : e.dates; if (ds && document.getElementById("ev-pick")) { document.getElementById("ev-pick").checked = true; evDaysSync(ds); } } }
   else { let fr = null; for (const [d, fs] of Object.entries(state.friendlies)) { const x = fs.find(y => y.id === id); if (x) fr = { ...x, date: d }; } if (!fr) return;
     set("fr-date", fr.date); set("fr-opp", fr.opponent); set("fr-fmt", fr.format === "9" ? "9" : "6"); set("fr-start", fr.start); set("fr-end", fr.end); set("fr-place", fr.place); set("fr-info", fr.info || fr.note); frToInit(fr.to, fr.id); }
-  { const x = k === "event" ? (state.events || []).find(y => y.id === id) : frById(id), du = document.getElementById("vt-due"); if (du) { du.dataset.touched = "1"; du.value = x && x.due ? dtLocal(new Date(x.due)) : ""; } dueSync(); }
+  { const x = k === "event" ? (state.events || []).find(y => y.id === id) : frById(id), du = document.getElementById("vt-due-d"); if (du) { du.dataset.touched = "1"; dueSetV(x && x.due ? dtLocal(new Date(x.due)) : ""); } dueSync(); }
   if (k === "event" && f.dataset.tour) { const tm = f.querySelector(".ev-times"); if (tm) tm.hidden = false; evFilesBox(id); }
   f.dataset.id = id; el.querySelector("h3").textContent = k === "event" ? (f.dataset.tour ? "대회 수정" : "일정 수정") : "교류전 수정"; f.querySelector('button[type="submit"]').textContent = "저장";
   addDelZone(`data-act="del${k}" data-id="${esc(id)}"`, k === "event" ? (f.dataset.tour ? "대회 삭제" : "일정 삭제") : "교류전 삭제");
@@ -3130,23 +3130,26 @@ async function evLateLog(type, id, what, mode) {
 }
 const evWhat = (prev, going) => !prev || prev.going !== going ? (going ? "in" : "out") : "edit";
 // 일정 창 투표 마감 칸: 날짜 · 시각 + N일 버튼. 새로 만들 땐 경기 날짜에 맞춰 기본값(교류전 · 팀 행사 3일, 대회 경기 7일 전)
+// 투표 마감 칸 = 날짜 + 시각 두 칸(앱 달력 · 시간 고르기), 값은 "YYYY-MM-DDTHH:MM"(시각 비우면 23:59)
+const dueSetV = v => { const d = document.getElementById("vt-due-d"), t = document.getElementById("vt-due-t"); if (d) d.value = v ? v.slice(0, 10) : ""; if (t) t.value = v ? v.slice(11, 16) : ""; };
+const dueGetV = () => { const d = document.getElementById("vt-due-d"), t = document.getElementById("vt-due-t"); return d && d.value ? `${d.value}T${(t && t.value) || "23:59"}` : ""; };
 const dtLocal = d => `${iso(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const dueEnd = n => { const d = addDays(today(), n); d.setHours(23, 59, 0, 0); return d; };
 function dueAuto() {
-  const el = document.getElementById("vt-due"), f = el && el.closest("form"); if (!el || el.dataset.touched) return;
+  const el = document.getElementById("vt-due-d"), f = el && el.closest("form"); if (!el || el.dataset.touched) return;
   const tour = f.dataset.tour, start = (document.getElementById(f.id === "friendlyForm" ? "fr-date" : "ev-start") || {}).value;
-  if (!start || (f.id === "eventForm" && !tour && document.getElementById("ev-kind").value !== "party")) { el.value = ""; return; }
+  if (!start || (f.id === "eventForm" && !tour && document.getElementById("ev-kind").value !== "party")) { dueSetV(""); return; }
   const cap = new Date(dAdd(start, -1) + "T23:59:00+09:00"), now = Date.now();
   let d = tour ? new Date(dAdd(start, -7) + "T23:59:00+09:00") : dueEnd(3);
   if (tour && d.getTime() <= now) d = dueEnd(3);
   if (d > cap) d = cap;
-  el.value = d.getTime() > now ? dtLocal(d) : "";
+  dueSetV(d.getTime() > now ? dtLocal(d) : "");
 }
 function dueSync() { const f = document.getElementById("eventForm"), box = f && !f.dataset.tour && f.querySelector(".vdue"); if (box) box.hidden = document.getElementById("ev-kind").value !== "party"; }
-document.addEventListener("change", e => { const x = e.target; if (!x) return; if (x.id === "vt-due") x.dataset.touched = "1"; if (["fr-date", "ev-start", "ev-kind"].includes(x.id)) { dueSync(); dueAuto(); } });
+document.addEventListener("change", e => { const x = e.target; if (!x) return; if (x.id === "vt-due-d" || x.id === "vt-due-t") { document.getElementById("vt-due-d").dataset.touched = "1"; const t = document.getElementById("vt-due-t"); if (x.id === "vt-due-d" && x.value && t && !t.value) t.value = "23:59"; } if (["fr-date", "ev-start", "ev-kind"].includes(x.id)) { dueSync(); dueAuto(); const d = document.getElementById("vt-due-d"); if (d && x.id !== "ev-kind") d.max = x.value || ""; } });
 // 저장 전 확인: 마감은 경기 시작 전, 새로 만들 땐 지금 뒤
 function dueRead(start, t, isNew) {
-  const v = (document.getElementById("vt-due") || {}).value, box = document.querySelector(".vdue");
+  const v = dueGetV(), box = document.querySelector(".vdue");
   if (!v || (box && box.hidden)) return { due: null };
   const d = new Date(v);
   if (isNaN(d)) return { err: "투표 마감을 확인해 주세요" };
@@ -3801,7 +3804,6 @@ document.addEventListener("click", async ev => {
     state.dirty = false; return render();
   }
   if (act === "addform") return openForm(b.dataset.f);
-  if (act === "duedays") { const el = document.getElementById("vt-due"); if (el) { el.value = dtLocal(dueEnd(Number(b.dataset.n))); el.dataset.touched = "1"; state.dirty = true; } return; }
   if (act === "bglist") return bgList(b);
   if (act === "bgpick") return bgFill((state.bgList || [])[Number(b.dataset.i)]);
   if (act === "evfile") return evFileOpen(b.dataset.p);

@@ -2407,9 +2407,7 @@ svg.lk { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-wid
 .late-why { margin-bottom: 10px; }
 .mv-due { color: var(--muted); white-space: nowrap; }
 .nt-remind .rm-due { color: var(--warn); font-weight: 600; }
-.vdue-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.vdue-row input { flex: 1 1 190px; min-width: 0; }
-.vdue-n { display: flex; gap: 4px; }
+
 .late-c { font-size: 10.5px; padding: 1px 6px; margin-left: 4px; }
 .late-list { list-style: none; margin: 6px 0 14px; padding: 0; }
 .late-list li { padding: 10px 0; border-bottom: 1px solid var(--line); }
@@ -2573,6 +2571,21 @@ i.dot.k-party { background: var(--blue); }
 }
 /* 노션 훈련 링크 (설정) */
 .ns-set { gap: 8px; flex-wrap: nowrap; } .ns-set input { flex: 1; min-width: 0; }
+/* 2026-12-17 날짜 · 시간 고르기 창 = 홈 달력 모양: 둥근 네모 칸 · 숫자 글꼴 · 고른 날 채움 · 오늘 테두리 · 화살표만 · 토 파랑 */
+.dtp-pop { border: 0; border-radius: 20px; box-shadow: 0 18px 48px rgba(10, 16, 30, .18), 0 2px 6px rgba(10, 16, 30, .05); padding: 16px 14px 12px; }
+.dtp-bg.sheetish .dtp-pop { border-radius: 20px 20px 0 0; padding: 18px 16px calc(14px + env(safe-area-inset-bottom, 0px)); }
+.dtp-top { margin-bottom: 12px; }
+.dtp-top b { font-family: var(--f-display); font-weight: 700; font-size: 20px; letter-spacing: -.02em; }
+.dtp-nav { border: 0; background: none; color: var(--blue); font-size: 24px; width: 38px; height: 38px; border-radius: 12px; }
+.dtp-nav:hover:not(:disabled) { background: var(--surface-2); color: var(--blue); }
+.dtp-dow span { font-size: 13px; }
+.dtp-dow .sat { color: var(--blue); }
+.dtp-days { row-gap: 4px; column-gap: 2px; }
+.dtp-days button { width: 100%; max-width: 48px; height: 42px; border-radius: 12px; font-family: var(--f-data); font-size: 16px; font-weight: 600; }
+.dtp-days .today { color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
+.dtp-days .sel, .dtp-days .sel:hover:not(:disabled) { background: var(--fill); color: #fff; box-shadow: none; }
+.dtp-foot { border-top: 0; padding-top: 4px; }
+.dtp-band { border-radius: 12px; }
 </style>
 </head>
 <body>
@@ -2604,6 +2617,6 @@ i.dot.k-party { background: var(--blue); }
 <script src="js/report.js?v=10"></script>
 <script src="js/money.js?v=9"></script>
 <script src="js/notion.js?v=2"></script>
-<script src="js/app.js?v=501"></script>
+<script src="js/app.js?v=502"></script>
 </body>
 </html>

@@ -1872,28 +1872,31 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     const c = await openApp(b, "coach"), q = c.page, ch = (id, v) => q.evaluate(([id, v]) => { const x = document.getElementById(id); x.value = v; x.dispatchEvent(new Event("change", { bubbles: true })); }, [id, v]);
     // 교류전: 날짜 넣으면 기본 3일(오늘+3 23:59), 경기 전날 넘지 않음
     await q.evaluate(() => openForm("friendly")); await q.waitForTimeout(200);
-    await ch("fr-date", "2026-11-15"); assert.strictEqual(await q.$eval("#vt-due", x => x.value), "2026-11-04T23:59");
-    await ch("fr-date", "2026-11-03"); assert.strictEqual(await q.$eval("#vt-due", x => x.value), "2026-11-02T23:59", "경기 전날까지");
+    await ch("fr-date", "2026-11-15"); assert.strictEqual(await q.evaluate(() => dueGetV()), "2026-11-04T23:59");
+    await ch("fr-date", "2026-11-03"); assert.strictEqual(await q.evaluate(() => dueGetV()), "2026-11-02T23:59", "경기 전날까지");
     await ch("fr-date", "2026-11-15");
     if (process.env.SHOTDIR) { await q.fill("#fr-opp", "고려대"); const v = await q.$(".vdue"); await v.scrollIntoViewIfNeeded(); await q.screenshot({ path: process.env.SHOTDIR + "/evdue-form.png" }); }
-    await q.click('[data-act="duedays"][data-n="5"]'); assert.strictEqual(await q.$eval("#vt-due", x => x.value), "2026-11-06T23:59", "N일 버튼");
+    // 달력에서 날짜 고르기(마감 날짜 칸 달력은 경기 날까지만)
+    await q.click("#vt-due-d + .dtp-btn"); await q.waitForTimeout(200);
+    assert.ok(await q.$eval('.dtp-pop [data-v="2026-11-16"]', x => x.disabled), "경기 뒤 날짜는 못 고름");
+    await q.click('.dtp-pop [data-v="2026-11-06"]'); assert.strictEqual(await q.evaluate(() => dueGetV()), "2026-11-06T23:59", "달력으로 고름 · 시각 그대로");
     await q.fill("#fr-opp", "고려대"); await q.click("#friendlyForm button[type=submit]"); await q.waitForTimeout(300);
     assert.strictEqual((await c.writes("friendlies")).at(-1)[2].vote_due, new Date("2026-11-06T23:59:00+09:00").toISOString());
     // 마감이 경기보다 늦으면 저장 안 함
     await q.evaluate(() => { closeSheet(); openForm("friendly"); }); await q.waitForTimeout(200);
-    await ch("fr-date", "2026-11-05"); await q.fill("#fr-opp", "한양대"); await ch("vt-due", "2026-11-06T12:00");
+    await ch("fr-date", "2026-11-05"); await q.fill("#fr-opp", "한양대"); await ch("vt-due-d", "2026-11-06"); await ch("vt-due-t", "12:00");
     await q.click("#friendlyForm button[type=submit]"); await q.waitForTimeout(300);
     assert.strictEqual((await c.writes("friendlies")).length, 1, "경기 뒤 마감은 막음");
     // 대회: 경기 7일 전 23:59
     await q.evaluate(() => { closeSheet(); openForm("tour"); }); await q.waitForTimeout(200);
-    await ch("ev-start", "2026-11-21"); assert.strictEqual(await q.$eval("#vt-due", x => x.value), "2026-11-14T23:59");
+    await ch("ev-start", "2026-11-21"); assert.strictEqual(await q.evaluate(() => dueGetV()), "2026-11-14T23:59");
     // 일정 창: 팀 행사일 때만 마감 칸
     await q.evaluate(() => { closeSheet(); openForm("event"); }); await q.waitForTimeout(200);
     assert.strictEqual(await q.isVisible(".vdue"), false);
     await q.selectOption("#ev-kind", "party"); assert.strictEqual(await q.isVisible(".vdue"), true);
     // 수정 창: 저장된 마감 그대로
     await q.evaluate(async () => { window.__db.events.find(x => x.id === "e1").vote_due = "2026-11-10T21:00:00+09:00"; state.dirty = false; await loadAll(); closeSheet(); openEditForm("event", "e1"); }); await q.waitForTimeout(200);
-    assert.strictEqual(await q.$eval("#vt-due", x => x.value), "2026-11-10T21:00");
+    assert.strictEqual(await q.evaluate(() => dueGetV()), "2026-11-10T21:00");
     clean(c); await c.ctx.close();
     // 부원: 마감 전 = 홈 줄에 마감, 마감 뒤 = 잠금 + 사유 필수
     const a = await openApp(b, "player", { now: new Date("2026-11-05T10:00:00+09:00") }), p = a.page;
@@ -1956,6 +1959,24 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     await p.evaluate(async () => { closeSettings(); lsSet(PUSH_OFF(), 1); nudge.st = "ask"; await pushNudge(); });
     assert.strictEqual(await p.$("#pushGate"), null, "끈 기기는 창 없음");
     clean(a); await a.ctx.close();
+  },
+  // 날짜 · 시간 고르기 창 사진(SHOTDIR 있을 때만): 홈 달력 · 교류전 투표 마감 달력 · 시간
+  async dtpshot(b) {
+    if (!process.env.SHOTDIR) return;
+    const D = process.env.SHOTDIR, T = process.env.TAG || "";
+    for (const [w, h, n] of [[390, 844, "phone"], [1280, 800, "web"]]) {
+      const c = await openApp(b, "coach", { width: w, height: h, fonts: true }), q = c.page;
+      if (w < 600) { const cal = await q.$(".home-cal"); await cal.scrollIntoViewIfNeeded(); await cal.screenshot({ path: `${D}/${T}cal-home-${n}.png` }); }
+      await q.evaluate(() => openForm("friendly")); await q.waitForTimeout(300);
+      await q.evaluate(() => { const x = document.getElementById("fr-date"); x.value = "2026-11-15"; x.dispatchEvent(new Event("change", { bubbles: true })); });
+      const due = await q.$("#vt-due-d") ? "#vt-due-d" : "#fr-date";
+      await q.evaluate(s => document.querySelector(s).closest(".dtp, label, .fl").scrollIntoView({ block: "center" }), due);
+      await q.click(`${due} + .dtp-btn`).catch(async () => { await q.click(`${due}`); }); await q.waitForTimeout(400);
+      await q.screenshot({ path: `${D}/${T}dtp-date-${n}.png` });
+      await q.keyboard.press("Escape");
+      if (await q.$("#vt-due-t")) { await q.click("#vt-due-t + .dtp-btn"); await q.waitForTimeout(400); await q.screenshot({ path: `${D}/${T}dtp-time-${n}.png` }); }
+      await c.ctx.close();
+    }
   },
   // 새 스타일(하나뿐): 예전 화면 고르기 없음 · 홈 '다가오는 일정' 가로 카드 → 누르면 그 대회
   async soft(b) {
