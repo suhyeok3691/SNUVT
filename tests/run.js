@@ -2624,9 +2624,9 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
       assert.strictEqual(await p.locator('[data-act="predit"]').count(), 0, "노션 계획은 편집 없음");
       clean(a); await a.ctx.close();
     }
-    // 링크 저장 → set_notion_url (관리자 · 주장 · 훈련 담당)
+    // 설정 화면엔 노션 칸 없음 · 링크 저장 함수 set_notion_url 은 남김
     const c = await openApp(b, "coach"), q = c.page;
-    assert.ok((await q.evaluate(() => nsSettingsHtml())).includes("노션 훈련"), "설정 칸");
+    assert.ok(!(await q.evaluate(() => viewSettings())).includes("노션 훈련"), "설정 화면엔 노션 칸 없음(2026-12-17 사용자)");
     await q.evaluate(() => { sb.functions.invoke = async () => ({ data: { changed: 0 } }); document.body.insertAdjacentHTML("beforeend", nsSettingsHtml()); document.getElementById("nsUrl").value = "https://www.notion.so/x-42869527e1a280fea1faec3a360882a5"; document.querySelector('[data-act="nssave"]').click(); });
     await q.waitForTimeout(300);
     assert.deepStrictEqual(await q.evaluate(() => (window.__rpcs || []).filter(r => r[0] === "set_notion_url").map(r => r[1].u)), ["https://www.notion.so/x-42869527e1a280fea1faec3a360882a5"]);
