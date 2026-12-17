@@ -1866,6 +1866,46 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT, fullPage: true });
     clean(a); await a.ctx.close();
   },
+  // 시즌 달별 변화(2026-12-17): 달마다 팀 지표 + 지난달 대비 오름 · 내림. SHOTDIR 있으면 휴대폰 · 웹 사진(TAG=before|after)
+  async seasonmonth(b) {
+    const dir = process.env.SHOTDIR, tag = process.env.TAG || "after";
+    for (const [w, wt] of [[390, "m"], [1280, "d"]]) {
+      const a = await openApp(b, "coach", { width: w, height: w === 390 ? 844 : 860, fonts: true }), p = a.page;
+      if (process.env.DARK) await p.emulateMedia({ colorScheme: "dark" });
+      await a.go("scout"); await p.waitForTimeout(300);
+      await p.evaluate(() => {
+        const S = sc(), names = ["김도현", "박준서", "이민재", "정우진", "한서준", "오지훈"], pos = ["OH", "MB", "OP", "OH", "MB", "Li"];
+        names.forEach((n, i) => { state.players["px" + i] = { name: n, pos: pos[i], number: 2 + i * 3, sort: 10 + i }; });
+        let t = Date.parse("2026-09-01T10:00:00Z"), k = 7; const R = () => (k = (k * 9301 + 49297) % 233280) / 233280;
+        // 달마다 실력: 공격 성공 · 리시브 · 서브 범실 (9월 → 11월 좋아짐, 리시브는 10월에 잠깐 떨어짐)
+        const lv = { "09": [.34, .35, .25], "10": [.42, .25, .2], "11": [.5, .45, .12] };
+        for (const [mid, date, opp] of [["q1", "2026-09-13", "경희대"], ["q2", "2026-09-27", "고려대"], ["q3", "2026-10-11", "한양대"], ["q4", "2026-11-08", "국민대"], ["q5", "2026-11-22", "연세대"]]) {
+          const [pk, pr, pe] = lv[date.slice(5, 7)], ev = [], pts = [];
+          S.matches.push({ id: mid, title: "대회", date, team: null, opponent: opp, division: "6", kind: "match", lineup: {} });
+          for (const set of [1, 2]) for (let r = 0; r < 40; r++) {
+            const who = { player_id: "px" + Math.floor(R() * 5), opp_no: null }, pick = R();
+            const mk = (action, skill, grade, point) => ev.push({ id: mid + "-" + ev.length, match_id: mid, set_no: set, side: "us", action, skill, grade, point, created_at: new Date(t += 1000).toISOString(), ...who });
+            if (pick < .45) { const g = R(); mk(g < pk ? "kill" : g < pk + .3 ? "inplay" : "aerr", "attack", g < pk ? "#" : g < pk + .3 ? "!" : "=", g < pk ? "us" : g < pk + .3 ? null : "opp"); }
+            else if (pick < .65) { const g = R(); mk(g < .1 ? "ace" : g < 1 - pe ? "s2" : "serr", "serve", g < .1 ? "#" : g < 1 - pe ? "!" : "=", g < .1 ? "us" : g < 1 - pe ? null : "opp"); }
+            else if (pick < .82) { const g = R(); mk(g < pr ? "r3" : g < pr + .3 ? "r2" : g < .92 ? "r1" : "rerr", "receive", g < pr ? "#" : g < pr + .3 ? "+" : g < .92 ? "!" : "=", g < .92 ? null : "opp"); }
+            else if (pick < .93) { const g = R(); mk(g < .6 ? "dig" : "derr", "dig", g < .6 ? "+" : "=", g < .6 ? null : "opp"); }
+            else mk("blk", "block", "#", "us");
+            pts.push({ id: mid + "p" + pts.length, match_id: mid, set_no: set, rot: 1 + Math.floor(R() * 6), opp_rot: 1, serve: "us", won: R() < .5 });
+          }
+          S.events[mid] = ev; S.points[mid] = pts;
+        }
+        S.all = true; S.ltab = "season"; S.mk = "match"; state.dirty = false; render();
+      });
+      await p.waitForTimeout(300);
+      if (tag === "after") {
+        const t = await a.text(".ss-month");
+        for (const x of ["9월", "10월", "11월", "공격 효율", "리시브 점수"]) assert.ok(t.includes(x), x);
+        assert.ok(await p.$(".ss-month .up"), "오른 지표 표시"); assert.ok(await p.$(".ss-month .dn"), "내린 지표 표시");
+      }
+      if (dir) { await p.screenshot({ path: `${dir}/${tag}-${wt}.png`, fullPage: true }); }
+      clean(a); await a.ctx.close();
+    }
+  },
   // 고치기에서 서브 · 공격 떨어진 자리 넣기 · 고치기 · 지우기 / 번호로 넣은 서울대(SNUVT) 쪽 기록도 시즌 누적에
   async spotedit(b) {
     const a = await openApp(b, "coach"), p = a.page;
