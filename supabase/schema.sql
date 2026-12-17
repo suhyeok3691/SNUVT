@@ -4150,3 +4150,6 @@ begin
 end $$;
 revoke all on function private.tv_push() from public, anon, authenticated;
 select cron.schedule('tv-push-10m', '*/10 * * * *', $c$select private.tv_push();$c$);
+
+-- 2026-12-18 push 함수 v10 배포(사용자 승인, remind 에 head · tag) → tv_push 열림 알림 켬('정규 훈련 투표 · 12/23 (수) · 12/20 23:59 마감', 그 주 투표 다 안 한 부원)
+-- (함수 본문 = 위 첫 tv_push 와 같음) 그리고: update public.team_vote_weeks set opened_at = null where opened_at is not null and due_at > now();
