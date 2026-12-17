@@ -4024,3 +4024,7 @@ begin
   delete from public.push_subs where player_id = pid or user_id in (select id from public.profiles where player_id = pid);
   update public.players set height = null, weight = null, adjust = '{}'::jsonb where id = pid;
 end $function$;
+-- 2026-12-17 정규 · 자율 훈련 댓글: vote_comments kind open(자율 훈련 세션 id) · train(정규 훈련 날짜) → ref_id text
+alter table public.vote_comments alter column ref_id type text using ref_id::text;
+alter table public.vote_comments drop constraint vote_comments_kind_check;
+alter table public.vote_comments add constraint vote_comments_kind_check check (kind in ('event', 'friendly', 'open', 'train'));

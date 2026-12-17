@@ -290,10 +290,13 @@ label.check input[type="checkbox"] { flex: none; width: 18px; height: 18px; marg
 .attend > li:first-child { border-top: 0; }
 .at-when { display: grid; min-width: 0; }
 .at-list { list-style: none; margin: 0; padding: 0; width: 100%; display: grid; gap: 2px; font-size: 14px; }
-.reasons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.rsn { display: flex; }
+.reasons { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.rsn { display: flex; min-width: 0; }
 .rsn input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.rsn span { flex: 1; text-align: center; padding: 9px 6px; border: 1px solid var(--line); border-radius: 8px; font-weight: 600; font-size: 14px; cursor: pointer; background: var(--surface); }
+.rsn span { flex: 1; min-width: 0; text-align: center; padding: 6px 2px; border: 1px solid var(--line); border-radius: 999px; font-weight: 600; font-size: 12.5px; white-space: nowrap; cursor: pointer; background: var(--surface); }
+.rsn-etc[hidden] { display: none; }
+.at-links { display: flex; gap: 12px; flex-wrap: wrap; }
+.at-links .pr-link { margin-top: 4px; }
 .rsn input:checked + span { border-color: var(--blue); background: var(--blue-soft); color: var(--blue); }
 .rsn input:focus-visible + span { outline: 2px solid var(--blue); outline-offset: 2px; }
 /* 홈: 오늘 + 아이콘 */
@@ -835,7 +838,6 @@ td.num.good { color: var(--good); font-weight: 700; } td.num.crit { color: var(-
 .vote-btn.voted.no { background: color-mix(in srgb, var(--crit) 10%, var(--surface)); color: var(--crit); border-color: var(--crit); }
 .vote-card { position: relative; display: grid; gap: 8px; width: min(320px, 100%); padding: 14px; }
 .vote-card .cf-h { padding-right: 34px; margin: 0; font-size: 15px; }
-.vote-card .reasons .rsn span { padding: 7px 0; font-size: 13.5px; }
 .vote-card .cf-row { margin-top: 4px; }
 .vote-card .cf-row .btn { padding: 7px 0; }
 .vote-card .cf-b { margin: 0; }
@@ -2662,6 +2664,6 @@ i.dot.k-party { background: var(--blue); }
 <script src="js/report.js?v=10"></script>
 <script src="js/money.js?v=9"></script>
 <script src="js/notion.js?v=2"></script>
-<script src="js/app.js?v=511"></script>
+<script src="js/app.js?v=513"></script>
 </body>
 </html>
