@@ -3703,3 +3703,4 @@ create or replace function private.notion_call() returns bigint language sql sec
     timeout_milliseconds := 60000)
 $$;
 select cron.schedule('notion-sync-5m', '*/5 * * * *', 'select private.notion_call() where exists (select 1 from public.teams where notion_url is not null)');
+update public.teams set notion_url = 'https://app.notion.com/p/2027-42869527e1a280fea1faec3a360882a5' where id in ('men', 'women'); -- 2027 주장 노션(남녀부 같은 '일정' 표, 주체로 나눔)

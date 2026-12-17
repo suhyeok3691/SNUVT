@@ -129,7 +129,7 @@ Deno.serve(async (req) => {
   }
   const out = [];
   for (const t of teams) {
-    lastRun.set(t.id, Date.now());
+    lastRun.set(t.id, Date.now()); calls = 0;
     try { out.push(await syncTeam(t.id, t.notion_url || "")); } catch (e) { out.push({ team: t.id, changed: 0, error: String((e as Error).message || e) }); }
   }
   return json({ changed: out.reduce((a, x: any) => a + (x.changed || 0), 0), teams: out });

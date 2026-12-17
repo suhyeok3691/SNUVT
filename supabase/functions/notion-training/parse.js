@@ -1,4 +1,4 @@
-// 노션 훈련 글 → 앱 훈련 계획(practice_plans) 모양. 서버 함수 index.ts 와 tests/notion-parse.test.js 가 같이 씀
+// 노션 훈련 글 → 앱 훈련 계획(practice_plans) 모양. 서버 함수 index.ts 와 tests/run.js(notion) 가 같이 씀
 // 블록 모양(index.ts 가 노션 API를 줄여 만든 것): { k: "p"|"h1"|"h2"|"h3"|"ul"|"ol"|"todo"|"tg"|"q"|"co"|"hr"|"table"|"page"|"db", r: [{t}], ch: [...], rows: [[{t}]], head, id, items: [{id, t, d, e}] }
 // 계획 모양: { title, goal, blocks: [{ title, minutes, groups: [{ name: "", drills: [{ n, m, note }] }] }] }
 
