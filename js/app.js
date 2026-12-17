@@ -585,6 +585,7 @@ const prMin = b => (b.groups || []).reduce((mx, g) => Math.max(mx, (g.drills || 
 // 훈련 계획 날: 정규 훈련 + 자율 훈련
 function practiceDays() { const t = iso(today()), out = teamDays(dAdd(t, -7), 35).filter(x => x.i.slot === "team");
   for (let k = 0; k < 35; k++) { const d = dAdd(t, k - 7); if (!out.some(x => x.date === d) && prOpen(d)) out.push({ date: d, i: infoOn(d), open: prOpen(d) }); }
+  for (let k = 0; k < 35; k++) { const d = dAdd(t, k - 7); if (!out.some(x => x.date === d) && (state.practice[d] || {}).notion) out.push({ date: d, i: infoOn(d), open: null }); } // 노션 훈련 날(정규 · 자율 훈련 아닌 날도)
   return out.sort((a, b) => a.date.localeCompare(b.date)); }
 // 합동 자율 훈련 날: 우리 계획이 없으면 다른 팀이 공개한 계획
 const jointPlan = date => { const o = prOpen(date); return o && o.joint ? (state.jointPlans || {})[date] || null : null; };
@@ -603,7 +604,7 @@ function viewPractice() {
   // 날짜 띠: 피지컬 요일 띠와 같은 모양(요일 위 · 날짜 아래 · 계획 있으면 아래 띠 · 고른 날은 파랑)
   const t = iso(today());
   const chips = `<div class="pr-days">${days.map(d => `<button type="button" class="pr-day ${d.date === date ? "on" : ""} ${d.date < t ? "past" : ""} ${state.practice[d.date] ? "has" : ""}" data-act="prday" data-d="${d.date}" aria-pressed="${d.date === date}"><span>${DOW_KO[parseD(d.date).getDay()]}</span><b>${md(parseD(d.date))}</b>${d.date === t ? '<span class="tdy">오늘</span>' : ""}</button>`).join("")}</div>`;
-  const right = plan && plan.notion ? `<span class="chip">노션</span>` : canEd && jp ? `<button class="btn small" type="button" data-act="prnew" data-k="joint">복사해서 편집</button>` : canEd && plan ? `${edit ? `<label class="check"><input type="checkbox" data-act="prpub" ${plan.published ? "checked" : ""}> 선수에게 공개</label>` : ""}<button class="btn ${edit ? "primary" : ""} small" type="button" data-act="predit">${edit ? "완료" : "편집"}</button>` : "";
+  const right = plan && plan.notion ? "" : canEd && jp ? `<button class="btn small" type="button" data-act="prnew" data-k="joint">복사해서 편집</button>` : canEd && plan ? `${edit ? `<label class="check"><input type="checkbox" data-act="prpub" ${plan.published ? "checked" : ""}> 선수에게 공개</label>` : ""}<button class="btn ${edit ? "primary" : ""} small" type="button" data-act="predit">${edit ? "완료" : "편집"}</button>` : "";
   const head = dayHead(date, (plan && plan.title) || "훈련 계획", right, op ? openLabel(op) + (jp ? ` · ${jp.team === "women" ? "여자부" : "남자부"} 계획` : "") : tdLabel(info));
   if (!plan) return `${chips}<section class="sec dayv">${head}
     ${canEd ? `<div class="panel pr-empty"><p>훈련 계획 없음</p><div class="row"><button class="btn primary" type="button" data-act="prnew" data-k="tpl">기본 틀로 시작</button>${Object.keys(state.practice).some(d => d < date) ? `<button class="btn" type="button" data-act="prnew" data-k="copy">지난 훈련 복사</button>` : ""}<button class="btn" type="button" data-act="prnew" data-k="blank">빈 계획</button></div>
@@ -1285,7 +1286,7 @@ function openDrawer() {
   const el = document.getElementById("drawer"); if (!el) return;
   const link = (v, l) => `<button type="button" class="dr-link ${state.view === v ? "on" : ""}" data-act="view" data-v="${v}">${l}</button>`;
   const group = (k, ic) => { const sec = SECTIONS[k]; return `<div class="dr-group"><div class="dr-h">${svg(ic)}<span>${sec.label}</span></div>${secViews(sec).map(([v, l]) => link(v, l)).join("")}</div>`; };
-  el.querySelector(".drawer-body").innerHTML = `<div class="dr-top"><button type="button" class="dr-brand" data-act="view" data-v="home" aria-label="홈으로"><img class="logo logo-light" src="img/logo.png?v=5" alt="" width="32" height="31"><img class="logo logo-dark" src="img/logo-white.png?v=5" alt="" width="32" height="31"><b>SNUVT</b></button><button class="btn link" type="button" data-act="drawerclose" aria-label="닫기">닫기</button></div>
+  el.querySelector(".drawer-body").innerHTML = `<div class="dr-top"><button type="button" class="dr-brand" data-act="view" data-v="home" aria-label="홈으로"><img class="logo logo-light" src="img/logo.png?v=6" alt="" width="31" height="32"><img class="logo logo-dark" src="img/logo-white.png?v=6" alt="" width="31" height="32"><b>SNUVT</b></button><button class="btn link" type="button" data-act="drawerclose" aria-label="닫기">닫기</button></div>
     ${state.staff ? `<div class="dr-group dr-view"><div class="dr-h"><span>화면 보기</span></div><div class="dr-roles"><select id="drViewAs" aria-label="화면 보기">${viewOptions().map(k => `<option value="${k}" ${state.viewAs === k ? "selected" : ""}>${VIEW_LABEL(k)}</option>`).join("")}</select></div></div>` : ""}
     <div class="dr-group">${link("home", "홈")}</div>
     ${group("practice", "ball")}${group("video", "video")}${group("schedule", "schedule")}${group("cup", "trophy")}${group("analysis", "chart")}${secViews(SECTIONS.admin).length ? group("admin", "admin") : ""}
@@ -1357,7 +1358,7 @@ function viewHome() {
   // 큰 날짜 + 오늘 할 것 → 할 일(승인 대기 · 학사일정 · 미응답 투표 한 구역) → 공지 → 달력
   const jobs = [pendingHtml(), tm.length ? homeGo(`data-act="termedit" data-id="${tm[0]}"`, "학사일정", `${termLab(tm[0])} 개강·종강 넣기`) : ""].filter(Boolean);
   // 새 틀: 공지가 맨 위(관리자는 가입 승인 · 학사일정 '할 일' 다음), 투표는 공지 안에 같이
-  return `${homeHero(me)}<div class="home-cols"><div class="hc">${jobs.length ? `<section class="panel my-votes home-todo"><div class="mv-head"><h3>할 일</h3><span class="chip warn">${jobs.length}</span></div><ul class="mv-list">${jobs.map(h => `<li class="mv-row">${h}</li>`).join("")}</ul></section>` : ""}${lateCheckHtml()}${noticesHtml()}${homeVotesHtml(myVoteRows())}<div id="pushNudge"></div></div><div class="hc"><section class="panel home-cal">${calHtml(me, true)}</section>${todayAbsHtml()}</div></div>`; // 새 틀: 남녀부 똑같이 — 선수로 등록 안 된 팀(관리자만)이어도 아래 기능 타일 없음(메뉴가 있음)
+  return `${homeHero(me)}<div class="home-cols"><div class="hc">${jobs.length ? `<section class="panel my-votes home-todo"><div class="mv-head"><h3>할 일</h3><span class="chip warn">${jobs.length}</span></div><ul class="mv-list">${jobs.map(h => `<li class="mv-row">${h}</li>`).join("")}</ul></section>` : ""}${lateCheckHtml()}${remindHtml()}${noticesHtml()}${homeVotesHtml(myVoteRows())}<div id="pushNudge"></div></div><div class="hc"><section class="panel home-cal">${calHtml(me, true)}</section>${todayAbsHtml()}</div></div>`; // 새 틀: 남녀부 똑같이 — 선수로 등록 안 된 팀(관리자만)이어도 아래 기능 타일 없음(메뉴가 있음)
 }
 // 홈 '할 일' 한 줄: 이름 · 설명 · ›
 const homeGo = (attrs, name, sub) => `<button type="button" class="mv-go" ${attrs}><span class="mv-n"><b>${esc(name)}</b> <span class="small muted">${esc(sub)}</span></span><span class="go" aria-hidden="true">›</span></button>`;
@@ -1636,8 +1637,8 @@ function viewAuth() {
     </form></section>`;
   return `<section class="auth">
     <div class="auth-hero">
-      <img class="logo logo-light" src="img/logo.png?v=5" alt="서울대학교 배구부 엠블럼" width="130" height="128">
-      <img class="logo logo-dark" src="img/logo-white.png?v=5" alt="서울대학교 배구부 엠블럼" width="130" height="128">
+      <img class="logo logo-light" src="img/logo.png?v=6" alt="서울대학교 배구부 엠블럼" width="125" height="130">
+      <img class="logo logo-dark" src="img/logo-white.png?v=6" alt="서울대학교 배구부 엠블럼" width="125" height="130">
       <h2>SNUVT</h2>
       <p>서울대학교 배구부</p>
     </div>
@@ -2196,6 +2197,12 @@ function homeVotesHtml(votes) {
   const vli = r => `<li class="mv-row${r.todo ? " mv-todo" : ""}">${r.html}</li>`;
   return `<section class="panel notices home-votes"><div class="row between"><h3>투표</h3>${vt.length ? `<span class="chip warn">미응답 ${vt.length}</span>` : ""}</div>
     <article class="notice nt-vote"><ul class="mv-list">${[...vt, ...vd].map(vli).join("")}</ul></article></section>`;
+}
+// 투표 마감 임박(2026-12-17): 마감 24시간 안 · 아직 투표 안 한 교류전 · 대회 · 팀 행사 → 나한테만 공지 카드, 투표하면 사라짐 (휴대폰 알림은 서버 vote_remind)
+function remindHtml() {
+  const me = playerOf(state.myPid); if (!me || me.military) return "";
+  const l = voteItems().filter(x => { const d = evDue(x.kind, x.id); return d && !evDueLate(x.kind, x.id) && d.getTime() - Date.now() <= 864e5 && frIn(vTgt(x.kind, x.id), me.id) && !evVotesOf(x.kind, x.id)[me.id]; });
+  return l.length ? `<section class="panel notices nt-remind"><div class="row between"><h3>투표 마감 임박</h3></div><div class="nt-list">${l.map(x => `<article class="notice pinned"><button type="button" class="mv-open" data-act="voteopen" data-type="${x.kind}" data-id="${esc(x.id)}"><b>${esc(x.name)}</b> <span class="small muted">${esc(x.when)}</span><span class="mv-info rm-due">${esc(dueFmt(evDue(x.kind, x.id)))}</span></button></article>`).join("")}</div></section>` : "";
 }
 function noticesHtml() {
   const list = sortedNotices().filter(n => !n.vr), t = Date.now(), seen = lsGet(SEEN_KEY()) || "";
