@@ -4273,3 +4273,42 @@ update jp_schools set aliases = aliases || array['純心女子'] where id = 'jun
 update jp_schools set aliases = aliases || array['re:^信愛$'] where id = 'kumamoto-shinai' and not ('re:^信愛$' = any(aliases));
 update jp_schools set aliases = aliases || array['re:^常盤女子$'] where id = 'tokiwa' and not ('re:^常盤女子$' = any(aliases));
 update jp_schools set gender = 'mw' where id in ('mie', 'johoku') and gender <> 'mw';
+
+-- 2026-12-18 일본 고교 전국 대진표(jp_draw) · 현 대표(jp_nat_reps) · 대회 전 일정 글 이름 앞 시각 떼기
+create table if not exists public.jp_draw (
+  tourn text not null check (tourn in ('haruko','ih')),
+  gender text not null check (gender in ('m','w')),
+  year smallint not null,
+  slot smallint not null,          -- 2회전 자리 1~32 (왼쪽 위부터)
+  seq smallint not null default 1, -- 같은 slot 두 학교 = 1회전
+  name text not null,
+  pref text not null,
+  src text,
+  primary key (tourn, gender, year, slot, seq)
+);
+alter table public.jp_draw enable row level security;
+create policy "members read" on public.jp_draw for select to authenticated using (private.is_member());
+grant select on public.jp_draw to authenticated;
+create or replace view public.jp_nat_reps with (security_invoker = true) as
+with s as (
+  select tourn, year, gender, regexp_replace(a_name, '^\d{1,2}:\d{2}\s*', '') n, a_pref p from public.jp_matches where tourn in ('haruko','ih')
+  union select tourn, year, gender, regexp_replace(b_name, '^\d{1,2}:\d{2}\s*', ''), b_pref from public.jp_matches where tourn in ('haruko','ih')
+  union select tourn, year, gender, name, pref from public.jp_draw
+), x as (select distinct tourn, year, gender, n, p, private.jp_sid(n, p, gender) sid from s where n !~ '/' and n <> '')
+select x.tourn, x.year, x.gender, coalesce(x.p, sc.pref) pref, x.n name, x.sid school_id
+from x left join public.jp_schools sc on sc.id = x.sid
+where coalesce(x.p, sc.pref) is not null;
+grant select on public.jp_nat_reps to authenticated;
+update public.jp_matches set a_name = regexp_replace(a_name, '^\d{1,2}:\d{2}\s*', '') where a_name ~ '^\d{1,2}:\d{2}\s';
+update public.jp_matches set b_name = regexp_replace(b_name, '^\d{1,2}:\d{2}\s*', '') where b_name ~ '^\d{1,2}:\d{2}\s';
+-- 하루코 2027 남자 대진표(인스타 2022sundai_vb · koko-volley blog-entry-828 · JVA 조합표로 확인)
+insert into public.jp_draw (tourn, gender, year, slot, seq, name, pref, src) select 'haruko', 'm', 2027, slot, seq, name, pref, 'manual:koko-volley.com/blog-entry-828 + JVA kumiawase' from (values
+(1,1,'清風','大阪'),(2,1,'佐賀学園','佐賀'),(2,2,'山形城北','山形'),(3,1,'東洋','東京'),(3,2,'高松工芸','香川'),(4,1,'松本国際','長野'),(4,2,'松阪工','三重'),
+(5,1,'川崎橘','神奈川'),(6,1,'東北','宮城'),(6,2,'鳥取中央育英','鳥取'),(7,1,'大分工','大分'),(7,2,'添上','奈良'),(8,1,'工大福井','福井'),
+(9,1,'市尼崎','兵庫'),(10,1,'前橋商','群馬'),(10,2,'新田','愛媛'),(11,1,'弘前工','青森'),(11,2,'足利大附','栃木'),(12,1,'日南振徳','宮崎'),
+(13,1,'札幌大谷','北海道'),(13,2,'崇徳','広島'),(14,1,'川内商工','鹿児島'),(14,2,'小松大谷','石川'),(15,1,'愛工大名電','愛知'),(15,2,'開智','和歌山'),(16,1,'駿台学園','東京'),
+(17,1,'鎮西','熊本'),(18,1,'城東','徳島'),(18,2,'県岐阜商','岐阜'),(19,1,'昇陽','大阪'),(19,2,'武相','神奈川'),(20,1,'雄物川','秋田'),(20,2,'金光学園','岡山'),
+(21,1,'土浦日大','茨城'),(22,1,'富山第一','富山'),(22,2,'近江','滋賀'),(23,1,'東海大札幌','北海道'),(23,2,'東福岡','福岡'),(24,1,'東亜学園','東京'),
+(25,1,'聖隷クリストファー','静岡'),(26,1,'高川学園','山口'),(26,2,'日本航空','山梨'),(27,1,'上越総合技術','新潟'),(27,2,'一関修紅','岩手'),(28,1,'大村工','長崎'),
+(29,1,'埼玉栄','埼玉'),(29,2,'高知','高知'),(30,1,'相馬','福島'),(30,2,'松江工','島根'),(31,1,'習志野','千葉'),(31,2,'美里工','沖縄'),(32,1,'東山','京都')
+) v(slot, seq, name, pref) on conflict do nothing;

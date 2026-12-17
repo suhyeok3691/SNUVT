@@ -26,7 +26,8 @@ function parse(html: string) {
     const hd = line.match(/^※\s*(.+)$/); if (hd) { rnd = roundOf(hd[1]); continue; }
     if (!rnd) continue;
     const m = line.match(/^(.+?)\(([^()]{1,6})\)\s*(?:(\d)\s*(?:\([^)]*\))?\s*(\d)|vs|VS|-|ー|－|―)\s*(.+?)\(([^()]{1,6})\)\s*$/);
-    if (m) out.push({ rnd, a_name: m[1].trim(), a_pref: m[2], a_sets: m[3] ? Number(m[3]) : null, b_sets: m[4] ? Number(m[4]) : null, b_name: m[5].trim(), b_pref: m[6] });
+    // 대회 전 일정 글은 「10:00 佐賀学園(佐賀) - 山形城北(山形)」처럼 시각이 앞에 붙음 → 뗌 (2026-12-18)
+    if (m) out.push({ rnd, a_name: m[1].replace(/^\d{1,2}:\d{2}\s*/, "").trim(), a_pref: m[2], a_sets: m[3] ? Number(m[3]) : null, b_sets: m[4] ? Number(m[4]) : null, b_name: m[5].trim(), b_pref: m[6] });
   }
   return out;
 }

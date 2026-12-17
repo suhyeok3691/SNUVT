@@ -898,7 +898,11 @@ async function jpCacheSet(d) { try { const db = await jpIdb(); db.transaction("k
 async function jpFetch() {
   const [s, src, res, pt, rk, st, mt, bt, vp] = await Promise.all([sb.from("jp_schools").select("*"), sb.from("jp_sources").select("id,kind,ref,label,role,full_done,synced_at,off_at"), sb.from("jp_results").select("tourn,gender,year,place,school_id,name_ja"), sb.from("jp_pref_top").select("pref,gender,tourn,year,name,place"), sb.from("jp_rank").select("school_id,gender,pts,rk,best_tourn,best_year,best_lvl,hist"), sb.from("jp_stars").select("school_id,gender,name,name_ko,roman,pos,team_pos,height,senior_year,tags"), sb.from("jp_matches").select("tourn,gender,year,rnd,a_name,a_pref,b_name,b_pref,a_sets,b_sets").in("rnd", ["F", "SF", "3rd", "QF"]), sb.from("jp_block_top").select("region,kind,year,gender,name,pref,place,school_id"), sb.rpc("jp_videos_pack")]);
   for (const r of [s, vp]) if (r.error) throw r.error;
-  return { at: Date.now(), schools: s.data || [], sources: src.data || [], results: res.data || [], prefTop: pt.data || [], rank: rk.data || [], stars: st.data || [], top: mt.data || [], blockTop: bt.data || [], vids: vp.data || [] };
+  // 전국 대진표(jp_draw) · 현 대표(jp_nat_reps, 전국 대진에 나온 학교) · 대진표 해의 경기 결과 (2026-12-18)
+  const [dr, nr] = await Promise.all([sb.from("jp_draw").select("tourn,gender,year,slot,seq,name,pref").order("slot").order("seq"), sb.from("jp_nat_reps").select("tourn,year,gender,pref,name,school_id").limit(5000)]);
+  const dys = [...new Set((dr.data || []).map(x => x.year))];
+  const dm = dys.length ? await sb.from("jp_matches").select("tourn,gender,year,rnd,a_name,b_name,a_sets,b_sets").in("year", dys).in("rnd", ["R1", "R2", "R3"]) : { data: [] };
+  return { at: Date.now(), schools: s.data || [], sources: src.data || [], results: res.data || [], prefTop: pt.data || [], rank: rk.data || [], stars: st.data || [], top: mt.data || [], blockTop: bt.data || [], vids: vp.data || [], draw: dr.data || [], natReps: nr.data || [], drawM: dm.data || [] };
 }
 // 전국 본선이 아직 안 열린 해(하루코 = 그해 1월 초, 인터하이 = 7월 말)의 영상은 라운드가 '결승'이어도 현 예선으로 (서버 태그가 틀려도 화면은 맞게)
 const JP_NAT_START = { haruko: "-01-03", ih: "-07-20" };
@@ -907,7 +911,7 @@ const jpPreNat = v => { const st = JP_NAT_START[v.tourn], r = v.rnd || ""; if (!
 const jpNotGame = v => /同時視聴|生観戦|リアクション|ウォッチパーティ|吹奏楽/.test(v.title || "") || (/beequick|ビークイック/i.test(v.ch || "") && /live|ライブ/i.test(v.title || ""));
 const JP_VCOLS = ["id", "source", "title", "published", "year", "tourn", "gender", "rnd", "schools", "ch", "len", "noembed"];
 function jpApply(J, d) {
-  J.results = d.results; J.prefTop = d.prefTop; J.stars = d.stars; J.top = d.top; J.blockTop = d.blockTop; J.rosters = J.rosters || {};
+  J.results = d.results; J.prefTop = d.prefTop; J.draw = d.draw || []; J.natReps = d.natReps || []; J.drawM = d.drawM || []; J.stars = d.stars; J.top = d.top; J.blockTop = d.blockTop; J.rosters = J.rosters || {};
   J.rank = {}; for (const r of d.rank) J.rank[r.school_id + "|" + r.gender] = r;
   J.schools = d.schools; J.sources = d.sources;
   J.videos = d.vids.map(a => { const v = {}; JP_VCOLS.forEach((k, i) => { v[k] = a[i]; }); v.schools = v.schools || []; v.rnd = jpPreNat(v); return v; }).filter(v => !jpNotGame(v));
@@ -1163,10 +1167,11 @@ function jpTournCtx() {
   const split = ["haruko", "ih"].includes(J.tourn) && yr !== -2;
   const yosen = split ? l.filter(v => jpRndKey(v) === "yosen") : [], nat = split ? l.filter(v => jpRndKey(v) !== "yosen") : l;
   const started = yr > 0 && JP_NAT_START[J.tourn] && iso(today()) >= yr + JP_NAT_START[J.tourn];
-  const hasPref = yr > 0 && (J.prefTop || []).some(r => r.tourn === J.tourn && r.year === yr && r.gender === J.g);
-  const stage = !split ? null : J.stage === "nat" || J.stage === "yosen" ? J.stage : (started && nat.length) || (!yosen.length && !hasPref) ? "nat" : "yosen";
-  const seg = split && nat.length > 0 && (yosen.length > 0 || hasPref);
-  return { isB, rg, inT, years, noYear, hasHist, yr, l, split, seg, yosen, nat, stage };
+  const hasPref = yr > 0 && [...(J.prefTop || []), ...(J.natReps || [])].some(r => r.tourn === J.tourn && r.year === yr && r.gender === J.g);
+  const hasDraw = yr > 0 && (J.draw || []).some(r => r.tourn === J.tourn && r.year === yr && r.gender === J.g);
+  const stage = !split ? null : J.stage === "nat" || J.stage === "yosen" ? J.stage : (started && nat.length) || hasDraw || (!yosen.length && !hasPref) ? "nat" : "yosen";
+  const seg = split && (nat.length > 0 || hasDraw) && (yosen.length > 0 || hasPref);
+  return { isB, rg, inT, years, noYear, hasHist, yr, l, split, seg, yosen, nat, stage, hasDraw };
 }
 const jpYearLab = y => y === -2 ? "역대 결과" : y === -1 ? "연도 모름" : y ? String(y) : "연도";
 // 거르기: 웹은 한 줄(대회 칸 · 연도 · 남녀), 휴대폰은 요약 버튼 하나 → 아래 창
@@ -1238,9 +1243,10 @@ function viewJp() {
     else {
       const src = c.stage === "nat" ? c.nat : l;
       const groups = isB ? JP_BLOCK_KIND.map(([lab]) => [lab, src.filter(v => jpBlockKind(v) === lab).sort((a2, b2) => (RK[jpRndKey(a2)] ?? 99) - (RK[jpRndKey(b2)] ?? 99))]).filter(([, x]) => x.length) : jpRoundSections(src, ["haruko", "ih", "kokutai"].includes(J.tourn), J.tourn);
-      main = groups.length ? groups.map(([lab, x]) => `<section class="sec"><h3>${lab} <span class="small muted">${jpCount(x)}</span></h3>${jpList(x)}</section>`).join("") : emptyLine("영상 없음");
+      const brk = c.hasDraw && c.stage === "nat" ? jpBracket(J.tourn, yr, J.g) : "";
+      main = brk + (groups.length ? groups.map(([lab, x]) => `<section class="sec"><h3>${lab} <span class="small muted">${jpCount(x)}</span></h3>${jpList(x)}</section>`).join("") : brk ? "" : emptyLine("영상 없음"));
     }
-    const stageSeg = c.seg ? `<div class="seg fill jp-stage" role="tablist">${[["nat", "전국 대회", c.nat], ["yosen", "현 예선", c.yosen]].map(([k, lab, x]) => `<button type="button" class="seg-tab ${c.stage === k ? "on solid" : ""}" role="tab" aria-selected="${c.stage === k}" data-act="jpstage" data-v="${k}">${lab} <span class="jp-sn">${jpCount(x)}</span></button>`).join("")}</div>` : "";
+    const stageSeg = c.seg ? `<div class="seg fill jp-stage" role="tablist">${[["nat", "전국 대회", c.nat], ["yosen", "현 예선", c.yosen]].map(([k, lab, x]) => `<button type="button" class="seg-tab ${c.stage === k ? "on solid" : ""}" role="tab" aria-selected="${c.stage === k}" data-act="jpstage" data-v="${k}">${lab} <span class="jp-sn">${x.length ? jpCount(x) : ""}</span></button>`).join("")}</div>` : "";
     const inPref = c.stage === "yosen" && J.ypref;
     body = `${inPref ? "" : `${jpFiltBar(c)}${stageSeg}`}${resCard}${main}
       ${inPref || yr === -2 ? "" : jpSearchBox(`${JP_TOURN_Q[J.tourn] || ""} ${yr > 0 ? yr : ""} ${J.g === "w" ? "女子" : "男子"}`)}`;
@@ -1291,13 +1297,36 @@ function jpSchoolPage(s) {
 }
 // 유튜브 검색 (서버 jp-search): 일본어 검색어는 앱이 만들어 줌
 // 하루코 · 인터하이 현 예선: 지역별 현 목록(우승 학교 · 경기 수) → 현을 누르면 그 현 결과 · 경기 · 유튜브 찾기 (2026-12-17, 칩 대신 목록)
+// 전국 대진표(jp_draw): slot 1~32 = 2회전 자리(같은 slot 두 학교 = 1회전), 2회전은 (1,2)(3,4)…, 3회전은 그 두 경기씩. 8자리 = 한 블록 (2026-12-18)
+function jpBracket(tourn, yr, g) {
+  const J = jp(), d = (J.draw || []).filter(r => r.tourn === tourn && r.year === yr && r.gender === g); if (!d.length) return "";
+  const ms = (J.drawM || []).filter(m => m.tourn === tourn && m.year === yr && m.gender === g && m.a_sets != null && m.a_sets !== m.b_sets);
+  const nk = n => jpNorm(n).replace(/(高等学校|高校)$/, "");
+  const game = (rnd, x, y) => ms.find(m => m.rnd === rnd && [nk(m.a_name), nk(m.b_name)].sort().join("|") === [nk(x), nk(y)].sort().join("|"));
+  const win = m => m.a_sets > m.b_sets ? m.a_name : m.b_name;
+  const sid = r => { const id = ((J.natReps || []).find(x => x.tourn === tourn && x.year === yr && x.gender === g && x.name === r.name && x.pref === r.pref) || {}).school_id; return id && jpSchool(id) ? id : (jpFindSchool(r.name, r.pref, g) || {}).id; };
+  const team = (r, out) => { const id = sid(r), s = id && jpSchool(id), lab = s ? s.name_ko : jpKo(r.name).replace(/(高等学校|高校|高)$/, ""), pf = JP_PREF[r.pref] ? JP_PREF[r.pref][0] : r.pref;
+    return `${s ? `<button type="button" class="jb-t${out ? " out" : ""}" data-act="jpschool" data-id="${esc(id)}">${esc(lab)}</button>` : `<span class="jb-t${out ? " out" : ""}">${esc(lab)}</span>`}<span class="jb-p">${esc(pf)}</span>`; };
+  // 자리 하나: 시드 학교 하나, 또는 1회전 두 학교 → 이긴 학교 이름
+  const side = sl => { const t = d.filter(r => r.slot === sl); if (t.length < 2) return { name: t[0] && t[0].name, html: t[0] ? `<span class="jb-s">${team(t[0])}</span>` : "" };
+    const m = game("R1", t[0].name, t[1].name), w = m && win(m);
+    return { name: w ? t.find(r => nk(r.name) === nk(w)).name : null, html: `<span class="jb-s r1">${t.map(r => `<span class="jb-r">${team(r, w && nk(r.name) !== nk(w))}</span>`).join(`<i class="jb-vs">vs</i>`)}${m ? `<span class="jb-sc">${m.a_sets}-${m.b_sets}</span>` : ""}</span>` }; };
+  const slots = [...new Set(d.map(r => r.slot))].sort((a, b) => a - b), max = Math.max(...slots), per = 8;
+  const blocks = []; for (let b = 0; b * per < max; b++) blocks.push(Array.from({ length: per }, (_, i) => b * per + i + 1));
+  const match = (a, b2) => { const A = side(a), B = side(b2), m = A.name && B.name ? game("R2", A.name, B.name) : null, w = m && nk(win(m));
+    const cls = s2 => m && s2.name && nk(s2.name) !== w ? " lost" : "";
+    return `<div class="jb-m"><div class="jb-l${cls(A)}">${A.html}</div><div class="jb-l${cls(B)}">${B.html}</div>${m ? `<span class="jb-sc2">${m.a_sets}-${m.b_sets}</span>` : ""}</div>`; };
+  return `<section class="sec"><h3>대진표</h3><div class="jb-grid">${blocks.map((sl, i) => `<div class="jb-blk"><b class="jb-h">${"ABCDEFGH"[i]} 블록</b>${[0, 4].filter(o => sl[o] <= max).map(o => `<div class="jb-r3">${match(sl[o], sl[o + 1])}${sl[o + 2] <= max ? match(sl[o + 2], sl[o + 3]) : ""}</div>`).join("")}</div>`).join("")}</div></section>`;
+}
 function jpYosenPref(l, tourn, yr, g) {
   const J = jp(), byP = {}; for (const v of l) { const k = jpVidPref(v) || "?"; (byP[k] = byP[k] || []).push(v); }
-  const res = yr > 0 ? (J.prefTop || []).filter(r => r.tourn === tourn && r.year === yr && r.gender === g) : [];
+  // 현 대회 결과가 없는 현은 그해 전국 대진에 나온 학교(= 현 대표)로 채움 (2026-12-18)
+  const res0 = yr > 0 ? (J.prefTop || []).filter(r => r.tourn === tourn && r.year === yr && r.gender === g) : [], won = new Set(res0.filter(r => r.place === 1).map(r => r.pref));
+  const res = [...res0, ...(yr > 0 ? (J.natReps || []).filter(r => r.tourn === tourn && r.year === yr && r.gender === g && !won.has(r.pref)).map(r => ({ pref: r.pref, name: r.name, place: 1, sid: r.school_id && jpSchool(r.school_id) ? r.school_id : (jpFindSchool(r.name, r.pref, g) || {}).id })) : [])];
   const prefs = Object.keys(JP_PREF).filter(k => byP[k] || res.some(r => r.pref === k));
   const sel = J.ypref && (prefs.includes(J.ypref) || (J.ypref === "?" && byP["?"])) ? J.ypref : null;
   // 결과 학교 이름: 학교 사전과 맞춘 것(jpLinkPref)은 한글 이름, 아니면 제목 바꾸기 규칙
-  const sidOf = (pf, n) => (J.prefSid || {})[pf + "|" + n], ko = (n, pf) => { const s = pf && sidOf(pf, n) && jpSchool(sidOf(pf, n)); return s ? s.name_ko : jpKo(n).replace(/(高等学校|高校|高)$/, ""); };
+  const sidOf = (pf, n) => (J.prefSid || {})[pf + "|" + n] || (res.find(r => r.pref === pf && r.name === n && r.sid) || {}).sid, ko = (n, pf) => { const s = pf && sidOf(pf, n) && jpSchool(sidOf(pf, n)); return s ? s.name_ko : jpKo(n).replace(/(高等学校|高校|高)$/, ""); };
   if (!sel) {
     if (!prefs.length && !byP["?"]) return emptyLine("영상 없음");
     const row = k => { const n = byP[k] ? jpCount(byP[k]) : 0, w = res.filter(r => r.pref === k && r.place === 1);

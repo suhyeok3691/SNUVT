@@ -2689,6 +2689,25 @@ i.dot.k-party { background: var(--blue); }
 .jp-opts.two { grid-template-columns: 1fr 1fr; } .jp-opts.yrs { grid-template-columns: repeat(4, 1fr); }
 .jp-opt { padding: 11px 6px; border: 0; border-radius: var(--r-in, 12px); background: var(--surface-2); font: inherit; font-size: 14px; font-weight: 600; color: var(--ink); cursor: pointer; }
 .jp-opt.on { background: var(--fill); color: #fff; }
+/* 전국 대진표 (2026-12-18): 블록 = 카드, 2회전 경기 = 두 줄, 3회전 묶음 사이 선 */
+.jb-grid { display: grid; gap: 12px; }
+@media (min-width: 760px) { .jb-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; } }
+.jb-blk { border-radius: var(--r-card, 20px); background: var(--surface-2); padding: 12px 14px 6px; }
+.jb-h { display: block; font-size: 13px; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
+.jb-r3 + .jb-r3 { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 4px; }
+.jb-m { position: relative; display: grid; gap: 2px; padding: 8px 0; }
+.jb-m + .jb-m { border-top: 1px dashed var(--line); }
+.jb-l { display: flex; align-items: center; min-width: 0; font-size: 14px; }
+.jb-l.lost { opacity: .45; }
+.jb-s { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; min-width: 0; }
+.jb-s.r1 { font-size: 13px; }
+.jb-r { display: inline-flex; align-items: baseline; gap: 4px; }
+.jb-t { border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: var(--ink); cursor: pointer; text-align: left; }
+.jb-t.out { color: var(--muted); font-weight: 500; text-decoration: line-through; }
+.jb-p { font-size: 11.5px; color: var(--muted); }
+.jb-vs { font-style: normal; font-size: 11px; color: var(--muted); }
+.jb-sc { font-size: 11.5px; color: var(--muted); margin-left: 4px; }
+.jb-sc2 { position: absolute; right: 0; top: 50%; transform: translateY(-50%); font-size: 12.5px; font-weight: 700; color: var(--blue); }
 /* 일본 지도 (2026-12-17) */
 .jp-mapwrap { display: grid; gap: 14px; }
 @media (min-width: 760px) { .jp-mapwrap { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; } .jp-mapwrap > .jp-map { position: sticky; top: 84px; } .jp-mapwrap .jp-pgrid { grid-template-columns: 1fr; } }
@@ -2744,6 +2763,6 @@ i.dot.k-party { background: var(--blue); }
 <script src="js/money.js?v=10"></script>
 <script src="js/notion.js?v=2"></script>
 <script src="js/jpmap.js?v=1"></script>
-<script src="js/app.js?v=546"></script>
+<script src="js/app.js?v=547"></script>
 </body>
 </html>

@@ -945,6 +945,36 @@ const SUITES = {
     assert.match(await main(), /결승/);
     clean(a); await a.ctx.close();
   },
+  // 전국 대진표(jp_draw): 블록 · 1회전 짝 · 결과 · 대회 전에도 전국 칸 / 현 결과 없는 현은 전국 대진 학교 = 대표 (2026-12-18)
+  async jpbracket(b) {
+    const a = await openApp(b, "coach"), p = a.page;
+    await a.go("jp"); await p.waitForTimeout(400);
+    await p.evaluate(() => { const J = jp();
+      const T = [[1, "清風", "大阪"], [2, "佐賀学園", "佐賀"], [2, "山形城北", "山形"], [3, "東洋", "東京"], [3, "高松工芸", "香川"], [4, "松本国際", "長野"], [5, "川崎橘", "神奈川"], [6, "東北", "宮城"], [7, "大分工", "大分"], [8, "工大福井", "福井"], [9, "鎮西", "熊本"], [10, "城東", "徳島"], [11, "昇陽", "大阪"], [12, "雄物川", "秋田"], [13, "土浦日大", "茨城"], [14, "近江", "滋賀"], [15, "東亜学園", "東京"], [16, "東山", "京都"]];
+      J.draw = T.map(([slot, name, pref], i) => ({ tourn: "haruko", gender: "m", year: 2027, slot, seq: i, name, pref }));
+      T.forEach(([, name, pref], i) => { if (!jpFindSchool(name, pref, "m")) J.schools.push({ id: "t" + i, name_ja: name, name_ko: "학교" + i, pref, gender: "m", aliases: [] }); });
+      J.natReps = [{ tourn: "haruko", year: 2027, gender: "m", pref: "大阪", name: "清風", school_id: "seifu" }, { tourn: "haruko", year: 2027, gender: "m", pref: "熊本", name: "鎮西", school_id: "chinzei" }, { tourn: "haruko", year: 2027, gender: "m", pref: "京都", name: "東山", school_id: null }];
+      J.drawM = [{ tourn: "haruko", gender: "m", year: 2027, rnd: "R1", a_name: "佐賀学園", b_name: "山形城北", a_sets: 2, b_sets: 0 }, { tourn: "haruko", gender: "m", year: 2027, rnd: "R2", a_name: "清風", b_name: "佐賀学園", a_sets: 2, b_sets: 1 }];
+      J.prefTop = [{ pref: "大阪", gender: "m", tourn: "haruko", year: 2027, name: "清風", place: 1 }]; jpLinkPref(J);
+      J.videos.push({ id: "y1", source: "search", title: "清風 vs 近江 | 大阪 決勝 | 春の高校バレー2027", year: 2027, tourn: "haruko", gender: "m", rnd: "yosen:F", schools: ["seifu"], ch: "t", len: "1:00:00" });
+      J.tab = "tourn"; J.tourn = "haruko"; J.g = "m"; J.year = 0; J.stage = null; J.ypref = null; state.dirty = false; render(); });
+    await p.waitForTimeout(200);
+    assert.match(await a.text(".jp-stage .on"), /전국 대회/, "대진표 나오면 전국 먼저");
+    assert.strictEqual(await p.$$eval(".jb-blk", l => l.length), 2, "8자리씩 블록");
+    assert.match(await a.text(".jb-blk"), /A 블록/);
+    assert.strictEqual(await p.$$eval(".jb-blk:first-child .jb-m", l => l.length), 4, "블록에 2회전 4경기");
+    const m1 = await a.text(".jb-blk:first-child .jb-m");
+    assert.match(m1, /세이후/); assert.match(m1, /vs/, "1회전 짝"); assert.match(m1, /2-1/, "2회전 점수");
+    assert.ok(await p.$(".jb-blk:first-child .jb-m .jb-l.lost"), "진 쪽 흐리게");
+    assert.ok(await p.$(".jb-t.out"), "1회전 진 학교");
+    assert.ok(await p.$('.jb-t[data-act="jpschool"][data-id="seifu"]'), "학교 → 학교 화면");
+    { const m = (await a.text("main")).match(/.{0,20}[\u3040-\u30ff\u4e00-\u9fff].{0,20}/); assert.strictEqual(m && m[0], null, "화면에 한자 · 일본어 없음"); }
+    await p.click('.jp-stage [data-v="yosen"]'); await p.waitForTimeout(200);
+    assert.match(await a.text('[data-act="jpypref"][data-v="熊本"]'), /우승 ?학교10/, "현 결과 없으면 전국 대진 학교");
+    assert.match(await a.text('[data-act="jpypref"][data-v="大阪"]'), /우승 ?세이후/, "현 결과 있으면 그대로");
+    assert.ok(await p.$('[data-act="jpypref"][data-v="京都"]'), "대표만 있는 현도 줄");
+    clean(a); await a.ctx.close();
+  },
   // 일본 고교 학교 탭 지도: 현 → 지역 확대 + 그 지역 현 칸 → 현 → 학교 목록
   async jpmapschool(b) {
     const a = await openApp(b, "coach", { width: 1280, height: 900 }), p = a.page;
