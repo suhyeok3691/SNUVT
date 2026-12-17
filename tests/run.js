@@ -896,7 +896,8 @@ const SUITES = {
     { const t = await a.text("main"); assert.match(t, /교류전에서만 좋음/); assert.match(t, /1\.000/); assert.match(t, /-\.333/); assert.match(t, /\+1\.333/); }
     await p.click('[data-act="scltab"][data-k="report"]'); await p.waitForTimeout(100);
     assert.strictEqual(await p.$('[data-act="scmk"][data-v="cmp"]'), null, "비교는 시즌 탭에서만");
-    // Match Setup: 종류 칸 (지금 고른 종류가 기본)
+    // Match Setup: 종류 칸 (지금 고른 종류가 기본) — 팀별 기록엔 분석된 교류전 팀이 없어 칩이 숨으니 경기 탭에서
+    await p.click('[data-act="scltab"][data-k="match"]'); await p.waitForTimeout(100);
     await p.click('[data-act="scmk"][data-v="friendly"]'); await p.waitForTimeout(100);
     await p.evaluate(() => openScoutForm()); await p.waitForTimeout(100);
     assert.strictEqual(await p.$eval("#scf-kind", e => e.value), "friendly");
@@ -1687,6 +1688,24 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.deepStrictEqual(await cov(), ["", "low"], "득점 랠리 중 경북대 기록 25% → 기록 부족");
     await p.click('[data-act="scltab"][data-k="report"]'); await p.waitForTimeout(150);
     assert.ok(!(await p.$$eval("#scOppSel option", l => l.map(o => o.textContent))).includes("경북대"), "기록 부족 경기뿐인 팀은 팀별 기록 고르기에 없음");
+    { // 팀별 기록 칩 숫자 = 고르기에 뜨는 팀 수, 0인 칩은 숨김 (2026-12-17)
+      const ch = await p.$$eval(".sc-opp-sec [data-act=scmk]", l => l.map(b => [b.dataset.v, b.querySelector(".sc-n-in").textContent]));
+      assert.ok(ch.length && ch.every(([, n]) => n !== "0"), "0인 칩 없음: " + JSON.stringify(ch));
+      const on = await p.$eval(".sc-opp-sec [data-act=scmk].on, .sc-opp-sec [data-act=scmk][aria-pressed=true]", b => b.querySelector(".sc-n-in").textContent).catch(() => null);
+      if (on != null) assert.strictEqual(on, String((await p.$$("#scOppSel option")).length), "칩 숫자 = 팀 수");
+      // 교류전 경기가 있어도 분석된 팀이 없으면 교류전 칩 없음
+      await p.evaluate(() => { sc().matches.push({ id: "fz", title: "빈 교류전", date: "2026-10-30", team: "서울대", opponent: "빈대", kind: "friendly", lineup: {} }); sc().events.fz = []; state.dirty = false; render(); });
+      assert.strictEqual(await p.$('.sc-opp-sec [data-act=scmk][data-v="friendly"]'), null, "분석된 팀 없는 교류전 칩 숨김");
+      await p.evaluate(() => { sc().matches = sc().matches.filter(m => m.id !== "fz"); state.dirty = false; render(); });
+      // 명단으로 넣은 우리 경기(team 비움)도 "서울대배구부"로 모이고, 선수 줄은 등번호로
+      const no = await p.evaluate(() => { const pl = sortedPlayers()[0]; if (pl.number == null) { state.players[pl.id].number = 77; pl.number = 77; } sc().matches.push({ id: "fr", title: "서울대배", date: "2026-10-29", team: null, opponent: "경희대", kind: "friendly", lineup: {} });
+        sc().events.fr = [{ id: "fr1", match_id: "fr", set_no: 1, rally: 1, side: "us", player_id: pl.id, skill: "attack", action: "kill", grade: "#", point: "us", created_at: "2026-10-29T10:00:00Z" }]; state.dirty = false; render(); return pl.number; });
+      await p.click('.sc-opp-sec [data-act=scmk][data-v="friendly"]'); await p.waitForTimeout(150);
+      assert.deepStrictEqual(await p.$$eval("#scOppSel option", l => l.map(o => o.textContent)), ["서울대배구부"], "기록 없는 상대는 빠짐");
+      assert.strictEqual(await p.$eval('.sc-opp-sec [data-act=scmk][data-v="friendly"] .sc-n-in', e => e.textContent), "1");
+      await p.selectOption("#scOppSel", "서울대배구부"); await p.waitForTimeout(150);
+      assert.match(await a.text(".sc-opp-sec"), new RegExp("#" + no + "\\b"), "우리 선수는 등번호 줄");
+      await p.evaluate(() => { sc().matches = sc().matches.filter(m => m.id !== "fr"); sc().mk = "match"; state.dirty = false; render(); }); }
     await p.selectOption("#scOppSel", "경희대"); await p.waitForTimeout(150);
     { const t = await a.text("main"); assert.doesNotMatch(t, /제외/); assert.match(t, /#2/); }
     // 분석 대상 = 분석 팀만 → 상대는 대상 아님, 분석 탭에서 흐리게
