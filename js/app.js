@@ -2509,6 +2509,32 @@ function scoutSeason() {
     card("디그", `${scPer(T.dok, sets)}<small>/세트</small>`, `${T.dok}개`),
     card("블로킹", `${scPer(T.bk, sets)}<small>/세트</small>`, `${T.bk}개`),
   ].join("");
+  // 달별 변화 (2026-12-17): 지표 × 달 + 지난달 대비. 두 달 이상일 때만
+  const month = (() => {
+    const byM = {}; ms.forEach((m, i) => { if (m.date) (byM[m.date.slice(0, 7)] = byM[m.date.slice(0, 7)] || []).push(evs[i]); });
+    const ks = Object.keys(byM).sort(); if (ks.length < 2) return "";
+    const yrs = new Set(ks.map(k => k.slice(0, 4))).size > 1, lab = k => (yrs ? k.slice(2, 4) + "." : "") + Number(k.slice(5)) + "월";
+    const M = ks.map(k => { const l = byM[k].flat(); return { k, T: scSum(l), n: nSets(l), g: byM[k].length }; });
+    const sg = (d, f) => (d > 0 ? "+" : d < 0 ? "−" : "") + f(Math.abs(d));
+    const eff3 = v => (v < 0 ? "-" : "") + Math.abs(v).toFixed(3).replace(/^0/, "");
+    // [이름, 값(합계, 세트), 보일 값, 차이 보일 값, 같다고 볼 폭]
+    const rows = [
+      ["공격 효율", (T) => T.at >= 5 ? (T.ak - T.ae) / T.at : null, eff3, eff3, .02],
+      ["공격 성공률", (T) => T.at >= 5 ? T.ak / T.at : null, v => Math.round(v * 100) + "%", v => Math.round(v * 100) + "%p", .02],
+      ["리시브 점수", (T) => T.rc >= 5 ? T.rs : null, v => v.toFixed(2), v => v.toFixed(2), .05],
+      ["서브 점수", (T) => T.sv >= 5 ? T.ss : null, v => v.toFixed(2), v => v.toFixed(2), .05],
+      ["디그", (T, n) => n ? T.dok / n : null, v => v.toFixed(1), v => v.toFixed(1), .2],
+      ["블로킹", (T, n) => n ? T.bk / n : null, v => v.toFixed(1), v => v.toFixed(1), .2],
+    ].map(([l, f, fv, fd, eq]) => { const v = M.map(x => f(x.T, x.n)), last = v.length - 1, prev = v.slice(0, last).map((x, i) => [x, i]).filter(([x]) => x != null).pop();
+      const d = v[last] != null && prev ? v[last] - prev[0] : null, dir = d == null ? "" : d >= eq ? "up" : d <= -eq ? "dn" : "";
+      const cells = v.map((x, i) => { const p = i ? v.slice(0, i).filter(y => y != null).pop() : null, c = x == null || p == null ? "" : x - p >= eq ? "up" : x - p <= -eq ? "dn" : "";
+        return `<td class="num ${c}">${x == null ? "—" : fv(x)}</td>`; }).join("");
+      return { l, dir, html: `<tr><td><b>${l}</b></td>${cells}<td class="num ss-d ${dir}">${d == null ? "—" : `${dir === "up" ? "▲" : dir === "dn" ? "▼" : ""} ${sg(d, fd)}`}</td></tr>` }; });
+    const up = rows.filter(r => r.dir === "up").map(r => r.l), dn = rows.filter(r => r.dir === "dn").map(r => r.l);
+    return `<section class="sec ss-month"><h3>달별 변화</h3>
+      ${up.length || dn.length ? `<div class="ss-mv">${up.length ? `<span class="ss-mvl up">▲ 좋아짐</span>${up.map(x => `<span class="chip ok">${x}</span>`).join("")}` : ""}${dn.length ? `<span class="ss-mvl dn">▼ 떨어짐</span>${dn.map(x => `<span class="chip warn">${x}</span>`).join("")}` : ""}</div>` : ""}
+      <div class="tw"><table class="sc-season"><thead><tr><th>지표</th>${M.map(x => `<th>${lab(x.k)}<br><small>${x.g}경기</small></th>`).join("")}<th>${lab(ks[ks.length - 1])} 변화</th></tr></thead><tbody>${rows.map(r => r.html).join("")}</tbody></table></div></section>`;
+  })();
   // 경기별 (예전 표 그대로: 선수 × 경기 + 누적, 지표 칩)
   const met = SC_METRICS.find(x => x[0] === S.metric) || SC_METRICS[0];
   const cell = (l, n) => { const r = met[2](scSum(l), n); return r ? `<span class="${r[2] || ""}">${r[0]}</span>${r[1] != null ? `<span class="sc-n">${r[1]}</span>` : ""}` : "—"; };
@@ -2519,7 +2545,7 @@ function scoutSeason() {
   const rows = ps.map(p => `<tr><td><b>${pNo(p)}${esc(p.name)}</b></td>${evs.map((l, i) => `<td class="num">${cell(l.filter(e => e.player_id === p.id), setsOf[i])}</td>`).join("")}<td class="num"><b>${cell(allUs.filter(e => e.player_id === p.id), sets)}</b></td></tr>`).join("");
   const evAll = as.flatMap(x => x.ev);
   return `<div class="sc-row">${syRow}<span class="small muted">${ms.length}경기 · ${sets}세트${cut ? ` · 제외 ${cut}경기` : ""}</span></div>
-    <div class="ss-kpis">${cards}</div>
+    <div class="ss-kpis">${cards}</div>${month}
     <section class="sec"><div class="sc-row">${SC_METRICS.map(([k, l]) => scChip("scmetric", k, met[0], l)).join("")}</div>
       <div class="tw"><table class="sc-season"><thead><tr><th>선수</th>${ms.map(m => `<th><button type="button" class="btn link small" data-act="scopen" data-id="${esc(m.id)}">${m.date ? md(parseD(m.date)) : ""}<br>${esc(vs(m))}</button></th>`).join("")}<th>누적</th></tr></thead><tbody>${team}${rows}</tbody></table></div></section>
     <section class="sec"><h3>로테이션별 득실 (누적)</h3>${(() => { const lm = msAll.slice().reverse().find(x => ctReady(x) && !ctNine(x)); return scRotTable(msAll.map(scAsSnu).flatMap(x => x.pts), lm, lm ? scSnuSide(lm) : "us"); })()}</section>
