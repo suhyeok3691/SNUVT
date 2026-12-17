@@ -1401,6 +1401,11 @@ const SUITES = {
     await p.evaluate(async () => { if (!events().some(e => e.id === "e7")) { window.__db.events.push({ id: "e7", name: "겨울배", kind: "major", start_date: "2027-01-09", end_date: "2027-01-10", must_weeks: 3 }); } await loadAll(); });
     const op = await p.evaluate(() => [infoOn("2026-12-23").slot, tvOpenAt("2026-12-23").toISOString(), tvOpenAt("2026-12-30").toISOString().slice(0, 10), tvOpen("2026-12-23"), tvOpen("2026-12-30"), tvCur("p2", "2026-12-23"), tvCur("p2", "2026-12-09")]);
     assert.deepStrictEqual(op, ["team", "2026-12-13T15:00:00.000Z", "2026-12-23", true, false, "", "go"], "열림 · 미응답 · 예전은 참");
+    // 알림용: 다음 3주의 훈련 날 · 열림 시각을 서버에 적음(tv_weeks_sync, 바뀌었을 때만)
+    { const rs = await p.evaluate(() => (window.__rpcs || []).filter(x => x[0] === "tv_weeks_sync").map(x => x[1].rows));
+      assert.ok(rs.length >= 1, "tv_weeks_sync 부름"); const w = rs.at(-1);
+      assert.deepStrictEqual(w.map(x => x.wk), ["2026-12-21", "2026-12-28", "2027-01-04"]);
+      assert.deepStrictEqual([w[0].dates, w[0].open, w[1].dates, w[2].dates], [["2026-12-23"], "2026-12-13T15:00:00.000Z", ["2026-12-30"], ["2027-01-06", "2027-01-08"]], JSON.stringify(w)); }
     await a.go("home"); await p.waitForTimeout(300);
     const row = await p.evaluate(() => [...document.querySelectorAll(".home-votes .mv-row")].map(x => x.innerText.replace(/\s+/g, " ")).filter(t => /정규 훈련/.test(t)));
     assert.strictEqual(row.length, 1, "열린 주만: " + row); assert.match(row[0], /12\/23/); assert.match(row[0], /참 늦참 조퇴 불참/);

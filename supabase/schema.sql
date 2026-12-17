@@ -4061,3 +4061,92 @@ AS $function$
 $function$;
 -- 지금 1년차가 직접 맡은 전력분석은 기본 규칙으로 돌림
 update public.players set titles = array_remove(titles, 'analyst') where club_year = 1 and 'analyst' = any(titles) and not coalesce(alumni, false);
+
+-- 2026-12-18 정규 훈련 투표 알림: 훈련 날은 앱(infoOn)이 계산 → 앱이 다가오는 주마다 훈련 날 · 열림 시각을 적어 둠(tv_weeks_sync).
+-- 예약 작업 tv-push-10m: 열리면 그 주 투표 안 끝낸 부원에게 한 번, 마감(전주 일요일 23:59) 24시간 전에 미응답자에게 한 번.
+-- 앱 계산을 옮겨 적은 표라 저장본(take_snapshot) · 휴지통 대상 아님.
+create table if not exists public.team_vote_weeks (
+  team_id text not null default private.my_team(),
+  wk date not null,
+  dates date[] not null default '{}',
+  open_at timestamptz not null,
+  due_at timestamptz not null,
+  opened_at timestamptz,
+  reminded_at timestamptz,
+  updated_at timestamptz not null default now(),
+  primary key (team_id, wk)
+);
+alter table public.team_vote_weeks enable row level security;
+create policy "team scope" on public.team_vote_weeks as restrictive for all to authenticated using (team_id = (select private.my_team())) with check (team_id = (select private.my_team()));
+create policy "members read" on public.team_vote_weeks for select to authenticated using (private.is_member());
+
+create or replace function public.tv_weeks_sync(rows jsonb) returns integer
+language plpgsql security definer set search_path = '' as $$
+declare r jsonb; w date; ds date[]; op timestamptz; mon date; n int := 0; t text := private.my_team();
+begin
+  if not private.is_member() or t is null then return 0; end if;
+  mon := (now() at time zone 'Asia/Seoul')::date; mon := mon - ((extract(isodow from mon)::int) - 1);
+  for r in select * from jsonb_array_elements(coalesce(rows, '[]'::jsonb)) loop
+    w := (r->>'wk')::date;
+    if w is null or extract(isodow from w) <> 1 or w <= mon or w > mon + 21 then continue; end if;
+    select coalesce(array_agg(d order by d), '{}') into ds from (select distinct (x)::date d from jsonb_array_elements_text(coalesce(r->'dates', '[]'::jsonb)) x) q where d >= w and d < w + 7;
+    op := greatest(least((r->>'open')::timestamptz, (w::timestamp at time zone 'Asia/Seoul')), ((w - 7)::timestamp at time zone 'Asia/Seoul'));
+    insert into public.team_vote_weeks as v (team_id, wk, dates, open_at, due_at) values (t, w, ds, op, w::timestamp at time zone 'Asia/Seoul')
+      on conflict (team_id, wk) do update set dates = excluded.dates, open_at = excluded.open_at, updated_at = now()
+      where v.dates is distinct from excluded.dates or v.open_at is distinct from excluded.open_at;
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+revoke all on function public.tv_weeks_sync(jsonb) from public, anon;
+grant execute on function public.tv_weeks_sync(jsonb) to authenticated;
+
+create or replace function private.tv_push() returns integer
+language plpgsql security definer set search_path = '' as $$
+declare x record; pids uuid[]; n int := 0; dl text;
+begin
+  for x in select * from public.team_vote_weeks v where cardinality(v.dates) > 0 and v.due_at > now()
+    and ((v.opened_at is null and v.open_at <= now()) or (v.reminded_at is null and v.opened_at < now() - interval '6 hours' and v.due_at <= now() + interval '24 hours' and v.due_at - v.open_at > interval '30 hours'))
+  loop
+    select string_agg(to_char(d, 'FMMM/FMDD') || ' (' || (array['월','화','수','목','금','토','일'])[extract(isodow from d)::int] || ')', ' · ' order by d) into dl from unnest(x.dates) d;
+    select array_agg(p.id) into pids from public.players p
+      where p.team_id = x.team_id and not coalesce(p.military, false) and not coalesce(p.alumni, false)
+        and exists (select 1 from unnest(x.dates) d where not exists (select 1 from public.absences a where a.player_id = p.id and a.date = d));
+    if x.opened_at is null and x.open_at <= now() then
+      update public.team_vote_weeks set opened_at = now() where team_id = x.team_id and wk = x.wk;
+      if pids is not null then perform private.push_call('remind', jsonb_build_object('players', to_jsonb(pids), 'head', '정규 훈련 투표', 'tag', 'tvote',
+        'title', dl || ' · ' || to_char((x.due_at - interval '1 minute') at time zone 'Asia/Seoul', 'FMMM/FMDD HH24:MI') || ' 마감')); n := n + 1; end if;
+    elsif x.reminded_at is null and x.opened_at < now() - interval '6 hours' then
+      update public.team_vote_weeks set reminded_at = now() where team_id = x.team_id and wk = x.wk;
+      if pids is not null then perform private.push_call('remind', jsonb_build_object('players', to_jsonb(pids),
+        'title', '정규 훈련 ' || dl || ' · ' || to_char((x.due_at - interval '1 minute') at time zone 'Asia/Seoul', 'FMMM/FMDD HH24:MI') || ' 마감')); n := n + 1; end if;
+    end if;
+  end loop;
+  return n;
+end $$;
+revoke all on function private.tv_push() from public, anon, authenticated;
+-- push 함수 배포 전이라 열림 알림은 잠시 끔(제목이 '투표 마감 임박'으로 고정돼 있음) — 마감 전 알림만:
+create or replace function private.tv_push() returns integer
+language plpgsql security definer set search_path = '' as $$
+declare x record; pids uuid[]; n int := 0; dl text;
+begin
+  for x in select * from public.team_vote_weeks v where cardinality(v.dates) > 0 and v.due_at > now()
+    and ((v.opened_at is null and v.open_at <= now()) or (v.reminded_at is null and v.opened_at < now() - interval '6 hours' and v.due_at <= now() + interval '24 hours' and v.due_at - v.open_at > interval '30 hours'))
+  loop
+    select string_agg(to_char(d, 'FMMM/FMDD') || ' (' || (array['월','화','수','목','금','토','일'])[extract(isodow from d)::int] || ')', ' · ' order by d) into dl from unnest(x.dates) d;
+    select array_agg(p.id) into pids from public.players p
+      where p.team_id = x.team_id and not coalesce(p.military, false) and not coalesce(p.alumni, false)
+        and exists (select 1 from unnest(x.dates) d where not exists (select 1 from public.absences a where a.player_id = p.id and a.date = d));
+    if x.opened_at is null and x.open_at <= now() then
+      update public.team_vote_weeks set opened_at = now() where team_id = x.team_id and wk = x.wk;
+      -- 열림 알림은 push 함수가 제목(head)을 받게 바뀐 뒤 켬
+    elsif x.reminded_at is null and x.opened_at < now() - interval '6 hours' then
+      update public.team_vote_weeks set reminded_at = now() where team_id = x.team_id and wk = x.wk;
+      if pids is not null then perform private.push_call('remind', jsonb_build_object('players', to_jsonb(pids),
+        'title', '정규 훈련 ' || dl || ' · ' || to_char((x.due_at - interval '1 minute') at time zone 'Asia/Seoul', 'FMMM/FMDD HH24:MI') || ' 마감')); n := n + 1; end if;
+    end if;
+  end loop;
+  return n;
+end $$;
+revoke all on function private.tv_push() from public, anon, authenticated;
+select cron.schedule('tv-push-10m', '*/10 * * * *', $c$select private.tv_push();$c$);
