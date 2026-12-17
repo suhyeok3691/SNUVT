@@ -4,7 +4,7 @@
 // - 부름: 예약 작업(x-cron, 두 팀 다) · 앱(로그인, 내 팀만, 팀마다 1분에 한 번)
 // 노션 키는 Supabase 함수 비밀값 NOTION_TOKEN (주장이 만든 내부 통합, 콘텐츠 읽기만)
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
-import { findDays, toPlan } from "./parse.js";
+import { findDays, linkPeople, toPlan } from "./parse.js";
 import { aiOn, aiPlan } from "./ai.ts";
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
@@ -78,16 +78,18 @@ const lastRun = new Map<string, number>();
 
 async function syncTeam(team: string, url: string) {
   const root = hex(url); if (!root) return { team, changed: 0, skipped: "no_page" };
-  const now = new Date(), from = iso(new Date(now.getTime() - 86400e3)), to = iso(new Date(now.getTime() + 90 * 86400e3));
+  const now = new Date(), from = iso(new Date(now.getTime() - 3 * 86400e3)), to = iso(new Date(now.getTime() + 90 * 86400e3));
   const rp = await api(`pages/${pid(root)}`), rootBlocks = await children(pid(root), 0);
   let days = findDays({ blocks: rootBlocks }, now);
-  // 날짜 없는 하위 페이지(예: '1월 3주차') 안도 한 번 더 찾음 (10개까지)
+  // 사흘 전 ~ 90일 뒤(지난 며칠은 주장이 고치면 반영). 날짜 없는 하위 페이지(예: '1월 3주차') 안도 한 번 더 찾음 (10개까지)
   for (const b of rootBlocks.filter((x) => x.k === "page" && !days.some((d) => d.ref === x.id)).slice(0, 10)) {
     try { const sub = await children(pid(b.id!), 0); days.push(...findDays({ blocks: sub }, now).map((d) => (d.src ? { ...d, edited: (b as any).d } : d))); } catch (_) { /* 못 읽는 페이지 */ }
   }
   const seen = new Set<string>(); days = days.filter((d: any) => d.date >= from && d.date <= to && (!d.team || d.team === team) && !seen.has(d.date) && (seen.add(d.date), true));
   const { data: have } = await svc.from("practice_plans").select("date,notion_id,notion_at").eq("team_id", team).gte("date", from).lte("date", to);
   const cur = new Map((have || []).map((r: any) => [String(r.date), r]));
+  const { data: pl } = await svc.from("players").select("id,name,alumni").eq("team_id", team);
+  const roster = (pl || []).filter((r: any) => !r.alumni);
   let changed = 0, aiLeft = 2; const keep = new Set<string>();
   for (const d of days) {
     const old: any = cur.get(d.date);
@@ -103,6 +105,7 @@ async function syncTeam(team: string, url: string) {
     let p: any = null, mark = at;
     if (aiOn() && aiLeft-- > 0) p = await aiPlan(d.title, src, toM(t0));
     if (p) mark = want; else { p = toPlan(d.title, src, 22 * 60, toM(t0)); if (aiOn()) mark = at + "|r"; }
+    linkPeople(p, roster);
     if (!p.blocks.length) { keep.delete(d.date); continue; } // 빈 틀(아직 안 쓴 날) · 훈련 아닌 글은 안 넣음
     const row = { team_id: team, date: d.date, title: p.title, goal: p.goal, blocks: p.blocks, start_time: p.start, published: true, author: null, notion_id: ref, notion_at: mark, updated_at: new Date().toISOString() };
     const { error } = await svc.from("practice_plans").upsert(row, { onConflict: "team_id,date" });

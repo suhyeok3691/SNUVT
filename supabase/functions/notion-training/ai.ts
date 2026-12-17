@@ -14,13 +14,14 @@ const SCHEMA = obj({
   title: str,
   goal: str,
   start: str,
-  blocks: { type: "array", items: obj({ title: str, start: str, end: str, minutes: int, drills: { type: "array", items: obj({ name: str, minutes: int, note: str }) } }) },
+  blocks: { type: "array", items: obj({ title: str, start: str, end: str, minutes: int, drills: { type: "array", items: obj({ name: str, minutes: int, note: str, people: { type: "array", items: str } }) } }) },
 });
 
 const SYSTEM = `서울대 배구부 앱의 '훈련 계획'으로 옮길 수 있게, 주장이 노션에 쓴 하루 훈련 글을 정리한다.
 - is_training: 실제 훈련 순서가 적혀 있으면 true. 빈 틀 · 공지 · 체크리스트 · 훈련 아닌 글이면 false, blocks는 [].
 - blocks: 훈련 순서대로 한 덩어리씩(워밍업, 리시브, 6:6 등). title은 주장 표현 그대로 짧게(시간 괄호 빼고). start/end는 "HH:MM"(24시간, 오후 6시 = 18:00), 모르면 "". minutes는 적혀 있거나 시각으로 계산되면 그 값, 모르면 0.
 - drills: 그 덩어리 아래 들여쓴 세부 내용. name은 짧은 이름, minutes는 모르면 0, note는 횟수 · 방식 · 주의점 같은 덧붙인 설명(없으면 "").
+- 부원 이름이 나열된 줄(예: "공격: 곽성현, 김도현")은 name = 역할("공격"), people = 이름들(글에 적힌 그대로, 괄호 · 직책 빼고). 이름이 없으면 people는 []. "전원" 같은 말은 note에.
 - 주장이 덧붙인 설명 · 사정(예: "코트 늦게 열림", "or 간단 게임")은 버리지 말고 해당 덩어리 drills의 note나 goal에 넣는다. 없는 내용은 지어내지 않는다.
 - start: 훈련 시작 시각 "HH:MM"(훈련 시간 줄이나 첫 덩어리 시작), 모르면 "".
 - goal: 특이사항 · 훈련 목적을 한두 줄로("·"로 이어서). 없으면 "".

@@ -179,7 +179,7 @@ export function fromAI(o, dateStart = null) {
     let m = Number.isFinite(b.minutes) && b.minutes > 0 ? Math.round(b.minutes) : null;
     if (m == null && s != null && e != null && e > s) m = e - s;
     const drills = (Array.isArray(b.drills) ? b.drills : []).filter((d) => d && String(d.name || "").trim()).slice(0, 30)
-      .map((d) => { const x = { n: cut(String(d.name).trim(), 60), m: Number.isFinite(d.minutes) && d.minutes > 0 ? Math.round(d.minutes) : 0 }; const note = String(d.note || "").trim(); if (note) x.note = cut(note, 120); return x; });
+      .map((d) => { const x = { n: cut(String(d.name).trim(), 60), m: Number.isFinite(d.minutes) && d.minutes > 0 ? Math.round(d.minutes) : 0 }; const note = String(d.note || "").trim(); if (note) x.note = cut(note, 120); const pp = (Array.isArray(d.people) ? d.people : []).map((n) => String(n).trim()).filter(Boolean); if (pp.length) x.p = pp.slice(0, 30); return x; });
     if (m == null) { const sum = drills.reduce((a, d) => a + d.m, 0); if (sum) m = sum; }
     return { title: cut(String(b.title).trim(), 40), start: s, min: Math.min(m || 0, 600), drills };
   });
@@ -193,4 +193,29 @@ export function fromAI(o, dateStart = null) {
   const tt = stripDate(String(o.title || "").trim());
   const goal = String(o.goal || "").trim();
   return { title: !tt || /^(정규\s*)?(훈련|연습)$/.test(tt) ? null : cut(tt, 60), goal: goal ? cut(goal, 200) : null, blocks, start: st != null ? `${pad(Math.floor(st / 60))}:${pad(st % 60)}` : null };
+}
+
+// 드릴에 적힌 부원 이름 → 명단(players) 연결. roster: [{ id, name }]
+// AI 답의 people(이름 목록) 또는 규칙 변환의 '공격: 곽성현, 김도현' 줄 → d.n = '공격', d.p = [{ i: 선수 id | null, n: 이름 }]
+export function matchName(n, roster) {
+  const s = String(n || "").replace(/\s+/g, "").replace(/\(.*?\)/g, "");
+  if (s.length < 2) return null;
+  const eq = roster.filter((r) => String(r.name).replace(/\s+/g, "") === s);
+  if (eq.length === 1) return eq[0];
+  const given = roster.filter((r) => { const x = String(r.name).replace(/\s+/g, ""); return x.length >= 3 && x.slice(1) === s; });
+  return given.length === 1 ? given[0] : null;
+}
+/** @param {any} plan @param {any[]} roster */
+export function linkPeople(plan, roster) {
+  if (!plan || !roster || !roster.length) return plan;
+  for (const b of plan.blocks || []) for (const g of b.groups || []) for (const d of g.drills || []) {
+    let label = d.n, names = Array.isArray(d.p) ? d.p.map((x) => (typeof x === "string" ? x : x.n)) : null, fromColon = false;
+    if (!names) { const m = String(d.n).match(/^([^:：]{1,12})\s*[:：]\s*(.+)$/); if (!m) continue; label = m[1].trim(); names = m[2].split(/\s*[,，、/·]\s*/); fromColon = true; }
+    names = names.map((x) => String(x).trim()).filter(Boolean);
+    const hit = names.map((n) => { const r = matchName(n, roster); return { i: r ? r.id : null, n: r ? r.name : n }; });
+    const ok = hit.filter((x) => x.i).length;
+    if (!ok || (fromColon && ok * 2 < hit.length)) { delete d.p; continue; }
+    d.n = label; d.p = hit.slice(0, 30);
+  }
+  return plan;
 }
