@@ -3876,3 +3876,8 @@ begin
     || ' ' || case when new.mode = 'late' then '늦참' when new.mode = 'early' then '조퇴' when new.what = 'out' then '불참' when new.what = 'in' then '참석' else '수정' end || ' · ' || new.reason));
   return new;
 end $$;
+
+-- ============ 2026-12-17 부상 · 통증 · 운동 강도(RPE) 기능 없앰 ============
+-- 앱은 health 의 부상 · 통증 칸, logs, pain_checks 를 더 읽지도 쓰지도 않음(예전 데이터는 그대로 둠).
+-- 저녁 운동 기록(RPE · 통증) 알림 예약 해제
+select cron.unschedule('push-hourly');
