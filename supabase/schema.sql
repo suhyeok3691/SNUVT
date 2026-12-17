@@ -4153,3 +4153,11 @@ select cron.schedule('tv-push-10m', '*/10 * * * *', $c$select private.tv_push();
 
 -- 2026-12-18 push 함수 v10 배포(사용자 승인, remind 에 head · tag) → tv_push 열림 알림 켬('정규 훈련 투표 · 12/23 (수) · 12/20 23:59 마감', 그 주 투표 다 안 한 부원)
 -- (함수 본문 = 위 첫 tv_push 와 같음) 그리고: update public.team_vote_weeks set opened_at = null where opened_at is not null and due_at > now();
+
+-- 2026-12-17 불참 사유 수업 · 시험 · 부상 · 기타(개인 사정 → 기타, 예전 personal 값은 남김)
+alter table public.absences drop constraint absences_reason_check;
+alter table public.absences add constraint absences_reason_check check (reason = any (array['class','exam','sick','personal','etc']));
+alter table public.event_votes drop constraint event_votes_reason_check;
+alter table public.event_votes add constraint event_votes_reason_check check (reason is null or reason = any (array['class','exam','sick','personal','etc']));
+alter table public.cup_avail drop constraint cup_avail_reason_check;
+alter table public.cup_avail add constraint cup_avail_reason_check check (reason is null or reason = any (array['class','exam','sick','personal','etc']));

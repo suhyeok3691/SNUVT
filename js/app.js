@@ -246,7 +246,8 @@ const infoOn = date => {
   return { ...i, teamOff: true, teamOffNote: off.note || "", near: [seasonDay(dAdd(date, -1), events()).slot, seasonDay(dAdd(date, 1), events()).slot] };
 };
 // 불참 (본인·관리자만 봄): 아파서면 회복, 아니면 그날은 골라서 하는 날
-const ABS_REASONS = { class: "수업·시험", sick: "아픔·부상", personal: "개인 사정", etc: "기타" };
+const ABS_REASONS = { class: "수업", exam: "시험", sick: "부상", etc: "기타" }; // 2026-12-17: 개인 사정 → 기타(설명 필수)
+Object.defineProperty(ABS_REASONS, "personal", { value: "기타", enumerable: false }); // 예전 '개인 사정' 기록은 기타로 보임
 const absOf = (pid, date) => (state.absences[pid] || {})[date] || null;
 // 늦참 · 조퇴 (참으로 셈): 정규 훈련은 state.part, 자율 훈련은 o.part, 대회 · 교류전은 투표의 mode
 const PART = { late: "늦참", early: "조퇴" };
@@ -3004,9 +3005,10 @@ const isParty = (type, id) => type === "event" && (evById(id) || {}).kind === "p
 const vcInfo = (type, id) => type === "event" ? (evById(id) || {}).info || "" : type === "friendly" ? (frById(id) || {}).info || "" : "";
 const VC = { key: "", rows: null }, VC_KINDS = ["event", "friendly", "open", "train"];
 // 사유: 한 줄 네 칸, 설명은 '기타'만(attend만 봄) — 2026-12-17 메모 칸 없앰(나머지는 댓글로)
-const rsnHtml = (p, cur, note) => { const r = ABS_REASONS[cur] ? cur : "class";
+const rsnHtml = (p, cur, note) => { const r = cur === "personal" ? "etc" : ABS_REASONS[cur] ? cur : "class";
   return `<div class="reasons" role="radiogroup" aria-label="사유">${Object.entries(ABS_REASONS).map(([k, l]) => `<label class="rsn"><input type="radio" name="${p}-r" value="${k}" ${r === k ? "checked" : ""}><span>${l}</span></label>`).join("")}</div>
     <input class="rsn-etc" id="${p}-note" maxlength="100" placeholder="기타 사유" aria-label="기타 사유" value="${esc(r === "etc" ? note || "" : "")}" ${r === "etc" ? "" : "hidden"}>`; };
+const rsnMiss = (r, p) => { const x = document.getElementById(p + "-note"); if (!r || r.value !== "etc" || !x || x.value.trim()) return false; toast("기타 사유를 적어 주세요"); x.focus(); return true; };
 const rsnNote = (r, p) => { const x = document.getElementById(p + "-note"); return r && r.value === "etc" && x ? x.value.trim() || null : null; };
 // 정규 · 자율 훈련 댓글(2026-12-17): 정규 = kind 'train' · ref 날짜, 자율 = 'open' · 세션 id
 const vcBoxHtml = (type, id) => `<div class="vote-cmt" id="vcBox" data-type="${type}" data-id="${esc(id)}">${vcHtml(type, id)}</div>`;
@@ -4441,6 +4443,7 @@ document.addEventListener("submit", async ev => {
       const rows = [...f.querySelectorAll(".vd-row")].map(x => x.querySelector("input:checked"));
       if (rows.some(x => !x)) { toast("날짜마다 참 · 불참을 골라 주세요"); return; }
       const days = rows.filter(x => x.value === "1").map(x => x.name.slice(3)), going = days.length > 0, all = days.length === rows.length, r = f.querySelector('input[name="vt-r"]:checked');
+      if (!all && rsnMiss(r, "vt")) return;
       { const prev = evVotesOf("event", f.dataset.id)[state.myPid]; if (!await evLateLog("event", f.dataset.id, evWhat(prev, going))) return; }
       ok(await sb.from("event_votes").upsert({ kind: "event", ref_id: f.dataset.id, player_id: state.myPid, going, days, mode: null, at_time: null, reason: all ? null : (r ? r.value : "etc"), note: all ? null : rsnNote(r, "vt"), updated_at: new Date().toISOString() }, { onConflict: "kind,ref_id,player_id" }));
       document.getElementById("confirmBox").hidden = true; toast(all ? "참 응답됨" : going ? `${days.map(d => md(parseD(d))).join(" · ")} 참 응답됨` : "불참 신청됨");
@@ -4450,12 +4453,13 @@ document.addEventListener("submit", async ev => {
       const going = g.value !== "0", mode = PART[g.value] ? g.value : null, at = mode ? txt("vt-t") : null, type = f.dataset.type, id = f.dataset.id, now = new Date().toISOString();
       if (mode && !at) { toast(mode === "late" ? "도착 시각을 넣어 주세요" : "조퇴 시각을 넣어 주세요"); const t = f.querySelector("#vt-t"); if (t) t.focus(); return; }
       if (mode && spanBad(partSpan(type, id), at)) { toast(spanBad(partSpan(type, id), at)); return; }
-      if (type === "cup") { const [cid, d] = id.split("|"), r = f.querySelector('input[name="vt-r"]:checked'); ok(await sb.from("cup_avail").upsert({ cup_id: cid, date: d, player_id: state.myPid, going, reason: going ? null : (r ? r.value : "etc"), note: going ? null : rsnNote(r, "vt") }, { onConflict: "cup_id,date,player_id" })); }
+      if (type === "cup") { const [cid, d] = id.split("|"), r = f.querySelector('input[name="vt-r"]:checked'); if (!going && rsnMiss(r, "vt")) return; ok(await sb.from("cup_avail").upsert({ cup_id: cid, date: d, player_id: state.myPid, going, reason: going ? null : (r ? r.value : "etc"), note: going ? null : rsnNote(r, "vt") }, { onConflict: "cup_id,date,player_id" })); }
       else if (type === "open") { const o = openById(id), prev = o ? o.votes[state.myPid] : undefined, pp = o ? (o.part || {})[state.myPid] || {} : {};
         if (prev === going && (pp.mode || null) === mode && (pp.at || null) === at) { document.getElementById("confirmBox").hidden = true; return; }
         if (o && !await lateLog("open", o.date, id, prev === undefined || prev !== going ? (going ? "in" : "out") : "edit", "vt-late", undefined, mode)) return;
         ok(await sb.from("open_votes").upsert({ session_id: id, player_id: state.myPid, going, mode, at_time: at, updated_at: now }, { onConflict: "session_id,player_id" })); }
       else { const r = f.querySelector('input[name="vt-r"]:checked'), rs = !going || mode, prev = evVotesOf(type, id)[state.myPid];
+        if (rs && rsnMiss(r, "vt")) return;
         if (evDueLate(type, id) && prev && prev.going === going && (prev.mode || null) === mode && (prev.at || prev.at_time || null) === at) { document.getElementById("confirmBox").hidden = true; return; }
         if (!await evLateLog(type, id, evWhat(prev, going), mode)) return;
         ok(await sb.from("event_votes").upsert({ kind: type, ref_id: id, player_id: state.myPid, going, mode, at_time: at, days: null, reason: rs ? (r ? r.value : "etc") : null, note: rs ? rsnNote(r, "vt") : null, updated_at: now }, { onConflict: "kind,ref_id,player_id" })); }
@@ -4470,6 +4474,7 @@ document.addEventListener("submit", async ev => {
         closeSheet(); toast("참 응답됨"); state.dirty = false; await loadAll(); return; }
       if (mode !== "out" && !at) { toast(mode === "late" ? "도착 시각을 넣어 주세요" : "조퇴 시각을 넣어 주세요"); const t = f.querySelector("#abs-t"); if (t) t.focus(); return; }
       if (mode !== "out" && spanBad(partSpan("abs", null, f.dataset.date), at)) { toast(spanBad(partSpan("abs", null, f.dataset.date), at)); return; }
+      if (rsnMiss(r, "abs")) return;
       const had = absOf(state.myPid, f.dataset.date) || partOf(state.myPid, f.dataset.date);
       if (!await lateLog("abs", f.dataset.date, null, had || mode !== "out" ? (tinOf(state.myPid, f.dataset.date) && mode === "out" ? "out" : "edit") : "out", "abs-late", undefined, mode === "out" ? null : mode)) return;
       ok(await sb.from("absences").upsert({ player_id: state.myPid, date: f.dataset.date, mode, at_time: at, reason: r ? r.value : "etc", note: rsnNote(r, "abs"), author: uid() }, { onConflict: "player_id,date" }));
