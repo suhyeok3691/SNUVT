@@ -58,8 +58,9 @@ const TITLES = { admin: "관리자", captain: "주장", vice: "부주장", treas
 const titlesOf = p => Object.keys(TITLES).filter(k => ((p && p.titles) || []).includes(k));
 const titlesKo = ks => ks.length > 1 ? ks.map(k => TITLES[k].replace(/ 담당$/, "")).join("·") + (ks.some(k => / 담당$/.test(TITLES[k])) ? " 담당" : "") : ks.length ? TITLES[ks[0]] : "";
 const titleChips = (p, cls = "") => titlesOf(p).map(k => `<span class="chip${cls}">${esc(TITLES[k])}</span>`).join("");
+// sid = 학번 보기(관리자 · 주장 · 부주장, 본인 것은 누구나)
 // attend = 정규 훈련 변경(시간·없음) · 자율 훈련 · 불참 확인
-const STAFF_PERMS = { vice: ["schedule", "notice", "roster", "video", "attend", "money"], ops: ["practice", "attend"], treasurer: ["notice", "roster", "money"], trainer: ["training"], analyst: ["analysis"], media: ["video"] };
+const STAFF_PERMS = { vice: ["schedule", "notice", "roster", "sid", "video", "attend", "money"], ops: ["practice", "attend"], treasurer: ["notice", "roster", "money"], trainer: ["training"], analyst: ["analysis"], media: ["video"] };
 const myStaff = () => (state.titles || []).filter(k => STAFF_PERMS[k]);
 // 화면 보기(viewAs): 관리자·주장은 모든 직책 화면으로 바꿔 볼 수 있고, 직책이 있으면 '내 직책(맡은 일 모두) ↔ 선수'
 const VIEW_LABEL = k => k === "player" ? "부원" : k === "mine" ? titlesKo(myStaff()) : TITLES[k] || k;
@@ -1305,6 +1306,7 @@ function viewSettings() {
       <div class="fields">
         ${posPicker("pr-pos", me.pos, me.posMore)}
         <label class="fl">전화번호<input id="pr-phone" type="tel" inputmode="tel" maxlength="20" placeholder="010-0000-0000" value="${esc((state.contacts || {})[me.id] || "")}"></label>
+        <label class="fl">학번<input id="pr-sid" inputmode="numeric" maxlength="10" placeholder="2026-12345" value="${esc((state.sids || {})[me.id] || "")}"></label>
         <label class="fl">년차<input id="pr-ny" type="number" inputmode="numeric" min="1" max="10" value="${esc(me.ny ?? "")}"></label>
         ${heightField("pr-h", me.height, me.heightPrivate)}
         ${weightField("pr-w", me.weight, me.weightPrivate)}
@@ -1413,16 +1415,16 @@ const runHead = (p, date, plan) => { const b = runBtn(p, date, plan, true); retu
 const runDock = (p, date, plan) => { const b = runBtn(p, date, plan, true); return b ? `<div class="run-dock">${b}</div>` : ""; };
 // 고른 날 머리: 작은 날짜 줄 + 큰 제목 (피지컬 · 훈련 계획 같은 모양)
 const dayHead = (date, title, right = "", sub = "") => `<div class="dv-head"><div class="dv-txt"><p class="dv-date">${longDate(parseD(date))}${date === iso(today()) ? ' <span class="dv-today">오늘</span>' : ""}${sub ? ` · ${esc(sub)}` : ""}</p><h2 class="dv-title">${esc(title)}</h2></div>${right ? `<div class="dv-act">${right}</div>` : ""}</div>`;
-// 명단: 등번호 · 이름 · 포지션 · 년차 · 직책 · 연락처 (관리자 · 부주장 · 총무)
+// 명단: 등번호 · 이름 · 포지션 · 년차 · 직책 · 연락처 (관리자 · 부주장 · 총무) · 학번(관리자 · 주장 · 부주장)
 function viewRoster() {
   if (!can("roster")) return `<div class="panel empty"><strong>명단 담당 전용</strong></div>`;
   const ps = sortedPlayers().slice().sort((a, b) => (a.number ?? 999) - (b.number ?? 999) || a.name.localeCompare(b.name, "ko"));
   const staff = ps.filter(p => p.titles.length);
   const full = can("full"), nm = p => full ? `<button class="btn link r-name" type="button" data-act="pedit" data-pid="${esc(p.id)}"><b>${esc(p.name)}</b></button>` : `<b>${esc(p.name)}</b>`;
   return `${full ? membersHtml() : ""}<section class="sec"><div class="sec-head"><h3>부원 <span class="small muted">${ps.length}명</span></h3>${full ? `<button class="btn add" type="button" data-act="pedit" data-pid="__new">+ 새 선수</button>` : ""}</div>
-    ${(() => { const hasT = ps.some(p => p.titles.length || p.military); const tel = p => state.contacts[p.id] ? `<a class="r-tel" href="tel:${esc(state.contacts[p.id].replace(/[^0-9+]/g, ""))}">${esc(state.contacts[p.id])}</a>` : `<span class="muted">—</span>`;
-      return `<div class="tw"><table class="roster"><thead><tr><th class="num">번호</th><th>이름</th><th>포지션</th><th>년차</th>${hasT ? `<th class="c-title">직책</th>` : ""}<th>전화</th></tr></thead><tbody>
-      ${ps.map(p => `<tr><td class="num">${p.number ?? `<span class="muted">—</span>`}</td><td>${nm(p)}${titleChips(p, " t-inline")}${p.military ? `<span class="chip mil t-inline">군</span>` : ""}</td><td><span class="chip pos">${esc(posTxt(p))}</span></td><td>${p.ny ?? `<span class="muted">—</span>`}</td>${hasT ? `<td class="c-title">${titleChips(p)}${p.military ? `<span class="chip mil">군 복무</span>` : ""}</td>` : ""}<td>${tel(p)}</td></tr>`).join("")}
+    ${(() => { const hasT = ps.some(p => p.titles.length || p.military), sidCol = can("sid"); const tel = p => state.contacts[p.id] ? `<a class="r-tel" href="tel:${esc(state.contacts[p.id].replace(/[^0-9+]/g, ""))}">${esc(state.contacts[p.id])}</a>` : `<span class="muted">—</span>`;
+      return `<div class="tw"><table class="roster"><thead><tr><th class="num">번호</th><th>이름</th><th>포지션</th><th>년차</th>${hasT ? `<th class="c-title">직책</th>` : ""}<th>전화</th>${sidCol ? `<th class="num">학번</th>` : ""}</tr></thead><tbody>
+      ${ps.map(p => `<tr><td class="num">${p.number ?? `<span class="muted">—</span>`}</td><td>${nm(p)}${titleChips(p, " t-inline")}${p.military ? `<span class="chip mil t-inline">군</span>` : ""}</td><td><span class="chip pos">${esc(posTxt(p))}</span></td><td>${p.ny ?? `<span class="muted">—</span>`}</td>${hasT ? `<td class="c-title">${titleChips(p)}${p.military ? `<span class="chip mil">군 복무</span>` : ""}</td>` : ""}<td>${tel(p)}</td>${sidCol ? `<td class="num">${state.sids[p.id] ? esc(state.sids[p.id]) : `<span class="muted">—</span>`}</td>` : ""}</tr>`).join("")}
       </tbody></table></div>`; })()}</section>
     ${staff.length ? `<section class="sec"><h3>운영진</h3><ul class="watch">${staff.map(p => `<li><b>${esc(p.name)}</b>${titleChips(p)}</li>`).join("")}</ul></section>` : ""}${full ? alumniHtml() : ""}`;
 }
@@ -1682,6 +1684,7 @@ function viewSelfReg() {
           <label class="fl">년차<input id="sf-ny" type="number" inputmode="numeric" min="1" max="10" value="${esc(p.ny ?? "")}"></label>
           <label class="fl">등번호<input id="sf-num" type="number" inputmode="numeric" min="0" max="99" value="${esc(p.number ?? "")}"></label>
           <label class="fl">전화번호<input id="sf-phone" type="tel" inputmode="tel" maxlength="20" placeholder="010-0000-0000" value="${esc(state.myPhone || "")}"></label>
+          <label class="fl">학번<input id="sf-sid" inputmode="numeric" maxlength="10" placeholder="2026-12345" value="${esc(state.mySid || "")}"></label>
           ${heightField("sf-height", p.height, p.heightPrivate)}
           ${weightField("sf-weight", p.weight, p.weightPrivate)}
           <label class="fl">배구 경력 (년)<input id="sf-exp" type="number" inputmode="decimal" min="0" max="20" step="0.5" value="${esc(p.exp ?? "")}"></label>
@@ -1733,6 +1736,7 @@ function viewIntake() {
             <label class="fl">등번호<input id="pf-num" type="number" inputmode="numeric" min="0" max="99" value="${esc(p.number ?? "")}"></label>
             <div class="fl pf-tfl"><span>직책</span><details class="pf-tsel"><summary id="pf-tsum">${esc(titlesKo(titlesOf(p)) || "부원")}</summary><div class="pf-tpop">${Object.entries(TITLES).map(([k, l]) => `<label class="check"><input type="checkbox" name="pf-t" value="${k}" ${(p.titles || []).includes(k) ? "checked" : ""}> ${l}</label>`).join("")}</div></details></div>
             <label class="fl">전화번호<input id="pf-phone" type="tel" inputmode="tel" maxlength="20" placeholder="010-0000-0000" value="${esc((state.contacts || {})[pid] || "")}"></label>
+            <label class="fl">학번<input id="pf-sid" inputmode="numeric" maxlength="10" placeholder="2026-12345" value="${esc((state.sids || {})[pid] || "")}"></label>
             <label class="fl">년차<input id="pf-ny" type="number" inputmode="numeric" min="1" max="10" value="${esc(p.ny ?? "")}"></label>
             <label class="fl">키 (cm)<input id="pf-height" type="number" inputmode="decimal" min="140" max="220" step="0.1" value="${p.heightPrivate ? "" : esc(p.height ?? "")}" ${p.heightPrivate ? `disabled placeholder="비공개"` : ""}></label>
             <label class="fl">몸무게 (kg)<input id="pf-weight" type="number" inputmode="decimal" min="40" max="150" step="0.1" value="${p.weightPrivate ? "" : esc(p.weight ?? "")}" ${p.weightPrivate ? `disabled placeholder="비공개"` : ""}></label>
@@ -3556,6 +3560,9 @@ window.addEventListener("popstate", () => {
   document.addEventListener("touchcancel", () => { on = false; hide(); }, { passive: true });
 })();
 // 전화번호: 숫자만 넣어도 하이픈 자동 (010-1234-5678 · 02-123-4567)
+// 학번: 숫자 9자리 → 2026-12345, 빈칸 = ""(지움), 틀리면 null
+const fmtSid = v => { const d = String(v || "").replace(/[^0-9]/g, ""); return !d ? "" : d.length === 9 ? `${d.slice(0, 4)}-${d.slice(4)}` : null; };
+const saveSid = async (pid, raw) => { const sid = fmtSid(raw); if (sid === ((state.sids || {})[pid] || "")) return; const r = await sb.from("player_sids").upsert({ player_id: pid, sid: sid || null, updated_at: new Date().toISOString() }); if (r.error) throw r.error; (state.sids = state.sids || {})[pid] = sid; };
 const fmtPhone = v => {
   const d = String(v || "").replace(/\D/g, "").slice(0, 11);
   if (d.startsWith("02")) return d.length <= 2 ? d : d.length <= 5 ? `${d.slice(0, 2)}-${d.slice(2)}` : d.length <= 9 ? `${d.slice(0, 2)}-${d.slice(2, 5)}-${d.slice(5)}` : `${d.slice(0, 2)}-${d.slice(2, 6)}-${d.slice(6, 10)}`;
@@ -4011,6 +4018,7 @@ document.addEventListener("submit", async ev => {
     if (!info.pos) { toast("포지션을 골라 주세요."); if (btn) btn.disabled = false; return; }
     const phone = fmtPhone(txt("sf-phone"));
     if (phone && !/^[0-9+ -]{7,20}$/.test(phone)) { toast("전화번호를 확인해 주세요."); return; }
+    if (fmtSid(txt("sf-sid")) == null) { toast("학번을 확인해 주세요."); if (btn) btn.disabled = false; return; }
     try {
       if (!info.consent) { toast("동의 후 제출 가능"); return; }
       const bodyPriv = async () => { for (const [k, id] of [["weight", "sf-weight"], ["height", "sf-height"]]) if (wPrivOn(id) != null) await sb.rpc(`set_${k}_private`, { on_: wPrivOn(id) }); };
@@ -4018,6 +4026,7 @@ document.addEventListener("submit", async ev => {
       const r = await sb.rpc("submit_my_info", { info });
       if (r.error) { toast(r.error.code === "23514" || r.error.code === "42501" ? r.error.message : failMsg(r.error)); return; }
       if (phone && r.data) { await sb.from("player_contacts").upsert({ player_id: r.data, phone, updated_at: new Date().toISOString() }); state.myPhone = phone; }
+      if (r.data) { await saveSid(r.data, txt("sf-sid")); state.mySid = fmtSid(txt("sf-sid")); }
       await bodyPriv();
       const wasPending = state.role === "pending";
       state.editingSelf = false; state.dirty = false;
@@ -4090,6 +4099,8 @@ document.addEventListener("submit", async ev => {
       const titles = [...document.querySelectorAll('input[name="pf-t"]:checked')].map(x => x.value);
       if (titles.slice().sort().join() !== titlesOf(state.players[id]).sort().join()) ok(await sb.rpc("set_member_titles", { target: id, new_titles: titles }));
       const phone = fmtPhone(txt("pf-phone"));
+      if (fmtSid(txt("pf-sid")) == null) { toast("학번을 확인해 주세요."); return; }
+      await saveSid(id, txt("pf-sid"));
       if (phone !== ((state.contacts || {})[id] || "")) ok(await sb.from("player_contacts").upsert({ player_id: id, phone: phone || null, updated_at: new Date().toISOString() }));
       state.editPid = id;
       toast(prevPid ? "저장됨" : `${name} 선수 추가됨`);
@@ -4141,10 +4152,12 @@ document.addEventListener("submit", async ev => {
     } else if (f.id === "profileForm") {
       const phone = fmtPhone(txt("pr-phone"));
       if (phone && !/^[0-9+ -]{7,20}$/.test(phone)) { toast("전화번호를 확인해 주세요."); return; }
+      if (fmtSid(txt("pr-sid")) == null) { toast("학번을 확인해 주세요."); return; }
       if (wPrivOn("pr-w") != null) ok(await sb.rpc("set_weight_private", { on_: wPrivOn("pr-w") }));
       if (wPrivOn("pr-h") != null) ok(await sb.rpc("set_height_private", { on_: wPrivOn("pr-h") }));
       ok(await sb.rpc("update_my_profile", { info: { ...readPos("pr-pos"), club_year: normNy(txt("pr-ny")), height: wPrivOn("pr-h") ? "" : txt("pr-h"), weight: wPrivOn("pr-w") ? "" : txt("pr-w"), exp: txt("pr-exp"), weight_exp: document.getElementById("pr-wexp").value } }));
       if (phone !== ((state.contacts || {})[state.myPid] || "")) ok(await sb.from("player_contacts").upsert({ player_id: state.myPid, phone: phone || null, updated_at: new Date().toISOString() }));
+      await saveSid(state.myPid, txt("pr-sid"));
       toast("내 정보 저장됨");
     } else if (f.id === "hsForm") {
       const st = Number(document.getElementById("hs-st").value);
@@ -4399,12 +4412,14 @@ function applyMe(me) {
 }
 // 승인 대기 중인 사람이 자기가 낸 정보를 다시 불러올 때
 async function loadSelf() {
-  const [pl, hl, pp] = await Promise.all([
+  const [pl, hl, pp, sd] = await Promise.all([
     sb.from("players").select("*").eq("id", state.myPid).maybeSingle(),
     sb.from("health").select("consent").eq("player_id", state.myPid).maybeSingle(),
     sb.from("player_private").select("*").eq("player_id", state.myPid).maybeSingle(),
+    sb.from("player_sids").select("sid").eq("player_id", state.myPid).maybeSingle(),
   ]);
   const r = pl.data, h = hl.data, q = (pp && pp.data) || {};
+  state.mySid = (sd && sd.data && sd.data.sid) || "";
   state.selfPlayer = r ? { name: r.name, pos: r.pos, posMore: r.pos_more || [], ny: r.club_year ?? null, height: r.height ?? q.height ?? null, weight: r.weight ?? q.weight ?? null, weightPrivate: !!q.weight_private, heightPrivate: !!q.height_private, exp: r.exp, weightExp: wexpNorm(r.weight_exp), number: r.number } : null;
   state.selfHealth = h ? { consent: h.consent } : null;
 }
@@ -4566,17 +4581,18 @@ async function loadAll(soft) {
       sb.rpc("team_part", { since: [iso(addDays(today(), -120)), seasonRange().from].sort()[0] }), // 늦참 · 조퇴 명단(시각만)은 모두
       sb.rpc("joint_votes", { d1: iso(addDays(today(), -14)), d2: iso(addDays(today(), 60)) }), // 방학 합동 자율 훈련 다른 팀 투표
       sb.rpc("joint_plans", { d1: iso(addDays(today(), -14)), d2: iso(addDays(today(), 60)) }), // 그날 다른 팀 훈련 계획
+      sb.from("player_sids").select("player_id,sid"), // 학번: 본인 것 · sid 권한이면 모두(RLS)
     ];
     if (state.coach) q.push(sb.from("profiles").select("*").order("created_at"));
     const res = await Promise.all(q);
-    const [pl, ts, hl, evq, lq, toq, dpq, frq, abq, nq, enq, ptq, ctq, peq, pvq, ppq, vdq, tnq, osq, ovq, vtq, cuq, ctmq, cmq, caq, cpq, tmq, gcq, gvq, glq, vlq, tabq, tvq, tpq, jvq, jpq] = res, pr = state.coach ? res[36] : null;
+    const [pl, ts, hl, evq, lq, toq, dpq, frq, abq, nq, enq, ptq, ctq, peq, pvq, ppq, vdq, tnq, osq, ovq, vtq, cuq, ctmq, cmq, caq, cpq, tmq, gcq, gvq, glq, vlq, tabq, tvq, tpq, jvq, jpq, sdq] = res, pr = state.coach ? res[37] : null;
     for (const r of [pl, ts, hl]) if (r.error) throw r.error;
     const rows = r => r && !r.error && Array.isArray(r.data) ? r.data : [];
     raw = { players: pl.data, tests: ts.data, health: hl.data, events: evq && !evq.error ? evq.data : null,
-      lift_sets: rows(lq), team_off: rows(toq), day_picks: rows(dpq), friendlies: rows(frq), absences: rows(abq), notices: rows(nq), entries: rows(enq), practice_times: rows(ptq), player_contacts: rows(ctq), program_edits: rows(peq), player_private: rows(pvq), practice_plans: rows(ppq), videos: rows(vdq), training_notes: rows(tnq), open_sessions: rows(osq), open_votes: rows(ovq), event_votes: rows(vtq), cups: rows(cuq), cup_teams: rows(ctmq), cup_matches: rows(cmq), cup_avail: rows(caq), cup_photos: rows(cpq), terms: rows(tmq), guest_cal: gcq && !gcq.error ? gcq.data : null, guest_votes: rows(gvq), guest_list: rows(glq), vote_late: rows(vlq), team_absent: rows(tabq), team_votes: rows(tvq), team_part: rows(tpq), joint_votes: rows(jvq), joint_plans: rows(jpq), profiles: pr && !pr.error ? pr.data : [],
+      lift_sets: rows(lq), team_off: rows(toq), day_picks: rows(dpq), friendlies: rows(frq), absences: rows(abq), notices: rows(nq), entries: rows(enq), practice_times: rows(ptq), player_contacts: rows(ctq), program_edits: rows(peq), player_private: rows(pvq), practice_plans: rows(ppq), videos: rows(vdq), training_notes: rows(tnq), open_sessions: rows(osq), open_votes: rows(ovq), event_votes: rows(vtq), cups: rows(cuq), cup_teams: rows(ctmq), cup_matches: rows(cmq), cup_avail: rows(caq), cup_photos: rows(cpq), terms: rows(tmq), guest_cal: gcq && !gcq.error ? gcq.data : null, guest_votes: rows(gvq), guest_list: rows(glq), vote_late: rows(vlq), team_absent: rows(tabq), team_votes: rows(tvq), team_part: rows(tpq), joint_votes: rows(jvq), joint_plans: rows(jpq), player_sids: rows(sdq), profiles: pr && !pr.error ? pr.data : [],
       me: { role: state.role, player_id: state.myPid, team: TEAM.id, super: !!state.superAdmin, teamObj: { id: TEAM.id, label: TEAM.label, net: TEAM.net, swap: TEAM.swap } } };
     // 기기에 남기는 사본에는 연락처와 다른 사람 키·몸무게를 넣지 않음
-    lsSet(snapKey(), { ...raw, training_notes: (raw.training_notes || []).filter(r => r.player_id === state.myPid), player_contacts: (raw.player_contacts || []).filter(r => r.player_id === state.myPid), player_private: (raw.player_private || []).filter(r => r.player_id === state.myPid) }); state.net = true;
+    lsSet(snapKey(), { ...raw, training_notes: (raw.training_notes || []).filter(r => r.player_id === state.myPid), player_contacts: (raw.player_contacts || []).filter(r => r.player_id === state.myPid), player_sids: (raw.player_sids || []).filter(r => r.player_id === state.myPid), player_private: (raw.player_private || []).filter(r => r.player_id === state.myPid) }); state.net = true;
   } catch (e) {
     raw = lsGet(snapKey());
     if (!raw) { state.offline = true; render(); return; }
@@ -4661,6 +4677,7 @@ function buildState(raw) {
     state.viewAs = pickView();
     state.admin = state.viewAs !== "player";
   }
+  state.sids = Object.fromEntries((raw.player_sids || []).filter(r => r.sid).map(r => [r.player_id, r.sid]));
   state.contacts = Object.fromEntries((raw.player_contacts || []).map(r => [r.player_id, fmtPhone(r.phone || "")]));
   for (const r of raw.player_private || []) if (state.players[r.player_id]) Object.assign(state.players[r.player_id], { height: r.height == null ? null : Number(r.height), weight: r.weight == null ? null : Number(r.weight), weightPrivate: !!r.weight_private, heightPrivate: !!r.height_private });
   state.videos = (raw.videos || []).map(r => ({ id: r.id, kind: r.kind, cat: r.category, title: r.title, yt: r.yt, date: r.date, note: r.note || "", year: r.year ?? null, both: !!r.both_teams }));
