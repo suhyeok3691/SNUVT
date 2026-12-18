@@ -437,7 +437,9 @@ const SUITES = {
     clean(a); await a.ctx.close();
     // 받는 쪽(관리자)은 우리 정규 훈련 줄에 누가 몇 시에 오는지
     const c = await openApp(b, "coach"); await c.go("season");
-    assert.match(await c.text(".sched-list"), /여자부 1 김여부 S 19:00–21:00/);
+    assert.doesNotMatch(await c.text(".sched-list"), /김여부/, "명단은 참석을 눌러야");
+    await c.page.click('.sched-list [data-act="attwho"]'); await c.page.waitForTimeout(300);
+    assert.match(await c.text("#sheet"), /여자부 1 김여부 S · 19:00–21:00/);
     clean(c); await c.ctx.close();
   },
   // 교류전 투표 대상: 지정(p1만)이면 p2 는 대상 아님 · 내 투표에 없음, 저장 값 vote_to
@@ -1633,7 +1635,9 @@ const SUITES = {
       db.absences = [{ id: "ab1", player_id: "p2", date: x.date, reason: "class", note: "" }];
       state.dirty = false; await loadAll();
       return attendLi(upcoming(iso(today()), 14).find(u => u.date === x.date && !u.open && !u.guest), playerOf("p1")); });
-    assert.match(h, /홍길동/); assert.match(h, /수업/);
+    assert.doesNotMatch(h, /홍길동/, "명단은 참석을 눌러야"); assert.match(h, /불참 1/);
+    const sh = await q.evaluate(() => { const x = upcoming(iso(today()), 14).find(u => !u.open && !u.guest && u.i.slot !== "friendly"); openAttWho(x.date); return document.querySelector("#sheet").innerText; });
+    assert.match(sh, /홍길동/); assert.match(sh, /수업/);
     clean(c); await c.ctx.close();
   },
   // 정규 훈련 직접 투표(2026-12-21 주부터): 기본 참 없음 · 홈 투표 줄 네 칸 · 참 = mode in 바로 저장 · 불참은 창 · 열림 = 전 주 마지막 훈련 끝(없으면 전 주 월요일) · 출석률 미응답 · 마감 뒤 참도 사유
@@ -3059,7 +3063,8 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.ok(wrap.length && wrap.every(Boolean), "자율 훈련 줄 취소 버튼 같은 줄");
     await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(200);
     const li = await p.evaluate(() => { const s = attendLi({ date: "2026-12-16", open: state.opens["2026-12-16"][0] }, playerOf(state.myPid)); return s; });
-    assert.match(li, /참석 1/); assert.match(li, /김여울/);
+    assert.match(li, /참석 1/);
+    if (/data-act="attwho"/.test(li)) { await p.evaluate(() => openAttWho("2026-12-16", state.opens["2026-12-16"][0].id)); assert.match(await a.text("#sheet"), /김여울/); await p.evaluate(() => { document.getElementById("sheet").hidden = true; document.body.classList.remove("noscroll"); }); } else assert.match(li, /김여울/);
     const who = await p.evaluate(() => voteWhoHtml("open", state.opens["2026-12-17"][0].id));
     assert.match(who, /<em>여<\/em>박나래/);
     // 대회 전 필참: 2027-01-20 대회 2주 전부터 그 학기 정규 훈련 요일(남자부 2학기 수 · 금) → 합동 자율 없음
