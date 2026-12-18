@@ -475,7 +475,7 @@ const SUITES = {
       if (!(await p.$(".jp-head"))) { await p.click('[data-act="cupopen"][data-k="friendly:f1"]'); await p.waitForTimeout(400); }
       const s = await p.$eval(".ev-vote .vote-btn", x => { const c = getComputedStyle(x); return [x.textContent, c.color, c.backgroundColor]; });
       assert.strictEqual(s[0], label);
-      assert.notStrictEqual(s[1], "rgb(255, 255, 255)", label + " 글자색");
+      if (going) assert.notStrictEqual(s[2], "rgba(0, 0, 0, 0)", "참 = 파랑 채움(흰 글자)");
       assert.notStrictEqual(s[1], s[2], label + " 글자 = 바탕");
     }
     const [t, e] = await p.evaluate(() => [".jp-head h2", ".jp-head .ev-acts"].map(s => document.querySelector(s).getBoundingClientRect().top));
@@ -3211,6 +3211,23 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
   },
   // 홈 사진(SHOTDIR): 투표 공지 · 일반 공지 · 팀 행사가 있는 부원 홈, 휴대폰 · 웹 전체
   // 달력 고른 날 칸 사진(SHOTDIR 있을 때만): 정규 훈련(훈련 계획 · 댓글) · 팀 행사 · 교류전(댓글)
+  // 버튼 위계 통일(2026-12-18): 테두리 버튼 없음 · 투표 참 = 파랑 채움 · 불참 = 연빨강 · 참석 N = 회색 · 추가 버튼 = 알약 (사진: SHOTDIR, TAG)
+  async btnpolish(b) {
+    const dir = process.env.SHOTDIR, tag = process.env.TAG || "after";
+    for (const [w, k] of [[390, "m"], [1280, "d"]]) for (const role of ["player", "coach"]) {
+      const a = await openApp(b, role, { width: w, height: 844, fonts: !!dir, now: new Date("2026-11-03T10:00:00+09:00") }), p = a.page;
+      if (process.env.DARK) await p.emulateMedia({ colorScheme: "dark" });
+      await a.go("home"); await p.waitForTimeout(400);
+      const st = await p.evaluate(() => { const d = document.createElement("div"); d.innerHTML = voteBtn("event", "e1", "go") + voteBtn("event", "e1", "no") + voteBtn("event", "e1", null); document.querySelector("main").append(d);
+        const r = [...d.children].map(e => { const c = getComputedStyle(e); return { bw: c.borderTopWidth, bg: c.backgroundColor, rad: parseFloat(c.borderTopLeftRadius) }; }); d.remove();
+        const add = document.querySelector(".btn.add"); return { r, add: add ? parseFloat(getComputedStyle(add).borderTopLeftRadius) : 99 }; });
+      if (tag === "after") { for (const x of st.r) { assert.strictEqual(x.bw, "0px", "투표 버튼 테두리 없음"); assert.ok(x.rad >= 14, "알약"); }
+        assert.notStrictEqual(st.r[0].bg, st.r[2].bg, "참 ≠ 투표 색"); assert.ok(st.add >= 14, "추가 버튼 알약"); }
+      if (dir) { await p.click('.home-cal [data-d="2026-11-04"]'); await p.waitForTimeout(300); await (await p.$(".home-cal")).screenshot({ path: `${dir}/${tag}-${role}-cal-${k}.png` });
+        await p.screenshot({ path: `${dir}/${tag}-${role}-home-${k}.png`, fullPage: true }); }
+      clean(a); await a.ctx.close();
+    }
+  },
   async calshot(b) {
     const dir = process.env.SHOTDIR; if (!dir) return;
     for (const [w, tag] of [[390, "m"], [1280, "d"]]) {
