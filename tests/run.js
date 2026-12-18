@@ -2475,6 +2475,8 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     await p.evaluate(async () => { nudge.st = "inappx"; await pushNudge(); });
     assert.strictEqual(await p.$("#pushGate"), null);
     assert.match(await a.text("#pushNudge"), /Safari로 열기/);
+    // 아이폰 카톡은 바깥(기본 브라우저 = Chrome일 수 있음)으로 안 보냄
+    assert.ok(await p.evaluate(() => { const d = Object.getOwnPropertyDescriptor(Navigator.prototype, "userAgent"); Object.defineProperty(navigator, "userAgent", { value: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) Safari/604.1 KAKAOTALK/26.10.3 (INAPP)", configurable: true }); const r = inApp() && !extOk(); let went = false; const h = location.href; openExt(); went = location.href !== h; delete navigator.userAgent; return r && !went; }));
     assert.ok(await p.evaluate(() => [/KAKAOTALK|; wv\)/.test("Mozilla/5.0 (Linux; Android 16; SM-S901N; wv) KAKAOTALK/26.11.0 (INAPP)"), typeof inApp === "function" && !inApp()].every(Boolean)));
     await p.evaluate(async () => { nudge.st = "ios"; await pushNudge(); });
     assert.strictEqual(await p.$("#pushGate"), null);

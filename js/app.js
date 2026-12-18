@@ -5113,7 +5113,7 @@ const standalone = () => matchMedia("(display-mode: standalone)").matches || nav
 // 카카오톡 등 앱 안 브라우저(웹뷰)는 알림이 안 됨 → 바깥 브라우저로 열기(2026-12-18)
 const inApp = () => /KAKAOTALK|Instagram|FBAN|FBAV|NAVER\(|Line\/|; wv\)/.test(navigator.userAgent);
 const isAndroid = () => /Android/.test(navigator.userAgent);
-const extOk = () => /KAKAOTALK/.test(navigator.userAgent) || isAndroid();
+const extOk = () => isAndroid(); // 아이폰은 바깥으로 안 보냄(기본 브라우저가 Chrome이면 Chrome으로 열려서, 2026-12-18) → 홈 한 줄만
 // 안드로이드 Chrome 말고 다른 브라우저(삼성 인터넷 등)는 알림이 막히면 Chrome으로 열기(2026-12-18)
 const notChrome = () => isAndroid() && !inApp() && /SamsungBrowser|Firefox|OPR\/|EdgA|Whale|YaBrowser|MiuiBrowser|HuaweiBrowser/.test(navigator.userAgent);
 function openChrome() { const u = location.href; location.href = "intent://" + u.replace(/^https?:\/\//, "") + "#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=" + encodeURIComponent(u) + ";end"; }
@@ -5121,6 +5121,7 @@ const chromeBtn = () => `<button class="btn primary" type="button" data-act="pus
 const tmo = (p, ms, tag) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(tag)), ms))]);
 function openExt() {
   const u = location.href;
+  if (!isAndroid()) return;
   if (/KAKAOTALK/.test(navigator.userAgent)) location.href = "kakaotalk://web/openExternal?url=" + encodeURIComponent(u);
   else if (isAndroid()) location.href = "intent://" + u.replace(/^https?:\/\//, "") + "#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=" + encodeURIComponent(u) + ";end";
 }
@@ -5165,7 +5166,7 @@ async function fillPushBox() {
 async function pushOn(o) {
   const g = id => document.getElementById(id);
   const e = false, eh = 22, nt = true, vt = true; // 켤 때는 다 켬, 끄는 건 설정 칩
-  if (inApp()) return openExt();
+  if (inApp()) return extOk() ? openExt() : toast("알림 꺼짐 · Safari로 열기");
   if (!pushOk()) { pushLog("no push api"); toast("이 브라우저는 알림 미지원"); if (notChrome()) openChrome(); return; }
   pushLog("tap");
   const perm = await askPerm();
