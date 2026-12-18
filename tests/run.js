@@ -891,9 +891,7 @@ const SUITES = {
     const a = await openApp(b, "coach"), p = a.page;
     await p.evaluate(() => { window.__db.jp_sources.push({ id: "c1", kind: "channel", ref: "@c1", label: "살아있는채널", role: "match", full_done: true }, { id: "c2", kind: "channel", ref: "@c2", label: "빈채널", role: "match", full_done: true, off_at: "2026-10-30T00:00:00Z" }); });
     await a.go("jp"); await p.waitForTimeout(400);
-    await p.evaluate(() => { const d = document.querySelector(".jp-src"); if (d) d.open = true; });
-    const t = await a.text(".jp-src");
-    assert.match(t, /모으는 채널 1/); assert.match(t, /살아있는채널/); assert.doesNotMatch(t, /빈채널/);
+    assert.strictEqual(await p.$$eval(".jp-src", l => l.length), 0, "모으는 채널 칸 없음(2026-12-18)");
     await a.ctx.close();
   },
   // 일본 고교 대회 탭: 거르기 하나(휴대폰 = 아래 창) · 전국 대회 | 현 예선 · 현 예선은 지역별 현 목록 → 현 화면 (2026-12-17)

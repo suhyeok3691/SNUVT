@@ -1328,7 +1328,7 @@ function viewJp() {
     body = Object.entries(by).sort((a, b) => a[0] === "?" ? 1 : b[0] === "?" ? -1 : 0).map(([sid, x]) => { const s = jpSchool(sid);
       return `<section class="sec"><h3>${s ? `<button type="button" class="btn link" data-act="jpschool" data-id="${esc(s.id)}">${esc(s.name_ko)}</button> <span class="small muted">${JP_PREF[s.pref] ? JP_PREF[s.pref][0] : ""}</span>` : "기타"}</h3>${jpList(x)}</section>`; }).join("") || emptyLine("탐방 영상 없음");
   }
-  return `<section class="sec"><div class="sec-head"><h2>일본 고교</h2></div>${seg}${body}</section>${can("full") ? jpSourcesHtml() : ""}`;
+  return `<section class="sec"><div class="sec-head"><h2>일본 고교</h2></div>${seg}${body}</section>`;
 }
 function jpSchoolPage(s) {
   const J = jp(); if (!s) { J.school = null; return viewJp(); }
@@ -1490,15 +1490,6 @@ async function jpSearch(base, k) {
   try { const r = await sb.functions.invoke("jp-search", { body: { q } }); if (r.error) throw r.error; J.search = { base, k, q, items: (r.data && r.data.items) || [] }; }
   catch (e) { J.search = { base, k, q, items: [], err: "검색 실패" }; }
   if (state.view === "jp") { state.dirty = false; render(); }
-}
-// 채널·재생목록 관리 (관리자)
-function jpSourcesHtml() {
-  const J = jp(), n = {}, on = J.sources.filter(s => !s.off_at); for (const v of J.videos) n[v.source] = (n[v.source] || 0) + 1;
-  return `<details class="sec jp-src" data-keep="jp-src" ${keepOpen("jp-src", false)}><summary class="small muted">모으는 채널 ${on.length}</summary><div class="row"><button class="btn small" type="button" data-act="jpsync">지금 가져오기</button></div>
-    <ul class="watch">${on.map(s => `<li><span>${esc(s.label)}</span><span class="small muted">${s.role === "visit" ? "탐방" : "경기"} · ${n[s.id] || 0}개${s.full_done ? "" : " · 가져오는 중"}</span><button class="btn link danger small" type="button" data-act="jpsrcdel" data-id="${esc(s.id)}">빼기</button></li>`).join("")}</ul>
-    <form class="f" id="jpSrcForm"><div class="fields"><label class="fl wide">유튜브 채널 또는 재생목록 주소<input id="jps-url" required maxlength="300" placeholder="https://www.youtube.com/@채널 또는 ...list=..."></label>
-      <label class="fl">종류<select id="jps-role"><option value="match">경기 영상</option><option value="visit">학교 탐방·연습</option></select></label></div>
-      <div class="row"><button class="btn primary" type="submit">추가</button></div></form></details>`;
 }
 /* ---------- 훈련 노트 (쓰고 싶은 사람만, 기본은 나만 봄) ----------
  * 2026-11-29 개편: 지난 노트 목록 먼저, 쓰기는 '+ 오늘 노트' → 아래 창(그날 훈련 목표를 위에)

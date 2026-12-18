@@ -4470,13 +4470,13 @@ refresh materialized view public.jp_rank;
 refresh materialized view public.jp_nat_reps;
 
 -- 2026-12-18 일본 고교 영상: 「2014年IH …予選」 = 인터하이, 지역 대회(東北高等学校選手権 등)는 하루코 아님(block),
--- 현 예선(yosen)인데 학교 현이 둘 이상 · 제목에 현이 여럿 = 전국 대회 조별 리그(group)
+-- 현 예선(yosen)인데 학교 현이 둘 이상(제목에 현 대회 말이 없거나 제목 현도 여럿) = 전국 대회 조별 리그(group). 학교 현이 하나면 그대로(東京学館 처럼 이름에 다른 현)
 CREATE OR REPLACE FUNCTION private.jp_video_prenat()
  RETURNS trigger
  LANGUAGE plpgsql
  SET search_path TO ''
 AS $function$
-declare n text; g text;
+declare n text; g text; sp int; tp int; lw boolean;
 begin
   if tg_op = 'INSERT' and (new.title ~ '同時視聴|生観戦|リアクション|ウォッチパーティ|吹奏楽' or (coalesce(new.ch, '') ~* 'beequick|ビークイック' and new.title ~* 'live|ライブ')) then
     return null;
@@ -4510,12 +4510,13 @@ begin
     end if;
     new.rnd := array_to_string(array_remove(array['yosen'] || string_to_array(coalesce(new.rnd, ''), ':'), ''), ':');
   end if;
+  if new.tourn in ('haruko', 'ih') and 'yosen' = any (string_to_array(coalesce(new.rnd, ''), ':')) then
+    sp := (select count(distinct s.pref) from public.jp_schools s where s.id = any (new.schools));
+    tp := (select count(distinct s.pref) from public.jp_schools s where position(s.pref in replace(new.title, '東京都', '東京')) > 0);
+    lw := new.title ~ '(県|都|府|道)(大会|予選|代表|男子|女子|決勝|準決勝|準々決勝)|代表決定|北海道大会';
+  end if;
   if new.tourn in ('haruko', 'ih') and 'yosen' = any (string_to_array(coalesce(new.rnd, ''), ':'))
-     and ((select count(distinct s.pref) from public.jp_schools s where s.id = any (new.schools)) > 1
-          or (select count(distinct s.pref) from public.jp_schools s where position(s.pref in replace(new.title, '東京都', '東京')) > 0) > 1)
-     and (new.title !~ '(県|都|府|道)(大会|予選|代表|男子|女子|決勝|準決勝|準々決勝)|代表決定|北海道大会'
-          or ((select count(distinct s.pref) from public.jp_schools s where s.id = any (new.schools)) > 1
-              and (select count(distinct s.pref) from public.jp_schools s where position(s.pref in replace(new.title, '東京都', '東京')) > 0) > 1)) then
+     and ((sp > 1 and (not lw or tp > 1)) or (sp = 0 and tp > 1 and not lw)) then
     new.rnd := nullif(array_to_string(array_remove(string_to_array(new.rnd, ':'), 'yosen'), ':'), '');
     if new.rnd is null and new.title ~ '予選|グループ|リーグ' then new.rnd := 'group'; end if;
   end if;
