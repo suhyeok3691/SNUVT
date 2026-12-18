@@ -4522,3 +4522,30 @@ begin
   end if;
   return new;
 end $function$;
+
+-- 2026-12-18 포지션은 주장(관리자)만 정함: 설정(update_my_profile)에서 pos · pos_more 안 바꿈. 부원 고치기(players 쓰기 = is_coach)만
+CREATE OR REPLACE FUNCTION public.update_my_profile(info jsonb)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  pid uuid := private.my_player_id();
+  v_height numeric := nullif(info->>'height', '')::numeric;
+  v_weight numeric := nullif(info->>'weight', '')::numeric;
+  v_exp numeric := nullif(info->>'exp', '')::numeric;
+  v_wexp text := nullif(info->>'weight_exp', '');
+  v_ny smallint := nullif(info->>'club_year', '')::smallint;
+begin
+  if pid is null or private.my_role() not in ('player', 'coach') then raise exception '권한이 없어요' using errcode = '42501'; end if;
+  if v_height is not null and (v_height < 140 or v_height > 220) then raise exception '키를 확인해 주세요' using errcode = '23514'; end if;
+  if v_weight is not null and (v_weight < 40 or v_weight > 150) then raise exception '몸무게를 확인해 주세요' using errcode = '23514'; end if;
+  if v_exp is not null and (v_exp < 0 or v_exp > 20) then raise exception '배구 경력을 확인해 주세요' using errcode = '23514'; end if;
+  if v_wexp is not null and v_wexp not in ('none', 'machine', 'free', 'oly') then raise exception '웨이트 경험을 골라 주세요' using errcode = '23514'; end if;
+  if v_ny is not null and (v_ny < 1 or v_ny > 10) then raise exception '년차는 1–10으로 입력해 주세요' using errcode = '23514'; end if;
+  -- 포지션(pos · pos_more)은 주장(관리자)만 부원 고치기에서 정함 → 여기선 안 바꿈
+  update public.players set club_year = v_ny, exp = v_exp, weight_exp = coalesce(v_wexp, weight_exp), height = null, weight = null where id = pid;
+  insert into public.player_private (player_id, height, weight, updated_at) values (pid, v_height, v_weight, now())
+    on conflict (player_id) do update set height = excluded.height, weight = excluded.weight, updated_at = now();
+end $function$;

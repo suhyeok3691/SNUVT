@@ -4,7 +4,7 @@
 // - 부름: 예약 작업(x-cron, 두 팀 다) · 앱(로그인, 내 팀만, 팀마다 1분에 한 번)
 // 노션 키는 Supabase 함수 비밀값 NOTION_TOKEN (주장이 만든 내부 통합, 콘텐츠 읽기만)
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
-import { findDays, linkPeople, toPlan } from "./parse.js";
+import { findDays, linkPeople, toPlan, toText } from "./parse.js";
 import { aiErr, aiOn, aiPlan } from "./ai.ts";
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
@@ -90,7 +90,7 @@ async function syncTeam(team: string, url: string) {
   const cur = new Map((have || []).map((r: any) => [String(r.date), r]));
   const { data: pl } = await svc.from("players").select("id,name,alumni").eq("team_id", team);
   const roster = (pl || []).filter((r: any) => !r.alumni);
-  let changed = 0, aiLeft = 2; const keep = new Set<string>();
+  let changed = 0, aiLeft = 2; const keep = new Set<string>(); const dbg: any[] = []; // 빈 틀로 건너뛴 날(응답 teams[].skip, 점검용)
   for (const d of days) {
     const old: any = cur.get(d.date);
     if (old && !old.notion_id) continue; // 앱에서 만든 계획은 그대로
@@ -106,9 +106,11 @@ async function syncTeam(team: string, url: string) {
     // 규칙 변환에서 블록이 하나도 없으면 빈 틀 → AI 안 부름(비용 · 횟수 아낌)
     const rule = toPlan(d.title, src, 22 * 60, toM(t0));
     if (rule.blocks.length && aiOn() && aiLeft-- > 0) p = await aiPlan(d.title, src, toM(t0));
+    // AI가 '빈 틀'로 봐도 규칙 변환이 시각 든 블록을 찾았으면 규칙 결과로 넣음(양식 이름 그대로 쓴 날도 반영, 같은 판정으로 AI 다시 안 부름)
+    if (p && !p.blocks.length && rule.blocks.length) p = { ...rule };
     if (p) mark = want; else { p = rule; if (aiOn()) mark = at + "|r"; }
     linkPeople(p, roster);
-    if (!p.blocks.length) { keep.delete(d.date); continue; } // 빈 틀(아직 안 쓴 날) · 훈련 아닌 글은 안 넣음
+    if (!p.blocks.length) { const tx = toText(src); dbg.push({ date: d.date, rule: rule.blocks.length, len: tx.length }); keep.delete(d.date); continue; } // 빈 틀(아직 안 쓴 날) · 훈련 아닌 글은 안 넣음
     const row = { team_id: team, date: d.date, title: p.title, goal: p.goal, blocks: p.blocks, start_time: p.start, published: true, author: null, notion_id: ref, notion_at: mark, updated_at: new Date().toISOString() };
     const { error } = await svc.from("practice_plans").upsert(row, { onConflict: "team_id,date" });
     if (!error) changed++;
@@ -117,7 +119,7 @@ async function syncTeam(team: string, url: string) {
   const today = iso(now);
   const gone = (have || []).filter((r: any) => r.notion_id && String(r.date) >= today && !keep.has(String(r.date))).map((r: any) => r.date);
   if (gone.length) { const { error } = await svc.from("practice_plans").delete().eq("team_id", team).in("date", gone); if (!error) changed += gone.length; }
-  return { team, changed, days: days.length, ...(aiErr ? { ai: aiErr } : {}) };
+  return { team, changed, days: days.length, ...(dbg.length ? { skip: dbg } : {}), ...(aiErr ? { ai: aiErr } : {}) };
 }
 
 Deno.serve(async (req) => {

@@ -1556,9 +1556,8 @@ function viewSettings() {
   const theme = document.documentElement.dataset.theme || "auto";
   return `<div class="set-head"><h2>설정</h2><button class="btn link" type="button" data-act="setclose">닫기</button></div>
     ${me ? `<form class="f" id="profileForm"><section class="panel set-sec"><h3>내 정보</h3>
-      <div class="kv"><span>이름</span><b>${esc(me.name)}</b></div><div class="kv"><span>등번호</span><b>${me.number ?? "—"}</b></div>${titlesOf(me).length ? `<div class="kv"><span>직책</span><b>${esc(titlesOf(me).map(k => TITLES[k]).join(" · "))}</b></div>` : ""}
+      <div class="kv"><span>이름</span><b>${esc(me.name)}</b></div><div class="kv"><span>등번호</span><b>${me.number ?? "—"}</b></div>${me.pos ? `<div class="kv"><span>포지션</span><b>${esc(posTxt(me).replace(/\bLi\b/g, "L"))}</b></div>` : ""}${titlesOf(me).length ? `<div class="kv"><span>직책</span><b>${esc(titlesOf(me).map(k => TITLES[k]).join(" · "))}</b></div>` : ""}
       <div class="fields">
-        ${posPicker("pr-pos", me.pos, me.posMore)}
         <label class="fl">전화번호<input id="pr-phone" type="tel" inputmode="tel" maxlength="20" placeholder="010-0000-0000" value="${esc((state.contacts || {})[me.id] || "")}"></label>
         <label class="fl">학번<input id="pr-sid" inputmode="numeric" maxlength="10" placeholder="2026-12345" value="${esc((state.sids || {})[me.id] || "")}"></label>
         <label class="fl">년차<input id="pr-ny" type="number" inputmode="numeric" min="1" max="10" value="${esc(me.ny ?? "")}"></label>
@@ -4283,6 +4282,7 @@ document.addEventListener("click", async ev => {
   if (act === "introshow") { closeSettings(); return introCheck(true); } // 관리자: 설정 → 계정 → 소개 카드
   if (act === "nudgeon") return pushOn();
   if (act === "pushext") return openExt();
+  if (act === "pushchrome") return openChrome();
   if (act === "rolepick") { closeDrawer(); closeSettings(); return openRolePick(); }
   if (act === "viewas") return setView(b.dataset.k);
   if (act === "refresh") { await loadProfile(); if (state.role === "pending") toast("아직 승인 전"); return; }
@@ -4531,7 +4531,7 @@ document.addEventListener("submit", async ev => {
       if (fmtSid(txt("pr-sid")) == null) { toast("학번을 확인해 주세요."); return; }
       if (wPrivOn("pr-w") != null) ok(await sb.rpc("set_weight_private", { on_: wPrivOn("pr-w") }));
       if (wPrivOn("pr-h") != null) ok(await sb.rpc("set_height_private", { on_: wPrivOn("pr-h") }));
-      ok(await sb.rpc("update_my_profile", { info: { ...readPos("pr-pos"), club_year: normNy(txt("pr-ny")), height: wPrivOn("pr-h") ? "" : txt("pr-h"), weight: wPrivOn("pr-w") ? "" : txt("pr-w"), exp: txt("pr-exp"), weight_exp: document.getElementById("pr-wexp").value } }));
+      ok(await sb.rpc("update_my_profile", { info: { club_year: normNy(txt("pr-ny")), height: wPrivOn("pr-h") ? "" : txt("pr-h"), weight: wPrivOn("pr-w") ? "" : txt("pr-w"), exp: txt("pr-exp"), weight_exp: document.getElementById("pr-wexp").value } }));
       if (phone !== ((state.contacts || {})[state.myPid] || "")) ok(await sb.from("player_contacts").upsert({ player_id: state.myPid, phone: phone || null, updated_at: new Date().toISOString() }));
       await saveSid(state.myPid, txt("pr-sid"));
       toast("내 정보 저장됨");
@@ -5113,9 +5113,15 @@ const standalone = () => matchMedia("(display-mode: standalone)").matches || nav
 // 카카오톡 등 앱 안 브라우저(웹뷰)는 알림이 안 됨 → 바깥 브라우저로 열기(2026-12-18)
 const inApp = () => /KAKAOTALK|Instagram|FBAN|FBAV|NAVER\(|Line\/|; wv\)/.test(navigator.userAgent);
 const isAndroid = () => /Android/.test(navigator.userAgent);
-const extOk = () => /KAKAOTALK/.test(navigator.userAgent) || isAndroid();
+const extOk = () => isAndroid(); // 아이폰은 바깥으로 안 보냄(기본 브라우저가 Chrome이면 Chrome으로 열려서, 2026-12-18) → 홈 한 줄만
+// 안드로이드 Chrome 말고 다른 브라우저(삼성 인터넷 등)는 알림이 막히면 Chrome으로 열기(2026-12-18)
+const notChrome = () => isAndroid() && !inApp() && /SamsungBrowser|Firefox|OPR\/|EdgA|Whale|YaBrowser|MiuiBrowser|HuaweiBrowser/.test(navigator.userAgent);
+function openChrome() { const u = location.href; location.href = "intent://" + u.replace(/^https?:\/\//, "") + "#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=" + encodeURIComponent(u) + ";end"; }
+const chromeBtn = () => `<button class="btn primary" type="button" data-act="pushchrome">Chrome으로 열기</button>`;
+const tmo = (p, ms, tag) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(tag)), ms))]);
 function openExt() {
   const u = location.href;
+  if (!isAndroid()) return;
   if (/KAKAOTALK/.test(navigator.userAgent)) location.href = "kakaotalk://web/openExternal?url=" + encodeURIComponent(u);
   else if (isAndroid()) location.href = "intent://" + u.replace(/^https?:\/\//, "") + "#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=" + encodeURIComponent(u) + ";end";
 }
@@ -5126,7 +5132,7 @@ async function swReady() {
 }
 // 알림 허락 묻기: 옛 방식(콜백) 브라우저도
 function askPerm() {
-  return new Promise(res => { try { const r = Notification.requestPermission(v => res(v)); if (r && r.then) r.then(res, () => res(Notification.permission)); } catch (e) { res(Notification.permission); } });
+  return tmo(new Promise(res => { try { const r = Notification.requestPermission(v => res(v)); if (r && r.then) r.then(res, () => res(Notification.permission)); } catch (e) { res(Notification.permission); } }), 20000, "perm").catch(() => "timeout");
 }
 const b64u = s => Uint8Array.from(atob((s + "=".repeat((4 - s.length % 4) % 4)).replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
 function trainDays(pid) {
@@ -5138,7 +5144,7 @@ function trainDays(pid) {
 async function pushSub() {
   if (!pushOk()) return null;
   const reg = await swReady();
-  return reg.pushManager.getSubscription();
+  return tmo(reg.pushManager.getSubscription(), 10000, "getsub");
 }
 // 설정 → 알림 칸 (기기마다)
 async function fillPushBox() {
@@ -5147,30 +5153,31 @@ async function fillPushBox() {
   if (!playerOf(state.myPid)) msg = "선수 정보 없음";
   else if (inApp()) msg = "inapp";
   else if (!pushOk()) msg = "이 브라우저는 알림 미지원";
-  else if (Notification.permission === "denied") msg = "알림 차단됨";
+  else if (Notification.permission === "denied") msg = "denied";
   else {
     const sub = await pushSub().catch(() => null);
     if (sub) { const r = await sb.from("push_subs").select("endpoint").eq("endpoint", sub.endpoint).maybeSingle(); row = r.data || null; }
   }
   const el = document.getElementById("pushBox"); if (!el) return;
   // 알림은 켜야 함(2026-12-17): 켜짐 + 작은 '알림 끄기'(확인 창: 불이익 감수)
-  el.innerHTML = msg === "inapp" ? (extOk() ? `<div class="row"><button class="btn primary" type="button" data-act="pushext">브라우저로 열기</button></div>` : `<p class="small">앱 안 브라우저 · 알림 미지원</p>`) : msg ? `<p class="small">${esc(msg)}</p>` : row ? `<div class="push-kinds"><span class="small">켜짐</span><button class="btn link small" type="button" data-act="pushoff">알림 끄기</button></div>` : `<div class="row"><button class="btn primary" type="button" data-act="pushon">알림 켜기</button></div>`;
+  el.innerHTML = msg === "denied" ? (notChrome() ? `<div class="push-kinds"><span class="small">알림 차단됨</span>${chromeBtn()}</div>` : `<p class="small">알림 차단됨</p>`) : msg === "inapp" ? (extOk() ? `<div class="row"><button class="btn primary" type="button" data-act="pushext">브라우저로 열기</button></div>` : `<p class="small">앱 안 브라우저 · 알림 미지원</p>`) : msg ? `<p class="small">${esc(msg)}</p>` : row ? `<div class="push-kinds"><span class="small">켜짐</span><button class="btn link small" type="button" data-act="pushoff">알림 끄기</button></div>` : `<div class="row"><button class="btn primary" type="button" data-act="pushon">알림 켜기</button></div>`;
 }
 // 알림 켜기: 공지 · 훈련 · 투표 다 켬
 async function pushOn(o) {
   const g = id => document.getElementById(id);
   const e = false, eh = 22, nt = true, vt = true; // 켤 때는 다 켬, 끄는 건 설정 칩
-  if (inApp()) return openExt();
-  if (!pushOk()) { toast("이 브라우저는 알림 미지원"); return; }
+  if (inApp()) return extOk() ? openExt() : toast("알림 꺼짐 · Safari로 열기");
+  if (!pushOk()) { pushLog("no push api"); toast("이 브라우저는 알림 미지원"); if (notChrome()) openChrome(); return; }
+  pushLog("tap");
   const perm = await askPerm();
-  if (perm !== "granted") { pushLog("perm " + perm); toast(perm === "denied" ? "알림 차단됨" : "알림 허용 안 됨"); nudge.st = null; pushNudge(); return fillPushBox(); }
+  if (perm !== "granted") { pushLog("perm " + perm); toast(perm === "denied" ? "알림 차단됨" : "알림 허용 안 됨"); if (notChrome()) { nudge.st = "chrome"; pushNudge(); return fillPushBox(); } nudge.st = null; pushNudge(); return fillPushBox(); }
   try {
     let sub = await pushSub();
     if (!sub) {
       const k = await sb.rpc("push_pubkey");
       if (k.error || !k.data) throw new Error("key");
       const reg = await swReady();
-      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(k.data) });
+      sub = await tmo(reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(k.data) }), 20000, "subscribe");
     }
     const j = sub.toJSON();
     const r = await sb.from("push_subs").upsert({ endpoint: sub.endpoint, user_id: uid(), player_id: state.myPid, p256dh: j.keys.p256dh, auth: j.keys.auth, morning: false, evening: e, notice: nt, vote: vt, evening_at: eh, train_days: trainDays(state.myPid), updated_at: new Date().toISOString() }, { onConflict: "endpoint" });
@@ -5178,12 +5185,14 @@ async function pushOn(o) {
     lsSet(PUSH_DAY(), iso(today())); lsDel(PUSH_OFF()); nudge.st = "none";
     toast("알림 켜짐");
     fillPushBox(); pushNudge();
-  } catch (err) { pushLog("fail " + ((err && (err.name + " " + err.message)) || err)); toast("알림 켜기 실패 · 잠시 뒤 다시 해 주세요"); }
+  } catch (err) { pushLog("fail " + ((err && (err.name + " " + err.message)) || err)); toast("알림 켜기 실패 · 잠시 뒤 다시 해 주세요"); if (notChrome()) { nudge.st = "chrome"; pushNudge(); } }
 }
 // 알림 켜기 실패 원인 기록(client_errors, msg 'push: …', 2026-12-18 안드로이드 진단)
+const pushLogged = new Set();
 function pushLog(m) {
   try {
-    if (!sb || !state.session) return;
+    if (!sb || !state.session || pushLogged.has(m) || pushLogged.size > 8) return;
+    pushLogged.add(m);
     const ver = (((document.querySelector('script[src*="app.js"]') || {}).src || "").split("v=")[1] || "").slice(0, 20);
     sb.from("client_errors").insert({ view: "push", msg: ("push: " + m + " · perm " + (window.Notification ? Notification.permission : "-") + " · sw " + ("serviceWorker" in navigator ? (navigator.serviceWorker.controller ? "on" : "off") : "-") + " · pm " + ("PushManager" in window) + " · sa " + standalone()).slice(0, 300), ua: navigator.userAgent.slice(0, 200), ver }).then(() => {}, () => {});
   } catch (e) { /* 조용히 */ }
@@ -5204,20 +5213,20 @@ async function pushNudge() {
   if (playerOf(state.myPid) && !lsGet(PUSH_OFF())) {
     if (nudge.st == null || nudge.st === "denied") {
       if (inApp()) nudge.st = extOk() ? "inapp" : "inappx";
-      else if (!pushOk()) nudge.st = isIOS() && !standalone() ? "ios" : "none";
+      else if (!pushOk()) { nudge.st = isIOS() && !standalone() ? "ios" : notChrome() ? "chrome" : "none"; if (isAndroid()) pushLog("open no push api"); }
       else if (Notification.permission === "denied") { if (nudge.st !== "denied") pushLog("denied at open"); nudge.st = "denied"; }
-      else { const sub = await pushSub().catch(() => null); nudge.st = sub ? "none" : "ask"; }
+      else { const sub = await pushSub().catch(e => { pushLog("open " + (e && e.message)); return null; }); nudge.st = sub ? "none" : "ask"; if (!sub && isAndroid()) pushLog("open ask"); }
     }
     st = nudge.st;
   }
   const g = document.getElementById("pushGate");
-  if ((st === "ask" || st === "inapp") && !document.getElementById("intro") && state.session) {
-    const btn = st === "inapp" ? `<button class="btn primary" type="button" data-act="pushext">브라우저로 열기</button>` : `<button class="btn primary" type="button" data-act="nudgeon">알림 켜기</button>`;
+  if ((st === "ask" || st === "inapp" || st === "chrome") && !document.getElementById("intro") && state.session) {
+    const btn = st === "chrome" ? chromeBtn() : st === "inapp" ? `<button class="btn primary" type="button" data-act="pushext">브라우저로 열기</button>` : `<button class="btn primary" type="button" data-act="nudgeon">알림 켜기</button>`;
     if (g && g.dataset.st !== st) g.remove();
     if (!document.getElementById("pushGate")) document.body.insertAdjacentHTML("beforeend", `<div class="cf-wrap" id="pushGate" data-st="${st}"><div class="cf-card push-gate" role="dialog" aria-modal="true" aria-labelledby="pgH"><p id="pgH" class="cf-h">공지 · 투표 알림</p>${btn}</div></div>`);
   } else if (g) g.remove();
   const el = document.getElementById("pushNudge"); if (!el) return;
-  el.innerHTML = st === "denied" ? `<section class="panel nudge"><b>알림 차단됨</b></section>`
+  el.innerHTML = st === "denied" ? `<section class="panel nudge"><b>알림 차단됨</b>${notChrome() ? chromeBtn() : ""}</section>`
     : st === "ios" ? `<section class="panel nudge"><b>알림 꺼짐 · 홈 화면에 추가</b></section>`
     : st === "inappx" ? `<section class="panel nudge"><b>알림 꺼짐 · Safari로 열기</b></section>` : "";
 }

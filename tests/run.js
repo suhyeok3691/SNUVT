@@ -2477,9 +2477,14 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     // 카카오톡 등 앱 안 브라우저(2026-12-18): 창 버튼 = 브라우저로 열기, 바깥으로 못 여는 곳(아이폰 다른 앱)은 홈 한 줄
     await p.evaluate(async () => { nudge.st = "inapp"; await pushNudge(); });
     assert.deepStrictEqual(await p.$$eval("#pushGate button", l => l.map(x => [x.textContent, x.dataset.act])), [["브라우저로 열기", "pushext"]]);
+    // 삼성 인터넷 등에서 허락 · 등록이 막히면 창 버튼 = Chrome으로 열기
+    await p.evaluate(async () => { nudge.st = "chrome"; await pushNudge(); });
+    assert.deepStrictEqual(await p.$$eval("#pushGate button", l => l.map(x => [x.textContent, x.dataset.act])), [["Chrome으로 열기", "pushchrome"]]);
     await p.evaluate(async () => { nudge.st = "inappx"; await pushNudge(); });
     assert.strictEqual(await p.$("#pushGate"), null);
     assert.match(await a.text("#pushNudge"), /Safari로 열기/);
+    // 아이폰 카톡은 바깥(기본 브라우저 = Chrome일 수 있음)으로 안 보냄
+    assert.ok(await p.evaluate(() => { const d = Object.getOwnPropertyDescriptor(Navigator.prototype, "userAgent"); Object.defineProperty(navigator, "userAgent", { value: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) Safari/604.1 KAKAOTALK/26.10.3 (INAPP)", configurable: true }); const r = inApp() && !extOk(); let went = false; const h = location.href; openExt(); went = location.href !== h; delete navigator.userAgent; return r && !went; }));
     assert.ok(await p.evaluate(() => [/KAKAOTALK|; wv\)/.test("Mozilla/5.0 (Linux; Android 16; SM-S901N; wv) KAKAOTALK/26.11.0 (INAPP)"), typeof inApp === "function" && !inApp()].every(Boolean)));
     await p.evaluate(async () => { nudge.st = "ios"; await pushNudge(); });
     assert.strictEqual(await p.$("#pushGate"), null);
@@ -3266,26 +3271,17 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
       await a.ctx.close();
     }
   },
-  // 포지션 여러 개: 설정에서 부원이 주 포지션 + 다른 포지션 고침 · 관리자 부원 고치기 · 명단 칩
+  // 포지션 여러 개: 주장(관리자)만 부원 고치기에서 정함 · 설정은 보기만 · 명단 칩
   async posmulti(b) {
     const a = await openApp(b, "player"), p = a.page;
-    await p.evaluate(() => { window.__rpc = []; const o = sb.rpc.bind(sb); sb.rpc = (n, x) => { window.__rpc.push([n, x]); return o(n, x); }; openSettings(); });
+    await p.evaluate(() => { window.__db.players.find(x => x.id === "p2").pos_more = ["OP"]; });
+    await p.evaluate(async () => { state.dirty = false; await loadAll(); window.__rpc = []; const o = sb.rpc.bind(sb); sb.rpc = (n, x) => { window.__rpc.push([n, x]); return o(n, x); }; openSettings(); });
     await p.waitForTimeout(200);
-    assert.ok(await p.$eval('#pr-pos input[name="pr-pos-main"][value="MB"]', e => e.checked), "주 포지션 MB");
-    assert.ok(await p.$eval('#pr-pos input[name="pr-pos-more"][value="MB"]', e => e.disabled), "주 포지션은 다른 포지션에서 잠김");
-    await p.click('#pr-pos input[name="pr-pos-more"][value="OP"]'); await p.click('#pr-pos input[name="pr-pos-more"][value="OH"]');
+    assert.strictEqual(await p.$$eval('#profileForm .pos-fl, #profileForm input[name^="pr-pos"]', e => e.length), 0, "설정에 포지션 고르기 없음");
+    assert.match(await p.$eval('#profileForm', e => e.textContent), /포지션\s*MB · OP/, "설정에 포지션 보기");
     await p.click('#profileForm button[type="submit"]'); await p.waitForTimeout(500);
-    let r = (await p.evaluate(() => window.__rpc)).find(x => x[0] === "update_my_profile");
-    assert.strictEqual(r[1].info.pos, "MB"); assert.deepStrictEqual(r[1].info.pos_more.sort(), ["OH", "OP"]);
-    // 주 포지션을 OP로 바꾸면 OP는 다른 포지션에서 빠짐
-    await p.evaluate(() => { window.__rpc = []; refreshSettings(); }); await p.waitForTimeout(200);
-    await p.click('#pr-pos input[name="pr-pos-more"][value="OP"]');
-    await p.click('#pr-pos input[name="pr-pos-main"][value="OP"]');
-    assert.ok(await p.$eval('#pr-pos input[name="pr-pos-more"][value="OP"]', e => e.disabled && !e.checked), "OP 잠김");
-    assert.ok(!(await p.$eval('#pr-pos input[name="pr-pos-more"][value="MB"]', e => e.disabled)), "MB 풀림");
-    await p.click('#profileForm button[type="submit"]'); await p.waitForTimeout(500);
-    r = (await p.evaluate(() => window.__rpc)).find(x => x[0] === "update_my_profile");
-    assert.strictEqual(r[1].info.pos, "OP"); assert.ok(!r[1].info.pos_more.includes("OP"));
+    const r = (await p.evaluate(() => window.__rpc)).find(x => x[0] === "update_my_profile");
+    assert.ok(r, "저장"); assert.ok(!("pos" in r[1].info) && !("pos_more" in r[1].info), "포지션 안 보냄");
     clean(a); await a.ctx.close();
     const c = await openApp(b, "coach"), q = c.page;
     await q.evaluate(async () => { window.__db.players.find(x => x.id === "p2").pos_more = ["OP"]; state.dirty = false; await loadAll(); });
