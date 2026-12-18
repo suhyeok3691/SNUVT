@@ -1011,6 +1011,27 @@ const SUITES = {
     assert.strictEqual(await p.$$eval(".jt-t:not(.out)", l => l.length), 1, "우승 학교 빼고 전부 진 학교");
     clean(a); await a.ctx.close();
   },
+  // 국민스포츠대회 대진표: 현 = 한 팀(이름이 '현(학교)' · '현' 섞여도 같은 팀), 1회전 · 2회전 · 8강 · 4강 · 결승 → 24팀 16자리
+  async jpkokudraw(b) {
+    const a = await openApp(b, "coach"), p = a.page;
+    await a.go("jp"); await p.waitForTimeout(400);
+    const r = await p.evaluate(() => { const J = jp(), P = Object.keys(JP_PREF).slice(0, 24), M = [];
+      const mk = (rnd, x, y) => M.push({ tourn: "kokutai", gender: "w", year: 2025, rnd, a_name: x, a_pref: x, b_name: y, b_pref: y, a_sets: 2, b_sets: 1 });
+      for (let i = 0; i < 8; i++) mk("R1", P[i], P[16 + i]);
+      let cur = P.slice(0, 16); for (const rnd of ["R2", "QF", "SF", "F"]) { const nx = []; for (let i = 0; i < cur.length; i += 2) { mk(rnd, cur[i], cur[i + 1]); nx.push(cur[i]); } cur = nx; }
+      M.filter(m => m.rnd === "F").forEach(m => { m.a_name = P[0] + "(学校高)"; });
+      J.draw = []; J.top = M.filter(m => ["QF", "SF", "F"].includes(m.rnd)); J.drawM = M.filter(m => !J.top.includes(m)); J._dk = new Map();
+      const d = jpDeriveDraws(J); J.draw = d;
+      J.tab = "tourn"; J.tourn = "kokutai"; J.g = "w"; J.year = 2025; J.stage = null; J.ypref = null; state.dirty = false; render();
+      return { n: d.length, max: Math.max(...d.map(x => x.slot)) };
+    });
+    assert.deepStrictEqual(r, { n: 24, max: 16 });
+    await p.waitForTimeout(200);
+    assert.strictEqual(await p.$$eval(".jt-t", l => l.length), 24, "24팀");
+    assert.match(await a.text(".jt-f"), /우승/);
+    assert.strictEqual(await p.$$eval(".jt-t.champ", l => l.length), 1);
+    clean(a); await a.ctx.close();
+  },
   // 전국 대진표 사진(SHOTDIR 있을 때만): 하루코 2027 남자 52팀 실제 이름 · 휴대폰 · 웹
   async brkshot(b) {
     if (!process.env.SHOTDIR) return;
