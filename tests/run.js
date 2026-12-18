@@ -446,7 +446,7 @@ const SUITES = {
   async friendly(b) {
     const a = await openApp(b, "player", { now: new Date("2026-11-04T10:00:00+09:00") }), p = a.page; // 다가오는 일정은 1주만 → 11/8 교류전이 들어오게
     await a.go("season");
-    assert.match(await a.text(".sched-list"), /연세대와 교류전 · 14:00–17:00 지정 1명 대상 아님/);
+    assert.match(await a.text(".sched-list"), /연세대와 교류전 · 14:00–17:00 댓글 지정 1명 대상 아님/);
     await a.go("home");
     assert.doesNotMatch(await a.text(".home-votes .nt-vote"), /연세대/);
     clean(a); await a.ctx.close();
@@ -2365,6 +2365,15 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.deepStrictEqual(await p.evaluate(() => [state.view, state.prDate]), ["practice", "2026-11-09"], "고른 날 다시 누르면 그날 훈련 계획");
     assert.match(await a.text("main"), /리시브 집중/);
     await a.go("home");
+    // 교류전 · 팀 행사 날에도 댓글
+    await p.evaluate(async () => { __db.events.push({ id: "e8", name: "크리스마스배", kind: "party", start_date: "2026-11-06", end_date: "2026-11-06" }); __db.vote_comments = [{ id: "c1", kind: "event", ref_id: "e8", player_id: "p1", body: "늦참", created_at: "2026-11-03T10:00:00+09:00" }]; state.dirty = false; await loadAll(); });
+    await p.click('.home-cal [data-d="2026-11-08"]'); await p.waitForTimeout(200);
+    assert.ok(await p.$('.home-cal .cal-detail [data-act="vcopen"][data-type="friendly"]'), "교류전 댓글");
+    await p.click('.home-cal [data-d="2026-11-06"]'); await p.waitForTimeout(200);
+    assert.strictEqual(await p.$eval('.home-cal .cal-detail [data-act="vcopen"][data-type="event"]', e => e.textContent), "댓글 1", "행사 댓글 수");
+    await p.click('.home-cal [data-act="vcopen"][data-type="event"]'); await p.waitForTimeout(300);
+    assert.match(await a.text("#sheet h3"), /크리스마스배/);
+    await p.click('#sheet [data-act="sheetclose"]'); await p.waitForTimeout(200);
     await p.click('.hh-acts [data-act="absopen"]'); await p.waitForTimeout(300);
     assert.ok(await p.isVisible("#sheet"), "불참 창");
     clean(a); await a.ctx.close();
@@ -3195,6 +3204,23 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     clean(a); await a.ctx.close();
   },
   // 홈 사진(SHOTDIR): 투표 공지 · 일반 공지 · 팀 행사가 있는 부원 홈, 휴대폰 · 웹 전체
+  // 달력 고른 날 칸 사진(SHOTDIR 있을 때만): 정규 훈련(훈련 계획 · 댓글) · 팀 행사 · 교류전(댓글)
+  async calshot(b) {
+    const dir = process.env.SHOTDIR; if (!dir) return;
+    for (const [w, tag] of [[390, "m"], [1280, "d"]]) {
+      const a = await openApp(b, "coach", { width: w, height: w === 390 ? 844 : 860, fonts: true, now: new Date("2026-11-03T10:00:00+09:00") }), p = a.page;
+      if (process.env.DARK) await p.emulateMedia({ colorScheme: "dark" });
+      await p.evaluate(async () => { const db = window.__db;
+        db.events.push({ id: "e8", name: "크리스마스배", kind: "party", start_date: "2026-11-06", end_date: "2026-11-06", start_time: "18:00", end_time: "20:00" });
+        state.dirty = false; await loadAll(); state.practice["2026-11-04"] = { title: "리시브", blocks: [], published: true }; });
+      await a.go("home"); await p.waitForTimeout(400);
+      for (const d of ["2026-11-04", "2026-11-06", "2026-11-08"]) {
+        await p.click(`.home-cal [data-d="${d}"]`); await p.waitForTimeout(300);
+        await (await p.$(".home-cal")).screenshot({ path: `${dir}/${process.env.TAG || "now"}-${d.slice(5)}-${tag}.png` });
+      }
+      await a.ctx.close();
+    }
+  },
   async homeshot(b) {
     const dir = process.env.SHOTDIR; if (!dir) return;
     for (const role of ["player", "coach"]) for (const [w, tag] of [[390, "m"], [1280, "d"]]) {

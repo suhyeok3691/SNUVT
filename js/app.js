@@ -2091,7 +2091,7 @@ function calHtml(me, home) {
   }
   let detail = "";
   if (sel) {
-    const i = infoOn(sel), k = CAL_KIND(i, sel), items = upcoming(sel, 1), pt = partyOn(sel).map(e => `<span class="small row cal-party"><span><i class="dot k-party"></i>${esc(e.name)}${evTime(e) ? ` · ${evTime(e)}` : ""}</span>${me && !me.military && frIn(e, me.id) ? voteBtn("event", e.id, vCur(evVotesOf("event", e.id)[me.id])) : `<button type="button" class="btn link small" data-act="voteopen" data-type="event" data-id="${esc(e.id)}">›</button>`}</span>`).join("");
+    const i = infoOn(sel), k = CAL_KIND(i, sel), items = upcoming(sel, 1), pts = partyOn(sel), pt = pts.length ? `<ul class="attend cal-party">${pts.map(e => `<li><div class="at-when"><span class="small muted"><i class="dot k-party"></i>${esc(e.name)}${evTime(e) ? ` · ${evTime(e)}` : ""}</span><span class="at-links">${cmtBtn("event", e.id, sel)}</span></div><div class="at-side">${me && !me.military && frIn(e, me.id) ? voteBtn("event", e.id, vCur(evVotesOf("event", e.id)[me.id])) : `<button type="button" class="btn link small" data-act="voteopen" data-type="event" data-id="${esc(e.id)}">›</button>`}</div></li>`).join("")}</ul>` : "";
     const line = k === "match" ? esc((i.event && i.event.name) || "대회") + (i.days > 1 ? ` · ${i.dayNo}/${i.days}일째` : "") + (evTime(i.event) ? ` · ${evTime(i.event)}` : "") : k === "try" ? "트라이아웃" : k === "off" ? `훈련 없음${i.teamOffNote ? " · " + esc(i.teamOffNote) : ""}` : "";
     detail = i.cup ? `<div class="cal-detail"><b>${longDate(parseD(sel))}</b>${cupDayHtml(i.cup, sel)}${items.length ? attendRows(items, me) : ""}</div>`
       : `<div class="cal-detail"><b>${longDate(parseD(sel))}${holidayOn(sel) && k !== "off" ? ` <span class="hol-name">${esc(holidayOn(sel))}</span>` : ""}</b>${line ? `<span class="small"><i class="dot k-${k}"></i>${line}</span>` : ""}${pt}
@@ -2440,7 +2440,7 @@ function attendLi({ date, i, open, guest }, me) {
       return `<li class="guest"><div class="at-when"><b>${longDate(parseD(date))}</b><span class="small muted"><i class="dot k-guest"></i>${esc(guestLabel(guest))}</span></div>
         <div class="at-side">${on ? `<span class="chip ok">참가 ${esc(guestTime(on))}</span>` : ""}${me && date >= t ? `<button type="button" class="btn small vote-btn ${on ? "" : "primary"}" data-act="guestgo" data-d="${date}">${on ? "수정" : "참가"}</button>` : ""}</div></li>`;
     }
-    const when = `<div class="at-when"><b>${longDate(parseD(date))}</b><span class="small muted">${esc(open ? openLabel(open) : tdLabel(i))}</span>${(() => { const l = (state.practice[date] || (open && jointPlan(date)) ? `<button type="button" class="btn link small pr-link" data-act="prgo" data-d="${date}">훈련 계획</button>` : "") + (open ? cmtBtn("open", open.id, date) : i && i.slot === "team" && !i.teamOff ? cmtBtn("train", date, date) : ""); return l ? `<span class="at-links">${l}</span>` : ""; })()}</div>`;
+    const when = `<div class="at-when"><b>${longDate(parseD(date))}</b><span class="small muted">${esc(open ? openLabel(open) : tdLabel(i))}</span>${(() => { const l = (state.practice[date] || (open && jointPlan(date)) ? `<button type="button" class="btn link small pr-link" data-act="prgo" data-d="${date}">훈련 계획</button>` : "") + (open ? cmtBtn("open", open.id, date) : i && i.slot === "team" && !i.teamOff ? cmtBtn("train", date, date) : i && i.slot === "friendly" && !i.ob && i.friendly && i.friendly.id ? cmtBtn("friendly", i.friendly.id, date) : ""); return l ? `<span class="at-links">${l}</span>` : ""; })()}</div>`;
     if (open) {
       const going = sortedPlayers().filter(p => open.votes[p.id] === true), mine = me ? open.votes[me.id] : undefined;
       const btns = me && date >= t ? voteBtn("open", open.id, oCur(open, me.id)) : "";
@@ -3245,8 +3245,8 @@ const rsnNote = (r, p) => { const x = document.getElementById(p + "-note"); retu
 const vcBoxHtml = (type, id) => `<div class="vote-cmt" id="vcBox" data-type="${type}" data-id="${esc(id)}">${vcHtml(type, id)}</div>`;
 const cmtBtn = (type, id, date) => { const n = (state.vcCnt || {})[type + ":" + id] || 0; return `<button type="button" class="btn link small pr-link" data-act="vcopen" data-type="${type}" data-id="${esc(id)}" data-d="${date}">댓글${n ? " " + n : ""}</button>`; };
 function openCmt(type, id, date) {
-  const o = type === "open" ? openById(id) : null, el = document.getElementById("sheet");
-  el.querySelector(".sheet-body").innerHTML = `<div class="row between"><h3>${esc(o ? openLabel(o) : tdLabel(infoOn(date)))}</h3><button class="btn link" type="button" data-act="sheetclose">닫기</button></div>
+  const o = type === "open" ? openById(id) : null, v = vTgt(type, id), el = document.getElementById("sheet");
+  el.querySelector(".sheet-body").innerHTML = `<div class="row between"><h3>${esc(o ? openLabel(o) : v ? (type === "friendly" ? frName(v.opponent) : v.name) : tdLabel(infoOn(date)))}</h3><button class="btn link" type="button" data-act="sheetclose">닫기</button></div>
     <p class="small muted">${longDate(parseD(date))}</p>${vcBoxHtml(type, id)}`;
   el.hidden = false; document.body.classList.add("noscroll"); vcLoad(type, id);
 }
@@ -3261,7 +3261,7 @@ async function vcLoad(type, id) {
   const key = type + ":" + id;
   try { const r = await sb.from("vote_comments").select("id,kind,ref_id,player_id,body,created_at").eq("kind", type).eq("ref_id", id).order("created_at"); ok(r);
     VC.key = key; VC.rows = (r.data || []).filter(c => c.kind === type && c.ref_id === id).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))); } catch (e) { return; }
-  if (VC.key === key && (type === "open" || type === "train")) { (state.vcCnt = state.vcCnt || {})[key] = VC.rows.length; }
+  if (VC.key === key) { (state.vcCnt = state.vcCnt || {})[key] = VC.rows.length; }
   const box = document.getElementById("vcBox");
   if (!box || box.dataset.type !== type || box.dataset.id !== id) return;
   const v = (document.getElementById("vc-in") || {}).value || ""; box.innerHTML = vcHtml(type, id); const inp = document.getElementById("vc-in"); if (inp) inp.value = v;
@@ -4966,7 +4966,7 @@ async function loadAll(soft) {
       sb.rpc("joint_votes", { d1: iso(addDays(today(), -14)), d2: iso(addDays(today(), 60)) }), // 방학 합동 자율 훈련 다른 팀 투표
       sb.rpc("joint_plans", { d1: iso(addDays(today(), -14)), d2: iso(addDays(today(), 60)) }), // 그날 다른 팀 훈련 계획
       sb.from("player_sids").select("player_id,sid"), // 학번: 본인 것 · sid 권한이면 모두(RLS)
-      sb.from("vote_comments").select("kind,ref_id").in("kind", ["open", "train"]).gte("created_at", addDays(today(), -45).toISOString()), // 훈련 줄 댓글 수
+      sb.from("vote_comments").select("kind,ref_id").in("kind", ["open", "train", "friendly", "event"]).gte("created_at", addDays(today(), -45).toISOString()), // 훈련 줄 댓글 수
     ];
     if (state.coach) q.push(sb.from("profiles").select("*").order("created_at"));
     const res = await Promise.all(q);
@@ -5028,7 +5028,7 @@ function buildState(raw) {
   for (const r of raw.joint_votes || []) (jo[r.date] = jo[r.date] || []).push({ name: r.name, team: r.team_id, going: !!r.going, mode: r.going && r.mode || "", at: r.going ? hhmm(r.at_time) : "" });
   state.jointOther = jo;
   state.jointPlans = Object.fromEntries((raw.joint_plans || []).map(r => [r.date, { team: r.team_id, title: r.title || "", goal: r.goal || "", blocks: Array.isArray(r.blocks) ? r.blocks : [] }]));
-  state.vcCnt = {}; for (const r of raw.vc_cnt || []) if (r.kind === "open" || r.kind === "train") state.vcCnt[r.kind + ":" + r.ref_id] = (state.vcCnt[r.kind + ":" + r.ref_id] || 0) + 1;
+  state.vcCnt = {}; for (const r of raw.vc_cnt || []) state.vcCnt[r.kind + ":" + r.ref_id] = (state.vcCnt[r.kind + ":" + r.ref_id] || 0) + 1;
   state.late = (raw.vote_late || []).map(r => ({ id: r.id, pid: r.player_id, kind: r.kind, date: r.date, ref: r.ref_id, what: r.what, mode: r.mode || "", reason: r.reason, at: r.created_at, seen: !!r.seen_at }));
   const ev = {};
   const evp = {};

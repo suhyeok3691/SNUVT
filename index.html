@@ -2609,7 +2609,7 @@ button.chip-btn:hover { filter: brightness(.95); }
 .vc-add .btn { flex: none; }
 i.dot.k-party { background: var(--blue); }
 .cal .cd.k-party { --k: var(--blue); } .cal .cd.k-party .n { color: var(--ink); } .cal .cd.k-party .cl { color: var(--blue); }
-.cal-party { justify-content: space-between; align-items: center; gap: 8px; }
+.cal-detail .attend.cal-party { margin-top: 2px; }
 /* 홈 투표 한 줄 (2026-12-17): 왼쪽 이름 · 날짜(+ 공지 글 첫 줄), 오른쪽 참 · 불참 칸 — 휴대폰도 칸이 아래로 안 내려감 */
 .mv-open { all: unset; box-sizing: border-box; display: block; min-width: 0; max-width: 100%; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mv-open:hover b, .mv-open:focus-visible b { color: var(--fill); }
@@ -2729,6 +2729,14 @@ i.dot.k-party { background: var(--blue); }
 .sc-recent li .btn.small { flex: none; } /* 기록 줄 ⋯ 버튼이 '.small' 글자 칸처럼 늘어나지 않게 */
 :root[data-ui="soft"] .btn.link.small.ct-ed { min-width: 40px; padding-inline: 10px; font-size: 15px; }
 .wrap:has(#dock:not([hidden]) .dock-bar) .sc-page > .sc-top { display: none; } /* 영상 있으면 목록 · 경기 정보는 맨 위 영상 띠로 */
+
+/* 달력 · 일정 줄 보조 버튼(훈련 계획 · 댓글) — 작은 알약, 오른쪽 참석 · 투표 버튼과 같은 높이(2026-12-18) */
+:root[data-ui="soft"] .at-links { gap: 6px; margin-top: 6px; }
+:root[data-ui="soft"] .at-links .btn.link.small.pr-link { margin: 0; min-height: 28px; padding: 0 11px; font-size: 12.5px; font-weight: 600; }
+:root[data-ui="soft"] .attend .at-side { gap: 8px; }
+:root[data-ui="soft"] .attend .at-side .vote-btn, :root[data-ui="soft"] .attend .at-side .abs-btn { min-height: 28px; padding: 2px 12px; font-size: 13px; }
+:root[data-ui="soft"] .attend .at-side .chip { min-height: 28px; display: inline-flex; align-items: center; }
+:root[data-ui="soft"] .attend .at-side button.chip-btn.ok { padding: 0 11px; border-radius: 999px; font-size: 12.5px; font-weight: 600; background: color-mix(in srgb, var(--good) 12%, var(--surface)); color: var(--good); }
 </style>
 </head>
 <body>
@@ -2761,6 +2769,6 @@ i.dot.k-party { background: var(--blue); }
 <script src="js/money.js?v=10"></script>
 <script src="js/notion.js?v=2"></script>
 <script src="js/jpmap.js?v=1"></script>
-<script src="js/app.js?v=568"></script>
+<script src="js/app.js?v=569"></script>
 </body>
 </html>
