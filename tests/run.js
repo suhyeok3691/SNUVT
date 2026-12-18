@@ -2469,6 +2469,9 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     // 카카오톡 등 앱 안 브라우저(2026-12-18): 창 버튼 = 브라우저로 열기, 바깥으로 못 여는 곳(아이폰 다른 앱)은 홈 한 줄
     await p.evaluate(async () => { nudge.st = "inapp"; await pushNudge(); });
     assert.deepStrictEqual(await p.$$eval("#pushGate button", l => l.map(x => [x.textContent, x.dataset.act])), [["브라우저로 열기", "pushext"]]);
+    // 삼성 인터넷 등에서 허락 · 등록이 막히면 창 버튼 = Chrome으로 열기
+    await p.evaluate(async () => { nudge.st = "chrome"; await pushNudge(); });
+    assert.deepStrictEqual(await p.$$eval("#pushGate button", l => l.map(x => [x.textContent, x.dataset.act])), [["Chrome으로 열기", "pushchrome"]]);
     await p.evaluate(async () => { nudge.st = "inappx"; await pushNudge(); });
     assert.strictEqual(await p.$("#pushGate"), null);
     assert.match(await a.text("#pushNudge"), /Safari로 열기/);
