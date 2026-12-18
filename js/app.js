@@ -2091,10 +2091,10 @@ function calHtml(me, home) {
   }
   let detail = "";
   if (sel) {
-    const i = infoOn(sel), k = CAL_KIND(i, sel), items = upcoming(sel, 1), pts = partyOn(sel), pt = pts.length ? `<ul class="attend cal-party">${pts.map(e => `<li><div class="at-when"><span class="small muted"><i class="dot k-party"></i>${esc(e.name)}${evTime(e) ? ` · ${evTime(e)}` : ""}</span><span class="at-links">${cmtBtn("event", e.id, sel)}</span></div><div class="at-side">${me && !me.military && frIn(e, me.id) ? voteBtn("event", e.id, vCur(evVotesOf("event", e.id)[me.id])) : `<button type="button" class="btn link small" data-act="voteopen" data-type="event" data-id="${esc(e.id)}">›</button>`}</div></li>`).join("")}</ul>` : "";
+    const i = infoOn(sel), k = CAL_KIND(i, sel), items = upcoming(sel, 1), pts = partyOn(sel), pt = pts.length ? `<ul class="attend cal-party">${pts.map(e => `<li><div class="at-when"><span class="small muted"><i class="dot k-party"></i>${esc(e.name)}${evTime(e) ? ` · ${evTime(e)}` : ""}</span><span class="at-links">${cmtBtn("event", e.id, sel)}</span></div><div class="at-side">${vtChips("event", e.id)}${me && !me.military && frIn(e, me.id) ? voteBtn("event", e.id, vCur(evVotesOf("event", e.id)[me.id])) : ""}</div></li>`).join("")}</ul>` : "";
     const line = k === "match" ? esc((i.event && i.event.name) || "대회") + (i.days > 1 ? ` · ${i.dayNo}/${i.days}일째` : "") + (evTime(i.event) ? ` · ${evTime(i.event)}` : "") : k === "try" ? "트라이아웃" : k === "off" ? `훈련 없음${i.teamOffNote ? " · " + esc(i.teamOffNote) : ""}` : "";
     detail = i.cup ? `<div class="cal-detail"><b>${longDate(parseD(sel))}</b>${cupDayHtml(i.cup, sel)}${items.length ? attendRows(items, me) : ""}</div>`
-      : `<div class="cal-detail"><b>${longDate(parseD(sel))}${holidayOn(sel) && k !== "off" ? ` <span class="hol-name">${esc(holidayOn(sel))}</span>` : ""}</b>${line ? `<span class="small"><i class="dot k-${k}"></i>${line}</span>` : ""}${pt}
+      : `<div class="cal-detail"><b>${longDate(parseD(sel))}${holidayOn(sel) && k !== "off" ? ` <span class="hol-name">${esc(holidayOn(sel))}</span>` : ""}</b>${line ? (k === "match" && i.event && i.event.id ? `<ul class="attend cal-party"><li><div class="at-when"><span class="small"><i class="dot k-match"></i>${line}</span></div><div class="at-side">${seeVotes("event", i.event.id) ? vtChips("event", i.event.id) : ""}${me && !me.military && frIn(i.event, me.id) ? voteBtn("event", i.event.id, vCur(evVotesOf("event", i.event.id)[me.id])) : ""}</div></li></ul>` : `<span class="small"><i class="dot k-${k}"></i>${line}</span>`) : ""}${pt}
       ${items.length ? attendRows(items, me) : line || pt ? "" : `<span class="small muted">일정 없음</span>`}</div>`;
   }
   const prev = new Date(y, m - 2, 1), next = new Date(y, m, 1), ymOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -2407,11 +2407,11 @@ function upcomingAll(from, n, me, raw) {
   const row = (d, k, label, sub, side, more) => `<li><div class="at-when"><b>${longDate(parseD(d))}</b><span class="small"><i class="dot k-${k}"></i>${esc(label)}${sub ? ` <span class="muted">${esc(sub)}</span>` : ""}</span>${more || ""}</div><div class="at-side">${side || ""}</div></li>`;
   for (const e of normEvents(events())) if (e.id && ["major", "minor", "tryout"].includes(e.kind) && e.end >= from && e.start <= to) {
     const d = e.dates ? evNext(e, from) : e.start >= from ? e.start : from, v = me && evVotesOf("event", e.id)[me.id], vote = e.kind !== "tryout" && me && !me.military && frIn(e, me.id);
-    out.push({ d, o: 0, html: row(d, e.kind === "tryout" ? "try" : "match", e.name, [evWhen(e, () => ""), evTime(e), e.region].filter(Boolean).join(" · "), vote ? voteBtn("event", e.id, vCur(v)) : "") });
+    out.push({ d, o: 0, html: row(d, e.kind === "tryout" ? "try" : "match", e.name, [evWhen(e, () => ""), evTime(e), e.region].filter(Boolean).join(" · "), (e.kind !== "tryout" && seeVotes("event", e.id) ? vtChips("event", e.id) : "") + (vote ? voteBtn("event", e.id, vCur(v)) : "")) });
   }
   for (const e of normEvents(events())) if (e.id && e.kind === "party" && e.end >= from && e.start <= to) {
     const d = e.start >= from ? e.start : from, v = me && evVotesOf("event", e.id)[me.id], vote = me && !me.military && frIn(e, me.id);
-    out.push({ d, o: 0, html: row(d, "party", e.name, [evWhen(e, () => ""), evTime(e)].filter(Boolean).join(" · "), vote ? voteBtn("event", e.id, vCur(v)) : `<button type="button" class="btn link small" data-act="voteopen" data-type="event" data-id="${esc(e.id)}">›</button>`, voteCnt("event", e.id)) });
+    out.push({ d, o: 0, html: row(d, "party", e.name, [evWhen(e, () => ""), evTime(e)].filter(Boolean).join(" · "), vtChips("event", e.id) + (vote ? voteBtn("event", e.id, vCur(v)) : "")) });
   }
   for (const c of state.cups || []) for (const d of cupDays(c)) if (d >= from && d <= to) {
     const ms = c.matches.filter(m => m.date === d), r = myRefs(c).find(x => x.m.date === d);
@@ -2452,8 +2452,8 @@ function attendLi({ date, i, open, guest }, me) {
     if (i.slot === "friendly" && i.friendly && i.friendly.id) {
       const fid = i.friendly.id, vs = evVotesOf("friendly", fid), ps = votersOf("friendly", fid), mineIn = me && frIn(i.friendly, me.id);
       const yes = ps.filter(p => vs[p.id] && vs[p.id].going), no = ps.filter(p => vs[p.id] && !vs[p.id].going), mine = me ? vs[me.id] : null;
-      return `<li>${when}<div class="at-side">${i.friendly.to ? `<span class="chip">지정 ${i.friendly.to.length}명</span>` : ""}${seeVotes() ? `<span class="small muted">참 ${yes.length} · 불참 ${no.length}</span>` : ""}${mineIn && date >= t ? voteBtn("friendly", fid, vCur(mine)) : me && !mineIn ? `<span class="small muted">대상 아님</span>` : ""}</div>
-        ${partNames(yes.filter(p => vs[p.id].mode).map(p => [p, vs[p.id]]))}${!no.length ? "" : can("attend") ? `<ul class="at-list">${no.map(p => `<li><b>${esc(p.name)}</b> <span class="small">${esc(ABS_REASONS[vs[p.id].reason] || "")}${vs[p.id].note ? ` · ${esc(vs[p.id].note)}` : ""}</span></li>`).join("")}</ul>` : absNames(no)}</li>`;
+      return `<li>${when}<div class="at-side">${seeVotes() ? vtChips("friendly", fid) : i.friendly.to ? `<span class="chip">지정 ${i.friendly.to.length}명</span>` : ""}${mineIn && date >= t ? voteBtn("friendly", fid, vCur(mine)) : me && !mineIn ? `<span class="small muted">대상 아님</span>` : ""}</div>
+        ${seeVotes() ? "" : partNames(yes.filter(p => vs[p.id].mode).map(p => [p, vs[p.id]])) + absNames(no)}</li>`; // 명단은 '참석 N'을 누르면(투표 창)
     }
     if (can("attend")) {
       const abs = sortedPlayers().map(p => [p, absOf(p.id, date)]).filter(([, a]) => a), n = sortedPlayers().filter(p => !p.military && tvGo(p, date)).length, nn = tvNone(sortedPlayers().filter(p => !p.military), date);
@@ -3116,11 +3116,10 @@ function voteItems() {
 // 참·불참 숫자·명단은 일정·출석 담당과 관리자만 바로 보고, 일반 부원은 투표 창을 열어야 보임
 // 팀 행사는 부원 모두 숫자 · 명단 봄(2026-12-17)
 const seeVotes = (kind, id) => can("schedule") || can("attend") || isParty(kind, id);
-// 참 · 늦참 · 조퇴 · 불참 · 미응답 숫자(누르면 투표 창 명단)
-function voteCnt(kind, id) {
-  const vs = evVotesOf(kind, id), ps = votersOf(kind, id), c = { go: 0, late: 0, early: 0, no: 0, none: 0 };
-  for (const p of ps) { const v = vs[p.id]; c[!v ? "none" : !v.going ? "no" : PART[v.mode] ? v.mode : "go"]++; }
-  return `<button type="button" class="ev-cnt vc-sm" data-act="voteopen" data-type="${kind}" data-id="${esc(id)}"><span class="c-go">참 ${c.go}</span>${c.late ? `<span class="c-part">늦참 ${c.late}</span>` : ""}${c.early ? `<span class="c-part">조퇴 ${c.early}</span>` : ""}<span class="c-no">불참 ${c.no}</span><span class="muted">미응답 ${c.none}</span></button>`;
+// 교류전 · 대회 · 팀 행사 줄: '참석 N'(누르면 투표 창 명단) · 불참 · 미응답 칩 — 정규 · 자율 훈련 줄과 같은 모양
+function vtChips(kind, id) {
+  const vs = evVotesOf(kind, id), ps = votersOf(kind, id), go = ps.filter(p => vs[p.id] && vs[p.id].going).length, no = ps.filter(p => vs[p.id] && !vs[p.id].going).length, nn = ps.length - go - no;
+  return `<button type="button" class="chip ok chip-btn" data-act="voteopen" data-type="${kind}" data-id="${esc(id)}">참석 ${go}</button>${no ? `<span class="chip warn">불참 ${no}</span>` : ""}${nn ? `<span class="chip">미응답 ${nn}</span>` : ""}`;
 }
 function voteBox(kind, id) {
   const vs = evVotesOf(kind, id), ps = votersOf(kind, id), mine = state.myPid ? vs[state.myPid] : null, f = vTgt(kind, id);

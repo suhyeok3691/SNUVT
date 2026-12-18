@@ -69,9 +69,10 @@ const SUITES = {
         state.dirty = false; await loadAll(); });
       await a.go("season"); await p.waitForTimeout(600);
       assert.match(await a.text(".sched-list"), /다가오는 일정 2주/);
-      assert.strictEqual(await a.text('.sched-list .vc-sm[data-id="e8"]'), "참 5 늦참 1 불참 1 미응답 5");
+      assert.strictEqual(await a.text('.sched-list .chip-btn[data-act="voteopen"][data-id="e8"]'), "참석 6");
+      assert.match(await p.$eval('.sched-list .chip-btn[data-id="e8"]', e => e.parentElement.textContent), /참석 6불참 1미응답 5/);
       if (dir) await p.screenshot({ path: `${dir}/${process.env.TAG || "now"}-season-${tag}.png`, fullPage: true });
-      await p.click('.sched-list .vc-sm[data-id="e8"]'); await p.waitForTimeout(400);
+      await p.click('.sched-list .chip-btn[data-id="e8"]'); await p.waitForTimeout(400);
       assert.deepStrictEqual(await p.$$eval("#voteForm .who-g > b", l => l.map(x => x.textContent)), ["참 5", "늦참 1", "불참 1", "미응답 5"]);
       assert.match(await a.text("#voteForm .who-g:nth-child(2)"), /윤시우 19:00 도착/);
       if (dir) await p.screenshot({ path: `${dir}/${process.env.TAG || "now"}-sheet-${tag}.png` });
@@ -452,6 +453,11 @@ const SUITES = {
     clean(a); await a.ctx.close();
     const c = await openApp(b, "coach"), q = c.page;
     await c.go("home"); assert.match(await c.text(".home-votes .nt-vote"), /연세대/);
+    // 교류전 줄도 정규 · 자율 훈련처럼 '참석 N' 칩 → 누르면 투표 창 명단
+    await c.go("season"); await q.evaluate(() => { state.evVotes = { "friendly:f1": { p1: { going: true } } }; state.dirty = false; render(); }); await q.waitForTimeout(200);
+    assert.strictEqual(await c.text('.sched-list .chip-btn[data-type="friendly"][data-id="f1"]'), "참석 1");
+    await q.click('.sched-list .chip-btn[data-type="friendly"][data-id="f1"]'); await q.waitForTimeout(300);
+    assert.match(await c.text("#voteForm"), /최수혁/); await q.click('#voteForm [data-cf="0"]'); await q.waitForTimeout(100);
     await q.evaluate(() => openForm("friendly")); await q.waitForTimeout(300);
     await q.check('input[name="fr-to"][value="pick"]');
     assert.ok(await q.isVisible("#fr-to-list"));
@@ -3214,7 +3220,7 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
         db.events.push({ id: "e8", name: "크리스마스배", kind: "party", start_date: "2026-11-06", end_date: "2026-11-06", start_time: "18:00", end_time: "20:00" });
         state.dirty = false; await loadAll(); state.practice["2026-11-04"] = { title: "리시브", blocks: [], published: true }; });
       await a.go("home"); await p.waitForTimeout(400);
-      for (const d of ["2026-11-04", "2026-11-06", "2026-11-08"]) {
+      for (const d of ["2026-11-04", "2026-11-06", "2026-11-07", "2026-11-08"]) {
         await p.click(`.home-cal [data-d="${d}"]`); await p.waitForTimeout(300);
         await (await p.$(".home-cal")).screenshot({ path: `${dir}/${process.env.TAG || "now"}-${d.slice(5)}-${tag}.png` });
       }
