@@ -1348,7 +1348,7 @@ function jpYosenPref(l, tourn, yr, g) {
   const J = jp(), byP = {}; for (const v of l) { const k = jpVidPref(v) || "?"; (byP[k] = byP[k] || []).push(v); }
   // 현 대회 결과가 없는 현은 그해 전국 대진에 나온 학교(= 현 대표)로 채움 (2026-12-18)
   const res0 = yr > 0 ? (J.prefTop || []).filter(r => r.tourn === tourn && r.year === yr && r.gender === g) : [], won = new Set(res0.filter(r => r.place === 1).map(r => r.pref));
-  const res = [...res0, ...(yr > 0 ? (J.natReps || []).filter(r => r.tourn === tourn && r.year === yr && r.gender === g && !won.has(r.pref)).map(r => ({ pref: r.pref, name: r.name, place: 1, sid: r.school_id && jpSchool(r.school_id) ? r.school_id : (jpFindSchool(r.name, r.pref, g) || {}).id })) : [])];
+  const res = [...res0, ...(yr > 0 ? (J.natReps || []).filter(r => r.tourn === tourn && r.year === yr && r.gender === g && !won.has(r.pref)).map(r => ({ pref: r.pref, name: r.name, place: 1, sid: r.school_id && jpSchool(r.school_id) ? r.school_id : (jpFindSchool(r.name, r.pref, g) || {}).id })).filter((r, i, l) => l.findIndex(x => x.pref === r.pref && (r.sid ? x.sid === r.sid : x.name === r.name)) === i) : [])];
   const prefs = Object.keys(JP_PREF).filter(k => byP[k] || res.some(r => r.pref === k));
   const sel = J.ypref && (prefs.includes(J.ypref) || (J.ypref === "?" && byP["?"])) ? J.ypref : null;
   // 결과 학교 이름: 학교 사전과 맞춘 것(jpLinkPref)은 한글 이름, 아니면 제목 바꾸기 규칙

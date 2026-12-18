@@ -4312,3 +4312,61 @@ insert into public.jp_draw (tourn, gender, year, slot, seq, name, pref, src) sel
 (25,1,'聖隷クリストファー','静岡'),(26,1,'高川学園','山口'),(26,2,'日本航空','山梨'),(27,1,'上越総合技術','新潟'),(27,2,'一関修紅','岩手'),(28,1,'大村工','長崎'),
 (29,1,'埼玉栄','埼玉'),(29,2,'高知','高知'),(30,1,'相馬','福島'),(30,2,'松江工','島根'),(31,1,'習志野','千葉'),(31,2,'美里工','沖縄'),(32,1,'東山','京都')
 ) v(slot, seq, name, pref) on conflict do nothing;
+
+-- 2026-12-18 옛날 연도 전국 대회 현 대표(위키백과 출장교 목록: 하루코 2011~2020 · 인터하이 2014~2017) → jp_nat_reps 에 합침
+-- 데이터: supabase/data/jp_reps.txt (tools/jp-reps-gen.py), DB 가 net.http_get 으로 raw.githubusercontent(커밋 고정)에서 읽어 넣음
+create table if not exists public.jp_reps (
+  tourn text not null check (tourn in ('haruko','ih')),
+  gender text not null check (gender in ('m','w')),
+  year smallint not null,
+  pref text not null,
+  name text not null,
+  wiki text,
+  src text,
+  primary key (tourn, gender, year, pref, name)
+);
+alter table public.jp_reps enable row level security;
+create policy "members read" on public.jp_reps for select using (private.is_member());
+grant select on public.jp_reps to authenticated;
+-- 넣기: select net.http_get('https://raw.githubusercontent.com/suhyeok3691/SNUVT/fa15790aa38a1c5a89456ccd87102ff189dd459d/supabase/data/jp_reps.txt');
+--   응답(net._http_response.content)을 줄로 나눠 '#tourn,gender,year' 머리 아래 'pref|name|wiki' 줄을 insert
+
+-- 인터하이 정식 이름(○○県立…高等学校) → 줄인 이름(…工 · 市立船橋 · 日大山形)
+create or replace function private.jp_short(n text) returns text language sql immutable set search_path to '' as $$
+  select replace(replace(replace(replace(replace(replace(replace(replace(
+    regexp_replace(regexp_replace(regexp_replace(n, '^(.{1,4})市立\1', '市立\1'), '^(北海道|.{1,3}?[都府県])?(立|.{1,4}?市立|.{1,4}?町立|私立)(?=.)', ''), '(中学校・)?高等学校$|中学高等学校$|高校$', ''),
+    '日本大学', '日大'), '工業大学', '工大'), '大学附属', '大附'), '大学付属', '大付'), '工業', '工'), '商業', '商'), '大学', '大'), '中学校・', '')
+$$;
+
+-- jp_nat_reps: 뷰가 7초 걸려(jp_sid 줄마다) → 뷰는 private.jp_nat_reps_v 로 옮기고 public.jp_nat_reps 는 materialized view(매일 jp_rank_refresh 때 새로 고침)
+create or replace view public.jp_nat_reps with (security_invoker = true) as
+ WITH s AS (
+         SELECT tourn, year, gender, regexp_replace(a_name, '^\d{1,2}:\d{2}\s*', '') AS n, a_pref AS p FROM public.jp_matches WHERE tourn = ANY (ARRAY['haruko','ih'])
+        UNION
+         SELECT tourn, year, gender, regexp_replace(b_name, '^\d{1,2}:\d{2}\s*', ''), b_pref FROM public.jp_matches WHERE tourn = ANY (ARRAY['haruko','ih'])
+        UNION
+         SELECT tourn, year, gender, name, pref FROM public.jp_draw
+        ), x AS (
+         SELECT DISTINCT s.tourn, s.year, s.gender, s.n, s.p, private.jp_sid(s.n, s.p, s.gender) AS sid
+           FROM s WHERE s.n !~ '/' AND s.n <> ''
+        UNION ALL
+         SELECT r.tourn, r.year, r.gender, case when r.tourn = 'ih' then private.jp_short(r.name) else r.name end, r.pref,
+           coalesce(private.jp_sid(r.name, r.pref, r.gender), private.jp_sid(private.jp_short(r.name), r.pref, r.gender),
+             (select sc.id from public.jp_schools sc where sc.wiki in (r.wiki, r.name) and sc.gender in (r.gender, 'mw') limit 1),
+             (select private.jp_sid(h.name, h.pref, h.gender) from public.jp_reps h where h.tourn = 'haruko' and coalesce(h.wiki, h.name) = coalesce(r.wiki, r.name) and h.gender = r.gender limit 1))
+           FROM public.jp_reps r
+          WHERE NOT EXISTS (SELECT 1 FROM public.jp_matches m WHERE m.tourn = r.tourn AND m.year = r.year AND m.gender = r.gender AND m.rnd = 'R1')
+        )
+ SELECT x.tourn, x.year, x.gender, COALESCE(x.p, sc.pref) AS pref, x.n AS name, x.sid AS school_id
+   FROM x LEFT JOIN public.jp_schools sc ON sc.id = x.sid
+  WHERE COALESCE(x.p, sc.pref) IS NOT NULL;
+alter view public.jp_nat_reps rename to jp_nat_reps_v;
+alter view public.jp_nat_reps_v set schema private;
+create materialized view public.jp_nat_reps as select * from private.jp_nat_reps_v;
+create index on public.jp_nat_reps (tourn, year, gender, pref);
+revoke all on public.jp_nat_reps from anon, public;
+grant select on public.jp_nat_reps to authenticated;
+create or replace function private.jp_rank_refresh() returns void language sql security definer set search_path to '' as $$
+  refresh materialized view concurrently public.jp_rank;
+  refresh materialized view public.jp_nat_reps;
+$$;

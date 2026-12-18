@@ -136,7 +136,7 @@ CLAUDE.md               Claude Code 작업 규칙 (말투 · 고칠 때 순서 �
 | 영상 | `videos` | 팀 영상 재생목록 (유튜브 주소는 DB에만, 연도 `year` · 남녀부 함께 `both_teams`, 6-0절) |
 | 일본 고교 | `jp_sources` · `jp_schools` · `jp_videos` | 모으는 채널 / 학교 사전 / 모은 영상과 태그 |
 | | `jp_results` · `jp_matches` | 역대 우승·준우승·4강 / 전국대회 대진 |
-| | `jp_draw` · 뷰 `jp_nat_reps` | 전국 대진표 자리(slot 1~32 = 2회전 자리, 같은 slot 두 학교 = 1회전, 손으로 넣음) / 전국 대진에 나온 학교 = 현 대표 |
+| | `jp_draw` · `jp_reps` · `jp_nat_reps` (materialized view) | 전국 대진표 자리(slot 1~32 = 2회전 자리, 같은 slot 두 학교 = 1회전, 손으로 넣음) / 옛날 연도 전국 대회 현 대표(위키백과 출장교 목록: 하루코 2011~2020 · 인터하이 2014~2017, `supabase/data/jp_reps.txt` ← `tools/jp-reps-gen.py`, 1회전 대진이 있는 해는 안 씀, 인터하이 정식 이름은 `private.jp_short`로 줄임) / 전국 대진 학교 + `jp_reps` = 현 대표(뷰 `private.jp_nat_reps_v`가 7초 걸려 매일 `jp_rank_refresh` 때 새로 고침). 같은 현 같은 학교가 두 줄이면 화면에서 하나로 |
 | | `jp_pref_matches` · 뷰 `jp_pref_top` | 현 대회(하루코·인터하이·지역대회 현 예선) 결과 / 그중 4강 이상 |
 | | `jp_block_matches` · 뷰 `jp_block_top` | 지역 대회(동북·관동·북신에츠·도카이·긴키·주고쿠·시코쿠·규슈) 결과 / 4강 이상 |
 | | `jp_roster` · `jp_stars` | 하루코 출전 명단(번호·이름·학년·키, 출신 중학교는 안 받음) / 대표·수상 선수(손으로 모음) |
