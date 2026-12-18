@@ -895,11 +895,16 @@ function jpIdb() { return new Promise((ok, no) => { try { const r = indexedDB.op
 async function jpCacheGet() { try { const db = await jpIdb(); return await new Promise(ok => { const q = db.transaction("kv").objectStore("kv").get(JP_CACHE); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); }); } catch (e) { return null; } }
 async function jpCacheDel() { try { const db = await jpIdb(); db.transaction("kv", "readwrite").objectStore("kv").delete(JP_CACHE); } catch (e) { /* 없음 */ } }
 async function jpCacheSet(d) { try { const db = await jpIdb(); db.transaction("kv", "readwrite").objectStore("kv").put(d, JP_CACHE); } catch (e) { /* 저장 못 해도 이번엔 보임 */ } }
+// 서버는 한 번에 1000줄까지만 줌 → 1000줄씩 이어 받기 (jp_pref_top 2천 줄이 잘려 현 우승 학교가 빠졌음, 2026-12-18)
+async function jpAll(mk) {
+  let out = [];
+  for (let i = 0; ; i += 1000) { const r = await mk().range(i, i + 999); if (r.error) return out.length ? { data: out } : r; out = out.concat(r.data || []); if (!r.data || r.data.length < 1000) return { data: out }; }
+}
 async function jpFetch() {
-  const [s, src, res, pt, rk, st, mt, bt, vp] = await Promise.all([sb.from("jp_schools").select("*"), sb.from("jp_sources").select("id,kind,ref,label,role,full_done,synced_at,off_at"), sb.from("jp_results").select("tourn,gender,year,place,school_id,name_ja"), sb.from("jp_pref_top").select("pref,gender,tourn,year,name,place"), sb.from("jp_rank").select("school_id,gender,pts,rk,best_tourn,best_year,best_lvl,hist"), sb.from("jp_stars").select("school_id,gender,name,name_ko,roman,pos,team_pos,height,senior_year,tags"), sb.from("jp_matches").select("tourn,gender,year,rnd,a_name,a_pref,b_name,b_pref,a_sets,b_sets").in("rnd", ["F", "SF", "3rd", "QF"]), sb.from("jp_block_top").select("region,kind,year,gender,name,pref,place,school_id"), sb.rpc("jp_videos_pack")]);
+  const [s, src, res, pt, rk, st, mt, bt, vp] = await Promise.all([jpAll(() => sb.from("jp_schools").select("*").order("id")), sb.from("jp_sources").select("id,kind,ref,label,role,full_done,synced_at,off_at"), sb.from("jp_results").select("tourn,gender,year,place,school_id,name_ja"), jpAll(() => sb.from("jp_pref_top").select("pref,gender,tourn,year,name,place").order("tourn").order("year").order("gender").order("pref").order("place").order("name")), sb.from("jp_rank").select("school_id,gender,pts,rk,best_tourn,best_year,best_lvl,hist"), sb.from("jp_stars").select("school_id,gender,name,name_ko,roman,pos,team_pos,height,senior_year,tags"), sb.from("jp_matches").select("tourn,gender,year,rnd,a_name,a_pref,b_name,b_pref,a_sets,b_sets").in("rnd", ["F", "SF", "3rd", "QF"]), sb.from("jp_block_top").select("region,kind,year,gender,name,pref,place,school_id"), sb.rpc("jp_videos_pack")]);
   for (const r of [s, vp]) if (r.error) throw r.error;
   // 전국 대진표(jp_draw) · 현 대표(jp_nat_reps, 전국 대진에 나온 학교) · 대진표 해의 경기 결과 (2026-12-18)
-  const [dr, nr] = await Promise.all([sb.from("jp_draw").select("tourn,gender,year,slot,seq,name,pref").order("slot").order("seq"), sb.from("jp_nat_reps").select("tourn,year,gender,pref,name,school_id").limit(5000)]);
+  const [dr, nr] = await Promise.all([sb.from("jp_draw").select("tourn,gender,year,slot,seq,name,pref").order("slot").order("seq"), jpAll(() => sb.from("jp_nat_reps").select("tourn,year,gender,pref,name,school_id").order("tourn").order("year").order("gender").order("pref").order("name"))]);
   const dys = [...new Set((dr.data || []).map(x => x.year))];
   const dm = dys.length ? await sb.from("jp_matches").select("tourn,gender,year,rnd,a_name,b_name,a_sets,b_sets").in("year", dys).in("rnd", ["R1", "R2", "R3"]) : { data: [] };
   return { at: Date.now(), schools: s.data || [], sources: src.data || [], results: res.data || [], prefTop: pt.data || [], rank: rk.data || [], stars: st.data || [], top: mt.data || [], blockTop: bt.data || [], vids: vp.data || [], draw: dr.data || [], natReps: nr.data || [], drawM: dm.data || [] };
@@ -1048,6 +1053,8 @@ const JP_RECENT = 2019; // 학교 페이지: 이 해부터는 연도별로, 그 
 // 고교 랭킹 (jp_rank): 전국대회에서 간 곳(16강·8강 포함) + 현 대회 4강 이상, 최근 결과일수록 크게
 const JP_LVL = { 7: "우승", 6: "준우승", 5: "4강", 4: "8강", 3: "16강", 2: "32강", 1: "출전", 0: "출전" };
 const jpRank = (id, g) => (jp().rank || {})[id + "|" + g] || null;
+// 그 현에서 가장 높은 랭킹 (없으면 1e4)
+const jpPrefBest = pf => { const J = jp(); return Math.min(1e4, ...J.schools.filter(s => s.pref === pf && jpGenderOk(J.g, s.gender)).map(s => (jpRank(s.id, J.g) || {}).rk || 1e4)); };
 // 국민스포츠대회는 현 선발팀이라 랭킹 점수에는 안 넣고 기록에만 (현 대표) 로 표시
 const jpLvlTxt = (t, y, l) => `${JP_TOURN[t]}${t === "kokutai" ? "(현 대표)" : ""} ${y} ${JP_LVL[l]}`;
 // 선수: 학년도는 4월에 바뀜. jp_stars = 대표·수상 선수(손으로 모음), jp_roster = 하루코 출전 명단(학교를 열 때 불러옴)
@@ -1140,7 +1147,8 @@ function jpMapHtml(info, reg, mode) {
     const tx = M.w / 2 - sc * (bb[0] + bb[2]) / 2, ty = M.h / 2 - sc * (bb[1] + bb[3]) / 2;
     tf = `translate(${tx.toFixed(1)}px, ${ty.toFixed(1)}px) scale(${sc.toFixed(3)})`;
   }
-  const lv = k => { const n = I[k].n; if (!n) return I[k].has ? 1 : 0; const r = Math.sqrt(n / max); return r > .6 ? 3 : r > .3 ? 2 : 1; };
+  // 진하기 = 그 현 학교의 고교 랭킹(주목 팀): 8위 안 3 · 32위 안 2 · 랭킹 있음 1 (2026-12-18, 영상 수 기준에서 바꿈)
+  const lv = k => { const r = jpPrefBest(k); return r <= 8 ? 3 : r <= 32 ? 2 : r < 1e4 ? 1 : 0; };
   const paths = keys.map(k => { const inR = reg == null || JP_PREF[k][1] === reg, live = reg == null ? true : inR && (I[k].n || I[k].has);
     return `<path class="jm-p l${lv(k)}${inR ? "" : " dim"}${live ? " on" : ""}" d="${M.p[k]}"${live ? ` data-act="jpmap" data-k="${mode}" data-v="${k}"` : ""}><title>${JP_PREF[k][0]}${I[k].n ? ` ${I[k].n}` : ""}</title></path>`; }).join("");
   const labels = reg == null ? "" : keys.filter(k => JP_PREF[k][1] === reg).map(k => { const [x, y] = M.c[k], fs = 21 / sc;

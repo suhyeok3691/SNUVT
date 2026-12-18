@@ -921,7 +921,9 @@ const SUITES = {
     // 지도: 현을 누르면 그 지역으로 확대(목록도 그 지역만) → 한 번 더 누르면 현 화면 → 뒤로 오면 확대 그대로 · ‹ 전국
     const tapMap = k => p.evaluate(k => document.querySelector(`.jp-map path[data-v="${k}"]`).dispatchEvent(new MouseEvent("click", { bubbles: true })), k);
     assert.strictEqual(await p.$$eval(".jp-map path", l => l.length), 47, "47개 현");
-    assert.ok(await p.$('.jp-map path.l3[data-v="大阪"]'), "영상 있는 현 진하게");
+    await p.evaluate(() => { const J = jp(); J.rank["seifu|m"] = { school_id: "seifu", gender: "m", rk: 3, pts: 50 }; state.dirty = false; render(); }); await p.waitForTimeout(150);
+    assert.ok(await p.$('.jp-map path.l3[data-v="大阪"]'), "랭킹 8위 안 학교 있는 현 진하게");
+    assert.strictEqual(await p.$('.jp-map path.l3[data-v="鹿児島"]'), null, "영상만 있는 현은 진하게 X");
     await tapMap("大阪"); await p.waitForTimeout(300);
     assert.match(await a.text(".jm-rn"), /긴키/); assert.match(await a.text(".jp-map"), /오사카/, "확대하면 현 이름");
     assert.strictEqual(await p.$('[data-act="jpypref"][data-v="熊本"]'), null, "목록도 그 지역만");
