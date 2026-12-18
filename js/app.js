@@ -1068,7 +1068,7 @@ function jpQualified(tourn, yr, g) {
 }
 function jpContenders(pf, tourn, yr, g, q) {
   const J = jp(), out = new Map(); if (q === undefined) q = jpQualified(tourn, yr, g);
-  if (tourn && yr > 0) for (const d of (J.draw || []).filter(d => d.tourn === tourn && d.year === yr && d.gender === g && d.pref === pf && d.src && JP_SEED4.includes(d.slot))) {
+  if (tourn && yr > 0) for (const d of (J.draw || []).filter(d => d.tourn === tourn && d.year === yr && d.gender === g && d.pref === pf && !d.auto && JP_SEED4.includes(d.slot))) {
     const s = jpFindSchool(d.name, pf, g), id = s ? s.id : "n:" + d.name;
     out.set(id, { id: s && s.id, name: d.name, seed: JP_SEED4.indexOf(d.slot) + 1, sc: 0.5 }); }
   for (const s of J.schools.filter(s => s.pref === pf && jpGenderOk(g, s.gender) && (!q || q.has(s.id)))) { const r = jpRank(s.id, g); if (r && r.rk <= 32 && !out.has(s.id)) out.set(s.id, { id: s.id, name: s.name_ja, rk: r.rk, sc: r.rk }); }
@@ -1335,7 +1335,7 @@ function jpDk(n, p, g) {
   return c.get(k);
 }
 // 지난 대회 대진표: 손으로 넣은 jp_draw 가 없는 해는 결승부터 거꾸로 경기 결과(jp_matches 1회전~결승)를 따라가 자리(slot)를 만듦 (2026-12-18)
-// 한 경기라도 빠지면(2회전 이상에서 상대를 못 찾으면) 그해는 만들지 않음. 1회전이 없는 자리 = 2회전부터(시드)
+// 한 경기라도 빠지면(2회전 이상에서 상대를 못 찾으면) 그해는 만들지 않음. 1회전이 없는 자리 = 2회전부터. 자리 순서는 공식 조합표가 아니라서 auto: true → 시드(강호)로 안 씀
 const JP_DRS = ["R1", "R2", "R3", "QF", "SF", "F"];
 function jpDeriveDraws(J) {
   const have = new Set((J.draw || []).map(r => `${r.tourn}|${r.year}|${r.gender}`)), grp = {};
@@ -1356,7 +1356,7 @@ function jpDeriveDraws(J) {
     const units = [], go = (nd, lv) => { if (lv === 0) units.push(nd); else { go(nd.kids[0], lv - 1); go(nd.kids[1], lv - 1); } };
     go(top, 5);
     const pf = x => x.p || ((jpFindSchool(x.n, null, g) || {}).pref) || "";
-    units.forEach((u, i) => (u.kids || [u]).forEach((x, j) => out.push({ tourn, year, gender: g, slot: i + 1, seq: j + 1, name: x.n, pref: pf(x) })));
+    units.forEach((u, i) => (u.kids || [u]).forEach((x, j) => out.push({ tourn, year, gender: g, slot: i + 1, seq: j + 1, name: x.n, pref: pf(x), auto: true })));
   }
   return out;
 }
