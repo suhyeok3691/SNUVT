@@ -68,7 +68,9 @@ const myStaff = () => (state.titles || []).filter(k => STAFF_PERMS[k]);
 // 화면 보기(viewAs): 관리자·주장은 모든 직책 화면으로 바꿔 볼 수 있고, 직책이 있으면 '내 직책(맡은 일 모두) ↔ 선수'
 const VIEW_LABEL = k => k === "player" ? "부원" : k === "mine" ? titlesKo(myStaff()) : TITLES[k] || k;
 function viewOptions() {
-  const o = state.coach ? Object.keys(TITLES) : myStaff().length ? ["mine"] : [];
+  // 주장(관리자 직책 없음)은 '관리자' 보기 없음 — 주장 화면이 맨 위
+  const capOnly = (state.titles || []).includes("captain") && !(state.titles || []).includes("admin");
+  const o = state.coach ? Object.keys(TITLES).filter(k => !(capOnly && k === "admin")) : myStaff().length ? ["mine"] : [];
   return [...o, "player"];
 }
 const can = perm => {

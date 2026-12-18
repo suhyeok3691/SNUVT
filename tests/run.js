@@ -3271,6 +3271,22 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
       await a.ctx.close();
     }
   },
+  // 화면 보기: 주장(관리자 직책 없음)은 '관리자' 보기 없음 · 관리자는 그대로
+  async capview(b) {
+    const a = await openApp(b, "coach"), p = a.page;
+    const r = await p.evaluate(() => {
+      state.titles = ["captain"]; const cap = viewOptions();
+      state.titles = ["admin"]; const adm = viewOptions();
+      state.titles = ["captain"]; const pick = pickView();
+      return { cap, adm, pick };
+    });
+    assert.ok(!r.cap.includes("admin") && r.cap.includes("captain") && r.cap.includes("vice") && r.cap.includes("player"), "주장 보기에 관리자 없음");
+    assert.ok(r.adm.includes("admin") && r.adm.includes("captain"), "관리자는 그대로");
+    assert.notStrictEqual(r.pick, "admin", "주장은 관리자 보기로 안 열림");
+    await p.evaluate(() => { state.titles = ["captain"]; openRolePick(); });
+    assert.doesNotMatch(await p.$eval(".role-list", e => e.textContent), /관리자/, "화면 보기 창에 관리자 없음");
+    clean(a); await a.ctx.close();
+  },
   // 포지션 여러 개: 주장(관리자)만 부원 고치기에서 정함 · 설정은 보기만 · 명단 칩
   async posmulti(b) {
     const a = await openApp(b, "player"), p = a.page;
