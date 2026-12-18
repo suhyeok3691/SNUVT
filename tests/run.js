@@ -953,7 +953,7 @@ const SUITES = {
     await a.go("jp"); await p.waitForTimeout(400);
     await p.evaluate(() => { const J = jp();
       const T = [[1, "清風", "大阪"], [2, "佐賀学園", "佐賀"], [2, "山形城北", "山形"], [3, "東洋", "東京"], [3, "高松工芸", "香川"], [4, "松本国際", "長野"], [5, "川崎橘", "神奈川"], [6, "東北", "宮城"], [7, "大分工", "大分"], [8, "工大福井", "福井"], [9, "鎮西", "熊本"], [10, "城東", "徳島"], [11, "昇陽", "大阪"], [12, "雄物川", "秋田"], [13, "土浦日大", "茨城"], [14, "近江", "滋賀"], [15, "東亜学園", "東京"], [16, "東山", "京都"]];
-      J.draw = T.map(([slot, name, pref], i) => ({ tourn: "haruko", gender: "m", year: 2027, slot, seq: i, name, pref }));
+      J.draw = T.map(([slot, name, pref], i) => ({ tourn: "haruko", gender: "m", year: 2027, slot, seq: i, name, pref, src: "manual" }));
       T.forEach(([, name, pref], i) => { if (!jpFindSchool(name, pref, "m")) J.schools.push({ id: "t" + i, name_ja: name, name_ko: "학교" + i, pref, gender: "m", aliases: [] }); });
       J.natReps = [{ tourn: "haruko", year: 2027, gender: "m", pref: "大阪", name: "清風", school_id: "seifu" }, { tourn: "haruko", year: 2027, gender: "m", pref: "熊本", name: "鎮西", school_id: "chinzei" }, { tourn: "haruko", year: 2027, gender: "m", pref: "熊本", name: "鎮西高", school_id: "chinzei" }, { tourn: "haruko", year: 2027, gender: "m", pref: "京都", name: "東山", school_id: null }];
       J.drawM = [{ tourn: "haruko", gender: "m", year: 2027, rnd: "R1", a_name: "佐賀学園", b_name: "山形城北", a_sets: 2, b_sets: 0 }, { tourn: "haruko", gender: "m", year: 2027, rnd: "R2", a_name: "清風", b_name: "佐賀学園", a_sets: 2, b_sets: 1 }];
