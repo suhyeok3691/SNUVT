@@ -958,7 +958,7 @@ const SUITES = {
       J.natReps = [{ tourn: "haruko", year: 2027, gender: "m", pref: "大阪", name: "清風", school_id: "seifu" }, { tourn: "haruko", year: 2027, gender: "m", pref: "熊本", name: "鎮西", school_id: "chinzei" }, { tourn: "haruko", year: 2027, gender: "m", pref: "熊本", name: "鎮西高", school_id: "chinzei" }, { tourn: "haruko", year: 2027, gender: "m", pref: "京都", name: "東山", school_id: null }];
       J.drawM = [{ tourn: "haruko", gender: "m", year: 2027, rnd: "R1", a_name: "佐賀学園", b_name: "山形城北", a_sets: 2, b_sets: 0 }, { tourn: "haruko", gender: "m", year: 2027, rnd: "R2", a_name: "清風", b_name: "佐賀学園", a_sets: 2, b_sets: 1 }];
       J.prefTop = [{ pref: "大阪", gender: "m", tourn: "haruko", year: 2027, name: "清風", place: 1 }]; jpLinkPref(J);
-      J.videos.push({ id: "y1", source: "search", title: "清風 vs 近江 | 大阪 決勝 | 春の高校バレー2027", year: 2027, tourn: "haruko", gender: "m", rnd: "yosen:F", schools: ["seifu"], ch: "t", len: "1:00:00" });
+      J.videos.push({ id: "y1", source: "search", title: "清風 vs 近江 | 大阪 決勝 | 春の高校バレー2027", year: 2027, tourn: "haruko", gender: "m", rnd: "yosen:F", schools: ["seifu"], ch: "t", len: "1:00:00" }, { id: "y9", source: "search", title: "A vs B | 滋賀 決勝 | 春の高校バレー2027", year: 2027, tourn: "haruko", gender: "m", rnd: "yosen:F", schools: [], ch: "t", len: "1:00:00" });
       J.tab = "tourn"; J.tourn = "haruko"; J.g = "m"; J.year = 0; J.stage = null; J.ypref = null; state.dirty = false; render(); });
     await p.waitForTimeout(200);
     assert.match(await a.text(".jp-stage .on"), /전국 대회/, "대진표 나오면 전국 먼저");
@@ -976,6 +976,12 @@ const SUITES = {
     assert.match(await a.text('[data-act="jpypref"][data-v="熊本"]'), /우승 ?학교10/, "현 결과 없으면 전국 대진 학교");
     assert.match(await a.text('[data-act="jpypref"][data-v="大阪"]'), /우승 ?세이후/, "현 결과 있으면 그대로");
     assert.ok(await p.$('[data-act="jpypref"][data-v="京都"]'), "대표만 있는 현도 줄");
+    // 우승 후보: 전국 1~4시드 현 = 지도 가장 진하게 · 지도에 개수 없음 · 지역 안에서 후보 현 먼저 · 현 화면 '후보 N시드'
+    assert.ok(await p.$('.jp-map path.l3[data-v="京都"]'), "시드 학교 현 진하게");
+    assert.strictEqual(await p.$(".jp-map .jm-n"), null, "지도에 개수 없음");
+    { const ord = await p.$$eval(".jp-pgrp", g => g.map(x => [...x.querySelectorAll("[data-v]")].map(b => b.dataset.v)).find(l => l.includes("京都"))); assert.ok(ord.indexOf("滋賀") > 0 && ord.indexOf("京都") < ord.indexOf("滋賀"), "후보 현 먼저 " + ord); }
+    await p.click('[data-act="jpypref"][data-v="京都"]'); await p.waitForTimeout(150);
+    { const t = await a.text(".jp-honor"); assert.match(t, /후보.*3시드/s, "현 화면 후보 · 시드 " + t); }
     clean(a); await a.ctx.close();
   },
   // 전국 대진표 사진(SHOTDIR 있을 때만): 하루코 2027 남자 52팀 실제 이름 · 휴대폰 · 웹

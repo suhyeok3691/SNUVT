@@ -1055,6 +1055,17 @@ const JP_LVL = { 7: "우승", 6: "준우승", 5: "4강", 4: "8강", 3: "16강", 
 const jpRank = (id, g) => (jp().rank || {})[id + "|" + g] || null;
 // 그 현에서 가장 높은 랭킹 (없으면 1e4)
 const jpPrefBest = pf => { const J = jp(); return Math.min(1e4, ...J.schools.filter(s => s.pref === pf && jpGenderOk(J.g, s.gender)).map(s => (jpRank(s.id, J.g) || {}).rk || 1e4)); };
+// 우승 후보 (2026-12-18): 그해 전국 대진표 1~4시드(현 결과와 상관없이 들어감) 먼저, 그다음 고교 랭킹 32위 안. 점수 = 시드 0.5 · 랭킹 순위
+const JP_SEED4 = [1, 32, 16, 17];
+function jpContenders(pf, tourn, yr, g) {
+  const J = jp(), out = new Map();
+  if (tourn && yr > 0) for (const d of (J.draw || []).filter(d => d.tourn === tourn && d.year === yr && d.gender === g && d.pref === pf && JP_SEED4.includes(d.slot))) {
+    const s = jpFindSchool(d.name, pf, g), id = s ? s.id : "n:" + d.name;
+    out.set(id, { id: s && s.id, name: d.name, seed: JP_SEED4.indexOf(d.slot) + 1, sc: 0.5 }); }
+  for (const s of J.schools.filter(s => s.pref === pf && jpGenderOk(g, s.gender))) { const r = jpRank(s.id, g); if (r && r.rk <= 32 && !out.has(s.id)) out.set(s.id, { id: s.id, name: s.name_ja, rk: r.rk, sc: r.rk }); }
+  return [...out.values()].sort((a, b) => a.sc - b.sc);
+}
+const jpPrefScore = (pf, tourn, yr, g) => { const c = jpContenders(pf, tourn, yr, g); return c.length ? c[0].sc : Math.min(1e4, jpPrefBest(pf) + 100); };
 // 국민스포츠대회는 현 선발팀이라 랭킹 점수에는 안 넣고 기록에만 (현 대표) 로 표시
 const jpLvlTxt = (t, y, l) => `${JP_TOURN[t]}${t === "kokutai" ? "(현 대표)" : ""} ${y} ${JP_LVL[l]}`;
 // 선수: 학년도는 4월에 바뀜. jp_stars = 대표·수상 선수(손으로 모음), jp_roster = 하루코 출전 명단(학교를 열 때 불러옴)
@@ -1147,12 +1158,12 @@ function jpMapHtml(info, reg, mode) {
     const tx = M.w / 2 - sc * (bb[0] + bb[2]) / 2, ty = M.h / 2 - sc * (bb[1] + bb[3]) / 2;
     tf = `translate(${tx.toFixed(1)}px, ${ty.toFixed(1)}px) scale(${sc.toFixed(3)})`;
   }
-  // 진하기 = 그 현 학교의 고교 랭킹(주목 팀): 8위 안 3 · 32위 안 2 · 랭킹 있음 1 (2026-12-18, 영상 수 기준에서 바꿈)
-  const lv = k => { const r = jpPrefBest(k); return r <= 8 ? 3 : r <= 32 ? 2 : r < 1e4 ? 1 : 0; };
+  // 진하기 = 우승 후보: 전국 1~4시드 · 랭킹 8위 안 3 · 32위 안 2 · 랭킹 있음 1 (2026-12-18, 영상 수 기준에서 바꿈, 지도에 개수 안 씀)
+  const lv = k => { const r = I[k].best != null ? I[k].best : jpPrefBest(k); return r <= 8 ? 3 : r <= 32 ? 2 : r < 1e4 ? 1 : 0; };
   const paths = keys.map(k => { const inR = reg == null || JP_PREF[k][1] === reg, live = reg == null ? true : inR && (I[k].n || I[k].has);
-    return `<path class="jm-p l${lv(k)}${inR ? "" : " dim"}${live ? " on" : ""}" d="${M.p[k]}"${live ? ` data-act="jpmap" data-k="${mode}" data-v="${k}"` : ""}><title>${JP_PREF[k][0]}${I[k].n ? ` ${I[k].n}` : ""}</title></path>`; }).join("");
+    return `<path class="jm-p l${lv(k)}${inR ? "" : " dim"}${live ? " on" : ""}" d="${M.p[k]}"${live ? ` data-act="jpmap" data-k="${mode}" data-v="${k}"` : ""}><title>${JP_PREF[k][0]}</title></path>`; }).join("");
   const labels = reg == null ? "" : keys.filter(k => JP_PREF[k][1] === reg).map(k => { const [x, y] = M.c[k], fs = 21 / sc;
-    return `<text class="jm-t${I[k].n || I[k].has ? "" : " no"}" x="${x}" y="${y}" font-size="${fs.toFixed(2)}">${JP_PREF[k][0]}${I[k].n ? `<tspan x="${x}" dy="${(fs * 1.15).toFixed(2)}" class="jm-n">${I[k].n}</tspan>` : ""}</text>`; }).join("");
+    return `<text class="jm-t${I[k].n || I[k].has ? "" : " no"}" x="${x}" y="${y}" font-size="${fs.toFixed(2)}">${JP_PREF[k][0]}</text>`; }).join("");
   const prev = J.mapTf && J.mapTf[mode] || tf;
   J.mapTf = { ...(J.mapTf || {}), [mode]: tf };
   requestAnimationFrame(jpMapAnim);
@@ -1355,16 +1366,18 @@ function jpYosenPref(l, tourn, yr, g) {
   const sidOf = (pf, n) => (J.prefSid || {})[pf + "|" + n] || (res.find(r => r.pref === pf && r.name === n && r.sid) || {}).sid, ko = (n, pf) => { const s = pf && sidOf(pf, n) && jpSchool(sidOf(pf, n)); return s ? s.name_ko : jpKo(n).replace(/(高等学校|高校|高)$/, ""); };
   if (!sel) {
     if (!prefs.length && !byP["?"]) return emptyLine("영상 없음");
-    const row = k => { const n = byP[k] ? jpCount(byP[k]) : 0, w = res.filter(r => r.pref === k && r.place === 1);
-      return `<button type="button" class="jp-prow" data-act="jpypref" data-v="${esc(k)}"><b>${k === "?" ? "현 모름" : esc(JP_PREF[k][0])}</b><span class="jp-pw">${w.length ? `<span class="jp-pk">${w.length > 1 ? "대표" : "우승"}</span>${esc(w.map(r => ko(r.name, k)).join(" · "))}` : ""}</span><span class="jp-pn">${n ? `${n}경기` : ""}</span><span class="jp-chev" aria-hidden="true">›</span></button>`; };
+    const row = k => { const n = byP[k] ? jpCount(byP[k]) : 0, w = res.filter(r => r.pref === k && r.place === 1), cs = k === "?" ? [] : jpContenders(k, tourn, yr, g).slice(0, 2);
+      return `<button type="button" class="jp-prow" data-act="jpypref" data-v="${esc(k)}"><b>${k === "?" ? "현 모름" : esc(JP_PREF[k][0])}</b><span class="jp-pw">${w.length ? `<span class="jp-pk">${w.length > 1 ? "대표" : "우승"}</span>${esc(w.map(r => ko(r.name, k)).join(" · "))}` : cs.length ? `<span class="jp-pk">후보</span>${esc(cs.map(c => c.id && jpSchool(c.id) ? jpSchool(c.id).name_ko : ko(c.name, k)).join(" · "))}` : ""}</span><span class="jp-pn">${n ? `${n}경기` : ""}</span><span class="jp-chev" aria-hidden="true">›</span></button>`; };
     const yr2 = J.yreg != null && JP_REGIONS[J.yreg] ? J.yreg : null;
-    const regs = JP_REGIONS.map((rn, i) => [rn, prefs.filter(k => JP_PREF[k][1] === i), i]).filter(([, x, i]) => x.length && (yr2 == null || i === yr2));
+    const psc = Object.fromEntries(prefs.map(k => [k, jpPrefScore(k, tourn, yr, g)])), regs = JP_REGIONS.map((rn, i) => [rn, prefs.filter(k => JP_PREF[k][1] === i).sort((a, b) => psc[a] - psc[b]), i]).filter(([, x, i]) => x.length && (yr2 == null || i === yr2));
     if (byP["?"] && yr2 == null) regs.push(["기타", ["?"]]);
-    const map = jpMapHtml(k => ({ n: byP[k] ? jpCount(byP[k]) : 0, has: res.some(r => r.pref === k) }), yr2, "y");
+    const map = jpMapHtml(k => ({ n: byP[k] ? jpCount(byP[k]) : 0, has: res.some(r => r.pref === k), best: psc[k] != null ? psc[k] : jpPrefScore(k, tourn, yr, g) }), yr2, "y");
     return `<div class="jp-mapwrap">${map}<div class="jp-pgrid">${regs.length ? regs.map(([rn, x]) => `<section class="jp-pgrp"><h4>${rn}</h4><div class="jp-plist">${x.map(row).join("")}</div></section>`).join("") : emptyLine("영상 없음")}</div></div>`;
   }
   const r = res.filter(x => x.pref === sel), name = sel === "?" ? "현 모름" : JP_PREF[sel][0];
-  const card = r.length ? `<div class="panel jp-honor">${[[1, "우승", "warn"], [2, "준우승", ""], [3, "4강", ""]].map(([pl, lab, cl]) => { const t = r.filter(x => x.place === pl); return t.length ? `<div class="jp-res"><span class="jp-rl">${pl === 1 && t.length > 1 ? "대표" : lab}</span><div class="jp-chips">${t.map(x => { const id = sidOf(sel, x.name); return id && jpSchool(id) ? `<button type="button" class="chip ${cl}" data-act="jpschool" data-id="${esc(id)}">${esc(ko(x.name, sel))}</button>` : `<span class="chip ${cl}">${esc(ko(x.name, sel))}</span>`; }).join("")}</div></div>` : ""; }).join("")}</div>` : "";
+  const cs = sel === "?" ? [] : jpContenders(sel, tourn, yr, g).slice(0, 4);
+  const cRow = cs.length ? `<div class="jp-res"><span class="jp-rl">후보</span><div class="jp-chips">${cs.map(c => { const nm = c.id && jpSchool(c.id) ? jpSchool(c.id).name_ko : ko(c.name, sel), tag = c.seed ? `${c.seed}시드` : `${c.rk}위`; return c.id && jpSchool(c.id) ? `<button type="button" class="chip" data-act="jpschool" data-id="${esc(c.id)}">${esc(nm)} <span class="muted">${tag}</span></button>` : `<span class="chip">${esc(nm)} <span class="muted">${tag}</span></span>`; }).join("")}</div></div>` : "";
+  const card = r.length || cRow ? `<div class="panel jp-honor">${cRow}${[[1, "우승", "warn"], [2, "준우승", ""], [3, "4강", ""]].map(([pl, lab, cl]) => { const t = r.filter(x => x.place === pl); return t.length ? `<div class="jp-res"><span class="jp-rl">${pl === 1 && t.length > 1 ? "대표" : lab}</span><div class="jp-chips">${t.map(x => { const id = sidOf(sel, x.name); return id && jpSchool(id) ? `<button type="button" class="chip ${cl}" data-act="jpschool" data-id="${esc(id)}">${esc(ko(x.name, sel))}</button>` : `<span class="chip ${cl}">${esc(ko(x.name, sel))}</span>`; }).join("")}</div></div>` : ""; }).join("")}</div>` : "";
   const q = sel === "?" ? "" : `${JP_TOURN_Q[tourn] || ""} ${sel} 予選 ${tourn === "haruko" && yr > 0 ? "代表決定戦 " : ""}${yr > 0 ? yr : ""} ${g === "w" ? "女子" : "男子"}`.replace(/\s+/g, " ").trim();
   return `<div class="row"><button class="btn link small back" type="button" data-act="jpprefback">현 예선</button></div>
     <div class="jp-head"><h3>${esc(name)}</h3><span class="small muted">${esc(JP_TOURN[tourn])}${yr > 0 ? " " + yr : ""} · ${g === "w" ? "여자" : "남자"}</span></div>
