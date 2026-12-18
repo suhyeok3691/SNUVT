@@ -4468,3 +4468,56 @@ select 'haruko','w',2027,slot,seq,name,pref,'manual:koko-volley.com/blog-entry-8
 (17,1,'東九州龍谷','大分'),(18,1,'旭川実','北海道'),(18,2,'八王子実践','東京'),(19,1,'奈良女','奈良'),(19,2,'豊橋中央','愛知'),(20,1,'進徳女','広島'),(20,2,'都市大塩尻','長野'),(21,1,'真岡女','栃木'),(22,1,'日南学園','宮崎'),(22,2,'郡山女大附','福島'),(23,1,'長岡商','新潟'),(23,2,'松山東雲','愛媛'),(24,1,'神戸常盤女','兵庫'),(25,1,'西原','沖縄'),(26,1,'敬愛学園','千葉'),(26,2,'富山第一','富山'),(27,1,'下山学園','青森'),(27,2,'大阪国際','大阪'),(28,1,'土浦日大','茨城'),(29,1,'鹿児島城西','鹿児島'),(29,2,'誠英','山口'),(30,1,'盛岡誠桜','岩手'),(30,2,'富士見','静岡'),(31,1,'開智','和歌山'),(31,2,'高知中央','高知'),(32,1,'横浜隼人','神奈川')) v(slot,seq,name,pref);
 refresh materialized view public.jp_rank;
 refresh materialized view public.jp_nat_reps;
+
+-- 2026-12-18 일본 고교 영상: 「2014年IH …予選」 = 인터하이, 지역 대회(東北高等学校選手権 등)는 하루코 아님(block),
+-- 현 예선(yosen)인데 학교 현이 둘 이상 · 제목에 현이 여럿 = 전국 대회 조별 리그(group)
+CREATE OR REPLACE FUNCTION private.jp_video_prenat()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
+declare n text; g text;
+begin
+  if tg_op = 'INSERT' and (new.title ~ '同時視聴|生観戦|リアクション|ウォッチパーティ|吹奏楽' or (coalesce(new.ch, '') ~* 'beequick|ビークイック' and new.title ~* 'live|ライブ')) then
+    return null;
+  end if;
+  if coalesce(array_length(new.schools, 1), 0) > 0 then
+    select array_agg(coalesce((select s2.id from public.jp_schools s2 where s1.id is not null and s2.name_ja = s1.name_ja and s2.id <> s1.id
+                                 and position(s2.pref in new.title) > 0 and position(s1.pref in new.title) = 0 limit 1), u.sid) order by u.ord)
+      into new.schools
+      from unnest(new.schools) with ordinality u(sid, ord) left join public.jp_schools s1 on s1.id = u.sid;
+  end if;
+  if new.gender is null and coalesce(array_length(new.schools, 1), 0) > 0 then
+    select case when bool_or(s.gender = 'w') and not bool_or(s.gender = 'm') then 'w' when bool_or(s.gender = 'm') and not bool_or(s.gender = 'w') then 'm' end
+      into g from public.jp_schools s where s.id = any (new.schools);
+    new.gender := g;
+  end if;
+  if new.rnd ~ '(^|:)F($|:)' and new.title ~ '決勝トーナメント' and new.title !~ '決勝(?!トーナメント)' then
+    n := substring(translate(new.title, '１２３４５一二三四五', '1234512345') from '決勝トーナメント[\s_]*([1-5])回戦');
+    new.rnd := nullif(array_to_string(array_remove(array_replace(string_to_array(new.rnd, ':'), 'F', case when n is null then '' else 'R' || n end), ''), ':'), '');
+  end if;
+  if new.tourn is null and new.title ~ '20[0-3][0-9]年\s*IH' and new.title ~ 'バレー' then
+    new.tourn := 'ih';
+  end if;
+  if new.tourn = 'haruko' and new.title ~ '(東北|関東|近畿|九州|北信越|東海|中国|四国)(高等学校|高校)(選手権|総体|大会)' and new.title !~ '春高|春の高校' then
+    new.tourn := 'block';
+  end if;
+  if new.tourn in ('haruko', 'ih') and not ('yosen' = any (string_to_array(coalesce(new.rnd, ''), ':')))
+     and (new.title ~ '代表決定'
+          or (new.year is not null and now() < make_date(new.year, case when new.tourn = 'haruko' then 1 else 7 end, case when new.tourn = 'haruko' then 3 else 20 end))) then
+    if new.title ~ '代表決定' then
+      new.rnd := case when new.title ~ '準々決勝' then 'QF' when new.title ~ '準決勝' then 'SF' when new.title ~ '[1-5一二三四五]回戦' then null else 'F' end;
+    end if;
+    new.rnd := array_to_string(array_remove(array['yosen'] || string_to_array(coalesce(new.rnd, ''), ':'), ''), ':');
+  end if;
+  if new.tourn in ('haruko', 'ih') and 'yosen' = any (string_to_array(coalesce(new.rnd, ''), ':'))
+     and ((select count(distinct s.pref) from public.jp_schools s where s.id = any (new.schools)) > 1
+          or (select count(distinct s.pref) from public.jp_schools s where position(s.pref in replace(new.title, '東京都', '東京')) > 0) > 1)
+     and (new.title !~ '(県|都|府|道)(大会|予選|代表|男子|女子|決勝|準決勝|準々決勝)|代表決定|北海道大会'
+          or ((select count(distinct s.pref) from public.jp_schools s where s.id = any (new.schools)) > 1
+              and (select count(distinct s.pref) from public.jp_schools s where position(s.pref in replace(new.title, '東京都', '東京')) > 0) > 1)) then
+    new.rnd := nullif(array_to_string(array_remove(string_to_array(new.rnd, ':'), 'yosen'), ':'), '');
+    if new.rnd is null and new.title ~ '予選|グループ|リーグ' then new.rnd := 'group'; end if;
+  end if;
+  return new;
+end $function$;

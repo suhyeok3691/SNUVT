@@ -141,14 +141,17 @@ function tag(title: string, pub: string | null = null, at: string | null = null)
   if (repF && !/:/.test(rnd || "")) add("F");
   // 영어 제목: 라운드 · 학교(로마자) · 현 · 남녀. 대회 이름이 없어도 같은 현 학교의 결승 · 준결승이고 날짜가 가을(8~12월)이면 하루코 현 예선, 봄(4~7월)이면 인터하이 현 예선
   const en = isEn(t) ? enSchools(title) : null;
-  let enLocal = false, enG: string | null = null;
+  let enLocal = false, enG: string | null = null, enYear: number | null = null;
   if (en) {
     const e = title.normalize("NFKC").toLowerCase();
-    if (!rnd) { if (/quarter[- ]?finals?/.test(e)) add("QF"); else if (/semi[- ]?finals?/.test(e)) add("SF"); else if (/(3rd|third)[- ]place/.test(e)) add("3rd"); else if (/\bfinals?\b/.test(e)) add("F"); else { const r = e.match(/\bround (?:of )?([1-5])\b|\b([1-5])(?:st|nd|rd|th) round/); if (r) add("R" + (r[1] || r[2])); } }
+    if (!rnd) { if (/quarter[- ]?finals?/.test(e)) add("QF"); else if (/semi[- ]?finals?/.test(e)) add("SF"); else if (/(3rd|third)[- ]place/.test(e)) add("3rd"); else if (/\bfinals?\b|representative match/.test(e)) add("F"); else { const r = e.match(/\bround (?:of )?([1-5])\b|\b([1-5])(?:st|nd|rd|th) round/); if (r) add("R" + (r[1] || r[2])); } }
     const pr = prefRom(), ps = new Set(en.left.map((x) => pr.get(romN(x))).filter(Boolean)), sp = new Set(en.ids.map((i) => (schools.find((x) => x.id === i) || { pref: "" }).pref));
     enLocal = ps.size === 1 && (sp.size === 0 || (sp.size === 1 && sp.has([...ps][0] as string))) && (!!rnd || /prefectur|qualif|prelim|representative/.test(e));
-    enG = /\b(women'?s?|girls)\b/.test(e) ? "w" : /\b(men'?s?|boys)\b/.test(e) ? "m" : null;
-    if (!tourn && enLocal && en.ids.length) { const dm = t.match(/(20[0-3]\d)[.\/-](1[0-2]|0?[1-9])[.\/-]\d{1,2}/), mo = dm ? Number(dm[2]) : 0; tourn = mo >= 8 ? "haruko" : mo >= 4 && mo <= 7 ? "ih" : null; }
+    // 「M Mie Finals: …」「W Osaka Representative Match: …」 처럼 앞 글자 M · W 가 남녀
+    enG = /\b(women'?s?|girls)\b/.test(e) ? "w" : /\b(men'?s?|boys)\b/.test(e) ? "m" : /^\s*w\s+[a-z]/.test(e) ? "w" : /^\s*m\s+[a-z]/.test(e) ? "m" : null;
+    // 날짜가 없으면 올린 때(「1 か月前」)로 달을 짐작
+    if (!tourn && enLocal && en.ids.length) { const dm = t.match(/(20[0-3]\d)[.\/-](1[0-2]|0?[1-9])[.\/-]\d{1,2}/), pd = dm ? null : pubMonth(pub, at), mo = dm ? Number(dm[2]) : pd ? pd.getMonth() + 1 : 0; tourn = mo >= 8 ? "haruko" : mo >= 4 && mo <= 7 ? "ih" : null;
+      if (tourn && !dm && pd && !/20[0-3]\d/.test(t)) enYear = pd.getFullYear() + (tourn === "haruko" && mo >= 6 ? 1 : 0); }
   }
   let year: number | null = null;
   // 하루코는 1월 대회라 현 예선이 전해 가을(6~12월)에 열림: 날짜(20251115·2025.11.15)나 「令和7年度」로 적힌 해는 대회 해(+1)로
@@ -158,6 +161,7 @@ function tag(title: string, pub: string | null = null, at: string | null = null)
   const y = (dm ? t.replace(dm[0], " ") : t).match(/(20[0-3]\d)/);
   if (y) year = Number(y[1]);
   else if (dateY) year = dateY;
+  else if (enYear) year = enYear;
   else if (t.match(/第(\d{2})回(全日本バレーボール高等学校選手権|全日本高等学校バレーボール選手権|全日本高校バレー|春の高校バレー|春高)/)) { const n = Number(t.match(/第(\d{2})回(全日本|春)/)![1]); year = tourn === "haruko" && n >= 45 ? n + 1948 : null; }
   else if (t.match(/令和(元|\d{1,2})年/)) { const n = t.match(/令和(元|\d{1,2})年(度)?/)!; year = 2018 + (n[1] === "元" ? 1 : Number(n[1])) + (n[2] && tourn === "haruko" ? 1 : 0); }
   else if (t.match(/平成(\d{1,2})年/)) { const n = t.match(/平成(\d{1,2})年(度)?/)!; year = 1988 + Number(n[1]) + (n[2] && tourn === "haruko" ? 1 : 0); }
@@ -243,6 +247,13 @@ function tag(title: string, pub: string | null = null, at: string | null = null)
 let PREF_RND: RegExp | null = null, PREF_ALL: RegExp | null = null;
 const prefAll = () => PREF_ALL || (PREF_ALL = new RegExp(Object.keys(PREF_KANA).join("|"), "g"));
 const prefRound = () => PREF_RND || (PREF_RND = new RegExp(`(${Object.keys(PREF_KANA).join("|")})[県都府]?(男子|女子)?(決勝|準決勝|準々決勝|代表決定|予選|[1-5一二三四五]回戦)`));
+// 「N か月前」까지 받아 올린 달을 짐작 (영어 제목에 날짜가 없을 때 대회 철을 보려고)
+function pubMonth(pub: string | null | undefined, at: string | null = null) {
+  const m = (pub || "").replace(/\s/g, "").match(/(\d+)(か月|ヶ月|カ月|週間|日|時間|分)前/); if (!m) return null;
+  const d = at ? new Date(at) : new Date(), n = Number(m[1]);
+  if (/月/.test(m[2])) d.setMonth(d.getMonth() - n); else if (m[2] === "週間") d.setDate(d.getDate() - 7 * n); else if (m[2] === "日") d.setDate(d.getDate() - n);
+  return d;
+}
 // 「N日前 · N週間前 · N時間前」로 올린 날 (하루 단위로 믿을 만한 것만. か月 · 年 은 null)
 function pubDate(pub: string | null | undefined, at: string | null = null) {
   const m = (pub || "").replace(/\s/g, "").match(/(\d+)(週間|日|時間|分)前/); if (!m) return null;
