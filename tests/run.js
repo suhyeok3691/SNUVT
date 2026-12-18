@@ -1042,6 +1042,27 @@ const SUITES = {
     assert.deepStrictEqual(r, ["京都", "大阪", "京都", "大阪", null]);
     clean(a); await a.ctx.close();
   },
+  // 하루코 시드 번호 모르는 해: 네 구역마다 '2회전부터인 학교가 하나뿐인 1/8' 의 그 학교 = 시드 → 구역 바깥 끝(1 · 16 · 17 · 32) · 번호 없는 동그라미 (2026-12-18)
+  async jpseed0(b) {
+    const a = await openApp(b, "coach"), p = a.page;
+    await a.go("jp"); await p.waitForTimeout(400);
+    const r = await p.evaluate(() => { const J = jp(), M = []; let n = 0; const nm = () => "校" + (n++);
+      // 구역 하나 = 1/8 두 개: [짝, 짝, 짝, 시드(혼자)] · [혼자, 짝, 짝, 혼자] — 시드를 일부러 안쪽에
+      const quarter = qi => [["P", "P", "P", "S"], ["B", "P", "P", "B"]].map(e => e.map(t => t === "P" ? [nm(), nm()] : [(t === "S" ? "種" + qi + "_" : "") + nm()]));
+      const qs = [0, 1, 2, 3].map(quarter), units = qs.flat(2).length && qs.flatMap(q => q.flat());
+      const mk = (rnd, x, y) => M.push({ tourn: "haruko", gender: "m", year: 2018, rnd, a_name: x, a_pref: null, b_name: y, b_pref: null, a_sets: 2, b_sets: 0 });
+      // 시드 · 혼자 학교가 이기도록: 단위 승자 = 혼자면 그 학교, 짝이면 앞 학교
+      let cur = units.map(u => { if (u.length === 2) mk("R1", u[0], u[1]); return u[0]; });
+      for (const rnd of ["R2", "R3", "QF", "SF", "F"]) { const nx = []; for (let i = 0; i < cur.length; i += 2) { const [x, y] = /^種/.test(cur[i + 1]) ? [cur[i + 1], cur[i]] : [cur[i], cur[i + 1]]; mk(rnd, x, y); nx.push(x); } cur = nx; }
+      J.draw = []; J.top = M.filter(m => ["QF", "SF", "F"].includes(m.rnd)); J.drawM = M.filter(m => !J.top.includes(m)); J._dk = new Map(); J._sd0 = {};
+      const d = jpDeriveDraws(J); J.draw = d;
+      J.tab = "tourn"; J.tourn = "haruko"; J.g = "m"; J.year = 2018; J.stage = "nat"; J.ypref = null; state.dirty = false; render();
+      return [1, 16, 17, 32].map(k => d.filter(x => x.slot === k).map(x => x.name.replace(/_.*/, "")).join()); });
+    assert.deepStrictEqual(r.map(x => x.slice(0, 1)), ["種", "種", "種", "種"], "시드 = 구역 바깥 끝 " + r);
+    await p.waitForTimeout(200);
+    assert.deepStrictEqual(await p.$$eval(".jt-sd", l => l.map(x => x.textContent)), ["", "", "", ""], "번호 없는 시드 넷");
+    clean(a); await a.ctx.close();
+  },
   // 국민스포츠대회 대진표: 현 = 한 팀(이름이 '현(학교)' · '현' 섞여도 같은 팀), 1회전 · 2회전 · 8강 · 4강 · 결승 → 24팀 16자리
   async jpkokudraw(b) {
     const a = await openApp(b, "coach"), p = a.page;

@@ -1087,6 +1087,9 @@ const JP_SEEDS = [
   ["haruko", "m", 2024, "駿台学園|東京", "鎮西|熊本", "福井工大福井|福井", "習志野|千葉"], ["haruko", "w", 2024, "古川学園|宮城", "下北沢成徳|東京", "都市大塩尻|長野", "誠英|山口"],
   ["haruko", "m", 2022, "東福岡|福岡", "駿台学園|東京", "鎮西|熊本", "清風|大阪"], ["haruko", "w", 2022, "就実|岡山", "下北沢成徳|東京", "大阪国際滝井|大阪", "金蘭会|大阪"],
   ["haruko", "m", 2021, "東山|京都", "駿台学園|東京", "松本国際|長野", "清風|大阪"], ["haruko", "w", 2021, "東九州龍谷|大分", "古川学園|宮城", "金蘭会|大阪", "共栄学園|東京"],
+  ["haruko", "m", 2026, "駿台学園|東京", "鎮西|熊本", "市立尼崎|兵庫", "東亜学園|東京"], ["haruko", "w", 2026, "金蘭会|大阪", "就実|岡山", "福岡女学院|福岡", "下北沢成徳|東京"],
+  ["haruko", "m", 2025, "駿台学園|東京", "鎮西|熊本", "東福岡|福岡", "福井工大福井|福井"], ["haruko", "w", 2025, "就実|岡山", "金蘭会|大阪", "下北沢成徳|東京", "東九州龍谷|大分"],
+  ["haruko", "m", 2023, "日本航空|山梨", "東山|京都", "鎮西|熊本", "東福岡|福岡"], ["haruko", "w", 2023, "金蘭会|大阪", "古川学園|宮城", "就実|岡山", "八王子実践|東京"],
   ["haruko", "m", 2019, "鎮西|熊本"],
   ["ih", "m", 2026, "鎮西|熊本", "東山|京都", "清風|大阪", "駿台学園|東京"], ["ih", "w", 2026, "金蘭会|大阪", "就実|岡山", "東九州龍谷|大分", "富士見|静岡"],
   ["ih", "m", 2025, "駿台学園|東京"], ["ih", "w", 2022, "就実|岡山"],
@@ -1096,6 +1099,7 @@ function jpSeedMap(tourn, yr, g) {
   const J = jp(), m = new Map(), k = (n, p) => jpDk(n, p, g, tourn);
   const man = (J.draw || []).filter(d => d.tourn === tourn && d.year === yr && d.gender === g && !d.auto);
   if (man.length) { for (const d of man) { const i = JP_SEED4.indexOf(d.slot); if (i >= 0 && !man.some(x => x.slot === d.slot && x !== d)) m.set(k(d.name, d.pref), i + 1); } return m; }
+  for (const key of ((J._sd0 || {})[`${tourn}|${yr}|${g}`] || [])) m.set(key, 0);
   const r = JP_SEEDS.find(x => x[0] === tourn && x[1] === g && x[2] === yr);
   if (r) r.slice(3).forEach((t, i) => { const [n, p] = t.split("|"); m.set(k(n, p), i + 1); });
   return m;
@@ -1398,12 +1402,21 @@ function jpDeriveDraws(J) {
     };
     const top = sub(f.a_name, f.a_pref, D); if (!top) continue;
     // 시드 아는 해는 공식 자리처럼 돌려 놓음: 1번 맨 위 · 2번 맨 아래 · 3번 오른쪽 맨 위 · 4번 왼쪽 맨 아래
-    const sm = jpSeedMap(tourn, year, g), N = 1 << D, tg = [0, N - 1, N / 2, N / 2 - 1];
-    if (sm.size) { const has = (nd, key) => nd.kids ? nd.kids.some(c => has(c, key)) : jpDk(nd.n, nd.p, g, tourn) === key, done = new Set();
+    // 하루코 시드 자리 = 네 구역마다 2회전부터인 학교가 하나뿐인 쪽(1/8)의 그 학교 (공식 조합표 틀, 2018~2026 확인) → 번호 모르면 0
+    const N = 1 << D, tg = [0, N - 1, N / 2, N / 2 - 1], lv = (nd, n) => n === 0 ? [nd] : nd.kids ? [...lv(nd.kids[0], n - 1), ...lv(nd.kids[1], n - 1)] : [];
+    const dk = nd => jpDk(nd.n, nd.p, g, tourn), has = (nd, key) => nd.kids ? nd.kids.some(c => has(c, key)) : dk(nd) === key;
+    if (tourn === "haruko" && D === 5) { const z = [];
+      for (const q of lv(top, 2)) { const one = (q.kids || []).map(e => lv(e, D - 3).filter(u => !u.kids)).filter(b => b.length === 1); if (one.length === 1) z.push(dk(one[0][0])); }
+      if (z.length) (J._sd0 = J._sd0 || {})[k] = z; }
+    const sm = jpSeedMap(tourn, year, g);
+    if (sm.size) { const done = new Set(), known = [...sm].filter(x => x[1] > 0).sort((a, b) => a[1] - b[1]);
       const orient = (nd, d) => { if (!nd.kids || d >= D) return;
-        for (const [key, sd] of [...sm].sort((a, b) => a[1] - b[1])) { if (done.has(nd)) break; const at = nd.kids.findIndex(c => has(c, key)); if (at < 0) continue; const want = (tg[sd - 1] >> (D - 1 - d)) & 1; if (at !== want) nd.kids.reverse(); done.add(nd); }
+        for (const [key, sd] of known) { if (done.has(nd)) break; const at = nd.kids.findIndex(c => has(c, key)); if (at < 0) continue; const want = (tg[sd - 1] >> (D - 1 - d)) & 1; if (at !== want) nd.kids.reverse(); done.add(nd); }
         nd.kids.forEach(c => orient(c, d + 1)); };
-      orient(top, 0); }
+      orient(top, 0);
+      // 번호 모르는 시드: 그 구역 바깥 끝(1 · 16 · 17 · 32)으로
+      const goTo = (nd, d, key, t) => { if (!nd.kids || d >= D) return; const at = nd.kids.findIndex(c => has(c, key)), want = (t >> (D - 1 - d)) & 1; if (at < 0) return; if (at !== want) nd.kids.reverse(); goTo(nd.kids[want], d + 1, key, t); };
+      lv(top, 2).forEach((q, qi) => { for (const [key, sd] of sm) if (sd === 0 && has(q, key)) goTo(q, 2, key, [0, N / 2 - 1, N / 2, N - 1][qi]); }); }
     const units = [], go = (nd, lv) => { if (lv === 0) units.push(nd); else { go(nd.kids[0], lv - 1); go(nd.kids[1], lv - 1); } };
     go(top, D);
     const pf = x => x.p || ((jpFindSchool(x.n, null, g) || {}).pref) || "";
@@ -1445,7 +1458,7 @@ function jpBracket(tourn, yr, g) {
   const tHtml = n => { const km = kk && String(n.r.name).match(/^(.+?)\((.+?)\)$/), id = kk ? km && (jpFindSchool(km[2], n.r.pref, g) || {}).id : sid(n.r), s = id && jpSchool(id), pk = JP_PREF[n.r.pref] ? JP_PREF[n.r.pref][0] : n.r.pref;
     const lab = kk ? pk : s ? s.name_ko : jpKo(n.r.name).replace(/(高等学校|高校|高)$/, ""), pf = kk ? (s ? s.name_ko : km ? jpKo(km[2]).replace(/(高等学校|高校|高)$/, "") : "선발") : pk;
     const cls = `jt-t ${n.side ? "r" : "l"}${out(n) ? " out" : ""}${champ === n.w ? " champ" : ""}`, st = `top:${n.i * RH}px`;
-    const sd = seeds.get(n.w), inner = `${sd ? `<span class="jt-sd" title="${sd}번 시드">${sd}</span>` : ""}<span class="jt-n">${esc(lab)}</span><span class="jt-p">${esc(pf)}</span>`;
+    const sd = seeds.get(n.w), inner = `${sd != null ? `<span class="jt-sd" title="${sd ? sd + "번 " : ""}시드">${sd || ""}</span>` : ""}<span class="jt-n">${esc(lab)}</span><span class="jt-p">${esc(pf)}</span>`;
     return s ? `<button type="button" class="${cls}" style="${st}" data-act="jpschool" data-id="${esc(id)}" title="${esc(lab)} · ${esc(pf)}">${inner}</button>` : `<span class="${cls}" style="${st}">${inner}</span>`; };
   const svg = `<svg class="jt-svg" viewBox="0 0 1000 ${H}" preserveAspectRatio="none" aria-hidden="true">${lines.map(([x1, y1, x2, y2, w]) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"${w ? ' class="w"' : ""}/>`).join("")}</svg>`;
   return `<section class="sec"><h3>대진표</h3><div class="jt" style="height:${H}px">${teams.map(tHtml).join("")}<div class="jt-mid">${svg}<span class="jt-f" style="top:${cy}px">${champ ? "우승" : "결승"}</span></div></div></section>`;
