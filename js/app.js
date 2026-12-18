@@ -979,7 +979,11 @@ function jpVidPref(v) {
   if (v._pf !== undefined) return v._pf;
   const t = String(v.title || "").normalize("NFKC").replace(/\s+/g, "");
   let k = JP_PREF_KEYS().find(p => new RegExp(p + "(県|府|都|代表|予選|大会|決勝|男子|女子|新人)").test(t));
-  if (!k) { const ps = [...new Set((v.schools || []).map(id => (jpSchool(id) || {}).pref).filter(Boolean))]; if (ps.length === 1) k = ps[0]; }
+  if (!k) {
+    // 학교 현이 하나면 그 현, 여럿이면 제목에 나온 현, 학교가 없으면 제목에 나온 현이 하나일 때 그 현
+    const ps = [...new Set((v.schools || []).map(id => (jpSchool(id) || {}).pref).filter(Boolean))], tp = JP_PREF_KEYS().filter(p => t.includes(p));
+    k = ps.length === 1 ? ps[0] : ps.length > 1 ? ps.find(p => tp.includes(p)) : tp.length === 1 ? tp[0] : null;
+  }
   return (v._pf = k && JP_PREF[k] ? k : null);
 }
 const jpIsYosen = v => String(v.rnd || "").split(":").includes("yosen") && v.tourn !== "kokutai";

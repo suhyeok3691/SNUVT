@@ -1030,6 +1030,20 @@ const SUITES = {
     assert.deepStrictEqual(r, ["R3", "", "rep", "yosen"]);
     clean(a); await a.ctx.close();
   },
+  // 현 예선 영상의 현: 제목 현 대회 말 → 학교 현(하나) → 학교 현이 여럿이면 제목에 나온 현 → 학교 없으면 제목 현 하나 (2026-12-18)
+  async jpvidpref(b) {
+    const a = await openApp(b, "coach"), p = a.page;
+    await a.go("jp"); await p.waitForTimeout(400);
+    const r = await p.evaluate(() => [
+      { title: "春高 京都府予選 決勝", schools: [] },
+      { title: "清風 vs 興國", schools: ["seifu"] },
+      { title: "インターハイ京都南部予選 VS北稜高校", schools: [] },
+      { title: "清風 vs 近江 大阪", schools: ["seifu", "omi"] },
+      { title: "予選リーグ vs 北桑田", schools: [] },
+    ].map(v => jpVidPref(v)));
+    assert.deepStrictEqual(r, ["京都", "大阪", "京都", "大阪", null]);
+    clean(a); await a.ctx.close();
+  },
   // 국민스포츠대회 대진표: 현 = 한 팀(이름이 '현(학교)' · '현' 섞여도 같은 팀), 1회전 · 2회전 · 8강 · 4강 · 결승 → 24팀 16자리
   async jpkokudraw(b) {
     const a = await openApp(b, "coach"), p = a.page;
