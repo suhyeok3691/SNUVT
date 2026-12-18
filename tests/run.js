@@ -971,6 +971,7 @@ const SUITES = {
     { const [lx, rx] = await p.evaluate(() => [".jt-t.l", ".jt-t.r"].map(q => document.querySelector(q).getBoundingClientRect().left)); assert.ok(rx > lx + 150, "왼쪽 · 오른쪽"); }
     { const w = await p.evaluate(() => document.querySelector(".jt").scrollWidth <= document.querySelector(".jt").clientWidth + 1); assert.ok(w, "휴대폰 옆으로 안 넘침"); }
     assert.ok(await p.$('.jt-t[data-act="jpschool"][data-id="seifu"]'), "학교 → 학교 화면");
+    assert.deepStrictEqual(await p.$$eval(".jt-sd", l => l.map(x => x.textContent)), ["1", "4"], "시드: 1번 = 자리 1 · 4번 = 자리 16");
     if (process.env.SHOTDIR) { await (await p.$(".jt")).screenshot({ path: `${process.env.SHOTDIR}/bracket-phone.png` }); }
     { const m = (await a.text("main")).match(/.{0,20}[\u3040-\u30ff\u4e00-\u9fff].{0,20}/); assert.strictEqual(m && m[0], null, "화면에 한자 · 일본어 없음"); }
     await p.click('.jp-stage [data-v="yosen"]'); await p.waitForTimeout(200);
@@ -982,7 +983,7 @@ const SUITES = {
     assert.strictEqual(await p.$(".jp-map .jm-n"), null, "지도에 개수 없음");
     { const ord = await p.$$eval(".jp-pgrp", g => g.map(x => [...x.querySelectorAll("[data-v]")].map(b => b.dataset.v)).find(l => l.includes("京都"))); assert.ok(ord.indexOf("滋賀") > 0 && ord.indexOf("京都") < ord.indexOf("滋賀"), "후보 현 먼저 " + ord); }
     await p.click('[data-act="jpypref"][data-v="京都"]'); await p.waitForTimeout(150);
-    { const t = await a.text(".jp-honor"); assert.match(t, /강호.*3시드/s, "현 화면 강호 · 시드 " + t); assert.doesNotMatch(t, /라쿠난/, "전국 못 간 학교는 강호 아님"); }
+    { const t = await a.text(".jp-honor"); assert.match(t, /강호.*4시드/s, "현 화면 강호 · 시드 " + t); assert.doesNotMatch(t, /라쿠난/, "전국 못 간 학교는 강호 아님"); }
     clean(a); await a.ctx.close();
   },
   // 지난 대회 대진표: jp_draw 없이 경기 결과(1회전~결승)로 자리를 만듦 · 출처마다 다른 이름(工業/工)도 같은 학교 · 한 경기라도 빠지면 안 만듦 (2026-12-18)
@@ -999,16 +1000,34 @@ const SUITES = {
       const d = jpDeriveDraws(J);
       J.drawM = J.drawM.filter(m => !(m.rnd === "R3" && m.b_name === T[6])); J._dk = new Map();
       const miss = jpDeriveDraws(J).length;
-      J.drawM = M.filter(m => !J.top.includes(m)); J.draw = d;
+      J.drawM = M.filter(m => !J.top.includes(m));
+      JP_SEEDS.unshift(["haruko", "m", 2024, "学校8", "学校20", "学校30", "学校5"]); J._dk = new Map();
+      const d2 = jpDeriveDraws(J), at = k => d2.filter(x => x.slot === k).map(x => x.name).join(), seeded = [at(1), at(32), at(17), at(16)];
+      J.draw = d2;
       J.tab = "tourn"; J.tourn = "haruko"; J.g = "m"; J.year = 2024; J.stage = "nat"; J.ypref = null; state.dirty = false; render();
-      return { n: d.length, max: Math.max(...d.map(x => x.slot)), pair: d.filter(x => x.slot === 1).map(x => x.name), miss };
+      return { n: d.length, max: Math.max(...d.map(x => x.slot)), pair: d.filter(x => x.slot === 1).map(x => x.name), miss, seeded };
     });
-    assert.deepStrictEqual(r, { n: 33, max: 32, pair: ["学校0工", "学校32"], miss: 0 });
+    assert.deepStrictEqual(r, { n: 33, max: 32, pair: ["学校0工", "学校32"], miss: 0, seeded: ["学校8", "学校20", "学校30", "学校5"] });
+    assert.strictEqual(await p.$$eval(".jt-sd", l => l.length), 4, "시드 표시 넷");
     await p.waitForTimeout(200);
     assert.strictEqual(await p.$$eval(".jt-t", l => l.length), 33, "학교 전부");
     assert.match(await a.text(".jt-f"), /우승/, "결승 결과 → 우승");
     assert.strictEqual(await p.$$eval(".jt-t.champ", l => l.length), 1, "우승 학교 하나");
     assert.strictEqual(await p.$$eval(".jt-t:not(.out)", l => l.length), 1, "우승 학교 빼고 전부 진 학교");
+    clean(a); await a.ctx.close();
+  },
+  // '본선 (라운드 모름)' 영상 → 두 학교가 그해 만난 경기로 라운드 · 두 번 만났으면 그대로 · 인터하이 제목 패자부활전 (2026-12-18)
+  async jpfillrnd(b) {
+    const a = await openApp(b, "coach"), p = a.page;
+    await a.go("jp"); await p.waitForTimeout(400);
+    const r = await p.evaluate(() => { const J = jp();
+      J.schools.push(...[["fa", "甲山", "東京"], ["fb", "乙川", "大阪"], ["fc", "丙谷", "京都"]].map(([id, n, pref]) => ({ id, name_ja: n, name_ko: id, pref, gender: "m", aliases: [] })));
+      J.drawM = [{ tourn: "haruko", gender: "m", year: 2025, rnd: "R3", a_name: "甲山", a_pref: "東京", b_name: "乙川", b_pref: "大阪", a_sets: 2, b_sets: 0 }];
+      J.top = [{ tourn: "haruko", gender: "m", year: 2025, rnd: "QF", a_name: "甲山高", a_pref: "東京", b_name: "丙谷", b_pref: "京都", a_sets: 2, b_sets: 1 }, { tourn: "haruko", gender: "m", year: 2025, rnd: "F", a_name: "甲山高", a_pref: "東京", b_name: "丙谷高校", b_pref: "京都", a_sets: 2, b_sets: 1 }];
+      const V = [["v1", "haruko", ["fb", "fa"], "", "x"], ["v2", "haruko", ["fa", "fc"], "", "x"], ["v3", "ih", ["fa", "fb"], null, "2025年IH 敗者復活戦 甲 vs 乙"], ["v4", "haruko", ["fa", "fb"], "yosen", "x"]].map(([id, tourn, schools, rnd, title]) => ({ id, tourn, year: 2025, gender: "m", schools, rnd, title }));
+      J.videos = V; J._dk = new Map(); jpFillRnd(J);
+      return V.map(v => v.rnd || ""); });
+    assert.deepStrictEqual(r, ["R3", "", "rep", "yosen"]);
     clean(a); await a.ctx.close();
   },
   // 현 예선 영상의 현: 제목 현 대회 말 → 학교 현(하나) → 학교 현이 여럿이면 제목에 나온 현 → 학교 없으면 제목 현 하나 (2026-12-18)
