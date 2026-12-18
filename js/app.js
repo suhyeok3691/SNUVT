@@ -1159,7 +1159,8 @@ function jpTournCtx() {
   const J = jp(), isB = J.tourn === "block", rg = isB && J.rg != null ? J.rg : null;
   const inT = J.videos.filter(v => v.tourn === J.tourn && jpG(v) === J.g && !jpIsVisit(v) && (rg == null || jpRegionOf(v) === rg));
   const resY = isB ? (J.blockTop || []).filter(r => r.gender === J.g && (rg == null || JP_BLOCK_RG[r.region] === rg)).map(r => r.year) : jpResYears(J.tourn, J.g);
-  const years = [...new Set([...inT.map(v => v.year), ...resY].filter(Boolean))].sort((a, b) => b - a);
+  const drY = isB ? [] : (J.draw || []).filter(r => r.tourn === J.tourn && r.gender === J.g).map(r => r.year);
+  const years = [...new Set([...inT.map(v => v.year), ...resY, ...drY].filter(Boolean))].sort((a, b) => b - a);
   const noYear = inT.some(v => !v.year), hasHist = !isB && resY.length > 1;
   const yr = J.year === -1 && noYear ? -1 : J.year === -2 && hasHist ? -2 : years.includes(J.year) ? J.year : years[0] || (noYear ? -1 : 0);
   const l = yr === -2 ? [] : inT.filter(v => yr === -1 ? !v.year : !yr || v.year === yr);
@@ -1297,26 +1298,43 @@ function jpSchoolPage(s) {
 }
 // 유튜브 검색 (서버 jp-search): 일본어 검색어는 앱이 만들어 줌
 // 하루코 · 인터하이 현 예선: 지역별 현 목록(우승 학교 · 경기 수) → 현을 누르면 그 현 결과 · 경기 · 유튜브 찾기 (2026-12-17, 칩 대신 목록)
-// 전국 대진표(jp_draw): slot 1~32 = 2회전 자리(같은 slot 두 학교 = 1회전), 2회전은 (1,2)(3,4)…, 3회전은 그 두 경기씩. 8자리 = 한 블록 (2026-12-18)
+// 전국 대진표(jp_draw) 한 장 트리: slot 1~32 = 2회전 자리(같은 slot 두 학교 = 1회전), 앞 절반 = 왼쪽 · 뒤 절반 = 오른쪽 → 가운데 결승.
+// 이긴 쪽 선 파랑 · 진 학교 흐리게 · 학교 누르면 학교 화면 (2026-12-18)
 function jpBracket(tourn, yr, g) {
-  const J = jp(), d = (J.draw || []).filter(r => r.tourn === tourn && r.year === yr && r.gender === g); if (!d.length) return "";
-  const ms = (J.drawM || []).filter(m => m.tourn === tourn && m.year === yr && m.gender === g && m.a_sets != null && m.a_sets !== m.b_sets);
+  const J = jp(), d = (J.draw || []).filter(r => r.tourn === tourn && r.year === yr && r.gender === g).sort((a, b) => a.slot - b.slot || a.seq - b.seq); if (!d.length) return "";
   const nk = n => jpNorm(n).replace(/(高等学校|高校)$/, "");
-  const game = (rnd, x, y) => ms.find(m => m.rnd === rnd && [nk(m.a_name), nk(m.b_name)].sort().join("|") === [nk(x), nk(y)].sort().join("|"));
-  const win = m => m.a_sets > m.b_sets ? m.a_name : m.b_name;
+  const ms = [...(J.drawM || []), ...(J.top || [])].filter(m => m.tourn === tourn && m.year === yr && m.gender === g && m.a_sets != null && m.a_sets !== m.b_sets);
+  const res = (rnd, x, y) => { if (!x || !y) return null; const k = [nk(x), nk(y)].sort().join("|"), m = ms.find(m2 => m2.rnd === rnd && [nk(m2.a_name), nk(m2.b_name)].sort().join("|") === k); return m ? { w: nk(m.a_sets > m.b_sets ? m.a_name : m.b_name), sc: `${Math.max(m.a_sets, m.b_sets)}-${Math.min(m.a_sets, m.b_sets)}` } : null; };
   const sid = r => { const id = ((J.natReps || []).find(x => x.tourn === tourn && x.year === yr && x.gender === g && x.name === r.name && x.pref === r.pref) || {}).school_id; return id && jpSchool(id) ? id : (jpFindSchool(r.name, r.pref, g) || {}).id; };
-  const team = (r, out) => { const id = sid(r), s = id && jpSchool(id), lab = s ? s.name_ko : jpKo(r.name).replace(/(高等学校|高校|高)$/, ""), pf = JP_PREF[r.pref] ? JP_PREF[r.pref][0] : r.pref;
-    return `${s ? `<button type="button" class="jb-t${out ? " out" : ""}" data-act="jpschool" data-id="${esc(id)}">${esc(lab)}</button>` : `<span class="jb-t${out ? " out" : ""}">${esc(lab)}</span>`}<span class="jb-p">${esc(pf)}</span>`; };
-  // 자리 하나: 시드 학교 하나, 또는 1회전 두 학교 → 이긴 학교 이름
-  const side = sl => { const t = d.filter(r => r.slot === sl); if (t.length < 2) return { name: t[0] && t[0].name, html: t[0] ? `<span class="jb-s">${team(t[0])}</span>` : "" };
-    const m = game("R1", t[0].name, t[1].name), w = m && win(m);
-    return { name: w ? t.find(r => nk(r.name) === nk(w)).name : null, html: `<span class="jb-s r1">${t.map(r => `<span class="jb-r">${team(r, w && nk(r.name) !== nk(w))}</span>`).join(`<i class="jb-vs">vs</i>`)}${m ? `<span class="jb-sc">${m.a_sets}-${m.b_sets}</span>` : ""}</span>` }; };
-  const slots = [...new Set(d.map(r => r.slot))].sort((a, b) => a - b), max = Math.max(...slots), per = 8;
-  const blocks = []; for (let b = 0; b * per < max; b++) blocks.push(Array.from({ length: per }, (_, i) => b * per + i + 1));
-  const match = (a, b2) => { const A = side(a), B = side(b2), m = A.name && B.name ? game("R2", A.name, B.name) : null, w = m && nk(win(m));
-    const cls = s2 => m && s2.name && nk(s2.name) !== w ? " lost" : "";
-    return `<div class="jb-m"><div class="jb-l${cls(A)}">${A.html}</div><div class="jb-l${cls(B)}">${B.html}</div>${m ? `<span class="jb-sc2">${m.a_sets}-${m.b_sets}</span>` : ""}</div>`; };
-  return `<section class="sec"><h3>대진표</h3><div class="jb-grid">${blocks.map((sl, i) => `<div class="jb-blk"><b class="jb-h">${"ABCDEFGH"[i]} 블록</b>${[0, 4].filter(o => sl[o] <= max).map(o => `<div class="jb-r3">${match(sl[o], sl[o + 1])}${sl[o + 2] <= max ? match(sl[o + 2], sl[o + 3]) : ""}</div>`).join("")}</div>`).join("")}</div></section>`;
+  const max = Math.max(...d.map(r => r.slot)), half = Math.ceil(max / 2), RH = 26;
+  // 선 x: 학교 칸 끝 0 → 1회전 · 2회전 · 3회전 · 8강 · 4강 → 가운데 500 (오른쪽은 1000 - x)
+  const LX = [0, 70, 160, 250, 340, 425], RND = ["", "R1", "R2", "R3", "QF", "SF"];
+  const lines = [], teams = [], lost = new Set();
+  // n = { x, y, w(이긴 학교), kids } — 이긴 쪽 선은 win
+  const join = (kids, lv, side) => { const x = side ? 1000 - LX[lv] : LX[lv], r = kids.length === 2 ? res(RND[lv], kids[0].w, kids[1].w) : null, y = kids.reduce((s, k) => s + k.y, 0) / kids.length;
+    for (const k of kids) { const win = r && k.w === r.w; if (r && k.w && !win) lost.add(k.w); lines.push([k.x, k.y, x, k.y, win]); lines.push([x, k.y, x, y, win]); }
+    return { x, y, w: r ? r.w : null, sc: r && r.sc, kids }; };
+  const sideTree = (from, to, side) => {
+    const rows = d.filter(r => r.slot >= from && r.slot <= to), x0 = side ? 1000 : 0;
+    const leaf = rows.map((r, i) => { const n = { x: x0, y: (i + .5) * RH, w: nk(r.name), r, side, i }; teams.push(n); return n; });
+    let lv = [];
+    for (let s = from; s <= to; s++) { const t = leaf.filter(n => n.r.slot === s); if (!t.length) continue; lv.push(t.length > 1 ? join(t, 1, side) : t[0]); }
+    for (let L = 2; L <= 5 && lv.length > 1; L++) { const nx = []; for (let i = 0; i < lv.length; i += 2) nx.push(lv[i + 1] ? join([lv[i], lv[i + 1]], L, side) : lv[i]); lv = nx; }
+    return { top: lv[0], n: rows.length };
+  };
+  const L = sideTree(1, half, 0), R = sideTree(half + 1, max, 1), H = Math.max(L.n, R.n) * RH, cy = H / 2;
+  // 결승: 양쪽 4강 승자 → 가운데
+  const fin = res("F", L.top.w, R.top.w);
+  for (const [t, s] of [[L.top, 0], [R.top, 1]]) { const win = fin && t.w === fin.w; lines.push([t.x, t.y, t.x, cy, win]); lines.push([t.x, cy, 500, cy, win]); }
+  if (fin) for (const t of [L.top, R.top]) if (t.w && t.w !== fin.w) lost.add(t.w);
+  const out = n => lost.has(n.w);
+  const champ = fin && fin.w;
+  const tHtml = n => { const id = sid(n.r), s = id && jpSchool(id), lab = s ? s.name_ko : jpKo(n.r.name).replace(/(高等学校|高校|高)$/, ""), pf = JP_PREF[n.r.pref] ? JP_PREF[n.r.pref][0] : n.r.pref;
+    const cls = `jt-t ${n.side ? "r" : "l"}${out(n) ? " out" : ""}${champ === n.w ? " champ" : ""}`, st = `top:${n.i * RH}px`;
+    const inner = `<span class="jt-n">${esc(lab)}</span><span class="jt-p">${esc(pf)}</span>`;
+    return s ? `<button type="button" class="${cls}" style="${st}" data-act="jpschool" data-id="${esc(id)}" title="${esc(lab)} · ${esc(pf)}">${inner}</button>` : `<span class="${cls}" style="${st}">${inner}</span>`; };
+  const svg = `<svg class="jt-svg" viewBox="0 0 1000 ${H}" preserveAspectRatio="none" aria-hidden="true">${lines.map(([x1, y1, x2, y2, w]) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"${w ? ' class="w"' : ""}/>`).join("")}</svg>`;
+  return `<section class="sec"><h3>대진표</h3><div class="jt" style="height:${H}px">${teams.map(tHtml).join("")}<div class="jt-mid">${svg}<span class="jt-f" style="top:${cy}px">${champ ? "우승" : "결승"}</span></div></div></section>`;
 }
 function jpYosenPref(l, tourn, yr, g) {
   const J = jp(), byP = {}; for (const v of l) { const k = jpVidPref(v) || "?"; (byP[k] = byP[k] || []).push(v); }

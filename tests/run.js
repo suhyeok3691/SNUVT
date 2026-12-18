@@ -945,7 +945,7 @@ const SUITES = {
     assert.match(await main(), /결승/);
     clean(a); await a.ctx.close();
   },
-  // 전국 대진표(jp_draw): 블록 · 1회전 짝 · 결과 · 대회 전에도 전국 칸 / 현 결과 없는 현은 전국 대진 학교 = 대표 (2026-12-18)
+  // 전국 대진표(jp_draw) 한 장 트리: 왼쪽 · 오른쪽 · 이긴 쪽 선 · 진 학교 흐리게 · 결과 · 대회 전에도 전국 칸 / 현 결과 없는 현은 전국 대진 학교 = 대표 (2026-12-18)
   async jpbracket(b) {
     const a = await openApp(b, "coach"), p = a.page;
     await a.go("jp"); await p.waitForTimeout(400);
@@ -960,20 +960,40 @@ const SUITES = {
       J.tab = "tourn"; J.tourn = "haruko"; J.g = "m"; J.year = 0; J.stage = null; J.ypref = null; state.dirty = false; render(); });
     await p.waitForTimeout(200);
     assert.match(await a.text(".jp-stage .on"), /전국 대회/, "대진표 나오면 전국 먼저");
-    assert.strictEqual(await p.$$eval(".jb-blk", l => l.length), 2, "8자리씩 블록");
-    assert.match(await a.text(".jb-blk"), /A 블록/);
-    assert.strictEqual(await p.$$eval(".jb-blk:first-child .jb-m", l => l.length), 4, "블록에 2회전 4경기");
-    const m1 = await a.text(".jb-blk:first-child .jb-m");
-    assert.match(m1, /세이후/); assert.match(m1, /vs/, "1회전 짝"); assert.match(m1, /2-1/, "2회전 점수");
-    assert.ok(await p.$(".jb-blk:first-child .jb-m .jb-l.lost"), "진 쪽 흐리게");
-    assert.ok(await p.$(".jb-t.out"), "1회전 진 학교");
-    assert.ok(await p.$('.jb-t[data-act="jpschool"][data-id="seifu"]'), "학교 → 학교 화면");
+    assert.strictEqual(await p.$$eval(".jt-t", l => l.length), 18, "학교 전부 한 장에");
+    assert.strictEqual(await p.$$eval(".jt-t.l", l => l.length), 10, "앞 절반 = 왼쪽");
+    assert.ok(await p.$(".jt-svg line.w"), "이긴 쪽 선");
+    assert.ok(await p.$(".jt-t.out"), "진 학교 흐리게");
+    assert.match(await a.text(".jt-f"), /결승/);
+    { const [lx, rx] = await p.evaluate(() => [".jt-t.l", ".jt-t.r"].map(q => document.querySelector(q).getBoundingClientRect().left)); assert.ok(rx > lx + 150, "왼쪽 · 오른쪽"); }
+    { const w = await p.evaluate(() => document.querySelector(".jt").scrollWidth <= document.querySelector(".jt").clientWidth + 1); assert.ok(w, "휴대폰 옆으로 안 넘침"); }
+    assert.ok(await p.$('.jt-t[data-act="jpschool"][data-id="seifu"]'), "학교 → 학교 화면");
+    if (process.env.SHOTDIR) { await (await p.$(".jt")).screenshot({ path: `${process.env.SHOTDIR}/bracket-phone.png` }); }
     { const m = (await a.text("main")).match(/.{0,20}[\u3040-\u30ff\u4e00-\u9fff].{0,20}/); assert.strictEqual(m && m[0], null, "화면에 한자 · 일본어 없음"); }
     await p.click('.jp-stage [data-v="yosen"]'); await p.waitForTimeout(200);
     assert.match(await a.text('[data-act="jpypref"][data-v="熊本"]'), /우승 ?학교10/, "현 결과 없으면 전국 대진 학교");
     assert.match(await a.text('[data-act="jpypref"][data-v="大阪"]'), /우승 ?세이후/, "현 결과 있으면 그대로");
     assert.ok(await p.$('[data-act="jpypref"][data-v="京都"]'), "대표만 있는 현도 줄");
     clean(a); await a.ctx.close();
+  },
+  // 전국 대진표 사진(SHOTDIR 있을 때만): 하루코 2027 남자 52팀 실제 이름 · 휴대폰 · 웹
+  async brkshot(b) {
+    if (!process.env.SHOTDIR) return;
+    for (const [tag, vp] of [["phone", undefined], ["web", { width: 1280, height: 900 }]]) {
+      const a = await openApp(b, "coach", vp), p = a.page;
+      await a.go("jp"); await p.waitForTimeout(400);
+      await p.evaluate(() => { const J = jp();
+        const T = "1清風大阪세이후|2佐賀学園佐賀사가가쿠엔|2山形城北山形야마가타조호쿠|3東洋東京토요|3高松工芸香川타카마츠코게이|4松本国際長野마츠모토코쿠사이|4松阪工三重마츠사카코교|5川崎橘神奈川카와사키타치바나|6東北宮城토호쿠|6鳥取中央育英鳥取톳토리추오이쿠에이|7大分工大分오이타코교|7添上奈良소에카미|8工大福井福井후쿠이코다이후쿠이|9市尼崎兵庫이치리츠아마가사키|10前橋商群馬마에바시쇼교|10新田愛媛닛타|11弘前工青森히로사키코교|11足利大附栃木아시카가코다이후|12日南振徳宮崎니치난신토쿠|13札幌大谷北海道삿포로오타니|13崇徳広島소오토쿠|14川内商工鹿児島센다이쇼코|14小松大谷石川코마츠오타니|15愛工大名電愛知아이코다이메이덴|15開智和歌山카이치|16駿台学園東京순다이가쿠엔|17鎮西熊本친제이|18城東徳島조토|18県岐阜商岐阜켄기후쇼|19昇陽大阪쇼요|19武相神奈川부소|20雄物川秋田오모노가와|20金光学園岡山콘코가쿠엔|21土浦日大茨城츠치우라니치다이|22富山第一富山토야마다이이치|22近江滋賀오미|23東海大札幌北海道토카이다이삿포로|23東福岡福岡히가시후쿠오카|24東亜学園東京토아가쿠엔|25聖隷静岡세이레이쿠리스토파|26高川学園山口타카가와가쿠엔|26日本航空山梨니혼코쿠|27上越総合技術新潟조에츠소고기주츠|27一関修紅岩手이치노세키슈코|28大村工長崎오무라코교|29埼玉栄埼玉사이타마사카에|29高知高知코치|30相馬福島소마|30松江工島根마츠에코교|31習志野千葉나라시노|31美里工沖縄미사토코교|32東山京都히가시야마".split("|");
+        const PF = Object.keys(JP_PREF);
+        J.draw = T.map((x, i) => { const slot = Number(x.match(/^\d+/)[0]), rest = x.slice(String(slot).length), ko = rest.match(/[가-힣]+$/)[0], jp2 = rest.slice(0, -ko.length), pref = PF.filter(k => jp2.endsWith(k)).sort((a2, b2) => b2.length - a2.length)[0], name = jp2.slice(0, -pref.length);
+          if (!J.schools.find(sc => sc.id === "b" + i)) J.schools.push({ id: "b" + i, name_ja: name, name_ko: ko, pref, gender: "m", aliases: [] }); return { tourn: "haruko", gender: "m", year: 2027, slot, seq: i, name, pref }; });
+        J.natReps = J.draw.map((r, i) => ({ tourn: "haruko", year: 2027, gender: "m", pref: r.pref, name: r.name, school_id: "b" + i }));
+        J.drawM = [["R1", "佐賀学園", "山形城北", 2, 1], ["R1", "東洋", "高松工芸", 2, 0], ["R1", "松本国際", "松阪工", 0, 2], ["R2", "清風", "佐賀学園", 2, 0], ["R2", "東洋", "松阪工", 2, 1], ["R3", "清風", "東洋", 2, 1]].map(([rnd, a_name, b_name, a_sets, b_sets]) => ({ tourn: "haruko", gender: "m", year: 2027, rnd, a_name, b_name, a_sets, b_sets }));
+        J.tab = "tourn"; J.tourn = "haruko"; J.g = "m"; J.year = 0; J.stage = null; J.ypref = null; state.dirty = false; render(); });
+      await p.waitForTimeout(300);
+      await (await p.$(".jt")).screenshot({ path: `${process.env.SHOTDIR}/bracket-${tag}${process.env.DARK ? "-dark" : ""}.png` });
+      clean(a); await a.ctx.close();
+    }
   },
   // 일본 고교 학교 탭 지도: 현 → 지역 확대 + 그 지역 현 칸 → 현 → 학교 목록
   async jpmapschool(b) {
