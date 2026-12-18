@@ -3752,7 +3752,6 @@ function sheetDrag(sh) {
 function closeSheet() { clearInterval(timer.h); timer.running = false; document.getElementById("sheet").hidden = true; document.body.classList.remove("noscroll"); }
 document.addEventListener("keydown", ev => {
   if (ev.key === "Enter" && ev.target.id === "vc-in") { ev.preventDefault(); const b = document.getElementById("vcBox"); if (b) vcAdd(b.dataset.type, b.dataset.id); return; }
-  if (ev.key === "Escape") closeSheet();
   if ((ev.key === "Enter" || ev.key === " ") && ev.target.closest && ev.target.closest('li.tap')) { ev.preventDefault(); ev.target.closest("li.tap").click(); }
 });
 
@@ -3887,6 +3886,19 @@ function innerBack() {
   if (v === "money" && state.settle && state.settle.open) { state.settle.open = null; return true; }
   return false;
 }
+// ESC: 맨 위 창 하나만 닫기 (날짜 고르기 창은 picker.js가 닫음, 알림 켜기 창은 안 닫힘)
+window.addEventListener("keydown", ev => {
+  if (ev.key !== "Escape" || ev.isComposing || ev.defaultPrevented || document.querySelector(".dtp-bg")) return;
+  const vis = id => { const el = document.getElementById(id); return el && !el.hidden ? el : null; };
+  const stop = () => { ev.preventDefault(); ev.stopImmediatePropagation(); };
+  const cf = vis("confirmBox");
+  if (cf && cf.innerHTML) { stop(); const x = cf.querySelector('[data-cf="0"]'); if (x) x.click(); else cf.hidden = true; return; }
+  if (vis("pushGate")) return stop();
+  const ov = [["intro", () => introEnd()], ["sheet", () => closeSheet()], ["setpanel", () => closeSettings()], ["drawer", () => closeDrawer()]].find(([id]) => vis(id));
+  if (ov) { stop(); return ov[1](); }
+  if (document.documentElement.classList.contains("am-open")) { stop(); return amOpen(false); }
+  if (document.querySelector(".nav-i.open")) { stop(); return navClose(); }
+}, true);
 // 뒤로 가기: 열린 창 닫기 → 안쪽 화면 나가기 → 이전 화면
 let popN = 0, popAt = 0;
 window.addEventListener("popstate", () => {

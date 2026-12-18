@@ -384,6 +384,29 @@ const SUITES = {
     clean(a); await a.ctx.close();
   },
   // 다른 팀(여자부) 훈련 합류: 월·목만, 그 팀 교류전(11/5)·훈련 없음(11/9) 빠짐, 바뀐 시간(11/12 19:00) 반영, 시간 남기기
+  // ESC(2026-12-18): 맨 위 창 하나만 닫힘 — 투표 창 · 삭제 확인 창(아래 창은 그대로) · 아래 창 · 설정 · 날짜 고르기는 고르기 창만 · 알림 켜기 창은 안 닫힘
+  async esc(b) {
+    const a = await openApp(b, "player"), p = a.page;
+    const shown = id => p.evaluate(id => { const e = document.getElementById(id); return !!e && !e.hidden; }, id);
+    await p.click('.home-votes .mv-row:nth-child(1) [data-act="votequick"][data-go="0"]'); await p.waitForTimeout(300);
+    assert.ok(await shown("confirmBox"), "투표 창 열림");
+    await p.keyboard.press("Escape"); await p.waitForTimeout(100);
+    assert.ok(!(await shown("confirmBox")), "ESC = 투표 창 닫힘");
+    await p.evaluate(() => openSheet("테스트", "2분", "")); await p.waitForTimeout(200);
+    await p.evaluate(() => { confirmDel("지울까요?"); }); await p.waitForTimeout(100);
+    await p.keyboard.press("Escape"); await p.waitForTimeout(100);
+    assert.ok(!(await shown("confirmBox")) && await shown("sheet"), "확인 창만 닫히고 아래 창은 그대로");
+    await p.keyboard.press("Escape"); await p.waitForTimeout(100);
+    assert.ok(!(await shown("sheet")), "다음 ESC = 아래 창 닫힘");
+    await p.click("#setBtn"); await p.waitForTimeout(300);
+    assert.ok(await shown("setpanel"), "설정 열림");
+    await p.keyboard.press("Escape"); await p.waitForTimeout(100);
+    assert.ok(!(await shown("setpanel")), "ESC = 설정 닫힘");
+    await p.evaluate(() => document.body.insertAdjacentHTML("beforeend", '<div class="cf-wrap" id="pushGate"><div class="cf-card push-gate"></div></div>'));
+    await p.keyboard.press("Escape"); await p.waitForTimeout(100);
+    assert.ok(await shown("pushGate"), "알림 켜기 창은 ESC로 안 닫힘");
+    clean(a); await a.ctx.close();
+  },
   // 모빈 참고(2026-12-09): 공지 ⋯ 관리 · 홈 투표 참 · 불참 바로 누름(참 = 바로 저장, 불참 = 사유 창) · 큰 날짜 접힘 · 일정 아젠다 · 아래 창 끌어내려 닫기
   async mobbin(b) {
     const a = await openApp(b, "player", { height: 600 }), p = a.page;
