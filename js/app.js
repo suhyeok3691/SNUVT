@@ -4026,6 +4026,11 @@ document.addEventListener("click", async ev => {
     }
     state.dirty = false; render();
     if (b.closest(".jp-fs")) jpFiltSheet();
+    // 학교 탭 지역별: 현 → 지역(뒤로) · 지도 눌러도 랭킹 맨 위로 튀지 않게 '지역별' 자리로, 현 화면은 그 맨 위로 (2026-12-18)
+    if (J.tab === "school" && !J.school && (["jpreg", "jppref"].includes(act) || (["jpmap", "jpmapall"].includes(act) && b.dataset.k !== "y"))) {
+      const el = document.getElementById(J.pref ? "jp-browse" : "jp-regs"), hd = document.querySelector("header.top");
+      if (el) { const top = el.getBoundingClientRect().top, off = (hd ? hd.getBoundingClientRect().height : 0) + 8; if (top < off || top > innerHeight * 0.6) window.scrollTo(0, Math.max(0, scrollY + top - off)); }
+    }
     return;
   }
   if (act.startsWith("ct")) return courtClick(b, act);

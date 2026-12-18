@@ -1015,6 +1015,14 @@ const SUITES = {
     assert.ok(await p.$('.jp-mapwrap [data-act="jppref"][data-v="大阪"]'), "그 지역 현 칸");
     await tapMap("大阪"); await p.waitForTimeout(300);
     assert.match(await a.text("main"), /세이후/, "현 → 학교");
+    // 현 화면 → 지역(뒤로)으로 오면 랭킹 맨 위가 아니라 '지역별' 자리 (랭킹이 길어도)
+    await p.evaluate(() => { const J = jp(); for (let i = 0; i < 30; i++) J.schools.push({ id: "rk" + i, name_ja: "R" + i, name_ko: "랭크" + i, pref: "東京", gender: "m", aliases: [] }); J.schools.forEach((s, i) => { J.rank[s.id + "|m"] = { school_id: s.id, gender: "m", rk: i + 1, pts: 100 - i }; }); J.pref = null; J.reg = null; state.dirty = false; render(); });
+    await p.evaluate(() => document.getElementById("jp-regs").scrollIntoView()); await p.waitForTimeout(100);
+    await tapMap("大阪"); await p.waitForTimeout(300); await tapMap("大阪"); await p.waitForTimeout(300);
+    await p.click('[data-act="jpreg"]'); await p.waitForTimeout(300);
+    { const [t, y] = await p.evaluate(() => [document.getElementById("jp-regs").getBoundingClientRect().top, scrollY]); assert.ok(y > 200 && t >= 0 && t < 250, `뒤로 → 지역별 자리 (top ${t}, scroll ${y})`); }
+    await p.click('.jp-map [data-act="jpmapall"]'); await p.waitForTimeout(300);
+    { const t = await p.evaluate(() => document.getElementById("jp-regs").getBoundingClientRect().top); assert.ok(t >= 0 && t < 250, "전국 눌러도 그 자리 " + t); }
     clean(a); await a.ctx.close();
   },
   // 영상 분석 경기 종류: 대회 · 교류전을 나눠 봄 (경기 목록 · 시즌 · 팀별), Match Setup 에서 고름
