@@ -2762,7 +2762,8 @@ i.dot.k-party { background: var(--blue); }
 /* 칩: 테두리 없음 · 높이 맞춤, 숫자 버튼(참석 N)은 회색 정보 알약 */
 :root[data-ui="soft"] .chip { border-color: transparent; }
 :root[data-ui="soft"] button.chip-btn.ok, :root[data-ui="soft"] .attend .at-side button.chip-btn.ok { background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); font-weight: 600; }
-:root[data-ui="soft"] button.chip-btn:hover { filter: none; background: color-mix(in srgb, var(--ink) 12%, transparent); }
+:root[data-ui="soft"] button.chip-btn.warn:hover { filter: brightness(.95); }
+:root[data-ui="soft"] button.chip-btn:not(.warn):hover { filter: none; background: color-mix(in srgb, var(--ink) 12%, transparent); }
 /* 한 줄 안 알약 높이 하나로 */
 :root[data-ui="soft"] .attend .at-side :is(.vote-btn, .abs-btn, .chip, .btn.link.small), :root[data-ui="soft"] .at-links .btn.link.small.pr-link { min-height: 30px; padding: 0 12px; font-size: 13px; }
 @media (max-width: 759px) {
@@ -2827,6 +2828,6 @@ i.dot.k-party { background: var(--blue); }
 <script src="js/money.js?v=10"></script>
 <script src="js/notion.js?v=2"></script>
 <script src="js/jpmap.js?v=1"></script>
-<script src="js/app.js?v=571"></script>
+<script src="js/app.js?v=572"></script>
 </body>
 </html>

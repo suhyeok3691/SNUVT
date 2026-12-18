@@ -71,6 +71,9 @@ const SUITES = {
       assert.match(await a.text(".sched-list"), /다가오는 일정 2주/);
       assert.strictEqual(await a.text('.sched-list .chip-btn[data-act="voteopen"][data-id="e8"]'), "참석 6");
       assert.match(await p.$eval('.sched-list .chip-btn[data-id="e8"]', e => e.parentElement.textContent), /참석 6불참 1미응답 5/);
+      for (const k of ["불참", "미응답"]) { // 어느 칩을 눌러도 같은 투표 창 명단
+        await p.click(`.sched-list .chip-btn[data-id="e8"]:has-text("${k}")`); await p.waitForTimeout(300);
+        assert.ok(await p.isVisible("#voteForm .who-g")); await p.click('#voteForm [data-cf="0"]'); await p.waitForTimeout(100); }
       if (dir) await p.screenshot({ path: `${dir}/${process.env.TAG || "now"}-season-${tag}.png`, fullPage: true });
       await p.click('.sched-list .chip-btn[data-id="e8"]'); await p.waitForTimeout(400);
       assert.deepStrictEqual(await p.$$eval("#voteForm .who-g > b", l => l.map(x => x.textContent)), ["참 5", "늦참 1", "불참 1", "미응답 5"]);

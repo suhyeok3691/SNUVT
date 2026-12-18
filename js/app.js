@@ -2457,7 +2457,7 @@ function attendLi({ date, i, open, guest }, me) {
     }
     if (can("attend")) {
       const abs = sortedPlayers().map(p => [p, absOf(p.id, date)]).filter(([, a]) => a), n = sortedPlayers().filter(p => !p.military && tvGo(p, date)).length, nn = tvNone(sortedPlayers().filter(p => !p.military), date);
-      return `<li>${when}<div class="at-side"><button type="button" class="chip ok chip-btn" data-act="attwho" data-d="${date}">참석 ${n}</button>${abs.length ? `<span class="chip warn">불참 ${abs.length}</span>` : ""}${nn ? `<span class="chip">미응답 ${nn}</span>` : ""}</div></li>`; // 불참 · 늦참 · 조퇴 · 다른 팀 명단은 '참석 N'을 누르면(attwho)
+      return `<li>${when}<div class="at-side"><button type="button" class="chip ok chip-btn" data-act="attwho" data-d="${date}">참석 ${n}</button>${abs.length ? `<button type="button" class="chip warn chip-btn" data-act="attwho" data-d="${date}">불참 ${abs.length}</button>` : ""}${nn ? `<button type="button" class="chip chip-btn" data-act="attwho" data-d="${date}">미응답 ${nn}</button>` : ""}</div></li>`; // 불참 · 늦참 · 조퇴 · 다른 팀 명단은 '참석 N'을 누르면(attwho)
     }
     const ab = sortedPlayers().filter(p => absOf(p.id, date));
     const a = me && absOf(me.id, date), pp = me && partOf(me.id, date);
@@ -3119,7 +3119,7 @@ const seeVotes = (kind, id) => can("schedule") || can("attend") || isParty(kind,
 // 교류전 · 대회 · 팀 행사 줄: '참석 N'(누르면 투표 창 명단) · 불참 · 미응답 칩 — 정규 · 자율 훈련 줄과 같은 모양
 function vtChips(kind, id) {
   const vs = evVotesOf(kind, id), ps = votersOf(kind, id), go = ps.filter(p => vs[p.id] && vs[p.id].going).length, no = ps.filter(p => vs[p.id] && !vs[p.id].going).length, nn = ps.length - go - no;
-  return `<button type="button" class="chip ok chip-btn" data-act="voteopen" data-type="${kind}" data-id="${esc(id)}">참석 ${go}</button>${no ? `<span class="chip warn">불참 ${no}</span>` : ""}${nn ? `<span class="chip">미응답 ${nn}</span>` : ""}`;
+  return `<button type="button" class="chip ok chip-btn" data-act="voteopen" data-type="${kind}" data-id="${esc(id)}">참석 ${go}</button>${no ? `<button type="button" class="chip warn chip-btn" data-act="voteopen" data-type="${kind}" data-id="${esc(id)}">불참 ${no}</button>` : ""}${nn ? `<button type="button" class="chip chip-btn" data-act="voteopen" data-type="${kind}" data-id="${esc(id)}">미응답 ${nn}</button>` : ""}`;
 }
 function voteBox(kind, id) {
   const vs = evVotesOf(kind, id), ps = votersOf(kind, id), mine = state.myPid ? vs[state.myPid] : null, f = vTgt(kind, id);
@@ -3164,11 +3164,11 @@ function todayAbsHtml() {
     const fv = i.slot === "friendly" && i.friendly && i.friendly.id ? evVotesOf("friendly", i.friendly.id) : null;
     const abs = (fv ? ps.filter(p => frIn(i.friendly, p.id)) : ps).map(p => [p, fv ? (fv[p.id] && !fv[p.id].going ? fv[p.id] : null) : absOf(p.id, t)]).filter(([, a]) => a);
     const pool = fv ? ps.filter(p => frIn(i.friendly, p.id)) : ps;
-    rows.push(`<div class="ta-h"><b>${esc(tdLabel(i))}</b>${fv ? `<span class="chip ok">참석 ${pool.filter(p => fv[p.id] && fv[p.id].going).length}</span>` : `<button type="button" class="chip ok chip-btn" data-act="attwho" data-d="${t}">참석 ${pool.filter(p => tvGo(p, t)).length}</button>`}${abs.length ? `<span class="chip warn">불참 ${abs.length}</span>` : ""}${!fv && tvNone(pool, t) ? `<span class="chip">미응답 ${tvNone(pool, t)}</span>` : ""}</div>${abs.length ? `<ul class="at-list">${abs.map(([p, a]) => `<li><b>${esc(p.name)}</b>${fv ? "" : lateChip(p.id, t)} <span class="small">${esc(ABS_REASONS[a.reason] || "")}${a.note ? ` · ${esc(a.note)}` : ""}</span></li>`).join("")}</ul>` : ""}${partList(pool.map(p => [p, fv ? (fv[p.id] && fv[p.id].going && fv[p.id].mode ? fv[p.id] : null) : partOf(p.id, t)]).filter(([, x]) => x), fv ? null : t)}`);
+    rows.push(`<div class="ta-h"><b>${esc(tdLabel(i))}</b>${fv ? `<button type="button" class="chip ok chip-btn" data-act="voteopen" data-type="friendly" data-id="${esc(i.friendly.id)}">참석 ${pool.filter(p => fv[p.id] && fv[p.id].going).length}</button>` : `<button type="button" class="chip ok chip-btn" data-act="attwho" data-d="${t}">참석 ${pool.filter(p => tvGo(p, t)).length}</button>`}${abs.length ? (fv ? `<button type="button" class="chip warn chip-btn" data-act="voteopen" data-type="friendly" data-id="${esc(i.friendly.id)}">불참 ${abs.length}</button>` : `<button type="button" class="chip warn chip-btn" data-act="attwho" data-d="${t}">불참 ${abs.length}</button>`) : ""}${!fv && tvNone(pool, t) ? `<button type="button" class="chip chip-btn" data-act="attwho" data-d="${t}">미응답 ${tvNone(pool, t)}</button>` : ""}</div>${abs.length ? `<ul class="at-list">${abs.map(([p, a]) => `<li><b>${esc(p.name)}</b>${fv ? "" : lateChip(p.id, t)} <span class="small">${esc(ABS_REASONS[a.reason] || "")}${a.note ? ` · ${esc(a.note)}` : ""}</span></li>`).join("")}</ul>` : ""}${partList(pool.map(p => [p, fv ? (fv[p.id] && fv[p.id].going && fv[p.id].mode ? fv[p.id] : null) : partOf(p.id, t)]).filter(([, x]) => x), fv ? null : t)}`);
   }
   for (const o of opens) {
     const go = ps.filter(p => o.votes[p.id] === true), no = ps.filter(p => o.votes[p.id] === false);
-    rows.push(`<div class="ta-h"><b>${esc(openLabel(o))}</b><button type="button" class="chip ok chip-btn" data-act="attwho" data-d="${t}" data-id="${esc(o.id)}">참석 ${go.length}</button>${no.length ? `<span class="chip warn">불참 ${no.length}</span>` : ""}</div>${go.length ? `<p class="small">${go.map(p => esc(p.name) + ((o.part || {})[p.id] ? ` <span class="muted">${esc(partTxt(o.part[p.id]))}</span>` : "")).join(" · ")}</p>` : ""}`);
+    rows.push(`<div class="ta-h"><b>${esc(openLabel(o))}</b><button type="button" class="chip ok chip-btn" data-act="attwho" data-d="${t}" data-id="${esc(o.id)}">참석 ${go.length}</button>${no.length ? `<button type="button" class="chip warn chip-btn" data-act="attwho" data-d="${t}" data-id="${esc(o.id)}">불참 ${no.length}</button>` : ""}</div>${go.length ? `<p class="small">${go.map(p => esc(p.name) + ((o.part || {})[p.id] ? ` <span class="muted">${esc(partTxt(o.part[p.id]))}</span>` : "")).join(" · ")}</p>` : ""}`);
   }
   return `<section class="panel today-abs"><h3>오늘 훈련 출석</h3>${rows.join("")}</section>`;
 }
