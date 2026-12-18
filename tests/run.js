@@ -3246,6 +3246,8 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
         const add = document.querySelector(".btn.add"); return { r, add: add ? parseFloat(getComputedStyle(add).borderTopLeftRadius) : 99 }; });
       if (tag === "after") { for (const x of st.r) { assert.strictEqual(x.bw, "0px", "투표 버튼 테두리 없음"); assert.ok(x.rad >= 14, "알약"); }
         assert.notStrictEqual(st.r[0].bg, st.r[2].bg, "참 ≠ 투표 색"); assert.ok(st.add >= 14, "추가 버튼 알약"); }
+      if (tag === "after") { const cal = await p.evaluate(() => { const k = document.querySelector(".home-cal .cd.k-team"), t = document.querySelector(".home-cal .cd.today .n"); return { bar: getComputedStyle(k, "::after").content, tr: parseFloat(getComputedStyle(t).borderTopLeftRadius), tw: t.offsetWidth, th: t.offsetHeight }; });
+        assert.strictEqual(cal.bar, "none", "달력 색 띠 없음"); assert.ok(cal.tr >= 16 && cal.tw === cal.th, "오늘 = 숫자 동그라미"); }
       if (dir) { await p.click('.home-cal [data-d="2026-11-04"]'); await p.waitForTimeout(300); await (await p.$(".home-cal")).screenshot({ path: `${dir}/${tag}-${role}-cal-${k}.png` });
         await p.screenshot({ path: `${dir}/${tag}-${role}-home-${k}.png`, fullPage: true }); }
       clean(a); await a.ctx.close();

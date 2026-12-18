@@ -2769,6 +2769,32 @@ i.dot.k-party { background: var(--blue); }
   :root[data-ui="soft"] :is(.btn.add, .btn.small:not(.link)):where(:not(.ct-subbtn, .ct-more, .ct-ed)) { min-height: 34px; }
   :root[data-ui="soft"] main .sec-head:has(> .vh) > .btn.add { min-height: 48px; padding: 12px 20px; font-size: 15px; font-weight: 700; }
 }
+
+/* ===== 세련 2차 (2026-12-19, apple.com 참고) =====
+ * 회색은 파란 기 없는 중립 회색(글자 #1d1d1f · 보조 #6e6e73 · 칸 #f5f5f7), 어두운 화면은 검정 바탕 + #1c1c1e 칸
+ * 달력: 색 띠 없음(글자 표시만) · 오늘 = 숫자 동그라미 채움 · 고른 날 = 회색 동그라미 */
+:root[data-ui="soft"] { --ink: #1d1d1f; --muted: #6e6e73; --surface-2: #f5f5f7; --card: #f5f5f7; --line: #e8e8ed; --band-ink: #1d1d1f; --band-muted: #6e6e73; --band-line: #e8e8ed; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"])[data-ui="soft"] { --bg: #000; --surface: #1c1c1e; --surface-2: #2c2c2e; --card: #1c1c1e; --ink: #f5f5f7; --muted: #98989d; --line: #2e2e31;
+  --band: rgba(0, 0, 0, .8); --band-ink: #f5f5f7; --band-muted: #98989d; --band-line: #2e2e31; --shadow: none; } }
+:root[data-theme="dark"][data-ui="soft"] { --bg: #000; --surface: #1c1c1e; --surface-2: #2c2c2e; --card: #1c1c1e; --ink: #f5f5f7; --muted: #98989d; --line: #2e2e31;
+  --band: rgba(0, 0, 0, .8); --band-ink: #f5f5f7; --band-muted: #98989d; --band-line: #2e2e31; --shadow: none; }
+:root[data-ui="soft"] body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
+:root[data-ui="soft"] :is(.notices h3, .today-abs h3, .sec-head h3, .panel > h3:first-child, .cal-head h3, h3.sh, .mv-head h3) { font-weight: 700; letter-spacing: -.025em; line-height: 1.2; }
+/* 달력 */
+:root[data-ui="soft"] .cd[class*="k-"]:not(.k-off)::after, :root[data-ui="soft"] .day::after { content: none; }
+:root[data-ui="soft"] .cd .n { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 999px; line-height: 1; transition: background-color .15s; }
+:root[data-ui="soft"] .cd.today, :root[data-ui="soft"] .cal .cd.today { background: none; }
+:root[data-ui="soft"] .cd.today .n { background: var(--fill); color: #fff; }
+:root[data-ui="soft"] .cd.today .cl { color: var(--blue); }
+:root[data-ui="soft"] .cd.sel, :root[data-ui="soft"] .cal .cd.sel { box-shadow: none !important; }
+:root[data-ui="soft"] .cd.sel:not(.today) .n { background: color-mix(in srgb, var(--ink) 10%, transparent); }
+:root[data-ui="soft"] .cd.sel.today .n { box-shadow: 0 0 0 2px var(--card), 0 0 0 3.5px var(--fill); }
+@media (hover: hover) { :root[data-ui="soft"] .cd:hover:not(.today):not(.sel) .n { background: color-mix(in srgb, var(--ink) 5%, transparent); } }
+/* 날짜 고르기 창도 동그라미 */
+.dtp-days { justify-items: center; }
+.dtp-days button { width: 40px; max-width: 40px; height: 40px; border-radius: 999px; }
+/* 메모 칸: 왼쪽 색 띠 없이 회색 칸 */
+:root[data-ui="soft"] .callout { border-left: 0; border-radius: var(--r-in); background: var(--card); }
 </style>
 </head>
 <body>
