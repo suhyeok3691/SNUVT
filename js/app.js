@@ -4046,7 +4046,7 @@ document.addEventListener("click", async ev => {
     state.dirty = false; return loadAll();
   }
   if (act === "calmonth") { state.calMonth = b.dataset.m; state.calDay = null; state.dirty = false; return render(); }
-  if (act === "calday") { state.calDay = b.dataset.d; state.dirty = false; return render(); }
+  if (act === "calday") { const d = b.dataset.d, pl = state.practice[d]; state.calDay = d; state.dirty = false; if ((pl && (pl.published !== false || can("practice"))) || jointPlan(d)) { state.prDate = d; return go("practice"); } return render(); } // 훈련 계획 있는 날 → 훈련 계획 화면
   if (act === "frtopick") { const ids = new Set((b.dataset.ids || "").split(",").filter(Boolean)); document.querySelectorAll("#fr-to-list input").forEach(x => { x.checked = ids.has(x.value); }); frToSync(); return; }
   if (act === "guestgo") return openGuest(b.dataset.d);
   if (act === "guestdel") {

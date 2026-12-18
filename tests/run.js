@@ -2348,6 +2348,14 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.strictEqual(await p.$(".home-cal .cal-detail"), null, "오늘은 위에 있어서 달력 설명 없음");
     await p.click('.home-cal [data-d="2026-11-06"]'); await p.waitForTimeout(200);
     assert.match(await a.text(".home-cal .cal-detail"), /11월 6일/);
+    // 훈련 계획 있는 날을 누르면 훈련 계획 화면으로 바로(미공개 계획은 부원에겐 그대로 설명)
+    await p.evaluate(() => { state.practice["2026-11-09"] = { title: "리시브 집중", blocks: [{ title: "워밍업", minutes: 20, groups: [{ drills: [{ n: "패스", m: 20 }] }] }], published: true }; state.practice["2026-11-11"] = { blocks: [], published: false }; render(); });
+    await p.click('.home-cal [data-d="2026-11-11"]'); await p.waitForTimeout(200);
+    assert.strictEqual(await p.evaluate(() => state.view), "home", "미공개 계획 날은 그대로");
+    await p.click('.home-cal [data-d="2026-11-09"]'); await p.waitForTimeout(400);
+    assert.deepStrictEqual(await p.evaluate(() => [state.view, state.prDate]), ["practice", "2026-11-09"], "달력 날짜 → 그날 훈련 계획");
+    assert.match(await a.text("main"), /리시브 집중/);
+    await a.go("home");
     await p.click('.hh-acts [data-act="absopen"]'); await p.waitForTimeout(300);
     assert.ok(await p.isVisible("#sheet"), "불참 창");
     clean(a); await a.ctx.close();
