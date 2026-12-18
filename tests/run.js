@@ -3261,26 +3261,17 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
       await a.ctx.close();
     }
   },
-  // 포지션 여러 개: 설정에서 부원이 주 포지션 + 다른 포지션 고침 · 관리자 부원 고치기 · 명단 칩
+  // 포지션 여러 개: 주장(관리자)만 부원 고치기에서 정함 · 설정은 보기만 · 명단 칩
   async posmulti(b) {
     const a = await openApp(b, "player"), p = a.page;
-    await p.evaluate(() => { window.__rpc = []; const o = sb.rpc.bind(sb); sb.rpc = (n, x) => { window.__rpc.push([n, x]); return o(n, x); }; openSettings(); });
+    await p.evaluate(() => { window.__db.players.find(x => x.id === "p2").pos_more = ["OP"]; });
+    await p.evaluate(async () => { state.dirty = false; await loadAll(); window.__rpc = []; const o = sb.rpc.bind(sb); sb.rpc = (n, x) => { window.__rpc.push([n, x]); return o(n, x); }; openSettings(); });
     await p.waitForTimeout(200);
-    assert.ok(await p.$eval('#pr-pos input[name="pr-pos-main"][value="MB"]', e => e.checked), "주 포지션 MB");
-    assert.ok(await p.$eval('#pr-pos input[name="pr-pos-more"][value="MB"]', e => e.disabled), "주 포지션은 다른 포지션에서 잠김");
-    await p.click('#pr-pos input[name="pr-pos-more"][value="OP"]'); await p.click('#pr-pos input[name="pr-pos-more"][value="OH"]');
+    assert.strictEqual(await p.$$eval('#profileForm .pos-fl, #profileForm input[name^="pr-pos"]', e => e.length), 0, "설정에 포지션 고르기 없음");
+    assert.match(await p.$eval('#profileForm', e => e.textContent), /포지션\s*MB · OP/, "설정에 포지션 보기");
     await p.click('#profileForm button[type="submit"]'); await p.waitForTimeout(500);
-    let r = (await p.evaluate(() => window.__rpc)).find(x => x[0] === "update_my_profile");
-    assert.strictEqual(r[1].info.pos, "MB"); assert.deepStrictEqual(r[1].info.pos_more.sort(), ["OH", "OP"]);
-    // 주 포지션을 OP로 바꾸면 OP는 다른 포지션에서 빠짐
-    await p.evaluate(() => { window.__rpc = []; refreshSettings(); }); await p.waitForTimeout(200);
-    await p.click('#pr-pos input[name="pr-pos-more"][value="OP"]');
-    await p.click('#pr-pos input[name="pr-pos-main"][value="OP"]');
-    assert.ok(await p.$eval('#pr-pos input[name="pr-pos-more"][value="OP"]', e => e.disabled && !e.checked), "OP 잠김");
-    assert.ok(!(await p.$eval('#pr-pos input[name="pr-pos-more"][value="MB"]', e => e.disabled)), "MB 풀림");
-    await p.click('#profileForm button[type="submit"]'); await p.waitForTimeout(500);
-    r = (await p.evaluate(() => window.__rpc)).find(x => x[0] === "update_my_profile");
-    assert.strictEqual(r[1].info.pos, "OP"); assert.ok(!r[1].info.pos_more.includes("OP"));
+    const r = (await p.evaluate(() => window.__rpc)).find(x => x[0] === "update_my_profile");
+    assert.ok(r, "저장"); assert.ok(!("pos" in r[1].info) && !("pos_more" in r[1].info), "포지션 안 보냄");
     clean(a); await a.ctx.close();
     const c = await openApp(b, "coach"), q = c.page;
     await q.evaluate(async () => { window.__db.players.find(x => x.id === "p2").pos_more = ["OP"]; state.dirty = false; await loadAll(); });

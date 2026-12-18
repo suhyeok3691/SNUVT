@@ -1556,9 +1556,8 @@ function viewSettings() {
   const theme = document.documentElement.dataset.theme || "auto";
   return `<div class="set-head"><h2>설정</h2><button class="btn link" type="button" data-act="setclose">닫기</button></div>
     ${me ? `<form class="f" id="profileForm"><section class="panel set-sec"><h3>내 정보</h3>
-      <div class="kv"><span>이름</span><b>${esc(me.name)}</b></div><div class="kv"><span>등번호</span><b>${me.number ?? "—"}</b></div>${titlesOf(me).length ? `<div class="kv"><span>직책</span><b>${esc(titlesOf(me).map(k => TITLES[k]).join(" · "))}</b></div>` : ""}
+      <div class="kv"><span>이름</span><b>${esc(me.name)}</b></div><div class="kv"><span>등번호</span><b>${me.number ?? "—"}</b></div>${me.pos ? `<div class="kv"><span>포지션</span><b>${esc(posTxt(me).replace(/\bLi\b/g, "L"))}</b></div>` : ""}${titlesOf(me).length ? `<div class="kv"><span>직책</span><b>${esc(titlesOf(me).map(k => TITLES[k]).join(" · "))}</b></div>` : ""}
       <div class="fields">
-        ${posPicker("pr-pos", me.pos, me.posMore)}
         <label class="fl">전화번호<input id="pr-phone" type="tel" inputmode="tel" maxlength="20" placeholder="010-0000-0000" value="${esc((state.contacts || {})[me.id] || "")}"></label>
         <label class="fl">학번<input id="pr-sid" inputmode="numeric" maxlength="10" placeholder="2026-12345" value="${esc((state.sids || {})[me.id] || "")}"></label>
         <label class="fl">년차<input id="pr-ny" type="number" inputmode="numeric" min="1" max="10" value="${esc(me.ny ?? "")}"></label>
@@ -4532,7 +4531,7 @@ document.addEventListener("submit", async ev => {
       if (fmtSid(txt("pr-sid")) == null) { toast("학번을 확인해 주세요."); return; }
       if (wPrivOn("pr-w") != null) ok(await sb.rpc("set_weight_private", { on_: wPrivOn("pr-w") }));
       if (wPrivOn("pr-h") != null) ok(await sb.rpc("set_height_private", { on_: wPrivOn("pr-h") }));
-      ok(await sb.rpc("update_my_profile", { info: { ...readPos("pr-pos"), club_year: normNy(txt("pr-ny")), height: wPrivOn("pr-h") ? "" : txt("pr-h"), weight: wPrivOn("pr-w") ? "" : txt("pr-w"), exp: txt("pr-exp"), weight_exp: document.getElementById("pr-wexp").value } }));
+      ok(await sb.rpc("update_my_profile", { info: { club_year: normNy(txt("pr-ny")), height: wPrivOn("pr-h") ? "" : txt("pr-h"), weight: wPrivOn("pr-w") ? "" : txt("pr-w"), exp: txt("pr-exp"), weight_exp: document.getElementById("pr-wexp").value } }));
       if (phone !== ((state.contacts || {})[state.myPid] || "")) ok(await sb.from("player_contacts").upsert({ player_id: state.myPid, phone: phone || null, updated_at: new Date().toISOString() }));
       await saveSid(state.myPid, txt("pr-sid"));
       toast("내 정보 저장됨");
