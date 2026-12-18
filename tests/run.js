@@ -978,6 +978,32 @@ const SUITES = {
     assert.ok(await p.$('[data-act="jpypref"][data-v="京都"]'), "대표만 있는 현도 줄");
     clean(a); await a.ctx.close();
   },
+  // 지난 대회 대진표: jp_draw 없이 경기 결과(1회전~결승)로 자리를 만듦 · 출처마다 다른 이름(工業/工)도 같은 학교 · 한 경기라도 빠지면 안 만듦 (2026-12-18)
+  async jpdrawgen(b) {
+    const a = await openApp(b, "coach"), p = a.page;
+    await a.go("jp"); await p.waitForTimeout(400);
+    const r = await p.evaluate(() => { const J = jp(), T = Array.from({ length: 33 }, (_, i) => "学校" + i + (i ? "" : "工")), M = [];
+      const mk = (rnd, x, y) => M.push({ tourn: "haruko", gender: "m", year: 2024, rnd, a_name: x, a_pref: null, b_name: y, b_pref: null, a_sets: 2, b_sets: 0 });
+      mk("R1", T[0], T[32]);
+      let cur = T.slice(0, 32); const R = ["R2", "R3", "QF", "SF", "F"];
+      for (const rnd of R) { const nx = []; for (let i = 0; i < cur.length; i += 2) { mk(rnd, cur[i], cur[i + 1]); nx.push(cur[i]); } cur = nx; }
+      M.filter(m => m.rnd === "R3" && m.a_name === T[0]).forEach(m => { m.a_name = "学校0工業"; });
+      J.draw = []; J.top = M.filter(m => ["QF", "SF", "F"].includes(m.rnd)); J.drawM = M.filter(m => !J.top.includes(m)); J._dk = new Map();
+      const d = jpDeriveDraws(J);
+      J.drawM = J.drawM.filter(m => !(m.rnd === "R3" && m.b_name === T[6])); J._dk = new Map();
+      const miss = jpDeriveDraws(J).length;
+      J.drawM = M.filter(m => !J.top.includes(m)); J.draw = d;
+      J.tab = "tourn"; J.tourn = "haruko"; J.g = "m"; J.year = 2024; J.stage = "nat"; J.ypref = null; state.dirty = false; render();
+      return { n: d.length, max: Math.max(...d.map(x => x.slot)), pair: d.filter(x => x.slot === 1).map(x => x.name), miss };
+    });
+    assert.deepStrictEqual(r, { n: 33, max: 32, pair: ["学校0工", "学校32"], miss: 0 });
+    await p.waitForTimeout(200);
+    assert.strictEqual(await p.$$eval(".jt-t", l => l.length), 33, "학교 전부");
+    assert.match(await a.text(".jt-f"), /우승/, "결승 결과 → 우승");
+    assert.strictEqual(await p.$$eval(".jt-t.champ", l => l.length), 1, "우승 학교 하나");
+    assert.strictEqual(await p.$$eval(".jt-t:not(.out)", l => l.length), 1, "우승 학교 빼고 전부 진 학교");
+    clean(a); await a.ctx.close();
+  },
   // 전국 대진표 사진(SHOTDIR 있을 때만): 하루코 2027 남자 52팀 실제 이름 · 휴대폰 · 웹
   async brkshot(b) {
     if (!process.env.SHOTDIR) return;
