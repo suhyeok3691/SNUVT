@@ -2330,6 +2330,13 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.ok(await p.isVisible('#pushGate [data-act="nudgeon"]'));
     assert.deepStrictEqual(await p.$$eval("#pushGate button", l => l.map(x => x.textContent)), ["알림 켜기"], "닫기 · 나중에 없음");
     if (process.env.SHOTDIR) await p.screenshot({ path: process.env.SHOTDIR + "/pushgate.png" });
+    // 카카오톡 등 앱 안 브라우저(2026-12-18): 창 버튼 = 브라우저로 열기, 바깥으로 못 여는 곳(아이폰 다른 앱)은 홈 한 줄
+    await p.evaluate(async () => { nudge.st = "inapp"; await pushNudge(); });
+    assert.deepStrictEqual(await p.$$eval("#pushGate button", l => l.map(x => [x.textContent, x.dataset.act])), [["브라우저로 열기", "pushext"]]);
+    await p.evaluate(async () => { nudge.st = "inappx"; await pushNudge(); });
+    assert.strictEqual(await p.$("#pushGate"), null);
+    assert.match(await a.text("#pushNudge"), /Safari로 열기/);
+    assert.ok(await p.evaluate(() => [/KAKAOTALK|; wv\)/.test("Mozilla/5.0 (Linux; Android 16; SM-S901N; wv) KAKAOTALK/26.11.0 (INAPP)"), typeof inApp === "function" && !inApp()].every(Boolean)));
     await p.evaluate(async () => { nudge.st = "ios"; await pushNudge(); });
     assert.strictEqual(await p.$("#pushGate"), null);
     assert.match(await a.text("#pushNudge"), /홈 화면에 추가/);

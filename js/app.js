@@ -4139,6 +4139,7 @@ document.addEventListener("click", async ev => {
   if (act === "intronever") return introEnd(true);
   if (act === "introshow") { closeSettings(); return introCheck(true); } // 관리자: 설정 → 계정 → 소개 카드
   if (act === "nudgeon") return pushOn();
+  if (act === "pushext") return openExt();
   if (act === "rolepick") { closeDrawer(); closeSettings(); return openRolePick(); }
   if (act === "viewas") return setView(b.dataset.k);
   if (act === "refresh") { await loadProfile(); if (state.role === "pending") toast("아직 승인 전"); return; }
@@ -4966,6 +4967,24 @@ function buildState(raw) {
 const pushOk = () => typeof navigator !== "undefined" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && location.protocol === "https:";
 const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+// 카카오톡 등 앱 안 브라우저(웹뷰)는 알림이 안 됨 → 바깥 브라우저로 열기(2026-12-18)
+const inApp = () => /KAKAOTALK|Instagram|FBAN|FBAV|NAVER\(|Line\/|; wv\)/.test(navigator.userAgent);
+const isAndroid = () => /Android/.test(navigator.userAgent);
+const extOk = () => /KAKAOTALK/.test(navigator.userAgent) || isAndroid();
+function openExt() {
+  const u = location.href;
+  if (/KAKAOTALK/.test(navigator.userAgent)) location.href = "kakaotalk://web/openExternal?url=" + encodeURIComponent(u);
+  else if (isAndroid()) location.href = "intent://" + u.replace(/^https?:\/\//, "") + "#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=" + encodeURIComponent(u) + ";end";
+}
+// 서비스 워커 준비: 등록이 안 돼 있으면 등록하고, 10초 넘으면 실패
+async function swReady() {
+  if (!(await navigator.serviceWorker.getRegistration())) await navigator.serviceWorker.register("sw.js");
+  return Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(() => no(new Error("sw")), 10000))]);
+}
+// 알림 허락 묻기: 옛 방식(콜백) 브라우저도
+function askPerm() {
+  return new Promise(res => { try { const r = Notification.requestPermission(v => res(v)); if (r && r.then) r.then(res, () => res(Notification.permission)); } catch (e) { res(Notification.permission); } });
+}
 const b64u = s => Uint8Array.from(atob((s + "=".repeat((4 - s.length % 4) % 4)).replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
 function trainDays(pid) {
   const p = playerOf(pid), t = iso(today()), out = [];
@@ -4975,7 +4994,7 @@ function trainDays(pid) {
 }
 async function pushSub() {
   if (!pushOk()) return null;
-  const reg = await navigator.serviceWorker.ready;
+  const reg = await swReady();
   return reg.pushManager.getSubscription();
 }
 // 설정 → 알림 칸 (기기마다)
@@ -4983,6 +5002,7 @@ async function fillPushBox() {
   const box = document.getElementById("pushBox"); if (!box) return;
   let msg = "", row = null;
   if (!playerOf(state.myPid)) msg = "선수 정보 없음";
+  else if (inApp()) msg = "inapp";
   else if (!pushOk()) msg = "이 브라우저는 알림 미지원";
   else if (Notification.permission === "denied") msg = "알림 차단됨";
   else {
@@ -4991,20 +5011,22 @@ async function fillPushBox() {
   }
   const el = document.getElementById("pushBox"); if (!el) return;
   // 알림은 켜야 함(2026-12-17): 켜짐 + 작은 '알림 끄기'(확인 창: 불이익 감수)
-  el.innerHTML = msg ? `<p class="small">${esc(msg)}</p>` : row ? `<div class="push-kinds"><span class="small">켜짐</span><button class="btn link small" type="button" data-act="pushoff">알림 끄기</button></div>` : `<div class="row"><button class="btn primary" type="button" data-act="pushon">알림 켜기</button></div>`;
+  el.innerHTML = msg === "inapp" ? (extOk() ? `<div class="row"><button class="btn primary" type="button" data-act="pushext">브라우저로 열기</button></div>` : `<p class="small">앱 안 브라우저 · 알림 미지원</p>`) : msg ? `<p class="small">${esc(msg)}</p>` : row ? `<div class="push-kinds"><span class="small">켜짐</span><button class="btn link small" type="button" data-act="pushoff">알림 끄기</button></div>` : `<div class="row"><button class="btn primary" type="button" data-act="pushon">알림 켜기</button></div>`;
 }
 // 알림 켜기: 공지 · 훈련 · 투표 다 켬
 async function pushOn(o) {
   const g = id => document.getElementById(id);
   const e = false, eh = 22, nt = true, vt = true; // 켤 때는 다 켬, 끄는 건 설정 칩
-  const perm = await Notification.requestPermission();
-  if (perm !== "granted") { toast("알림 허용 안 됨"); nudge.st = null; pushNudge(); return fillPushBox(); }
+  if (inApp()) return openExt();
+  if (!pushOk()) { toast("이 브라우저는 알림 미지원"); return; }
+  const perm = await askPerm();
+  if (perm !== "granted") { toast(perm === "denied" ? "알림 차단됨" : "알림 허용 안 됨"); nudge.st = null; pushNudge(); return fillPushBox(); }
   try {
     let sub = await pushSub();
     if (!sub) {
       const k = await sb.rpc("push_pubkey");
       if (k.error || !k.data) throw new Error("key");
-      const reg = await navigator.serviceWorker.ready;
+      const reg = await swReady();
       sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(k.data) });
     }
     const j = sub.toJSON();
@@ -5030,19 +5052,23 @@ async function pushNudge() {
   let st = "none";
   if (playerOf(state.myPid) && !lsGet(PUSH_OFF())) {
     if (nudge.st == null || nudge.st === "denied") {
-      if (!pushOk()) nudge.st = isIOS() && !standalone() ? "ios" : "none";
+      if (inApp()) nudge.st = extOk() ? "inapp" : "inappx";
+      else if (!pushOk()) nudge.st = isIOS() && !standalone() ? "ios" : "none";
       else if (Notification.permission === "denied") nudge.st = "denied";
       else { const sub = await pushSub().catch(() => null); nudge.st = sub ? "none" : "ask"; }
     }
     st = nudge.st;
   }
   const g = document.getElementById("pushGate");
-  if (st === "ask" && !document.getElementById("intro") && state.session) {
-    if (!g) document.body.insertAdjacentHTML("beforeend", `<div class="cf-wrap" id="pushGate"><div class="cf-card push-gate" role="dialog" aria-modal="true" aria-labelledby="pgH"><p id="pgH" class="cf-h">공지 · 투표 알림</p><button class="btn primary" type="button" data-act="nudgeon">알림 켜기</button></div></div>`);
+  if ((st === "ask" || st === "inapp") && !document.getElementById("intro") && state.session) {
+    const btn = st === "inapp" ? `<button class="btn primary" type="button" data-act="pushext">브라우저로 열기</button>` : `<button class="btn primary" type="button" data-act="nudgeon">알림 켜기</button>`;
+    if (g && g.dataset.st !== st) g.remove();
+    if (!document.getElementById("pushGate")) document.body.insertAdjacentHTML("beforeend", `<div class="cf-wrap" id="pushGate" data-st="${st}"><div class="cf-card push-gate" role="dialog" aria-modal="true" aria-labelledby="pgH"><p id="pgH" class="cf-h">공지 · 투표 알림</p>${btn}</div></div>`);
   } else if (g) g.remove();
   const el = document.getElementById("pushNudge"); if (!el) return;
   el.innerHTML = st === "denied" ? `<section class="panel nudge"><b>알림 차단됨</b></section>`
-    : st === "ios" ? `<section class="panel nudge"><b>알림 꺼짐 · 홈 화면에 추가</b></section>` : "";
+    : st === "ios" ? `<section class="panel nudge"><b>알림 꺼짐 · 홈 화면에 추가</b></section>`
+    : st === "inappx" ? `<section class="panel nudge"><b>알림 꺼짐 · Safari로 열기</b></section>` : "";
 }
 // 소개 카드: 앱을 열 때마다 뜨고, '다시 보지 않기'를 누르면 다시 안 뜸(profiles.intro_seen + 이 기기)
 const INTRO = [
