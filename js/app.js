@@ -5020,7 +5020,7 @@ async function pushOn(o) {
   if (inApp()) return openExt();
   if (!pushOk()) { toast("이 브라우저는 알림 미지원"); return; }
   const perm = await askPerm();
-  if (perm !== "granted") { toast(perm === "denied" ? "알림 차단됨" : "알림 허용 안 됨"); nudge.st = null; pushNudge(); return fillPushBox(); }
+  if (perm !== "granted") { pushLog("perm " + perm); toast(perm === "denied" ? "알림 차단됨" : "알림 허용 안 됨"); nudge.st = null; pushNudge(); return fillPushBox(); }
   try {
     let sub = await pushSub();
     if (!sub) {
@@ -5035,7 +5035,15 @@ async function pushOn(o) {
     lsSet(PUSH_DAY(), iso(today())); lsDel(PUSH_OFF()); nudge.st = "none";
     toast("알림 켜짐");
     fillPushBox(); pushNudge();
-  } catch (err) { toast("알림 켜기 실패 · 잠시 뒤 다시 해 주세요"); }
+  } catch (err) { pushLog("fail " + ((err && (err.name + " " + err.message)) || err)); toast("알림 켜기 실패 · 잠시 뒤 다시 해 주세요"); }
+}
+// 알림 켜기 실패 원인 기록(client_errors, msg 'push: …', 2026-12-18 안드로이드 진단)
+function pushLog(m) {
+  try {
+    if (!sb || !state.session) return;
+    const ver = (((document.querySelector('script[src*="app.js"]') || {}).src || "").split("v=")[1] || "").slice(0, 20);
+    sb.from("client_errors").insert({ view: "push", msg: ("push: " + m + " · perm " + (window.Notification ? Notification.permission : "-") + " · sw " + ("serviceWorker" in navigator ? (navigator.serviceWorker.controller ? "on" : "off") : "-") + " · pm " + ("PushManager" in window) + " · sa " + standalone()).slice(0, 300), ua: navigator.userAgent.slice(0, 200), ver }).then(() => {}, () => {});
+  } catch (e) { /* 조용히 */ }
 }
 async function pushOff(quiet) {
   try {
@@ -5054,7 +5062,7 @@ async function pushNudge() {
     if (nudge.st == null || nudge.st === "denied") {
       if (inApp()) nudge.st = extOk() ? "inapp" : "inappx";
       else if (!pushOk()) nudge.st = isIOS() && !standalone() ? "ios" : "none";
-      else if (Notification.permission === "denied") nudge.st = "denied";
+      else if (Notification.permission === "denied") { if (nudge.st !== "denied") pushLog("denied at open"); nudge.st = "denied"; }
       else { const sub = await pushSub().catch(() => null); nudge.st = sub ? "none" : "ask"; }
     }
     st = nudge.st;
