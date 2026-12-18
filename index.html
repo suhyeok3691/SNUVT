@@ -2737,6 +2737,39 @@ i.dot.k-party { background: var(--blue); }
 :root[data-ui="soft"] .attend .at-side .vote-btn, :root[data-ui="soft"] .attend .at-side .abs-btn { min-height: 28px; padding: 2px 12px; font-size: 13px; }
 :root[data-ui="soft"] .attend .at-side .chip { min-height: 28px; display: inline-flex; align-items: center; }
 :root[data-ui="soft"] .attend .at-side button.chip-btn.ok { padding: 0 11px; border-radius: 999px; font-size: 12.5px; font-weight: 600; background: color-mix(in srgb, var(--good) 12%, var(--surface)); color: var(--good); }
+
+/* ===== 버튼 위계 통일 (2026-12-18) — 테두리 버튼 없음, 네 가지만
+ * apple.com처럼 버튼은 전부 알약(999) — 입력칸만 --r-in 12
+ * 1 주요 .btn.primary = 파랑 채움 · 알약 · 그림자 없음 (창 · 폼 저장)
+ * 2 보조 .btn = 연파랑 채움 · 알약
+ * 3 작은 알약 .btn.add · .btn.small · .btn.link.small · .vote-btn = 높이 32(휴대폰 34) · 999
+ * 4 글자 .btn.link = 바탕 없음
+ * 상태: 내 선택 = 채움(참 파랑 · 불참 연빨강, 홈 참 · 불참 칸과 같게), 숫자 · 정보(참석 N) = 회색 */
+:root[data-ui="soft"] .btn { font-weight: 650; letter-spacing: -.01em; }
+:root[data-ui="soft"] :is(main, .sheet, .sheet-bg, .cf-wrap, #dock) :is(.btn, .btn.link, .btn.add, .btn.mode, .btn.danger, .btn.link.danger) { border-radius: 999px; }
+:root[data-ui="soft"] main .btn:not(.link), :root[data-ui="soft"] .sheet .btn:not(.link) { padding-inline: max(14px, 1em); }
+:root[data-ui="soft"] .btn.primary, :root[data-ui="soft"] .btn.primary:hover { box-shadow: none; }
+:root[data-ui="soft"] .btn.primary:hover { background: color-mix(in srgb, var(--fill) 88%, #000); border-color: transparent; }
+:root[data-ui="soft"] :is(.btn.add, .btn.small:not(.link)):where(:not(.ct-subbtn, .ct-more, .ct-ed)) {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 32px; padding: 0 14px; border: 0; border-radius: 999px;
+  font-size: 13.5px; font-weight: 650; line-height: 1.2; white-space: nowrap; }
+:root[data-ui="soft"] .btn.add.primary, :root[data-ui="soft"] .btn.small.primary:not(.vote-btn) { background: var(--fill); color: #fff; }
+/* 투표 버튼: 안 함 = 연파랑 '투표', 참 = 파랑 채움, 불참 = 연빨강, 늦참 · 조퇴 = 옅은 파랑 — 테두리 없음 */
+:root[data-ui="soft"] .vote-btn, :root[data-ui="soft"] .vote-btn.primary, :root[data-ui="soft"] .home-todo .vote-btn, :root[data-ui="soft"] .boxes .vote-btn, :root[data-ui="soft"] .nt-vote .vote-btn { border: 0; background: var(--blue-soft); color: var(--blue); }
+:root[data-ui="soft"] .vote-btn.voted.go, :root[data-ui="soft"] .boxes .vote-btn.voted.go { border: 0; background: var(--fill); color: #fff; }
+:root[data-ui="soft"] .vote-btn.voted.no, :root[data-ui="soft"] .boxes .vote-btn.voted.no { border: 0; background: var(--crit-soft); color: var(--crit); }
+:root[data-ui="soft"] .vote-btn.voted.go.part { background: color-mix(in srgb, var(--fill) 14%, var(--surface)); color: var(--fill); }
+:root[data-ui="soft"] .vote-btn.locked, :root[data-ui="soft"] .vote-btn.locked.voted.go, :root[data-ui="soft"] .vote-btn.locked.voted.no { background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--muted); }
+/* 칩: 테두리 없음 · 높이 맞춤, 숫자 버튼(참석 N)은 회색 정보 알약 */
+:root[data-ui="soft"] .chip { border-color: transparent; }
+:root[data-ui="soft"] button.chip-btn.ok, :root[data-ui="soft"] .attend .at-side button.chip-btn.ok { background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); font-weight: 600; }
+:root[data-ui="soft"] button.chip-btn:hover { filter: none; background: color-mix(in srgb, var(--ink) 12%, transparent); }
+/* 한 줄 안 알약 높이 하나로 */
+:root[data-ui="soft"] .attend .at-side :is(.vote-btn, .abs-btn, .chip, .btn.link.small), :root[data-ui="soft"] .at-links .btn.link.small.pr-link { min-height: 30px; padding: 0 12px; font-size: 13px; }
+@media (max-width: 759px) {
+  :root[data-ui="soft"] :is(.btn.add, .btn.small:not(.link)):where(:not(.ct-subbtn, .ct-more, .ct-ed)) { min-height: 34px; }
+  :root[data-ui="soft"] main .sec-head:has(> .vh) > .btn.add { min-height: 48px; padding: 12px 20px; font-size: 15px; font-weight: 700; }
+}
 </style>
 </head>
 <body>
