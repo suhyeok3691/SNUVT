@@ -3003,7 +3003,7 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     await a.go("roster");
     const head = await p.$$eval("table.roster thead th", l => l.map(x => x.textContent));
     assert.ok(head.includes("년차") && !head.includes("학년"), "명단 머리 년차");
-    assert.match(await p.innerText("table.roster tbody"), /최수혁[\s\S]*\t4\t/, "최수혁 4년차");
+    assert.match(await p.innerText("table.roster tbody"), /최수혁[\s\S]*4년차/, "최수혁 4년차");
     await p.evaluate(() => { window.__rpc = []; const o = sb.rpc.bind(sb); sb.rpc = (n, x) => { window.__rpc.push([n, x]); return o(n, x); }; openSettings(); });
     await p.waitForTimeout(200);
     assert.strictEqual(await p.inputValue("#pr-ny"), "4");
@@ -3473,6 +3473,25 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     clean(c); await c.ctx.close();
   },
   // 학번 사진(SHOTDIR): 설정 내 정보(휴대폰) · 명단(웹)
+  // 휴대폰 명단: 표 대신 줄 목록 — 가로로 안 잘림(학번 보임) · 직책 글자는 이름과 같은 왼쪽선
+  async rosterm(b) {
+    const a = await openApp(b, "coach", { width: Number(process.env.RW || 390), height: 844 }), p = a.page;
+    await a.go("roster"); await p.evaluate(() => { state.players.p2.ny = 1; state.contacts = { p1: "010-1234-5678", p2: "010-9876-5432" }; render(); }); await p.waitForTimeout(300);
+    const r = await p.evaluate(() => {
+      const tw = document.querySelector("main .tw"), rows = [...document.querySelectorAll("table.roster tbody tr")];
+      const row = rows.find(tr => /홍길동/.test(tr.textContent)), nm = row.querySelector(".r-name b"), t = row.querySelector(".t-inline"), sid = row.querySelector(".r-sid");
+      const out = [...tw.querySelectorAll("td")].filter(td => td.offsetParent).some(td => td.getBoundingClientRect().right > tw.getBoundingClientRect().right + 0.5);
+      return { over: tw.scrollWidth > tw.clientWidth + 1, out, head: getComputedStyle(document.querySelector("table.roster thead")).display, dx: Math.abs(nm.getBoundingClientRect().left - t.getBoundingClientRect().left), sid: sid && sid.offsetParent ? sid.textContent : "", ny: row.querySelector(".r-ny").innerText };
+    });
+    assert.ok(!r.over && !r.out, "가로로 안 잘림");
+    assert.strictEqual(r.head, "none", "머리 줄 숨김");
+    if (process.env.SHOTDIR) await p.screenshot({ path: `${process.env.SHOTDIR}/roster-m.png`, fullPage: true });
+    assert.ok(r.dx < 1.5, "직책 = 이름 왼쪽선 " + r.dx);
+    assert.strictEqual(r.sid, "2025-54321", "학번 보임");
+    assert.strictEqual(r.ny, "1년차");
+    if (process.env.SHOTDIR) await p.screenshot({ path: `${process.env.SHOTDIR}/roster-m.png`, fullPage: true });
+    clean(a); await a.ctx.close();
+  },
   async sidshot(b) {
     const dir = process.env.SHOTDIR; if (!dir) return;
     let a = await openApp(b, "player", { width: 390, height: 844, fonts: true }), p = a.page;
