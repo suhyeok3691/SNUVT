@@ -1762,6 +1762,36 @@ const SUITES = {
       await a.ctx.close();
     }
   },
+  // 마감 지난 미응답(2026-12-19): 정규 훈련 · 교류전 · 팀 행사 일정마다 '미응답 N' + 이름 → attend 홈 확인 사항 · [확인]하면 숨김(인원 바뀌면 다시) · 출석률 미응답 칸 강조
+  async noresp(b) {
+    const a = await openApp(b, "coach", { now: new Date("2026-12-23T10:00:00+09:00") }), p = a.page;
+    await p.evaluate(async () => { const db = window.__db; delete state.attFrom;
+      db.absences = [{ id: "n1", player_id: "p1", date: "2026-12-23", mode: "in", reason: "etc" }];
+      db.friendlies.push({ id: "fz", team_id: "men", date: "2026-12-22", opponent: "고려대", format: "6", start_time: "14:00", end_time: "17:00", vote_due: "2026-12-21T12:00:00+09:00" });
+      if (!db.events.some(e => e.id === "e7")) db.events.push({ id: "e7", name: "겨울배", kind: "major", start_date: "2027-01-09", end_date: "2027-01-10", must_weeks: 3 });
+      db.events.push({ id: "pz", name: "송년회", kind: "party", start_date: "2026-12-27", end_date: "2026-12-27", vote_due: "2026-12-22T23:59:00+09:00" }, { id: "pw", name: "신년회", kind: "party", start_date: "2027-01-03", end_date: "2027-01-03", vote_due: "2026-12-30T23:59:00+09:00" });
+      db.event_votes = [{ kind: "friendly", ref_id: "fz", player_id: "p1", going: true }];
+      localStorage.removeItem("snuvt-nr-seen"); await loadAll(); });
+    const l = await p.evaluate(() => nrNew().map(x => [x.key, x.pids]));
+    assert.deepStrictEqual(l.find(x => x[0] === "abs:2026-12-23"), ["abs:2026-12-23", ["p2"]], JSON.stringify(l));
+    assert.deepStrictEqual(l.find(x => x[0] === "friendly:fz"), ["friendly:fz", ["p2"]]);
+    assert.ok(l.some(x => x[0] === "event:pz" && x[1].length === 2), "팀 행사 마감 지남");
+    assert.ok(!l.some(x => x[0] === "event:pw"), "마감 전은 안 뜸");
+    assert.ok(!l.some(x => x[0] === "abs:2026-12-30"), "다음 주는 마감 전");
+    await a.go("home"); await p.waitForTimeout(300);
+    if (process.env.SHOTDIR) { const el = await p.$(".late-box"); if (el) await el.screenshot({ path: `${process.env.SHOTDIR}/noresp-home.png` }); }
+    const h = await a.text(".late-box"); assert.match(h, /미응답 1/); assert.match(h, /정규 훈련/); assert.match(h, /홍길동/); assert.match(h, /송년회/);
+    await p.click('[data-act="lateseen"]'); await p.waitForTimeout(300);
+    assert.strictEqual(await p.$(".late-box"), null, "확인하면 숨김");
+    // 새 부원이 빠진 상태면(인원 바뀜) 다시 뜸
+    await p.evaluate(async () => { window.__db.event_votes = []; state.dirty = false; await loadAll(); render(); });
+    assert.match(await a.text(".late-box"), /고려대/);
+    // 출석률: 미응답 칸 강조(불참 칸은 그대로)
+    await a.go("report"); await p.waitForTimeout(300);
+    const c = await p.$eval('.att-r[data-pid="p2"]', e => [...e.querySelectorAll(":scope > .num")].map(x => x.className + "|" + x.textContent));
+    assert.ok(c.some(x => /hi/.test(x) && /\|[1-9]/.test(x)), JSON.stringify(c));
+    clean(a); await a.ctx.close();
+  },
   // 출석률 마감 후 · 당일 변경(vote_late): 빠지는 쪽만 셈(참으로 바꾼 건 X) · 당일 = 그날 바꿈 · 종류 탭 따라 · 정렬 · 빠진 날 줄에 '당일 HH:MM' · 확인 사항은 최근 2주만
   async attchg(b) {
     const a = await openApp(b, "coach", { width: 390, height: 844 }), p = a.page;

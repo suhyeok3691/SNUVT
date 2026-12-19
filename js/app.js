@@ -1693,7 +1693,7 @@ function viewReport() {
   return attendHtml(); // 2026-12-11: 피지컬 기록 요약 · 엑셀 없앰(기록 안 함)
 }
 /* ---------- 출석률 (관리 → 리포트, 관리자 · 주장 · 부주장 · 훈련 담당 = attend) ----------
-   정규 훈련 = 불참을 안 냈으면 참 · 교류전 · 대회 = 참 · 불참 투표. 사유가 있어도 불참, 미응답도 전체에 넣음.
+   정규 훈련 = 직접 투표(TV_FROM 전은 불참 안 냈으면 참) · 교류전 · 대회 = 참 · 불참 투표. 사유가 있어도 불참, 미응답은 불참과 따로 세고(강조) 출석률엔 빠진 날로 넣음.
    지난 날(오늘까지)만, 명단에 들어온 날(players.created_at)부터. OB전은 안 셈.
    자율 훈련은 따로(전체에 안 넣음): 참 투표한 횟수 / 열린 횟수, 안 간 날은 빠진 날로 안 침 */
 const ATT_PER = [["month", "이번 달"], ["last", "지난달"], ["season", "시즌"]];
@@ -1771,7 +1771,7 @@ function attendHtml() {
   const head = `<li class="att-h${open ? " o" : ""}"><span>이름</span><span class="w">${open ? "참여" : "참"}</span><span class="w">늦참 · 조퇴</span>${cols.map(([c, l]) => `<button type="button" class="${c === sk ? "on" : ""}" data-act="attsort" data-k="${c}">${l}${c === sk ? (asc ? "↑" : "↓") : ""}</button>`).join("")}</li>`;
   const row = r => { const op = state.attOpen === r.p.id && r.miss.length;
     return `<li class="att-r${open ? " o" : ""}${op ? " open" : ""}" data-act="attrow" data-pid="${esc(r.p.id)}" role="button" tabindex="0"><b class="nm">${esc(r.p.name)}</b><span class="num w">${r.go}/${r.n}</span><span class="w">${r.late || r.early ? `<span class="num">${[r.late && "늦참 " + r.late, r.early && "조퇴 " + r.early].filter(Boolean).join(" · ")}</span>` : `<span class="z">–</span>`}</span>
-      <span class="pc"><b class="num">${r.pct == null ? "–" : r.pct + "%"}</b><i class="att-bar"><i style="width:${r.pct ?? 0}%"></i></i></span>${open ? "" : n0(r.no) + n0(r.none)}${n0(r.chg, "hi")}${n0(r.day, "hi")}</li>
+      <span class="pc"><b class="num">${r.pct == null ? "–" : r.pct + "%"}</b><i class="att-bar"><i style="width:${r.pct ?? 0}%"></i></i></span>${open ? "" : n0(r.no) + n0(r.none, "hi")}${n0(r.chg, "hi")}${n0(r.day, "hi")}</li>
     ${op ? `<li class="att-miss">${r.miss.map(m => `<div><span class="num">${shortDate(parseD(m.d))}</span><b>${esc(m.name)}</b><em class="${m.v}">${m.v === "no" ? "불참" : m.v === "none" ? "미응답" : esc(m.at)}</em>${m.chg ? `<i class="chip warn">${m.chg.same ? "당일 " + pad(new Date(m.chg.at).getHours()) + ":" + pad(new Date(m.chg.at).getMinutes()) : "마감 후"}</i>` : ""}${m.chg && m.chg.why ? `<small>${esc(m.chg.why)}</small>` : m.why ? `<small>${esc(m.why)}</small>` : ""}</div>`).join("")}</li>` : ""}`; };
   return `<section class="sec att"><div class="att-top"><h3>출석률</h3>${from <= to ? `<span class="small muted num">${md(parseD(from))} – ${md(parseD(to))}</span>` : ""}${scSeg("attper", ATT_PER, k)}</div>
     ${tabs}
@@ -3547,9 +3547,27 @@ const lateChip = (pid, date) => lateOf(pid, date) ? ` <span class="chip warn lat
 const lateNew = () => (state.late || []).filter(x => !x.seen && x.date >= iso(addDays(today(), -14))); // 확인 사항은 최근 2주만(출석률용으로 시즌 전체를 받음)
 function lateCheckHtml() {
   if (!can("attend")) return "";
-  const l = lateNew();
-  return l.length ? `<section class="panel late-box"><div class="mv-head"><h3>확인 사항</h3><span class="chip warn">${l.length}</span></div><ul class="late-list">${l.map(lateRow).join("")}</ul><div class="row"><button class="btn primary small" type="button" data-act="lateseen">확인</button></div></section>` : "";
+  const l = lateNew(), nr = nrNew();
+  return l.length || nr.length ? `<section class="panel late-box"><div class="mv-head"><h3>확인 사항</h3><span class="chip warn">${l.length + nr.length}</span></div><ul class="late-list">${nr.map(nrRow).join("")}${l.map(lateRow).join("")}</ul><div class="row"><button class="btn primary small" type="button" data-act="lateseen">확인</button></div></section>` : "";
 }
+/* 마감 지난 미응답(2026-12-19 사용자: 미응답은 불참과 따로 집계 — 투표 안 한 잘못): 정규 훈련(TV_FROM부터) · 교류전 · 대회 · 팀 행사(마감 있는 것)
+ * 최근 2주 ~ 이번 주, 일정마다 한 줄(미응답 N + 이름). [확인]은 이 기기에만 기억(localStorage, 일정 + 인원 수 — 새로 빠진 사람 생기면 다시 뜸) */
+const NR_SEEN_K = "snuvt-nr-seen";
+const nrSeen = () => { try { const v = JSON.parse(localStorage.getItem(NR_SEEN_K) || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
+function nrAll() {
+  const t = iso(today()), from = [dAdd(t, -14), TV_FROM, ATT_FROM()].sort().at(-1), now = Date.now(), ps = activePlayers(), out = [];
+  const add = (key, d, name, pids) => { if (pids.length) out.push({ key, d, name, pids }); };
+  const inOn = (p, d) => !p.joined || p.joined <= d;
+  for (let d = from; d <= dAdd(t, 7); d = dAdd(d, 1)) { const i = infoOn(d); if (i.slot !== "team" || i.teamOff || now < voteDue(d).getTime()) continue;
+    add("abs:" + d, d, "정규 훈련", ps.filter(p => inOn(p, d) && tvCur(p.id, d) === "").map(p => p.id)); }
+  for (const [d, fs] of Object.entries(state.friendlies || {})) for (const f of fs) if (f.id && f.due && d >= from && now >= new Date(f.due).getTime()) {
+    const v = evVotesOf("friendly", f.id); add("friendly:" + f.id, d, frName(f.opponent), ps.filter(p => inOn(p, d) && frIn(f, p.id) && !v[p.id]).map(p => p.id)); }
+  for (const e of events()) if (e.id && e.due && ["major", "minor", "party"].includes(e.kind) && ((e.full && e.full.end) || e.end || e.start) >= from && now >= new Date(e.due).getTime()) {
+    const v = evVotesOf("event", e.id); add("event:" + e.id, e.start, e.name, ps.filter(p => inOn(p, e.start) && frIn(e, p.id) && !v[p.id]).map(p => p.id)); }
+  return out.sort((a, b) => a.d.localeCompare(b.d));
+}
+const nrNew = () => { const s = new Set(nrSeen()); return nrAll().filter(x => !s.has(x.key + "#" + x.pids.length)); };
+const nrRow = x => `<li class="nr-row"><div class="lt-h"><span class="chip warn">미응답 ${x.pids.length}</span><span class="small muted">${shortDate(parseD(x.d))} ${esc(x.name)}</span></div><p class="small">${x.pids.map(id => esc((playerOf(id) || {}).name || "")).join(" · ")}</p></li>`;
 const lateRow = x => { const p = playerOf(x.pid), o = x.kind === "open" ? openById(x.ref) : null, at = new Date(x.at), ev = x.kind === "friendly" ? frById(x.ref) : x.kind === "event" ? evById(x.ref) : null;
     return `<li><div class="lt-h"><b>${esc(p ? p.name : "")}</b><span class="chip ${x.what === "in" || x.mode ? "ok" : "warn"}">${PART[x.mode] || LATE_WHAT[x.what] || ""}</span><span class="small muted">${shortDate(parseD(x.date))} ${esc(o ? openLabel(o) : ev ? (x.kind === "friendly" ? frName(ev.opponent) : ev.name) : x.kind === "abs" ? "정규 훈련" : "")} · 마감 후 변경</span></div><p class="small">${esc(x.reason)}</p><p class="small muted">${md(at)} ${pad(at.getHours())}:${pad(at.getMinutes())}</p></li>`; };
 // 참석 인원 누르면: 참석 · 불참(사유) · 미응답(자율 훈련) 명단
@@ -4098,7 +4116,8 @@ document.addEventListener("click", async ev => {
   if (act === "attwho") return openAttWho(b.dataset.d, b.dataset.id);
   if (act === "lateseen") {
     const ids = lateNew().map(x => x.id);
-    try { ok(await sb.rpc("vote_late_seen", { ids })); state.late.forEach(x => { x.seen = true; }); toast("확인됨"); state.dirty = false; render(); } catch (e) { toast(failMsg(e)); }
+    try { const nk = nrNew().map(x => x.key + "#" + x.pids.length); if (nk.length) { try { localStorage.setItem(NR_SEEN_K, JSON.stringify(nrSeen().concat(nk).slice(-300))); } catch (e) {} }
+      if (ids.length) ok(await sb.rpc("vote_late_seen", { ids })); state.late.forEach(x => { x.seen = true; }); toast("확인됨"); state.dirty = false; render(); } catch (e) { toast(failMsg(e)); }
     return;
   }
   if (act === "voteopen") { ev.preventDefault(); return openVote(b.dataset.type, b.dataset.id); }
