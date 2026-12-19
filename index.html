@@ -290,7 +290,8 @@ label.check input[type="checkbox"] { flex: none; width: 18px; height: 18px; marg
 .attend > li:first-child { border-top: 0; }
 .at-when { display: grid; min-width: 0; }
 .at-list { list-style: none; margin: 0; padding: 0; width: 100%; display: grid; gap: 2px; font-size: 14px; }
-.reasons { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.reasons { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+.rsn[hidden] { display: none; }
 .rsn { display: flex; min-width: 0; }
 .rsn input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .rsn span { flex: 1; min-width: 0; text-align: center; padding: 6px 2px; border: 1px solid var(--line); border-radius: 999px; font-weight: 600; font-size: 12.5px; white-space: nowrap; cursor: pointer; background: var(--surface); }
@@ -2838,6 +2839,6 @@ i.dot.k-party { background: var(--blue); }
 <script src="js/money.js?v=10"></script>
 <script src="js/notion.js?v=2"></script>
 <script src="js/jpmap.js?v=1"></script>
-<script src="js/app.js?v=573"></script>
+<script src="js/app.js?v=574"></script>
 </body>
 </html>

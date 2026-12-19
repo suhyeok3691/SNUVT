@@ -250,6 +250,7 @@ const infoOn = date => {
 // 불참 (본인·관리자만 봄): 아파서면 회복, 아니면 그날은 골라서 하는 날
 const ABS_REASONS = { class: "수업", exam: "시험", sick: "부상", etc: "기타" }; // 2026-12-17: 개인 사정 → 기타(설명 필수)
 Object.defineProperty(ABS_REASONS, "personal", { value: "기타", enumerable: false }); // 예전 '개인 사정' 기록은 기타로 보임
+Object.defineProperty(ABS_REASONS, "rest", { value: "휴식", enumerable: false }); // 2026-12-19: 선택 일정(교류전 · 팀 행사 · 교내 대회) 불참만, 설명 없음
 const absOf = (pid, date) => (state.absences[pid] || {})[date] || null;
 // 늦참 · 조퇴 (참으로 셈): 정규 훈련은 state.part, 자율 훈련은 o.part, 대회 · 교류전은 투표의 mode
 const PART = { late: "늦참", early: "조퇴" };
@@ -3206,12 +3207,12 @@ function openVote(type, id) {
     ${pd ? `<div class="vote-days">${ds.map(d => `<div class="vd-row"><span class="num">${esc(dayKo(d))}</span><span class="vote-pick sm" role="radiogroup" aria-label="${esc(dayKo(d))}"><label><input type="radio" name="vd-${d}" value="1" ${dOn(d) === true ? "checked" : ""}><span class="go">참</span></label><label><input type="radio" name="vd-${d}" value="0" ${dOn(d) === false ? "checked" : ""}><span class="no">불참</span></label></span></div>`).join("")}</div>` : ""}
     <div class="vote-pick${part ? " four" : ""}" ${pd ? "hidden" : ""} role="radiogroup" aria-label="참 · 불참"><label><input type="radio" name="vt-go" value="1" ${cur && cur.going && !pv ? "checked" : ""}><span class="go">참</span></label>${part ? `<label><input type="radio" name="vt-go" value="late" ${pv === "late" ? "checked" : ""}><span class="part">늦참</span></label><label><input type="radio" name="vt-go" value="early" ${pv === "early" ? "checked" : ""}><span class="part">조퇴</span></label>` : ""}<label><input type="radio" name="vt-go" value="0" ${no ? "checked" : ""}><span class="no">불참</span></label></div>
     ${part ? `<label class="fl vote-time" ${pv ? "" : "hidden"}><span>${pv === "early" ? "조퇴 시각" : "도착 시각"}</span><input type="time" id="vt-t"${spanAttr(type === "cup" ? null : partSpan(type, id))} value="${esc(pv ? cur.at || "" : "")}"></label>` : ""}
-    ${withReason ? `<div class="vote-why" ${why ? "" : "hidden"}>${rsnHtml("vt", why ? cur.reason : "", why ? cur.note : "")}</div>` : ""}
+    ${withReason ? `<div class="vote-why" ${why ? "" : "hidden"}>${rsnHtml("vt", why ? cur.reason : "", why ? cur.note : "", voteRest(type, id))}</div>` : ""}
     <div class="vote-acts">${cur ? `<button type="button" class="btn danger" data-act="votedel" data-type="${type}" data-id="${esc(id)}">투표 취소</button>` : ""}<button type="submit" class="btn primary vote-save">저장</button></div>${voteWhoHtml(type, id)}${VC_KINDS.includes(type) ? vcBoxHtml(type, id) : ""}</form>`;
   el.hidden = false;
-  const f = el.querySelector("#voteForm");
+  const f = el.querySelector("#voteForm"); rsnRest(f, !pv);
   f.addEventListener("change", e => { if (e.target.name.startsWith("vd-")) { const w = f.querySelector(".vote-why"); if (w) w.hidden = !f.querySelector('.vote-days input[value="0"]:checked'); }
-    if (e.target.name === "vt-go") { const v = e.target.value, w = f.querySelector(".vote-why"), t = f.querySelector(".vote-time"); if (w) w.hidden = v === "1"; if (t) { t.hidden = !PART[v]; t.querySelector("span").textContent = v === "early" ? "조퇴 시각" : "도착 시각"; } } });
+    if (e.target.name === "vt-go") { const v = e.target.value, w = f.querySelector(".vote-why"), t = f.querySelector(".vote-time"); if (w) w.hidden = v === "1"; rsnRest(f, v === "0"); if (t) { t.hidden = !PART[v]; t.querySelector("span").textContent = v === "early" ? "조퇴 시각" : "도착 시각"; } } });
   el.onclick = e => { if (e.target.closest('[data-cf="0"]')) { el.hidden = true; el.onclick = null; } }; // 바깥을 눌러도 안 닫힘 (닫기 버튼만)
   if (VC_KINDS.includes(type)) vcLoad(type, id);
 }
@@ -3227,12 +3228,16 @@ async function vnSync(kind, id, title, info) {
   } catch (e) { return " · 공지 등록 실패"; }
 }
 const isParty = (type, id) => type === "event" && (evById(id) || {}).kind === "party";
+const voteRest = (type, id) => type === "friendly" || type === "cup" || isParty(type, id); // 필참 아닌 일정: 불참 사유 '휴식' 고를 수 있음
 const vcInfo = (type, id) => type === "event" ? (evById(id) || {}).info || "" : type === "friendly" ? (frById(id) || {}).info || "" : "";
 const VC = { key: "", rows: null }, VC_KINDS = ["event", "friendly", "open", "train"];
 // 사유: 한 줄 네 칸, 설명은 '기타'만(attend만 봄) — 2026-12-17 메모 칸 없앰(나머지는 댓글로)
-const rsnHtml = (p, cur, note) => { const r = cur === "personal" ? "etc" : ABS_REASONS[cur] ? cur : "class";
-  return `<div class="reasons" role="radiogroup" aria-label="사유">${Object.entries(ABS_REASONS).map(([k, l]) => `<label class="rsn"><input type="radio" name="${p}-r" value="${k}" ${r === k ? "checked" : ""}><span>${l}</span></label>`).join("")}</div>
+// rest: 선택 일정(교류전 · 팀 행사 · 교내 대회)은 '휴식'(설명 없음)을 앞에 두고 기본으로 — 2026-12-19
+const rsnHtml = (p, cur, note, rest) => { const r = cur === "personal" ? "etc" : cur === "rest" && rest ? "rest" : ABS_REASONS[cur] && cur !== "rest" ? cur : rest ? "rest" : "class";
+  return `<div class="reasons" role="radiogroup" aria-label="사유">${[...(rest ? [["rest", ABS_REASONS.rest]] : []), ...Object.entries(ABS_REASONS)].map(([k, l]) => `<label class="rsn${k === "rest" ? " rsn-rest" : ""}"><input type="radio" name="${p}-r" value="${k}" ${r === k ? "checked" : ""}><span>${l}</span></label>`).join("")}</div>
     <input class="rsn-etc" id="${p}-note" maxlength="100" placeholder="기타 사유" aria-label="기타 사유" value="${esc(r === "etc" ? note || "" : "")}" ${r === "etc" ? "" : "hidden"}>`; };
+// 늦참 · 조퇴엔 '휴식' 숨김(불참만) — 숨길 때 골라져 있으면 수업으로
+const rsnRest = (f, on) => { const l = f.querySelector(".rsn-rest"); if (!l) return; l.hidden = !on; const i = l.querySelector("input"); if (!on && i.checked) { const c = f.querySelector('.reasons input[value="class"]'); if (c) c.checked = true; const e = f.querySelector(".rsn-etc"); if (e) e.hidden = true; } };
 const rsnMiss = (r, p) => { const x = document.getElementById(p + "-note"); if (!r || r.value !== "etc" || !x || x.value.trim()) return false; toast("기타 사유를 적어 주세요"); x.focus(); return true; };
 const rsnNote = (r, p) => { const x = document.getElementById(p + "-note"); return r && r.value === "etc" && x ? x.value.trim() || null : null; };
 // 정규 · 자율 훈련 댓글(2026-12-17): 정규 = kind 'train' · ref 날짜, 자율 = 'open' · 세션 id

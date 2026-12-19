@@ -1586,6 +1586,36 @@ const SUITES = {
     if (oid) { await p.evaluate(id => { closeSheet(); openVote("open", id); }, oid); await p.waitForTimeout(300); assert.ok(await p.$('#voteForm #vcBox[data-type="open"]'), "자율 훈련 댓글"); }
     clean(a); await a.ctx.close();
   },
+  // 불참 사유 '휴식'(2026-12-19): 필참 아닌 교류전 · 팀 행사만, 맨 앞 · 기본 · 설명 없이 저장, 늦참 · 조퇴엔 숨김 · 정규 훈련 · 대회엔 없음
+  async restreason(b) {
+    const a = await openApp(b, "player", { width: 390, height: 844 }), p = a.page;
+    await p.evaluate(async () => { const db = window.__db; db.friendlies.forEach(f => { f.vote_to = null; }); db.events.push({ id: "e8", name: "크리스마스배", kind: "party", start_date: "2026-11-06", end_date: "2026-11-06", start_time: "18:00", end_time: "20:00" }); state.dirty = false; await loadAll(); });
+    const fid = await p.evaluate(() => (Object.values(state.friendlies || {}).flat().find(f => f.id) || {}).id);
+    assert.ok(fid, "교류전 있음");
+    await p.evaluate(id => openVote("friendly", id), fid); await p.waitForTimeout(200);
+    await p.click('#voteForm input[name="vt-go"][value="0"]', { force: true }); await p.waitForTimeout(100);
+    assert.deepStrictEqual(await p.$$eval("#voteForm .rsn:not([hidden]) span", l => l.map(x => x.textContent)), ["휴식", "수업", "시험", "부상", "기타"]);
+    assert.ok(await p.$('#voteForm .rsn input[value="rest"]:checked'), "휴식 기본");
+    assert.ok(await p.evaluate(() => { const r = [...document.querySelectorAll("#voteForm .rsn")].map(x => Math.round(x.getBoundingClientRect().top)); return new Set(r).size === 1 && document.querySelector("#voteForm .reasons").getBoundingClientRect().right <= 390; }), "사유 한 줄");
+    await p.click('#voteForm input[name="vt-go"][value="late"]', { force: true }); await p.waitForTimeout(100);
+    assert.ok(await p.$("#voteForm .rsn-rest[hidden]"), "늦참엔 휴식 숨김");
+    assert.ok(await p.$('#voteForm .rsn input[value="class"]:checked'), "숨기면 수업으로");
+    await p.click('#voteForm input[name="vt-go"][value="0"]', { force: true }); await p.click('#voteForm .rsn input[value="rest"]', { force: true });
+    await p.click("#voteForm .vote-save"); await p.waitForTimeout(400);
+    { const w = (await a.writes("event_votes")).at(-1)[2]; assert.deepStrictEqual([w.kind, w.going, w.reason, w.note], ["friendly", false, "rest", null]); }
+    await p.evaluate(async id => { window.__db.event_votes = [{ kind: "friendly", ref_id: id, player_id: "p2", going: false, reason: "rest" }]; state.dirty = false; await loadAll(); openVote("friendly", id); }, fid); await p.waitForTimeout(200);
+    assert.ok(await p.$('#voteForm .rsn input[value="rest"]:checked'), "저장된 휴식 그대로");
+    // 팀 행사도 휴식
+    await p.evaluate(() => { document.getElementById("confirmBox").hidden = true; openVote("event", "e8"); }); await p.waitForTimeout(200);
+    assert.ok(await p.$("#voteForm .rsn-rest"), "팀 행사 휴식");
+    // 정규 훈련 · 대회엔 없음
+    await p.evaluate(() => { document.getElementById("confirmBox").hidden = true; openVote("event", "e1"); }); await p.waitForTimeout(200);
+    assert.strictEqual(await p.$("#voteForm .rsn-rest"), null, "대회엔 휴식 없음");
+    const d = await p.evaluate(() => upcoming("2026-11-10", 14).find(u => !u.open && !u.guest && u.i.slot === "team" && !u.i.teamOff).date);
+    await p.evaluate(d => { document.getElementById("confirmBox").hidden = true; openAbsent(d); }, d); await p.waitForTimeout(300);
+    assert.deepStrictEqual(await p.$$eval("#absForm .rsn span", l => l.map(x => x.textContent)), ["수업", "시험", "부상", "기타"], "정규 훈련엔 휴식 없음");
+    clean(a); await a.ctx.close();
+  },
   // 늦참 · 조퇴(2026-12-11): 정규 훈련 · 대회 투표에 늦참 · 조퇴 + 시각(필수) · 사유 → 출석률은 참, 늦참 · 조퇴 횟수 따로 · 오늘 출석 "19:30 도착" · 부원은 시각만(사유 X)
   async latevote(b) {
     { // 360px 휴대폰: 홈 투표(네 칸 포함)가 화면 밖으로 안 나감

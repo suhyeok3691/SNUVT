@@ -4549,3 +4549,9 @@ begin
   insert into public.player_private (player_id, height, weight, updated_at) values (pid, v_height, v_weight, now())
     on conflict (player_id) do update set height = excluded.height, weight = excluded.weight, updated_at = now();
 end $function$;
+
+-- 2026-12-19: 불참 사유 '휴식'(rest) — 필참 아닌 교류전 · 팀 행사 · 교내 대회 투표만(정규 훈련 absences엔 없음)
+alter table public.event_votes drop constraint event_votes_reason_check;
+alter table public.event_votes add constraint event_votes_reason_check check (reason is null or reason = any (array['class','exam','sick','personal','etc','rest']));
+alter table public.cup_avail drop constraint cup_avail_reason_check;
+alter table public.cup_avail add constraint cup_avail_reason_check check (reason is null or reason = any (array['class','exam','sick','personal','etc','rest']));
