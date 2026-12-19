@@ -473,7 +473,7 @@ const SUITES = {
   async friendly(b) {
     const a = await openApp(b, "player", { now: new Date("2026-11-04T10:00:00+09:00") }), p = a.page; // 다가오는 일정은 1주만 → 11/8 교류전이 들어오게
     await a.go("season");
-    assert.match(await a.text(".sched-list"), /연세대와 교류전 · 14:00–17:00 댓글 지정 1명 대상 아님/);
+    assert.match(await a.text(".sched-list"), /연세대와 교류전 · 14:00–17:00 댓글 지정 1명 참석 0 미응답 1 대상 아님/);
     await a.go("home");
     assert.doesNotMatch(await a.text(".home-votes .nt-vote"), /연세대/);
     clean(a); await a.ctx.close();
@@ -1646,8 +1646,8 @@ const SUITES = {
     const m = await openApp(b, "player", { now: new Date("2026-11-04T10:00:00+09:00") }), mp = m.page;
     const h = await mp.evaluate(async () => { const db = window.__db; db.absences = []; db.team_part = [{ kind: "abs", ref_id: null, player_id: "p1", date: "2026-11-04", mode: "late", at_time: "19:30:00" }, { kind: "event", ref_id: "e1", player_id: "p1", date: null, mode: "late", at_time: "10:00:00" }];
       db.event_votes = []; db.team_votes = [{ kind: "event", ref_id: "e1", player_id: "p1", going: true }];
-      state.dirty = false; await loadAll(); return { li: attendLi(upcoming("2026-11-04", 3).find(u => u.date === "2026-11-04" && !u.open && !u.guest), playerOf("p2")), who: voteWhoHtml("event", "e1") }; });
-    assert.match(h.li, /최수혁[^]*19:30 도착/); assert.doesNotMatch(h.li, /불참 1|수업/);
+      state.dirty = false; await loadAll(); return { li: attendLi(upcoming("2026-11-04", 3).find(u => u.date === "2026-11-04" && !u.open && !u.guest), playerOf("p2")), sh: (openAttWho("2026-11-04"), document.getElementById("sheet").textContent), who: voteWhoHtml("event", "e1") }; });
+    assert.doesNotMatch(h.li, /최수혁|19:30|불참 1|수업/, "줄에는 이름 없음"); assert.match(h.sh, /최수혁\s*19:30 도착/, "참석 N 창에 이름 · 시각"); assert.doesNotMatch(h.sh, /수업/);
     assert.match(h.who, /최수혁<small>10:00 도착<\/small>/);
     clean(m); await m.ctx.close();
   },
@@ -1658,8 +1658,8 @@ const SUITES = {
       db.absences = []; db.team_absent = [{ player_id: "p1", date: x.date }];
       db.event_votes = []; db.team_votes = [{ kind: "event", ref_id: "e1", player_id: "p1", going: false }];
       state.dirty = false; await loadAll();
-      return { li: attendLi(upcoming(iso(today()), 14).find(u => u.date === x.date && !u.open && !u.guest), playerOf("p2")), who: voteWhoHtml("event", "e1"), v: evVotesOf("event", "e1").p1 }; });
-    assert.match(r.li, /불참 1/); assert.match(r.li, /최수혁/); assert.ok(!/수업|기타|null/.test(r.li), r.li);
+      return { li: attendLi(upcoming(iso(today()), 14).find(u => u.date === x.date && !u.open && !u.guest), playerOf("p2")), sh: (openAttWho(x.date), document.getElementById("sheet").textContent), who: voteWhoHtml("event", "e1"), v: evVotesOf("event", "e1").p1 }; });
+    assert.match(r.li, /불참 1/); assert.doesNotMatch(r.li, /최수혁/, "줄에는 이름 없음(칩을 눌러야)"); assert.match(r.sh, /불참 1\s*최수혁/); assert.ok(!/수업|기타|null/.test(r.li + r.sh), r.sh);
     assert.match(r.who, /최수혁/); assert.deepStrictEqual(r.v, { going: false, reason: "", note: "", mode: "", at: "", days: null, ref: "e1" });
     clean(a); await a.ctx.close();
     const c = await openApp(b, "coach"), q = c.page;
@@ -3255,6 +3255,24 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
         await p.screenshot({ path: `${dir}/${tag}-${role}-home-${k}.png`, fullPage: true }); }
       clean(a); await a.ctx.close();
     }
+  },
+  // 휴대폰 일정 줄(2026-12-19): 칩이 많은 줄(팀 행사)도 제목이 한 줄 폭 유지 · 줄에 이름 목록 없음(칩을 눌러야 명단) · 부원도 참석 N 누르면 명단, 사유는 안 보임
+  async agendarow(b) {
+    const dir = process.env.SHOTDIR, tag = process.env.TAG || "after";
+    const a = await openApp(b, "player", { width: 390, height: 844, fonts: !!dir, now: new Date("2026-11-03T10:00:00+09:00") }), p = a.page;
+    await p.evaluate(async () => { const db = window.__db;
+      db.events.push({ id: "e8", name: "크리스마스배", kind: "party", start_date: "2026-11-06", end_date: "2026-11-06", start_time: "18:00", end_time: "20:00" });
+      state.dirty = false; await loadAll();
+      state.evVotes["event:e8"] = { p1: { going: true }, p2: { going: false } }; state.absences.p1 = { ...(state.absences.p1 || {}), "2026-11-04": { id: "x", mode: "out", reason: "class", note: "" } }; render(); });
+    await a.go("season"); await p.waitForTimeout(400);
+    const r = await p.evaluate(() => { const li = [...document.querySelectorAll(".sched-list .attend > li")], row = li.find(x => /크리스마스배/.test(x.textContent)), w = row.querySelector(".at-when .small").getBoundingClientRect(), sd = row.querySelector(".at-side").getBoundingClientRect();
+      return { names: document.querySelectorAll(".sched-list .at-names").length, w: w.width, h: w.height, below: sd.top >= w.bottom - 1, n: row.querySelectorAll(".at-side > *").length, tr: li.filter(x => x.querySelector('[data-act="attwho"]')).length }; });
+    assert.strictEqual(r.names, 0, "줄에 이름 목록 없음"); assert.ok(r.n >= 3 && r.below, "칩 많은 줄은 제목 아래로 " + JSON.stringify(r)); assert.ok(r.w > 150 && r.h < 30, "제목 한 줄 " + JSON.stringify(r)); assert.ok(r.tr > 0, "훈련 줄 참석 N 버튼");
+    if (dir) await p.screenshot({ path: `${dir}/${tag}-agenda-m.png`, fullPage: true });
+    await p.click('.sched-list [data-act="attwho"][data-d="2026-11-04"]'); await p.waitForTimeout(300);
+    const sh = await a.text("#sheet"); assert.match(sh, /불참 1/); assert.match(sh, /최수혁/); assert.doesNotMatch(sh, /수업/, "부원에게 사유 안 보임");
+    if (dir) await p.screenshot({ path: `${dir}/${tag}-agenda-who-m.png` });
+    clean(a); await a.ctx.close();
   },
   async calshot(b) {
     const dir = process.env.SHOTDIR; if (!dir) return;

@@ -2426,11 +2426,7 @@ function agendaHtml(rows) {
   for (const r of rows) { const g = days.at(-1); if (g && g.d === r.d) g.l.push(r.html); else days.push({ d: r.d, l: [r.html] }); }
   return `<ul class="agenda">${days.map(({ d, l }) => { const x = parseD(d); return `<li class="ag-day${d === t ? " today" : ""}"><div class="ag-d" aria-label="${longDate(x)}"><b>${x.getDate()}</b><span>${d === t ? "오늘" : DOW_KO[x.getDay()]}</span></div><ul class="attend">${l.join("")}</ul></li>`; }).join("")}</ul>`;
 }
-// 부원용 불참 명단(사유 없음)
-// 늦참 · 조퇴: 이름 + "19:30 도착"(사유는 attend만)
 const whyTxt = x => can("attend") && x && x.reason ? `${ABS_REASONS[x.reason] || ""}${x.note ? " · " + x.note : ""}` : "";
-const partNames = l => l.length ? `<p class="at-names small"><span class="chip ok part">늦참 · 조퇴 ${l.length}</span> ${l.map(([p, x]) => `${esc(p.name)} <span class="muted">${esc(partTxt(x))}${whyTxt(x) ? " · " + esc(whyTxt(x)) : ""}</span>`).join(" · ")}</p>` : "";
-const absNames = ps => ps.length ? `<p class="at-names small"><span class="chip warn">불참 ${ps.length}</span> ${ps.map(p => esc(p.name)).join(" · ")}</p>` : "";
 function attendRows(list, me) { return `<ul class="attend">${list.map(x => attendLi(x, me)).join("")}</ul>`; }
 function attendLi({ date, i, open, guest }, me) {
   const t = iso(today());
@@ -2445,23 +2441,22 @@ function attendLi({ date, i, open, guest }, me) {
       const going = sortedPlayers().filter(p => open.votes[p.id] === true), mine = me ? open.votes[me.id] : undefined;
       const btns = me && date >= t ? voteBtn("open", open.id, oCur(open, me.id)) : "";
       const og = jointOther(open).filter(x => x.going), names = [...going.map(p => esc(p.name) + ((open.part || {})[p.id] ? ` ${esc(partTxt(open.part[p.id]))}` : "")), ...og.map(x => `${esc(x.name)} <span class="muted">${x.team === "women" ? "여" : "남"}</span>${x.mode ? ` ${esc(partTxt(x))}` : ""}`)], n = going.length + og.length;
-      return `<li class="open">${when}<div class="at-side">${can("attend") ? `<button type="button" class="chip ok chip-btn" data-act="attwho" data-d="${date}" data-id="${esc(open.id)}">참석 ${n}</button>` : `<span class="chip ok">참석 ${n}</span>`}${btns}</div>${names.length && !can("attend") ? `<p class="at-names small muted">${names.join(" · ")}</p>` : ""}</li>`; // 명단은 '참석 N'을 누르면(attwho)
+      return `<li class="open">${when}<div class="at-side"><button type="button" class="chip ok chip-btn" data-act="attwho" data-d="${date}" data-id="${esc(open.id)}">참석 ${n}</button>${btns}</div></li>`; // 명단은 '참석 N'을 누르면(attwho)
     }
     // 교류전은 참가 투표 (정규 훈련은 기본 참석 · 불참만)
     if (i.ob) return `<li>${when}<div class="at-side"><span class="chip ok">전원 참</span></div><p class="at-names small muted">못 오면 개별 연락</p></li>`;
     if (i.slot === "friendly" && i.friendly && i.friendly.id) {
       const fid = i.friendly.id, vs = evVotesOf("friendly", fid), ps = votersOf("friendly", fid), mineIn = me && frIn(i.friendly, me.id);
       const yes = ps.filter(p => vs[p.id] && vs[p.id].going), no = ps.filter(p => vs[p.id] && !vs[p.id].going), mine = me ? vs[me.id] : null;
-      return `<li>${when}<div class="at-side">${seeVotes() ? vtChips("friendly", fid) : i.friendly.to ? `<span class="chip">지정 ${i.friendly.to.length}명</span>` : ""}${mineIn && date >= t ? voteBtn("friendly", fid, vCur(mine)) : me && !mineIn ? `<span class="small muted">대상 아님</span>` : ""}</div>
-        ${seeVotes() ? "" : partNames(yes.filter(p => vs[p.id].mode).map(p => [p, vs[p.id]])) + absNames(no)}</li>`; // 명단은 '참석 N'을 누르면(투표 창)
+      return `<li>${when}<div class="at-side">${!seeVotes() && i.friendly.to ? `<span class="chip">지정 ${i.friendly.to.length}명</span>` : ""}${vtChips("friendly", fid)}${mineIn && date >= t ? voteBtn("friendly", fid, vCur(mine)) : me && !mineIn ? `<span class="small muted">대상 아님</span>` : ""}</div></li>`; // 명단은 '참석 N'을 누르면(투표 창)
     }
+    const abs = sortedPlayers().map(p => [p, absOf(p.id, date)]).filter(([, a]) => a), n = sortedPlayers().filter(p => !p.military && tvGo(p, date)).length, nn = tvNone(sortedPlayers().filter(p => !p.military), date);
+    const cnt = `<button type="button" class="chip ok chip-btn" data-act="attwho" data-d="${date}">참석 ${n}</button>${abs.length ? `<button type="button" class="chip warn chip-btn" data-act="attwho" data-d="${date}">불참 ${abs.length}</button>` : ""}${nn ? `<button type="button" class="chip chip-btn" data-act="attwho" data-d="${date}">미응답 ${nn}</button>` : ""}`;
     if (can("attend")) {
-      const abs = sortedPlayers().map(p => [p, absOf(p.id, date)]).filter(([, a]) => a), n = sortedPlayers().filter(p => !p.military && tvGo(p, date)).length, nn = tvNone(sortedPlayers().filter(p => !p.military), date);
-      return `<li>${when}<div class="at-side"><button type="button" class="chip ok chip-btn" data-act="attwho" data-d="${date}">참석 ${n}</button>${abs.length ? `<button type="button" class="chip warn chip-btn" data-act="attwho" data-d="${date}">불참 ${abs.length}</button>` : ""}${nn ? `<button type="button" class="chip chip-btn" data-act="attwho" data-d="${date}">미응답 ${nn}</button>` : ""}</div></li>`; // 불참 · 늦참 · 조퇴 · 다른 팀 명단은 '참석 N'을 누르면(attwho)
+      return `<li>${when}<div class="at-side">${cnt}</div></li>`; // 불참 · 늦참 · 조퇴 · 다른 팀 명단은 '참석 N'을 누르면(attwho)
     }
-    const ab = sortedPlayers().filter(p => absOf(p.id, date));
     const a = me && absOf(me.id, date), pp = me && partOf(me.id, date);
-    return `<li>${when}<div class="at-side">${me && (a || pp || date >= t) ? absBtn(date, a, pp) : ""}</div>${absNames(ab)}${partNames(sortedPlayers().map(p => [p, partOf(p.id, date)]).filter(([, x]) => x))}</li>`;
+    return `<li>${when}<div class="at-side">${cnt}${me && (a || pp || date >= t) ? absBtn(date, a, pp) : ""}</div></li>`; // 이름은 칩을 눌러야(attwho)
   })();
 }
 /* ---------- 공지 ---------- */
@@ -3558,7 +3553,7 @@ function openAttWho(date, oid) {
   let go, no, none = [];
   if (o) { go = ps.filter(p => o.votes[p.id] === true).map(p => [p, null, (o.part || {})[p.id]]); no = ps.filter(p => o.votes[p.id] === false).map(p => [p]); none = ps.filter(p => o.votes[p.id] === undefined).map(p => [p]); }
   else { go = ps.filter(p => tvGo(p, date)).map(p => [p, null, partOf(p.id, date)]); no = ps.map(p => [p, absOf(p.id, date)]).filter(([, a]) => a); none = ps.filter(p => !absOf(p.id, date) && !tvGo(p, date)).map(p => [p]); }
-  const grp = (cls, lab, l) => l.length ? `<div class="who-g ${cls}"><b>${lab} ${l.length}</b><div>${l.map(([p, a, x]) => `<span class="who-c">${esc(p.name)}${x ? `<small>${esc(partTxt(x))}${whyTxt(x) ? " · " + esc(whyTxt(x)) : ""}</small>` : ""}${a ? `<small>${esc(ABS_REASONS[a.reason] || "")}${a.note ? " · " + esc(a.note) : ""}</small>` : ""}${lateOf(p.id, date) ? `<small>마감 후</small>` : ""}</span>`).join("")}</div></div>` : "";
+  const grp = (cls, lab, l) => l.length ? `<div class="who-g ${cls}"><b>${lab} ${l.length}</b><div>${l.map(([p, a, x]) => `<span class="who-c">${esc(p.name)}${x ? `<small>${esc(partTxt(x))}${whyTxt(x) ? " · " + esc(whyTxt(x)) : ""}</small>` : ""}${a && can("attend") && (a.reason || a.note) ? `<small>${esc(ABS_REASONS[a.reason] || "")}${a.note ? " · " + esc(a.note) : ""}</small>` : ""}${can("attend") && lateOf(p.id, date) ? `<small>마감 후</small>` : ""}</span>`).join("")}</div></div>` : "";
   el.querySelector(".sheet-body").innerHTML = `<div class="row between"><h3>${esc(o ? openLabel(o) : tdLabel(infoOn(date)))}</h3><button class="btn link" type="button" data-act="sheetclose">닫기</button></div>
     <p class="small muted">${longDate(parseD(date))}</p><div class="vote-who">${grp("go", "참석", go)}${grp("no", "불참", no)}${grp("none", "미응답", none)}${(() => { const gs = o ? jointOther(o).filter(x => x.going).map(x => ({ name: x.name, pos: x.team === "women" ? "여" : "남", start: null, x })) : (state.guestList || {})[date] || []; return gs.length ? `<div class="who-g go"><b>${o ? "다른 팀" : esc(state.guest ? state.guest.team.label : "다른 팀")} ${gs.length}</b><div>${gs.map(x => `<span class="who-c">${esc(x.name)}${x.pos || x.start || (x.x && x.x.mode) ? `<small>${[x.pos, x.start ? guestTime(x) : "", x.x && x.x.mode ? partTxt(x.x) : ""].filter(Boolean).map(esc).join(" · ")}</small>` : ""}</span>`).join("")}</div></div>` : ""; })()}</div>`;
   el.hidden = false; document.body.classList.add("noscroll");

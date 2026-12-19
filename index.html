@@ -2796,6 +2796,16 @@ i.dot.k-party { background: var(--blue); }
 .dtp-days button { width: 40px; max-width: 40px; height: 40px; border-radius: 999px; }
 /* 메모 칸: 왼쪽 색 띠 없이 회색 칸 */
 :root[data-ui="soft"] .callout { border-left: 0; border-radius: var(--r-in); background: var(--card); }
+
+/* 일정 줄(2026-12-19, 휴대폰): 제목은 늘 한 줄 전체 폭(오른쪽 칩에 밀려 한 글자씩 세로로 쌓이던 것). 댓글 · 훈련 계획이 있거나 칩이 3개 넘는 줄은 제목 아래 한 줄에 왼쪽 댓글 · 오른쪽 칩 + 투표, 자리가 모자라면 칩만 다음 줄 */
+@media (max-width: 759px) {
+  :root[data-ui="soft"] .attend > li { grid-template-columns: minmax(46%, 1fr) auto; }
+  :root[data-ui="soft"] .attend > li:is(:has(.at-links), :has(> .at-side > :nth-child(3))) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+  :root[data-ui="soft"] .attend > li:is(:has(.at-links), :has(> .at-side > :nth-child(3))) > .at-when { display: contents; }
+  :root[data-ui="soft"] .attend > li:is(:has(.at-links), :has(> .at-side > :nth-child(3))) > .at-when > :not(.at-links) { flex: 0 0 100%; }
+  :root[data-ui="soft"] .attend > li:is(:has(.at-links), :has(> .at-side > :nth-child(3))) > .at-when > .at-links { flex: none; margin: 0; }
+  :root[data-ui="soft"] .attend > li:is(:has(.at-links), :has(> .at-side > :nth-child(3))) > .at-side { flex: 1 0 auto; max-width: 100%; justify-content: flex-end; flex-wrap: wrap; }
+}
 </style>
 </head>
 <body>
@@ -2828,6 +2838,6 @@ i.dot.k-party { background: var(--blue); }
 <script src="js/money.js?v=10"></script>
 <script src="js/notion.js?v=2"></script>
 <script src="js/jpmap.js?v=1"></script>
-<script src="js/app.js?v=572"></script>
+<script src="js/app.js?v=573"></script>
 </body>
 </html>
