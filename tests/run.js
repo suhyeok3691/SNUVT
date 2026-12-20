@@ -112,15 +112,10 @@ const SUITES = {
     assert.ok(await p.$$eval(".nt-vote .mv-row", l => l.every(e => getComputedStyle(e).borderBottomWidth === "0px")), "투표 줄 아래 선 없음(위 선만)");
     assert.strictEqual(await p.$eval(".sh-view", e => e.innerText.trim()), "관리자", "휴대폰 화면 보기 = 관리자");
     assert.notStrictEqual(await p.$eval(".home-todo .mv-head .chip", e => getComputedStyle(e).backgroundColor), "rgb(255, 236, 214)", "할 일 숫자 주황 아님");
-    await a.go("cup"); 
+    await a.go("cup"); { const c = await p.$eval('.cup-card [class="chip"]', e => getComputedStyle(e).backgroundColor), card = await p.$eval(".boxes", e => getComputedStyle(e).backgroundColor); assert.notStrictEqual(c, card, "카드 안 칩이 카드와 다른 색"); }
     await a.go("train"); { const t = await p.$eval(".day .tdy", e => { const r = e.getBoundingClientRect(), d = e.closest(".day").getBoundingClientRect(); return r.top >= d.top; }); assert.ok(t, "오늘 = 칸 안"); }
     await a.go("scout"); assert.ok(await p.$(".sc-kind .sc-xl"), "엑셀 = 칩 줄 안"); assert.strictEqual(await p.$(".sec-head > .sc-xl"), null);
     await a.go("report"); assert.strictEqual(await p.$eval(".att-k:not(.on)", e => getComputedStyle(e).borderTopColor), "rgba(0, 0, 0, 0)", "출석률 칸 테 없음");
-    // 애플 + 토스(2026-12-20): 회색 바탕 + 흰 칸 · 작은 보조 버튼 글자 · 칩 바탕 없음 · 위 탭 세그먼트
-    await a.go("home"); { const r = await p.evaluate(() => ({ bg: getComputedStyle(document.body).backgroundColor, card: getComputedStyle(document.querySelector(".home-todo .mv-list")).backgroundColor, add: getComputedStyle(document.querySelector('.notices .btn.add')).backgroundColor }));
-      assert.strictEqual(r.bg, "rgb(242, 244, 246)", "토스 회색 바탕"); assert.strictEqual(r.card, "rgb(255, 255, 255)", "흰 칸"); assert.strictEqual(r.add, "rgba(0, 0, 0, 0)", "+ 공지 = 글자 버튼"); }
-    await a.go("cup"); assert.strictEqual(await p.$eval('.cup-card .chip', e => getComputedStyle(e).backgroundColor), "rgba(0, 0, 0, 0)", "칩 = 글자만");
-    assert.ok(await p.$eval("#tabs .seg", e => getComputedStyle(e).backgroundColor !== "rgba(0, 0, 0, 0)"), "위 탭 = 세그먼트 트랙");
     clean(a); await a.ctx.close();
   },
   // 디자인 확인용 화면 사진 (SHOTDIR 있을 때만): node run.js shots → SHOTDIR/역할-화면.png
@@ -146,7 +141,7 @@ const SUITES = {
       { const bk = await p.$eval('#dock .back', e => { const r = e.getBoundingClientRect(), v = document.querySelector("#dock .vid-frame").getBoundingClientRect(); return { x: r.left, y: r.top, vy: v.top }; });
         assert.ok(bk.x < 60 && bk.y < bk.vy, "목록 = 맨 왼쪽 위(영상 위)"); assert.strictEqual(await p.$eval(".sc-page > .sc-top", e => getComputedStyle(e).display), "none", "아래 목록 줄 없음"); }
       const st = await p.$eval('[data-act="scback"]', e => { const c = getComputedStyle(e); return { bg: c.backgroundColor, r: parseFloat(c.borderTopLeftRadius), h: e.offsetHeight, t: e.textContent.trim() }; });
-      if (tag === "after") { assert.strictEqual(st.bg, "rgba(0, 0, 0, 0)", "보조 버튼 = 바탕 없는 글자(2026-12-20)"); assert.strictEqual(st.t, "목록", "‹ 글자 대신 화살표 아이콘"); }
+      if (tag === "after") { assert.notStrictEqual(st.bg, "rgba(0, 0, 0, 0)", "보조 버튼 바탕 있음"); assert.ok(st.r >= 14, "알약 둥글기"); assert.strictEqual(st.t, "목록", "‹ 글자 대신 화살표 아이콘"); }
       { const wd = await p.evaluate(() => { const u = document.createElement("ul"); u.className = "watch sc-recent ct-rec"; u.innerHTML = '<li><span class="small">9 최수혁 · Block<small class="ct-by">x</small></span><span class="chip ok">점수</span><button class="btn link small ct-ed" type="button">⋯</button></li>'; document.querySelector("main").append(u); const b = u.querySelector(".ct-ed").getBoundingClientRect(), l = u.querySelector("li").getBoundingClientRect(); u.remove(); return { w: b.width, gap: l.right - b.right }; });
         if (tag === "after") { assert.ok(wd.w < 60, "기록 줄 ⋯ 버튼 작게 " + wd.w); assert.ok(wd.gap < 4, "⋯ 오른쪽 끝"); } }
       if (dir) await p.screenshot({ path: `${dir}/${tag}-${k}-scout.png`, clip: { x: 0, y: 0, width: w, height: k === "m" ? 560 : 420 } });
@@ -3354,8 +3349,8 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
       const st = await p.evaluate(() => { const d = document.createElement("div"); d.innerHTML = voteBtn("event", "e1", "go") + voteBtn("event", "e1", "no") + voteBtn("event", "e1", null); document.querySelector("main").append(d);
         const r = [...d.children].map(e => { const c = getComputedStyle(e); return { bw: c.borderTopWidth, bg: c.backgroundColor, rad: parseFloat(c.borderTopLeftRadius) }; }); d.remove();
         const add = document.querySelector(".btn.add"); return { r, add: add ? parseFloat(getComputedStyle(add).borderTopLeftRadius) : 99 }; });
-      if (tag === "after") { for (const x of st.r) { assert.strictEqual(x.bw, "0px", "투표 버튼 테두리 없음"); assert.ok(x.rad >= 8 && x.rad <= 12, "둥근 네모(알약 X, 2026-12-20 토스 · 애플)"); }
-        assert.notStrictEqual(st.r[0].bg, st.r[2].bg, "참 ≠ 투표 색"); }
+      if (tag === "after") { for (const x of st.r) { assert.strictEqual(x.bw, "0px", "투표 버튼 테두리 없음"); assert.ok(x.rad >= 14, "알약"); }
+        assert.notStrictEqual(st.r[0].bg, st.r[2].bg, "참 ≠ 투표 색"); assert.ok(st.add >= 14, "추가 버튼 알약"); }
       if (tag === "after") { const cal = await p.evaluate(() => { const k = document.querySelector(".home-cal .cd.k-team"), t = document.querySelector(".home-cal .cd.today .n"); return { bar: getComputedStyle(k, "::after").content, tr: parseFloat(getComputedStyle(t).borderTopLeftRadius), tw: t.offsetWidth, th: t.offsetHeight }; });
         assert.strictEqual(cal.bar, "none", "달력 색 띠 없음"); assert.ok(cal.tr >= 16 && cal.tw === cal.th, "오늘 = 숫자 동그라미"); }
       if (dir) { await p.click('.home-cal [data-d="2026-11-04"]'); await p.waitForTimeout(300); await (await p.$(".home-cal")).screenshot({ path: `${dir}/${tag}-${role}-cal-${k}.png` });
