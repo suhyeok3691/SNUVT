@@ -2854,6 +2854,36 @@ i.dot.k-party { background: var(--blue); }
 html[data-view="sched"][data-ui="soft"] main .sec > ul.watch { background: var(--card); border-radius: var(--rc); padding: 4px 16px; margin: 0; list-style: none; }
 html[data-view="sched"][data-ui="soft"] main .sec > ul.watch > li { min-height: 52px; }
 html[data-view="sched"][data-ui="soft"] main .sec > ul.watch > li:first-child { border-top: 0; }
+
+/* ===== 세련 3차(2026-12-20) — 버튼 알약은 그대로, 정보 칩만 글자로 · 글자 위계 =====
+ * ① 정보 칩(종류 · 숫자 · 상태: 대회 · 9인제 · 참석 2 · 미응답 3 · 대기 · 훈련 없음) = 바탕 없는 글자. 뜻 있는 색은 글자 색으로
+ * ② 글자 위계: 줄 이름 크고 굵게(휴대폰 15 · 700), 보조 글자 작고 연하게(12.5 · #86868b), 숫자는 등번호 글꼴 */
+:root[data-ui="soft"] { --muted2: #86868b; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"])[data-ui="soft"] { --muted2: #8d8d93; } }
+:root[data-theme="dark"][data-ui="soft"] { --muted2: #8d8d93; }
+:root[data-ui="soft"] .chip:not(.sc-chip):not(.on):not(.chip-check):not(.chip-btn) { background: none !important; border: 0 !important; padding: 0 !important; min-height: 0 !important; border-radius: 0 !important; font-size: 12.5px; font-weight: 600; color: var(--muted2); }
+:root[data-ui="soft"] .chip.warn:not(.sc-chip):not(.chip-btn) { color: var(--warn) !important; }
+:root[data-ui="soft"] .chip.ok:not(.chip-btn):not(.sc-chip) { color: var(--good) !important; }
+:root[data-ui="soft"] .chip.pos { color: var(--sec) !important; font-weight: 700; font-family: var(--f-body, inherit); }
+/* 제목 옆 숫자(할 일 2 · 미응답 3) = 글자 */
+:root[data-ui="soft"] :is(h3, .mv-head) .chip, :root[data-ui="soft"] .row.between > .chip { font-size: 14px !important; font-weight: 700 !important; color: var(--sec) !important; }
+:root[data-ui="soft"] .row.between > .chip.warn { color: var(--warn) !important; font-size: 13.5px !important; }
+/* 숫자 버튼(참석 N · 불참 N · 미응답 N) = 누르는 글자, 알약 없음 */
+:root[data-ui="soft"] button.chip-btn, :root[data-ui="soft"] .attend .at-side button.chip-btn.ok { background: none !important; border: 0 !important; padding: 0 5px !important; min-height: 30px; border-radius: 8px !important; font-size: 13px; font-weight: 600; color: var(--ink) !important; }
+:root[data-ui="soft"] button.chip-btn.warn { color: var(--warn) !important; }
+:root[data-ui="soft"] button.chip-btn:not(.ok):not(.warn) { color: var(--muted2) !important; }
+@media (hover: hover) { :root[data-ui="soft"] button.chip-btn:hover { background: color-mix(in srgb, var(--ink) 6%, transparent) !important; filter: none; } }
+/* 글자 위계 */
+:root[data-ui="soft"] main .small.muted, :root[data-ui="soft"] main .mv-info, :root[data-ui="soft"] main .sc-card > .small { color: var(--muted2); }
+:root[data-ui="soft"] .mv-n > b, :root[data-ui="soft"] .sc-card > b, :root[data-ui="soft"] .at-when > b, :root[data-ui="soft"] .jp-box > b { font-weight: 700; letter-spacing: -.015em; }
+:root[data-ui="soft"] main h3, :root[data-ui="soft"] main h2:not(.vh) { letter-spacing: -.025em; }
+@media (max-width: 759px) {
+  :root[data-ui="soft"] .mv-n > b, :root[data-ui="soft"] .sc-card > b, :root[data-ui="soft"] .jp-box > b { font-size: 15px; }
+  :root[data-ui="soft"] main .small.muted, :root[data-ui="soft"] main .mv-info { font-size: 12.5px; }
+}
+:root[data-ui="soft"] .home-todo .mv-head .chip.warn.warn, :root[data-ui="soft"] main h3 .chip.warn.warn { color: var(--sec) !important; }
+:root[data-ui="soft"] .home-votes .mv-n b, :root[data-ui="soft"] .at-when > b, :root[data-ui="soft"] .ag-t > b { font-weight: 700; letter-spacing: -.015em; }
+@media (max-width: 759px) { :root[data-ui="soft"] .home-votes .mv-n b { font-size: 15px; } }
 </style>
 </head>
 <body>
@@ -2886,6 +2916,6 @@ html[data-view="sched"][data-ui="soft"] main .sec > ul.watch > li:first-child { 
 <script src="js/money.js?v=10"></script>
 <script src="js/notion.js?v=2"></script>
 <script src="js/jpmap.js?v=1"></script>
-<script src="js/app.js?v=603"></script>
+<script src="js/app.js?v=604"></script>
 </body>
 </html>

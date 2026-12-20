@@ -3032,7 +3032,7 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
   async phonefont(b) {
     const fs = async a => a.page.evaluate(() => { const g = s => { const e = document.querySelector(s); return e ? parseFloat(getComputedStyle(e).fontSize) : 0; }; return { body: g("body"), d: g(".hh-d"), h3: g(".notices h3"), b: g(".mv-n > b") }; });
     const m = await openApp(b, "coach"), mf = await fs(m);
-    assert.deepStrictEqual(mf, { body: 14, d: 68, h3: 17.5, b: 14 }, JSON.stringify(mf));
+    assert.deepStrictEqual(mf, { body: 14, d: 68, h3: 17.5, b: 15 }, JSON.stringify(mf));
     assert.ok(mf.d > mf.h3 && mf.h3 > mf.b, "크기 차이"); clean(m); await m.ctx.close();
     const d = await openApp(b, "coach", { width: 1200, height: 900 }), df = await fs(d);
     assert.strictEqual(df.d, 96); assert.strictEqual(df.h3, 20); await d.ctx.close();
