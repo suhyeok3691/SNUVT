@@ -2884,6 +2884,16 @@ html[data-view="sched"][data-ui="soft"] main .sec > ul.watch > li:first-child { 
 :root[data-ui="soft"] .home-todo .mv-head .chip.warn.warn, :root[data-ui="soft"] main h3 .chip.warn.warn { color: var(--sec) !important; }
 :root[data-ui="soft"] .home-votes .mv-n b, :root[data-ui="soft"] .at-when > b, :root[data-ui="soft"] .ag-t > b { font-weight: 700; letter-spacing: -.015em; }
 @media (max-width: 759px) { :root[data-ui="soft"] .home-votes .mv-n b { font-size: 15px; } }
+
+/* ===== 세련 4차(2026-12-20) — ③ 색 정리 · ④ 여백 리듬 =====
+ * ③ 다른 팀 훈련 표시(여자부 · 남자부) = 분홍 대신 회색, 코트 판 = 베이지 바탕 · 보라 테 대신 회색 칸, '훈련 없음'은 경고색 아님
+ * ④ 제목 줄의 버튼이 줄 높이를 키우지 않게(구역 사이 20px · 웹 26px 그대로 보이게), 제목 → 내용 10px로 통일 */
+:root[data-ui="soft"] { --c-guest: var(--muted2); }
+:root[data-ui="soft"] .ct-court { background: var(--card); border: 0; border-radius: var(--r-in); }
+:root[data-ui="soft"] main :is(.sec-head, .mv-head, .panel > .row.between):has(> h3:not(.vh)) > :is(.btn, .chip) { margin-block: -8px; }
+:root[data-ui="soft"] main :is(.sec-head, .mv-head, .panel > .row.between):has(> h3:not(.vh)) { min-height: 0; padding-block: 0; align-items: center; }
+:root[data-ui="soft"] main .sec > .sec-head:has(> h3:not(.vh)) { margin-bottom: 2px; }
+:root[data-ui="soft"] main .sec > .sec-head:has(> h3:not(.vh)) + * { margin-top: 0; }
 </style>
 </head>
 <body>
@@ -2916,6 +2926,6 @@ html[data-view="sched"][data-ui="soft"] main .sec > ul.watch > li:first-child { 
 <script src="js/money.js?v=10"></script>
 <script src="js/notion.js?v=2"></script>
 <script src="js/jpmap.js?v=1"></script>
-<script src="js/app.js?v=604"></script>
+<script src="js/app.js?v=605"></script>
 </body>
 </html>
