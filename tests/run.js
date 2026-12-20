@@ -106,6 +106,18 @@ const SUITES = {
       clean(a); await a.ctx.close();
     }
   },
+  // 디자인 다듬기 2(2026-12-20): 투표 줄 한 줄 · 카드 안 칩 · 피지컬 오늘 칸 안 · 엑셀 칩 줄 · 출석률 칸 테 없음 · 휴대폰 '관리자'
+  async polish2(b) {
+    const a = await openApp(b, "coach"), p = a.page;
+    assert.ok(await p.$$eval(".nt-vote .mv-row", l => l.every(e => getComputedStyle(e).borderBottomWidth === "0px")), "투표 줄 아래 선 없음(위 선만)");
+    assert.strictEqual(await p.$eval(".sh-view", e => e.innerText.trim()), "관리자", "휴대폰 화면 보기 = 관리자");
+    assert.notStrictEqual(await p.$eval(".home-todo .mv-head .chip", e => getComputedStyle(e).backgroundColor), "rgb(255, 236, 214)", "할 일 숫자 주황 아님");
+    await a.go("cup"); { const c = await p.$eval('.cup-card [class="chip"]', e => getComputedStyle(e).backgroundColor), card = await p.$eval(".boxes", e => getComputedStyle(e).backgroundColor); assert.notStrictEqual(c, card, "카드 안 칩이 카드와 다른 색"); }
+    await a.go("train"); { const t = await p.$eval(".day .tdy", e => { const r = e.getBoundingClientRect(), d = e.closest(".day").getBoundingClientRect(); return r.top >= d.top; }); assert.ok(t, "오늘 = 칸 안"); }
+    await a.go("scout"); assert.ok(await p.$(".sc-kind .sc-xl"), "엑셀 = 칩 줄 안"); assert.strictEqual(await p.$(".sec-head > .sc-xl"), null);
+    await a.go("report"); assert.strictEqual(await p.$eval(".att-k:not(.on)", e => getComputedStyle(e).borderTopColor), "rgba(0, 0, 0, 0)", "출석률 칸 테 없음");
+    clean(a); await a.ctx.close();
+  },
   // 디자인 확인용 화면 사진 (SHOTDIR 있을 때만): node run.js shots → SHOTDIR/역할-화면.png
   async shots(b) {
     const dir = process.env.SHOTDIR; if (!dir) return;
@@ -2684,7 +2696,7 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     await p.click('#amenu .am-it[data-s="practice"]'); await p.waitForTimeout(300);
     await p.click('#amenu .am-it[data-v="notes"]'); await p.waitForTimeout(600);
     assert.deepStrictEqual(await p.evaluate(() => [state.view, document.getElementById("amenu").hidden]), ["notes", true]);
-    assert.match(await a.text("#shAct"), /관리자 화면/);
+    assert.match(await a.text("#shAct"), /관리자/);
     assert.ok(await p.$("#shAct .theme-btn") && await p.$("#shAct #setBtn"), "밝기 · 설정 버튼이 오른쪽 위에");
     // 계정 동그라미: 등번호 없으면 이름 첫 글자, 있으면 등번호
     assert.strictEqual(await p.$eval("#setBtn .av", e => e.textContent), "최", "등번호 없으면 성");
