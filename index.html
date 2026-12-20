@@ -2852,6 +2852,97 @@ i.dot.k-party { background: var(--blue); }
 html[data-view="sched"][data-ui="soft"] main .sec > ul.watch { background: var(--card); border-radius: var(--rc); padding: 4px 16px; margin: 0; list-style: none; }
 html[data-view="sched"][data-ui="soft"] main .sec > ul.watch > li { min-height: 52px; }
 html[data-view="sched"][data-ui="soft"] main .sec > ul.watch > li:first-child { border-top: 0; }
+
+/* ===== 애플 + 토스뱅크 (2026-12-20) — 알약 줄이기
+ * 바탕: 밝은 화면 = 토스 회색 바탕 #f2f4f6 + 흰 칸(어두운 화면은 검정 + #1c1c1e 그대로)
+ * 글자: #191f28 · 보조 #8b95a1 · 선 #f2f4f6 (토스 회색 단계)
+ * 버튼: 주요 · 보조 = 둥근 네모(--r-in 12, 알약 X) · 작은 보조(+ 추가 · 수정 · 목록 · 댓글 · 참석 N) = 바탕 없는 파랑 글자
+ * 칩: 바탕 없이 글자만(종류 · 숫자) — 뜻 있는 색(경고 · 참 · 불참)은 글자 색으로만
+ * 위 화면 탭 = 애플 세그먼트(회색 트랙 + 흰 칸) · 투표 = 둥근 네모 */
+:root[data-ui="soft"] { --bg: #f2f4f6; --surface: #ffffff; --card: #ffffff; --surface-2: #f2f4f6; --ink: #191f28; --text: #191f28; --muted: #8b95a1; --line: #f2f4f6;
+  --band: rgba(242, 244, 246, .86); --band-ink: #191f28; --band-muted: #8b95a1; --band-line: transparent; --r-in: 12px; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"])[data-ui="soft"] { --bg: #000; --surface: #1c1c1e; --surface-2: #2c2c2e; --card: #1c1c1e; --ink: #f5f5f7; --text: #f5f5f7; --muted: #98989d; --line: #2c2c2e; --band: rgba(0, 0, 0, .82); --band-ink: #f5f5f7; --band-muted: #98989d; --band-line: transparent; } }
+:root[data-theme="dark"][data-ui="soft"] { --bg: #000; --surface: #1c1c1e; --surface-2: #2c2c2e; --card: #1c1c1e; --ink: #f5f5f7; --text: #f5f5f7; --muted: #98989d; --line: #2c2c2e; --band: rgba(0, 0, 0, .82); --band-ink: #f5f5f7; --band-muted: #98989d; --band-line: transparent; }
+:root[data-ui="soft"] body { background: var(--bg); }
+
+/* 버튼: 알약 → 둥근 네모 */
+:root[data-ui="soft"] :is(main, .sheet, .sheet-bg, .cf-wrap, #dock) :is(.btn, .btn.danger):not(.link):not(.add):not(.small) { border-radius: var(--r-in); }
+:root[data-ui="soft"] .btn.primary { border-radius: var(--r-in) !important; font-weight: 700; }
+/* 작은 보조 버튼 = 바탕 없는 글자(파랑) */
+:root[data-ui="soft"] :where(main, .sheet, #dock) :where(.btn.add:not(.primary), .btn.small:not(.primary):not(.vote-btn):not(.danger), .btn.link.small, .btn.link):where(:not(.ct-subbtn, .ct-more, .ct-ed, .r-name)).btn,
+:root[data-ui="soft"] .sheet [data-act="sheetclose"] {
+  background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 8px !important; color: var(--sec) !important; font-weight: 650; padding-inline: 6px !important; min-height: 32px; }
+:root[data-ui="soft"] :is(main, .sheet, #dock) :is(.btn.add, .btn.link.small):hover { background: color-mix(in srgb, var(--sec) 7%, transparent) !important; }
+:root[data-ui="soft"] :is(main, .sheet, #dock) :is(.btn.link.small.danger, .btn.small.danger, .btn.link.danger) { background: none !important; color: var(--crit) !important; padding-inline: 6px !important; }
+:root[data-ui="soft"] .btn.link.small.back { padding-left: 2px !important; }
+/* 휴대폰 오른쪽 아래 추가 버튼은 채움 그대로, 모서리만 둥근 네모 */
+@media (max-width: 759px) {
+  :root[data-ui="soft"] main .sec-head:has(> .vh) > .btn.add { background: var(--fill) !important; color: #fff !important; border-radius: 16px !important; padding: 12px 20px !important; box-shadow: 0 6px 20px rgba(15, 15, 112, .22) !important; }
+}
+/* 위 띠 화면 보기: 회색 알약 → 글자 + 꺾쇠 */
+:root[data-ui="soft"] .btn.mode.sh-view { background: none; padding-inline: 4px; font-weight: 600; color: var(--ink); }
+
+/* 칩: 바탕 없이 글자만 */
+:root[data-ui="soft"] .chip:not(.sc-chip):not(.on):not(.chip-check) { background: none !important; border: 0 !important; padding: 0 !important; min-height: 0 !important; font-size: 12.5px; font-weight: 600; color: var(--muted); border-radius: 0 !important; }
+:root[data-ui="soft"] .chip.warn:not(.sc-chip) { color: var(--warn, #c2501b) !important; }
+:root[data-ui="soft"] .chip.ok:not(.chip-btn):not(.sc-chip), :root[data-ui="soft"] .chip.good { color: var(--good) !important; }
+:root[data-ui="soft"] .chip.crit, :root[data-ui="soft"] .chip.no { color: var(--crit) !important; }
+:root[data-ui="soft"] .chip.pos { color: var(--sec) !important; font-weight: 700; }
+:root[data-ui="soft"] .chip.part { color: var(--sec) !important; }
+:root[data-ui="soft"] button.chip-btn, :root[data-ui="soft"] .attend .at-side button.chip-btn.ok { background: none !important; padding: 0 4px !important; color: var(--ink) !important; font-size: 13px; font-weight: 600; }
+:root[data-ui="soft"] button.chip-btn.warn { color: var(--warn, #c2501b) !important; }
+:root[data-ui="soft"] h3 .chip, :root[data-ui="soft"] .mv-head .chip, :root[data-ui="soft"] .row.between > .chip { font-size: 15px !important; font-weight: 700 !important; color: var(--sec) !important; }
+:root[data-ui="soft"] .row.between > .chip.warn { color: var(--warn, #c2501b) !important; font-size: 13.5px !important; }
+
+/* 위 화면 탭 = 애플 세그먼트(회색 트랙 + 흰 칸) */
+:root[data-ui="soft"] #tabs .seg { display: inline-flex; gap: 0; padding: 3px; background: rgba(118, 118, 128, .12); border-radius: 12px; position: relative; }
+:root[data-ui="soft"] #tabs .seg-tab { background: none !important; color: var(--ink) !important; border-radius: 9px !important; padding: 6px 16px !important; min-height: 32px; font-size: 13.5px; font-weight: 600; position: relative; z-index: 1; box-shadow: none !important; }
+:root[data-ui="soft"] #tabs .seg-tab.on { font-weight: 700; }
+:root[data-ui="soft"] #tabs .seg-thumb { display: block !important; top: 3px !important; bottom: 3px !important; height: auto !important; border-radius: 9px !important; background: var(--surface) !important; box-shadow: 0 1px 3px rgba(0, 0, 0, .1), 0 1px 1px rgba(0, 0, 0, .04) !important; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"])[data-ui="soft"] #tabs .seg-thumb { background: #636366 !important; } :root:not([data-theme="light"])[data-ui="soft"] #tabs .seg { background: rgba(118, 118, 128, .24); } }
+:root[data-theme="dark"][data-ui="soft"] #tabs .seg-thumb { background: #636366 !important; } :root[data-theme="dark"][data-ui="soft"] #tabs .seg { background: rgba(118, 118, 128, .24); }
+/* 거르기 칩(대회 · 교류전) = 글자 토글 */
+:root[data-ui="soft"] .chip.sc-chip { background: none !important; border: 0 !important; color: var(--muted); padding: 4px 8px !important; font-size: 15px; font-weight: 700; border-radius: 8px !important; }
+:root[data-ui="soft"] .chip.sc-chip.on { color: var(--ink) !important; background: none !important; }
+:root[data-ui="soft"] .chip.sc-chip .sc-n-in { color: var(--muted); background: none; font-weight: 600; }
+
+/* 투표: 알약 → 둥근 네모 */
+:root[data-ui="soft"] .vote-btn, :root[data-ui="soft"] .abs-btn { border-radius: 10px !important; }
+/* 투표 두 칸(참 | 불참) = 회색 둥근 네모 따로 */
+:root[data-ui="soft"] .vote-seg { background: none; border: 0; padding: 0; gap: 6px; border-radius: 0; }
+:root[data-ui="soft"] .vote-seg button { background: var(--surface-2); border-radius: 10px; }
+:root[data-ui="soft"] .vote-seg button.on.go { background: var(--fill); color: #fff; }
+:root[data-ui="soft"] .vote-seg button.on.no { background: var(--crit-soft); color: var(--crit); }
+:root[data-ui="soft"] .vote-seg button.on.go.part { background: color-mix(in srgb, var(--fill) 14%, var(--surface)); color: var(--fill); }
+:root[data-ui="soft"] .home-todo .mv-head .chip.warn, :root[data-ui="soft"] h3 .chip.warn { color: var(--sec) !important; font-size: 15px !important; }
+/* 회색 바탕 위(본문)에선 입력칸 · 빈 칸 · 지도 = 흰색, 흰 칸 안에선 회색 */
+:root[data-ui="soft"] { --s2: #f2f4f6; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"])[data-ui="soft"] { --s2: #2c2c2e; } }
+:root[data-theme="dark"][data-ui="soft"] { --s2: #2c2c2e; }
+:root[data-ui="soft"] main { --surface-2: var(--surface); }
+:root[data-ui="soft"] main :is(.boxes, .panel, .sc-card, .tw, .blk, .home-cal, .notice, .mv-list, .home-todo, .callout, .cal, .att-k, ul.watch, .sk-card) { --surface-2: var(--s2); }
+:root[data-ui="soft"] .empty-line { background: var(--card); }
+/* 위 화면 탭: 트랙 전체 폭을 칸이 나눠 가짐 */
+:root[data-ui="soft"] #tabs .seg { display: flex; width: 100%; max-width: 520px; margin-inline: auto; }
+:root[data-ui="soft"] #tabs .seg-tab { flex: 1 1 0; }
+/* 지우기 · 취소 글자 = 빨강 */
+:root[data-ui="soft"] main .btn.link.danger, :root[data-ui="soft"] main .btn.link.small.danger, :root[data-ui="soft"] .sheet .btn.link.danger, :root[data-ui="soft"] main .btn.small.danger { color: var(--crit) !important; }
+:root[data-ui="soft"] main .sec-head { align-items: center; }
+/* 휴대폰 추가 버튼(오른쪽 아래) = 채운 둥근 네모 */
+@media (max-width: 759px) {
+  :root[data-ui="soft"] main .sec-head:has(> .vh) > .btn.add.add.add { background: var(--fill) !important; color: #fff !important; border-radius: 16px !important; padding: 12px 20px !important; min-height: 48px; box-shadow: 0 6px 20px rgba(15, 15, 112, .22) !important; }
+}
+/* 일정 아젠다 · 부원 계정 목록 = 흰 칸 안 */
+:root[data-ui="soft"] main .agenda { background: var(--card); border-radius: var(--rc); padding: 2px 16px; }
+:root[data-ui="soft"] main :is(.mem-list, .agenda, .attend) { --surface-2: var(--s2); }
+/* 훈련 노트: 상자 없이 선 목록 그대로, 회색 바탕에서 보이는 선 */
+:root[data-ui="soft"] main .notes-list .note { border-color: #e5e8eb; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"])[data-ui="soft"] main .notes-list .note { border-color: #2c2c2e; } }
+:root[data-theme="dark"][data-ui="soft"] main .notes-list .note { border-color: #2c2c2e; }
+/* 코트 기록 버튼(Undo · Settings …) = 흰 둥근 네모 하나로 */
+:root[data-ui="soft"] main .ct-btns .btn.small { background: var(--surface) !important; color: var(--ink) !important; border-radius: var(--r-in) !important; padding-inline: 12px !important; font-weight: 650; }
+:root[data-ui="soft"] main .agenda .ag-d { background: var(--card); }
+:root[data-ui="soft"] main .agenda { padding: 2px 12px 2px 6px; }
 </style>
 </head>
 <body>
@@ -2884,6 +2975,6 @@ html[data-view="sched"][data-ui="soft"] main .sec > ul.watch > li:first-child { 
 <script src="js/money.js?v=10"></script>
 <script src="js/notion.js?v=2"></script>
 <script src="js/jpmap.js?v=1"></script>
-<script src="js/app.js?v=600"></script>
+<script src="js/app.js?v=601"></script>
 </body>
 </html>
