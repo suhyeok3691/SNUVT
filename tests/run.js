@@ -1194,6 +1194,34 @@ const SUITES = {
     { const t = await p.evaluate(() => document.getElementById("jp-regs").getBoundingClientRect().top); assert.ok(t >= 0 && t < 250, "전국 눌러도 그 자리 " + t); }
     clean(a); await a.ctx.close();
   },
+  // 일본 지도 경계(2026-12-20): 국토수치정보 현 경계 · 경계 공유 단순화 → 옆 현과 꼭짓점이 같음(겹선 · 틈 없음) · 47개 현이 칸 안 · 사진은 SHOTDIR 있을 때(TAG=before|after, DARK=1)
+  async jpmapgeo(b) {
+    const dir = process.env.SHOTDIR, T = process.env.TAG || "now";
+    for (const [w, tag] of [[390, "m"], [1280, "d"]]) {
+      if (w > 390 && !dir) break;
+      const a = await openApp(b, "coach", { width: w, height: w === 390 ? 844 : 900, fonts: true }), p = a.page;
+      if (process.env.DARK) await p.emulateMedia({ colorScheme: "dark" });
+      await a.go("jp"); await p.waitForTimeout(400);
+      await p.evaluate(() => { const J = jp(); J.tab = "school"; J.g = "m"; state.dirty = false; render(); }); await p.waitForTimeout(200);
+      if (w === 390 && T !== "before") {
+        const r = await p.evaluate(() => {
+          const pts = d => { const o = []; for (const s of d.split("M").slice(1)) { const [h, t = ""] = s.replace(/z$/, "").split("l"); let [x, y] = h.split(" ").map(Number); o.push(x.toFixed(1) + "," + y.toFixed(1)); const n = t.trim() ? t.trim().split(" ").map(Number) : []; for (let i = 0; i < n.length; i += 2) { x += n[i]; y += n[i + 1]; o.push(x.toFixed(1) + "," + y.toFixed(1)); } } return o; };
+          const M = JPMAP, ks = Object.keys(M.p), share = (a, b) => { const A = new Set(pts(M.p[a])); return pts(M.p[b]).filter(q => A.has(q)).length; };
+          const out = ks.filter(k => { const [x0, y0, x1, y1] = M.b[k]; return x0 < 0 || y0 < 0 || x1 > M.w || y1 > M.h; });
+          return { n: ks.length, out, tk: share("東京", "神奈川"), oc: share("大阪", "京都"), nan: ks.filter(k => pts(M.p[k]).some(q => q.includes("NaN"))), paths: document.querySelectorAll(".jp-map path").length };
+        });
+        assert.strictEqual(r.n, 47, "47개 현"); assert.strictEqual(r.paths, 47, "지도 경로 47개");
+        assert.deepStrictEqual(r.out, [], "칸 밖 현 없음"); assert.deepStrictEqual(r.nan, [], "경로 숫자 깨짐 없음");
+        assert.ok(r.tk >= 10 && r.oc >= 10, `옆 현과 경계 꼭짓점 공유 (도쿄-가나가와 ${r.tk}, 오사카-교토 ${r.oc})`);
+      }
+      if (!dir) { clean(a); await a.ctx.close(); break; }
+      const tapMap = k => p.evaluate(k => document.querySelector(`.jp-map path[data-v="${k}"]`).dispatchEvent(new MouseEvent("click", { bubbles: true })), k);
+      const snap = async n => { await p.waitForTimeout(700); const el = await p.$(".jp-map"); await el.screenshot({ path: `${dir}/${T}-${n}-${tag}${process.env.DARK ? "-dark" : ""}.png` }); };
+      await snap("all"); await tapMap("東京"); await snap("kanto");
+      await p.click('.jp-map [data-act="jpmapall"]'); await p.waitForTimeout(300); await tapMap("大阪"); await snap("kinki");
+      await a.ctx.close();
+    }
+  },
   // 영상 분석 경기 종류: 대회 · 교류전을 나눠 봄 (경기 목록 · 시즌 · 팀별), Match Setup 에서 고름
   async sckind(b) {
     const a = await openApp(b, "coach"), p = a.page;
