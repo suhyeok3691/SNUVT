@@ -10,8 +10,8 @@ async function nsSync(force) {
   nsBusy = true; nsAt = Date.now();
   try { const r = await sb.functions.invoke("notion-training", { body: {} });
     if (r.data && r.data.changed > 0) { const q = await sb.from("practice_plans").select("*");
-      if (q.data) { state.practice = Object.fromEntries(q.data.map(r => [r.date, { title: r.title || "", goal: r.goal || "", blocks: Array.isArray(r.blocks) ? r.blocks : [], published: r.published !== false, start: r.start_time ? String(r.start_time).slice(0, 5) : null, notion: !!r.notion_id }]));
-        if (state.view === "practice" && !state.dirty) render(); } }
+      if (q.data) { state.practice = Object.fromEntries(q.data.map(r => [r.date, prRow(r)])); prNtOpens();
+        if (!state.dirty) render(); } }
   } catch (e) { /* 다음에 다시 */ } finally { nsBusy = false; }
 }
 function nsClick(b, act) {

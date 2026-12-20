@@ -193,7 +193,18 @@ const selDay = () => state.day ?? (selMon() === thisMon() ? dowMon(today()) : 0)
 // 정규 훈련 없는 날(관리자 지정)은 선수가 골라서 하는 날로
 // 정규 훈련 시간: 그날만 바꾼 시간 → 기본 18:00–22:00 (2026-12-11)
 const TEAM_TIME = { start: "18:00", end: "22:00" };
-const teamTimeOn = date => state.ptimes[date] || TEAM_TIME;
+const TRAIN_PLACE = "71동(구체육관) B코트"; // 정규 · 자율 훈련 기본 장소(2026-12-20 사용자)
+const OPEN_TIME = { start: "18:00", end: "21:00" }; // 자율 훈련 기본 시간(2026-12-20 사용자)
+// 노션 훈련 시간: 노션에서 온 계획의 시작 · 끝(끝이 없으면 시작 + 블록 분 합). 그날만 바꾼 시간이 있으면 그게 먼저
+const prNtTime = date => { const p = (state.practice || {})[date], ok = x => /^\d{2}:\d{2}$/.test(x || ""); if (!p || !p.notion || !ok(p.start)) return null;
+  let end = ok(p.end) ? p.end : ""; if (!end) { const tot = (p.blocks || []).reduce((a, b) => a + (Number(b.minutes) || 0), 0), m = Number(p.start.slice(0, 2)) * 60 + Number(p.start.slice(3)) + tot; if (tot > 0 && m < 24 * 60) end = `${pad(Math.floor(m / 60))}:${pad(m % 60)}`; }
+  return { start: p.start, end }; };
+const teamTimeOn = date => state.ptimes[date] || prNtTime(date) || TEAM_TIME;
+const prRow = r => ({ title: r.title || "", goal: r.goal || "", blocks: Array.isArray(r.blocks) ? r.blocks : [], published: r.published !== false, start: r.start_time ? String(r.start_time).slice(0, 5) : null, end: r.end_time ? String(r.end_time).slice(0, 5) : null, notion: !!r.notion_id });
+// 자율 훈련이 기본 시간(18:00–21:00, 예전 합동 18:00–22:00) 그대로면 노션 훈련 시간으로 보여 줌(직접 바꾼 시간은 그대로)
+function prNtOpens() { for (const l of Object.values(state.opens || {})) for (const o of l) { if (o.s0 === undefined) { o.s0 = o.start; o.e0 = o.end; }
+  const t = prNtTime(o.date), def = (!o.s0 || o.s0 === OPEN_TIME.start) && (!o.e0 || o.e0 === OPEN_TIME.end || o.e0 === TEAM_TIME.end);
+  if (t && def) { o.start = t.start; o.end = t.end; } else { o.start = o.s0; o.end = o.e0; } } }
 const timeTxt = o => o.start + (o.end ? "–" + o.end : "");
 // 교류전(관리자 입력)이 있는 날은 교류전이 그날 훈련 (대회·트라이아웃 날은 그대로)
 const friendlyOn = date => (state.friendlies[date] || [])[0] || null;
@@ -2194,8 +2205,8 @@ const FORMS = {
     </div><div class="row"><button class="btn primary" type="submit">저장</button></div></form>`],
   open: ["자율 훈련", `<form class="f" id="openForm" data-close="1"><div class="fields">
       <label class="fl">날짜<input type="date" id="op-date" required></label>
-      <div class="pair"><label class="fl">시작<input type="time" id="op-s"></label><label class="fl">끝<input type="time" id="op-e"></label></div>
-      <label class="fl">장소<input id="op-place" maxlength="60"></label>
+      <div class="pair"><label class="fl">시작<input type="time" id="op-s" value="${OPEN_TIME.start}"></label><label class="fl">끝<input type="time" id="op-e" value="${OPEN_TIME.end}"></label></div>
+      <label class="fl">장소<input id="op-place" maxlength="60" value="${TRAIN_PLACE}"></label>
       <label class="fl wide">메모<input id="op-note" maxlength="100"></label>
     </div><div class="row"><button class="btn primary" type="submit">추가</button></div></form>`],
 };
@@ -2378,7 +2389,7 @@ function upcoming(from, n) {
 }
 const fmtKo = f => f.format === "9" ? "9인제" : "6인제";
 const frTime = f => f.start ? `${f.start}${f.end ? "–" + f.end : ""}` : "";
-const tdLabel = i => i.slot === "friendly" ? [frName(i.friendly.opponent), frTime(i.friendly)].filter(Boolean).join(" · ") : `정규 훈련 · ${i.teamTime || "18:00–22:00"}`;
+const tdLabel = i => i.slot === "friendly" ? [frName(i.friendly.opponent), frTime(i.friendly)].filter(Boolean).join(" · ") : `정규 훈련 · ${i.teamTime || "18:00–22:00"} · ${TRAIN_PLACE}`;
 // 방학 합동 자율 훈련: 다른 팀 투표(이름 · 시각만)
 const jointOther = o => o && o.joint ? (state.jointOther || {})[o.date] || [] : [];
 const openGo = o => Object.values(o.votes).filter(Boolean).length + jointOther(o).filter(x => x.going).length;
@@ -5031,7 +5042,7 @@ function buildState(raw) {
   for (const r of raw.open_votes || []) { (vt[r.session_id] = vt[r.session_id] || {})[r.player_id] = !!r.going; if (r.going && r.mode) (vp[r.session_id] = vp[r.session_id] || {})[r.player_id] = { mode: r.mode, at: hhmm(r.at_time) }; }
   state.jointHave = new Set(); state.jointOff = {};
   for (const r of raw.open_sessions || []) { if (r.joint) { state.jointHave.add(r.date); if (r.canceled) { state.jointOff[r.date] = r.id; continue; } }
-    (op[r.date] = op[r.date] || []).push({ id: r.id, date: r.date, start: r.start_time || "", end: r.end_time || "", place: r.place || "", note: r.note || "", created: r.created_at || "", joint: !!r.joint, votes: vt[r.id] || {}, part: vp[r.id] || {} }); }
+    (op[r.date] = op[r.date] || []).push({ id: r.id, date: r.date, start: r.start_time || "", end: r.end_time || "", place: r.place || TRAIN_PLACE, note: r.note || "", created: r.created_at || "", joint: !!r.joint, votes: vt[r.id] || {}, part: vp[r.id] || {} }); }
   state.opens = op;
   const jo = {};
   for (const r of raw.joint_votes || []) (jo[r.date] = jo[r.date] || []).push({ name: r.name, team: r.team_id, going: !!r.going, mode: r.going && r.mode || "", at: r.going ? hhmm(r.at_time) : "" });
@@ -5091,7 +5102,7 @@ function buildState(raw) {
   for (const r of raw.player_private || []) if (state.players[r.player_id]) Object.assign(state.players[r.player_id], { height: r.height == null ? null : Number(r.height), weight: r.weight == null ? null : Number(r.weight), weightPrivate: !!r.weight_private, heightPrivate: !!r.height_private });
   state.videos = (raw.videos || []).map(r => ({ id: r.id, kind: r.kind, cat: r.category, title: r.title, yt: r.yt, date: r.date, note: r.note || "", year: r.year ?? null, both: !!r.both_teams }));
   state.notes = (raw.training_notes || []).map(r => ({ id: r.id, pid: r.player_id, date: r.date, good: r.good || "", fix: r.fix || "", next: r.next || "", body: r.body || "", shared: !!r.shared }));
-  state.practice = Object.fromEntries((raw.practice_plans || []).map(r => [r.date, { title: r.title || "", goal: r.goal || "", blocks: Array.isArray(r.blocks) ? r.blocks : [], published: r.published !== false, start: r.start_time ? String(r.start_time).slice(0, 5) : null, notion: !!r.notion_id }]));
+  state.practice = Object.fromEntries((raw.practice_plans || []).map(r => [r.date, prRow(r)])); prNtOpens();
   state.edits = (raw.program_edits || []).map(r => ({ id: r.id, pid: r.player_id || null, slot: r.slot, block: r.block, op: r.op, name: r.name, rx: r.rx || "", cue: r.cue || "" }));
   const tests = {};
   for (const r of raw.tests || []) {

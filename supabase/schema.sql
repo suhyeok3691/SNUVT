@@ -4655,7 +4655,7 @@ begin
   if t is null or not private.is_member() or coalesce(array_length(ds, 1), 0) > 60 then return; end if;
   return query
   insert into public.open_sessions (team_id, date, start_time, end_time, joint, canceled, created_by)
-  select t, d, coalesce(o.start_time, '18:00'), coalesce(o.end_time, '22:00'), true, coalesce(o.canceled, false), auth.uid()
+  select t, d, coalesce(o.start_time, '18:00'), coalesce(o.end_time, '21:00'), true, coalesce(o.canceled, false), auth.uid()
   from unnest(ds) as d
   left join lateral (select x.start_time, x.end_time, x.canceled from public.open_sessions x where x.joint and x.date = d and x.team_id <> t limit 1) o on true
   where extract(isodow from d) in (1, 3, 4, 5) and d between (now() at time zone 'Asia/Seoul')::date - 1 and (now() at time zone 'Asia/Seoul')::date + 70
@@ -4666,3 +4666,13 @@ end $$;
 -- 2026 겨울: 주장 연락으로 1월 둘째 주(2027-01-11)부터. 그 전에 생긴 합동 줄은 취소(삭제 X)
 update public.terms set joint_from = '2027-01-11', updated_at = now() where id = '2026-2';
 update public.open_sessions set canceled = true where joint and not canceled and date > '2026-12-21' and date < '2027-01-11';
+
+-- 2026-12-20 자율 훈련 장소 기본값(정규 · 자율 훈련 기본 장소 71동(구체육관) B코트)
+alter table public.open_sessions alter column place set default '71동(구체육관) B코트';
+
+-- 2026-12-20 자율 훈련 기본 시간 18:00–21:00: 합동 자율 훈련 자동 생성 끝 21:00(joint_ensure의 '22:00' → '21:00'), 이미 만든 줄(취소된 것 포함)도 18:00–22:00이면 21:00으로
+-- (joint_ensure는 위 2026-12-20 joint_from 블록에서 바로 고침)
+update public.open_sessions set end_time = '21:00' where joint and date >= '2026-12-21' and start_time = '18:00' and end_time = '22:00';
+
+-- 2026-12-20 노션 '훈련 시간' 끝 시각(앱이 정규 · 자율 훈련 시간을 노션 시간으로 맞춤)
+alter table public.practice_plans add column if not exists end_time text;

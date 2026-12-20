@@ -2499,7 +2499,7 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
   async home(b) {
     const a = await openApp(b, "player", { now: new Date("2026-11-04T10:00:00+09:00") }), p = a.page;
     await a.go("home");
-    assert.match(await a.text(".home-hero"), /11\.04 수요일 정규 훈련 · 18:00–22:00 불참 · 늦참/);
+    assert.match(await a.text(".home-hero"), /11\.04 수요일 정규 훈련 · 18:00–22:00 · 71동\(구체육관\) B코트 불참 · 늦참/);
     assert.strictEqual(await p.$(".home-cal .cal-detail"), null, "오늘은 위에 있어서 달력 설명 없음");
     await p.click('.home-cal [data-d="2026-11-06"]'); await p.waitForTimeout(200);
     assert.match(await a.text(".home-cal .cal-detail"), /11월 6일/);
@@ -3268,7 +3268,7 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     await p.evaluate(async () => { __db.joint_plans = [{ team_id: "women", date: "2026-12-17", title: "여자부 리시브", goal: "", blocks: [{ title: "리시브", minutes: 30, groups: [{ name: "전체", drills: [{ n: "리시브", m: 30 }] }] }] }]; await loadAll(true); });
     await a.go("practice"); await p.waitForTimeout(300);
     const pd = await p.evaluate(() => ({ days: practiceDays().map(x => x.date), now: prDateNow(), span: prSpan("2026-12-16") }));
-    assert.ok(pd.days.includes("2026-12-16") && pd.days.includes("2026-12-17"), "자율 훈련 날도 계획 날"); assert.strictEqual(pd.now, "2026-12-16"); assert.strictEqual(pd.span, 240);
+    assert.ok(pd.days.includes("2026-12-16") && pd.days.includes("2026-12-17"), "자율 훈련 날도 계획 날"); assert.strictEqual(pd.now, "2026-12-16"); assert.strictEqual(pd.span, 180);
     assert.match(await a.text("main"), /남녀 합동/);
     await p.click('[data-act="prnew"][data-k="tpl"]'); await p.waitForTimeout(400);
     assert.match(JSON.stringify(await a.writes("practice_plans")), /2026-12-16/, "자율 훈련 날 계획 저장");
@@ -3581,6 +3581,24 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
   },
   // 학번 사진(SHOTDIR): 설정 내 정보(휴대폰) · 명단(웹)
   // 휴대폰 명단: 표 대신 줄 목록 — 가로로 안 잘림(학번 보임) · 직책 글자는 이름과 같은 왼쪽선
+  // 훈련 기본 장소: 자율 훈련 추가 창 장소 칸 미리 채움 · 장소 빈 자율 훈련 · 정규 훈련 줄에 기본 장소
+  async trainplace(b) {
+    const a = await openApp(b, "coach"), p = a.page, P = "71동(구체육관) B코트";
+    await p.evaluate(() => openForm("open")); await p.waitForTimeout(200);
+    assert.strictEqual(await p.evaluate(() => document.getElementById("op-place").value), P);
+    assert.deepStrictEqual(await p.evaluate(() => [document.getElementById("op-s").value, document.getElementById("op-e").value]), ["18:00", "21:00"]);
+    // 노션 계획 시간 → 정규 훈련 · 기본 시간 자율 훈련 시간
+    const nt = await p.evaluate(() => { state.practice["2026-11-03"] = { title: "", goal: "", blocks: [{ title: "a", minutes: 90 }, { title: "b", minutes: 60 }], published: true, start: "18:30", end: null, notion: true };
+      state.practice["2026-11-21"] = { title: "", goal: "", blocks: [], published: true, start: "17:00", end: "20:30", notion: true };
+      state.opens["2026-11-21"] = [{ id: "opy", date: "2026-11-21", start: "18:00", end: "21:00", place: "", joint: false, votes: {}, part: {} }, { id: "opz", date: "2026-11-21", start: "19:00", end: "21:00", place: "", joint: false, votes: {}, part: {} }]; prNtOpens();
+      return [teamTimeOn("2026-11-03"), state.opens["2026-11-21"].map(o => o.start + "-" + o.end)]; });
+    assert.deepStrictEqual(nt, [{ start: "18:30", end: "21:00" }, ["17:00-20:30", "19:00-21:00"]]);
+    assert.ok(await p.evaluate(P => tdLabel({ slot: "team", teamTime: "18:00–22:00" }).endsWith(P), P));
+    assert.ok(await p.evaluate(P => { (window.__db.open_sessions = window.__db.open_sessions || []).push({ id: "opx", date: "2026-11-20", start_time: "18:00", end_time: "21:00", place: null, joint: false, canceled: false, created_at: "2026-11-01T00:00:00Z" }); return true; }, P));
+    await p.evaluate(() => loadAll()); await p.waitForTimeout(400);
+    assert.strictEqual(await p.evaluate(() => (Object.values(state.opens).flat().find(o => o.id === "opx") || {}).place), P);
+    clean(a); await a.ctx.close();
+  },
   async rosterm(b) {
     const a = await openApp(b, "coach", { width: Number(process.env.RW || 390), height: 844 }), p = a.page;
     await a.go("roster"); await p.evaluate(() => { state.players.p2.ny = 1; state.contacts = { p1: "010-1234-5678", p2: "010-9876-5432" }; render(); }); await p.waitForTimeout(300);
