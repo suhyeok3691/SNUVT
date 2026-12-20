@@ -4640,3 +4640,7 @@ AS $function$
     from public.open_sessions o where o.id = sid), w.due) end
   from w, mk
 $function$;
+
+-- 2026-12-20 사용자: 없앤 부상 · 통증 기능의 옛 데이터 지움(동의 · 개인 조정 custom은 남김). logs · pain_checks는 이미 비어 있음
+update public.health set pain = '{}'::jsonb, injuries = '[]'::jsonb, rehab = '[]'::jsonb, ankle_l = 0, ankle_r = 0, ankle_last = null, knee_injury = false, note = null
+where pain <> '{}'::jsonb or injuries <> '[]'::jsonb or rehab <> '[]'::jsonb or ankle_l <> 0 or ankle_r <> 0 or ankle_last is not null or knee_injury or note is not null;

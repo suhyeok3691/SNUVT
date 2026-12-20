@@ -111,7 +111,7 @@ CLAUDE.md               Claude Code 작업 규칙 (말투 · 고칠 때 순서 �
 | | `profiles` | 로그인 계정 (역할 pending·player·coach, 팀, 총관리자, 소개 카드 본 것 `intro_seen`) |
 | | `players` | 선수 명단 (주 포지션 `pos` · 다른 포지션 여러 개 `pos_more`·년차 `club_year` 1–10·등번호·직책 여러 개 `titles`·졸업·군 복무) |
 | | `player_private` · `player_contacts` · `player_sids` | 키·몸무게 / 전화번호 / 학번 (볼 수 있는 사람 제한) |
-| | `health` | 정보 사용 동의 · 개인 조정(`custom`은 관리자·피지컬 담당만 바꿈). 예전 부상 이력 · 통증 칸은 DB에만 남음(앱은 안 읽음) |
+| | `health` | 정보 사용 동의 · 개인 조정(`custom`은 관리자·피지컬 담당만 바꿈). 예전 부상 이력 · 통증 칸은 칸만 남고 데이터는 2026-12-20에 지움 |
 | 피지컬 | `tests` | 측정 (점프·근력·코어·물구나무·트라이아웃 항목) |
 | | `logs` · `lift_sets` | 예전 세션 기록(RPE, 앱은 안 읽음) / 무게 기준 |
 | | `pain_checks` | 예전 통증 체크(앱은 안 읽음, 2026-12-17) |
