@@ -2894,6 +2894,17 @@ html[data-view="sched"][data-ui="soft"] main .sec > ul.watch > li:first-child { 
 :root[data-ui="soft"] main :is(.sec-head, .mv-head, .panel > .row.between):has(> h3:not(.vh)) { min-height: 0; padding-block: 0; align-items: center; }
 :root[data-ui="soft"] main .sec > .sec-head:has(> h3:not(.vh)) { margin-bottom: 2px; }
 :root[data-ui="soft"] main .sec > .sec-head:has(> h3:not(.vh)) + * { margin-top: 0; }
+
+/* ===== 세련 5차(2026-12-20) — 웹 빈 공간 =====
+ * 웹 홈: 오른쪽 달력은 스크롤해도 머리띠 아래에 붙어 있음(왼쪽 공지 · 투표가 길어도 오른쪽이 비지 않게)
+ * 웹 일정: 달력 칸 높이 76 → 60(홈 달력과 비슷하게, 칸이 붕 뜨지 않게), 왼쪽 달력도 스크롤해도 붙어 있음 */
+@media (min-width: 1024px) {
+  :root[data-ui="soft"] .home-cols { align-items: stretch; }
+  :root[data-ui="soft"] .home-cols > .hc { align-self: stretch; }
+  :root[data-ui="soft"] .home-cols .home-cal { position: sticky; top: 76px; }
+  :root[data-ui="soft"] .sched-cal .cd { height: 60px; }
+  :root[data-ui="soft"] .sched-cols > .sched-cal { position: sticky; top: 124px; align-self: start; }
+}
 </style>
 </head>
 <body>
@@ -2926,6 +2937,6 @@ html[data-view="sched"][data-ui="soft"] main .sec > ul.watch > li:first-child { 
 <script src="js/money.js?v=10"></script>
 <script src="js/notion.js?v=2"></script>
 <script src="js/jpmap.js?v=1"></script>
-<script src="js/app.js?v=610"></script>
+<script src="js/app.js?v=611"></script>
 </body>
 </html>
