@@ -116,7 +116,7 @@ export function toPlan(title, src, endAt = 22 * 60, dateStart = null) {
   const first = raw.find((b) => b.start != null);
   const st = start ?? (first ? first.start : null) ?? dateStart;
   const tt = stripDate(title);
-  return { title: /^(정규\s*)?(훈련|연습)$/.test(tt) ? null : cut(tt, 60) || null, goal: goal.length ? cut(goal.join(" · "), 200) : null, blocks: blocks.slice(0, 40), start: st != null ? `${pad(Math.floor(st / 60))}:${pad(st % 60)}` : null };
+  return { title: /^(정규\s*)?(훈련|연습)$/.test(tt) ? null : cut(tt, 60) || null, goal: goal.length ? cut(goal.join(" · "), 200) : null, blocks: blocks.slice(0, 40), start: st != null ? `${pad(Math.floor(st / 60))}:${pad(st % 60)}` : null, end: end != null && end > (st ?? -1) ? `${pad(Math.floor(end / 60))}:${pad(end % 60)}` : null };
 }
 
 // 첫 페이지에서 날짜별 훈련 찾기

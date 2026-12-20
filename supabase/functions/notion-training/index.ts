@@ -111,7 +111,7 @@ async function syncTeam(team: string, url: string) {
     if (p) mark = want; else { p = rule; if (aiOn()) mark = at + "|r"; }
     linkPeople(p, roster);
     if (!p.blocks.length) { const tx = toText(src); dbg.push({ date: d.date, rule: rule.blocks.length, len: tx.length }); keep.delete(d.date); continue; } // 빈 틀(아직 안 쓴 날) · 훈련 아닌 글은 안 넣음
-    const row = { team_id: team, date: d.date, title: p.title, goal: p.goal, blocks: p.blocks, start_time: p.start, published: true, author: null, notion_id: ref, notion_at: mark, updated_at: new Date().toISOString() };
+    const row = { team_id: team, date: d.date, title: p.title, goal: p.goal, blocks: p.blocks, start_time: p.start, end_time: p.end || (rule.end && (!p.start || rule.start === p.start) ? rule.end : null), published: true, author: null, notion_id: ref, notion_at: mark, updated_at: new Date().toISOString() };
     const { error } = await svc.from("practice_plans").upsert(row, { onConflict: "team_id,date" });
     if (!error) changed++;
   }
