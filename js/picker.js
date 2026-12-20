@@ -2,7 +2,7 @@
  * 앱의 모든 <input type="date"> · <input type="time"> 을 앱 디자인의 고르기 창으로 바꾼다.
  * - 값은 그대로 YYYY-MM-DD · HH:MM (다른 코드는 .value 를 지금처럼 읽고 씀, required·min·max 도 그대로)
  * - 날짜: 달력 (오늘 표시, 값이 없으면 이번 달부터)
- * - 시간: 시 · 분 두 줄을 굴려 고르고 '확인' (분은 00·15·30·45). 값이 없으면 지금 시각의 정각부터 */
+ * - 시간: 시 · 분 두 줄을 굴려 고르고 '확인' (분은 00·15·30·45, data-mstep="1"이면 1분 단위). 값이 없으면 지금 시각의 정각부터 */
 (() => {
   const DOW = ["일", "월", "화", "수", "목", "금", "토"];
   const P = n => String(n).padStart(2, "0");
@@ -119,7 +119,7 @@
       const col = (k, n, f) => `<div class="dtp-col" data-k="${k}">${Array.from({ length: n }, (_, i) => `<button type="button" data-i="${i}" tabindex="-1">${f(i)}</button>`).join("")}</div>`;
       const h0 = hMin(inp), h1 = hMax(inp);
       pop.innerHTML = `<div class="dtp-top"><b>시간</b></div>
-        <div class="dtp-wheel"><div class="dtp-band"></div>${col("h", h1 - h0 + 1, i => P(h0 + i))}<span class="dtp-colon">:</span>${col("m", 4, i => P(i * 15))}</div>
+        <div class="dtp-wheel"><div class="dtp-band"></div>${col("h", h1 - h0 + 1, i => P(h0 + i))}<span class="dtp-colon">:</span>${col("m", 60 / MS(inp), i => P(i * MS(inp)))}</div>
         <div class="dtp-foot">${clear || "<span></span>"}<button type="button" class="btn primary small dtp-ok" data-ok>확인</button></div>`;
       return;
     }
@@ -140,12 +140,14 @@
   }
   // 시간: 시·분 바퀴. 처음 위치는 고른 값 → 같은 칸(쌍)의 시작 시간 + 1시간 → 지금 시각, 분은 00
   const ROW = 40;
+  // 분 간격: 기본 15분, data-mstep="1"이면 1분 (투표 마감 23:59 같은 것, 2026-12-20)
+  const MS = inp => +(inp.dataset.mstep || 15);
   // 시간 칸에 min · max 가 있으면 그 사이 시만 보임 (예: 늦참 18:15–21:45)
   const hMin = inp => inp.min && /^\d{2}:/.test(inp.min) ? +inp.min.slice(0, 2) : 0;
   const hMax = inp => inp.max && /^\d{2}:/.test(inp.max) ? +inp.max.slice(0, 2) : 23;
   function wheelInit() {
     const { pop, inp } = cur, v = VAL.get.call(inp);
-    if (v) { cur.h = +v.slice(0, 2); cur.mi = Math.floor(+v.slice(3, 5) / 15) * 15; }
+    if (v) { cur.h = +v.slice(0, 2); cur.mi = Math.floor(+v.slice(3, 5) / MS(inp)) * MS(inp); }
     else {
       const pair = inp.closest(".pair"), other = pair && [...pair.querySelectorAll('input[data-dtp="time"]')].find(x => x !== inp && VAL.get.call(x));
       cur.h = other ? Math.min(23, +VAL.get.call(other).slice(0, 2) + 1) : new Date().getHours(); cur.mi = 0;
@@ -153,8 +155,8 @@
     const h0 = hMin(inp); cur.h = Math.max(h0, Math.min(hMax(inp), cur.h));
     pop.querySelectorAll(".dtp-col").forEach(col => {
       const isH = col.dataset.k === "h", idx = () => Math.max(0, Math.min(col.children.length - 1, Math.round(col.scrollTop / ROW)));
-      const mark = () => { const i = idx(); [...col.children].forEach((x, j) => x.classList.toggle("sel", j === i)); if (isH) cur.h = h0 + i; else cur.mi = i * 15; };
-      col.scrollTop = (isH ? cur.h - h0 : cur.mi / 15) * ROW; mark();
+      const mark = () => { const i = idx(); [...col.children].forEach((x, j) => x.classList.toggle("sel", j === i)); if (isH) cur.h = h0 + i; else cur.mi = i * MS(inp); };
+      col.scrollTop = (isH ? cur.h - h0 : cur.mi / MS(inp)) * ROW; mark();
       let t; col.addEventListener("scroll", () => { clearTimeout(t); t = setTimeout(mark, 60); }, { passive: true });
       // 키보드: 위·아래로 한 칸
       col.tabIndex = 0; col.setAttribute("role", "listbox"); col.setAttribute("aria-label", isH ? "시" : "분");

@@ -786,6 +786,8 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) { outline: none; }
 .c-go { color: var(--blue); } .c-no { color: var(--crit); }
 .vote-x { position: absolute; top: 8px; right: 8px; width: 34px; height: 34px; border: 0; border-radius: 50%; background: none; color: var(--muted); font-size: 24px; line-height: 1; cursor: pointer; }
 .vote-x:hover { background: var(--surface-2); color: var(--ink); }
+.vote-ed { position: absolute; top: 10px; right: 48px; }
+#voteForm:has(.vote-ed) .cf-h { padding-right: 96px; }
 .vote-save { justify-self: end; padding: 8px 26px; margin-top: 2px; }
 /* 전력분석 */
 .dock { position: relative; z-index: 4; padding: 6px 0; background: var(--bg); }
@@ -2872,7 +2874,7 @@ html[data-view="sched"][data-ui="soft"] main .sec > ul.watch > li:first-child { 
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="js/config.js"></script>
-<script src="js/picker.js?v=4"></script>
+<script src="js/picker.js?v=5"></script>
 <script src="js/program.js?v=233"></script>
 <script src="js/guide.js?v=200"></script>
 <script src="js/motion.js?v=7"></script>
@@ -2884,6 +2886,6 @@ html[data-view="sched"][data-ui="soft"] main .sec > ul.watch > li:first-child { 
 <script src="js/money.js?v=10"></script>
 <script src="js/notion.js?v=2"></script>
 <script src="js/jpmap.js?v=1"></script>
-<script src="js/app.js?v=602"></script>
+<script src="js/app.js?v=603"></script>
 </body>
 </html>

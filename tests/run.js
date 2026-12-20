@@ -118,6 +118,23 @@ const SUITES = {
     await a.go("report"); assert.strictEqual(await p.$eval(".att-k:not(.on)", e => getComputedStyle(e).borderTopColor), "rgba(0, 0, 0, 0)", "출석률 칸 테 없음");
     clean(a); await a.ctx.close();
   },
+  // 투표 창에서 바로 일정 수정(2026-12-20): 일정 권한(관리자 · 주장 · 부주장)만 '수정' → 교류전 · 대회 수정 창, 부원은 없음
+  async voteedit(b) {
+    const dir = process.env.SHOTDIR;
+    let a = await openApp(b, "coach", { fonts: !!dir }), p = a.page;
+    await p.evaluate(() => openVote("friendly", "f1")); await p.waitForTimeout(300);
+    if (dir) await p.screenshot({ path: dir + "/voteedit-m.png" });
+    await p.click("#voteForm .vote-ed"); await p.waitForTimeout(400);
+    assert.ok(await p.evaluate(() => document.getElementById("confirmBox").hidden), "투표 창 닫힘");
+    assert.match(await p.$eval("#fr-opp", e => e.value), /연세대/, "교류전 수정 창");
+    await p.evaluate(() => { closeSheet(); openVote("event", "e1"); }); await p.waitForTimeout(300);
+    await p.click("#voteForm .vote-ed"); await p.waitForTimeout(400); assert.strictEqual(await p.$eval("#ev-name", e => e.value), "서울대배", "대회 수정 창");
+    clean(a); await a.ctx.close();
+    a = await openApp(b, "player"); p = a.page;
+    await p.evaluate(() => openVote("friendly", "f1")); await p.waitForTimeout(300);
+    assert.strictEqual(await p.$("#voteForm .vote-ed"), null, "부원은 수정 없음");
+    clean(a); await a.ctx.close();
+  },
   // 디자인 확인용 화면 사진 (SHOTDIR 있을 때만): node run.js shots → SHOTDIR/역할-화면.png
   async shots(b) {
     const dir = process.env.SHOTDIR; if (!dir) return;
@@ -2562,6 +2579,11 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     await q.click("#vt-due-d + .dtp-btn"); await q.waitForTimeout(200);
     assert.ok(await q.$eval('.dtp-pop [data-v="2026-11-16"]', x => x.disabled), "경기 뒤 날짜는 못 고름");
     await q.click('.dtp-pop [data-v="2026-11-06"]'); assert.strictEqual(await q.evaluate(() => dueGetV()), "2026-11-06T23:59", "달력으로 고름 · 시각 그대로");
+    // 마감 시각은 1분 단위(2026-12-20, 23:59 고를 수 있게) — 다른 시각 칸은 15분 그대로
+    await q.click("#vt-due-t + .dtp-btn"); await q.waitForTimeout(300);
+    { const ms = await q.evaluate(() => [...document.querySelectorAll('.dtp-col[data-k="m"] button')].map(x => x.textContent)); assert.strictEqual(ms.length, 60, "분 60칸"); assert.strictEqual(ms[59], "59"); }
+    assert.strictEqual(await q.evaluate(() => document.querySelector('.dtp-col[data-k="m"] .sel').textContent), "59", "23:59 그대로 보임");
+    await q.click(".dtp-pop [data-ok]"); await q.waitForTimeout(200); assert.strictEqual(await q.evaluate(() => dueGetV()), "2026-11-06T23:59");
     await q.fill("#fr-opp", "고려대"); await q.click("#friendlyForm button[type=submit]"); await q.waitForTimeout(300);
     assert.strictEqual((await c.writes("friendlies")).at(-1)[2].vote_due, new Date("2026-11-06T23:59:00+09:00").toISOString());
     // 마감이 경기보다 늦으면 저장 안 함

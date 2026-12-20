@@ -2136,7 +2136,7 @@ function openTermForm(id) {
   el.hidden = false; document.body.classList.add("noscroll");
 }
 // 추가 창 (아래에서 올라옴)
-const DUE_FIELD = `<div class="pair vdue"><label class="fl">투표 마감<input type="date" id="vt-due-d"></label><label class="fl">마감 시각<input type="time" id="vt-due-t"></label></div>`;
+const DUE_FIELD = `<div class="pair vdue"><label class="fl">투표 마감<input type="date" id="vt-due-d"></label><label class="fl">마감 시각<input type="time" id="vt-due-t" data-mstep="1"></label></div>`;
 const FORMS = {
   // 대회(주요 · 기타): 배구구에서 고르기 + 직접 입력, 방식 · 지역 · 경기 있는 날
   tour: ["대회 추가", `<form class="f" id="eventForm" data-tour="1" data-close="1"><div class="fields">
@@ -3181,7 +3181,7 @@ function openVote(type, id) {
   const no = cur && !cur.going, pv = cur && cur.going && cur.mode ? cur.mode : "", part = type === "open" || type === "friendly" || isParty(type, id), info = vcInfo(type, id);
   const dOn = d => cur ? !!cur.going && (!cur.days || cur.days.includes(d)) : null, why = no || (pv && withReason) || (pd && ds.some(d => dOn(d) === false));
   el.innerHTML = `<form class="cf-card vote-card" id="voteForm" data-type="${type}" data-id="${esc(id)}" role="dialog" aria-modal="true" aria-labelledby="vfH">
-    <button type="button" class="vote-x" data-cf="0" aria-label="닫기">×</button>
+    <button type="button" class="vote-x" data-cf="0" aria-label="닫기">×</button>${(type === "event" || type === "friendly") && can("schedule") ? `<button type="button" class="btn link small vote-ed" data-act="voteedit" data-type="${type}" data-id="${esc(id)}">수정</button>` : ""}
     <p id="vfH" class="cf-h">${esc(title)}</p><p class="cf-b small muted">${esc(when)}</p>${info ? `<p class="vote-info">${esc(info)}</p>` : ""}${type === "open" && state.myPid ? (() => { const o = openById(id); return o ? dueHtml(o.date, o, "vt-late") : ""; })() : type === "event" || type === "friendly" ? evDueHtml(type, id) : ""}
     ${state.myPid ? "" : `<style>#voteForm .vote-pick, #voteForm .vote-acts { display: none; }</style>`}
     ${pd ? `<div class="vote-days">${ds.map(d => `<div class="vd-row"><span class="num">${esc(dayKo(d))}</span><span class="vote-pick sm" role="radiogroup" aria-label="${esc(dayKo(d))}"><label><input type="radio" name="vd-${d}" value="1" ${dOn(d) === true ? "checked" : ""}><span class="go">참</span></label><label><input type="radio" name="vd-${d}" value="0" ${dOn(d) === false ? "checked" : ""}><span class="no">불참</span></label></span></div>`).join("")}</div>` : ""}
@@ -4209,6 +4209,7 @@ document.addEventListener("click", async ev => {
   if (act === "evcut") return evCutSet(b.dataset.id, b.dataset.v === "undo");
   if (act === "evfiledel") { const e = (state.events || []).find(x => x.id === b.dataset.id); if (!e || !await confirmDel("이 대진표를 뺄까요?", "빼기")) return; try { await evFilesSave(e.id, (e.files || []).filter((_, i) => i !== Number(b.dataset.i))); toast("빠짐"); } catch (err) { toast(failMsg(err)); } return; }
   if (act === "termedit") return openTermForm(b.dataset.id);
+  if (act === "voteedit") { const c = document.getElementById("confirmBox"); if (c) { c.hidden = true; c.onclick = null; } return openEditForm(b.dataset.type, b.dataset.id); } // 투표 창 → 일정 수정(관리자 · 주장 등 일정 권한, 2026-12-20)
   if (act === "editevent" || act === "editfriendly") return openEditForm(act === "editevent" ? "event" : "friendly", b.dataset.id);
   if (act === "vcadd") return vcAdd(b.dataset.type, b.dataset.id);
   if (act === "vcopen") return openCmt(b.dataset.type, b.dataset.id, b.dataset.d);
