@@ -4555,3 +4555,88 @@ alter table public.event_votes drop constraint event_votes_reason_check;
 alter table public.event_votes add constraint event_votes_reason_check check (reason is null or reason = any (array['class','exam','sick','personal','etc','rest']));
 alter table public.cup_avail drop constraint cup_avail_reason_check;
 alter table public.cup_avail add constraint cup_avail_reason_check check (reason is null or reason = any (array['class','exam','sick','personal','etc','rest']));
+-- 2026-12-20 마감 지난 미응답 [확인]을 운영진(attend) 모두 같이: 일정 키 + 그때 미응답 수
+create table if not exists public.vote_nr_seen (
+  team_id text not null default private.my_team() references public.teams(id),
+  key text not null check (char_length(key) between 1 and 80),
+  n integer not null default 0,
+  seen_by uuid default auth.uid(),
+  seen_at timestamptz not null default now(),
+  primary key (team_id, key)
+);
+alter table public.vote_nr_seen enable row level security;
+create policy "team scope" on public.vote_nr_seen as restrictive for all to authenticated using (team_id = (select private.my_team())) with check (team_id = (select private.my_team()));
+create policy "nr read" on public.vote_nr_seen for select to authenticated using (private.can('attend'));
+create policy "nr add" on public.vote_nr_seen for insert to authenticated with check (private.can('attend'));
+create policy "nr edit" on public.vote_nr_seen for update to authenticated using (private.can('attend')) with check (private.can('attend'));
+create trigger keep_deleted before delete on public.vote_nr_seen for each row execute function private.keep_deleted();
+grant select, insert, update on public.vote_nr_seen to authenticated;
+CREATE OR REPLACE FUNCTION private.take_snapshot()
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare t text; k integer := 0;
+begin
+  foreach t in array array['teams','profiles','players','player_private','player_contacts','player_sids','health','tests','pain_checks','lift_sets','logs','day_picks','program_edits',
+    'events','terms','team_off','practice_times','practice_plans','friendlies','event_votes','entries','lineups','absences','open_sessions','open_votes','guest_votes',
+    'notices','videos','training_notes','cups','cup_teams','cup_matches','cup_avail','cup_photos','scout_matches','scout_events','scout_points','live_games','live_rallies','scout_reports',
+    'settle_trips','settle_items','vote_late','vote_comments','vote_nr_seen'] loop
+    if to_regclass('public.' || t) is null then continue; end if;
+    execute format('insert into private.snapshots (tbl, n, data) select %L, count(*), coalesce(jsonb_agg(to_jsonb(x)), ''[]''::jsonb) from public.%I x', t, t);
+    k := k + 1;
+  end loop;
+  delete from private.snapshots where taken_at < now() - interval '15 days';
+  delete from private.trash where deleted_at < now() - interval '60 days';
+  delete from public.client_errors where at < now() - interval '60 days';
+  return k;
+end $function$;
+-- 1년차 전력분석 기본: 1 · 2월은 2년차까지(1/1 년차 +1, 새 1년차는 3월)
+CREATE OR REPLACE FUNCTION private.can(perm text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select coalesce((
+    select case
+      when p.role = 'coach' then true
+      when p.role <> 'player' then false
+      when perm = 'schedule' then pl.titles && array['vice']
+      when perm = 'notice' then pl.titles && array['vice', 'treasurer']
+      when perm = 'roster' then pl.titles && array['vice', 'treasurer']
+      when perm = 'sid' then pl.titles && array['vice']
+      when perm = 'training' then pl.titles && array['trainer']
+      when perm = 'practice' then pl.titles && array['ops']
+      when perm = 'attend' then pl.titles && array['ops', 'vice']
+      when perm = 'analysis' then pl.titles && array['analyst'] or ((pl.club_year = 1 or (pl.club_year = 2 and extract(month from now() at time zone 'Asia/Seoul') <= 2)) and not pl.analyst_off and not coalesce(pl.alumni, false))
+      when perm = 'video' then pl.titles && array['vice', 'media']
+      when perm = 'money' then pl.titles && array['vice', 'treasurer']
+      else false end
+    from public.profiles p left join public.players pl on pl.id = p.player_id
+    where p.id = auth.uid()), false)
+$function$;
+-- 정규 훈련 마감: 그 날이 마감 뒤에 생기면(빨간 날 그날 시간 · 대회 전 필참 대회를 늦게 올림) 만든 뒤 24시간과 시작 중 빠른 때
+CREATE OR REPLACE FUNCTION private.vote_due(d date, sid uuid DEFAULT NULL::uuid)
+ RETURNS timestamp with time zone
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  with w as (select ((d - (extract(isodow from d)::int - 1))::timestamp at time zone 'Asia/Seoul') as due),
+  pt as (select x.created_at, x.start_time from public.practice_times x where x.key = d::text and x.team_id = private.my_team()),
+  mk as (select greatest((select created_at from pt),
+    (select max(e.created_at) from public.events e where e.team_id = private.my_team() and e.kind in ('major', 'minor')
+      and d between e.start_date - 7 * coalesce(e.must_weeks, 2) and e.end_date)) as t)
+  select case when sid is null then
+    case when mk.t is null or mk.t < w.due then w.due
+      else least(mk.t + interval '24 hours',
+        (d + coalesce((select case when start_time::text ~ '^\d{1,2}:\d{2}' then substring(start_time::text from '^\d{1,2}:\d{2}')::time end from pt), time '18:00'))::timestamp at time zone 'Asia/Seoul') end
+  else coalesce((
+    select case when o.joint or o.created_at < w.due then w.due
+      else least(o.created_at + interval '24 hours',
+        (o.date + case when o.start_time ~ '^\d{1,2}:\d{2}' then substring(o.start_time from '^\d{1,2}:\d{2}')::time else time '23:59' end)::timestamp at time zone 'Asia/Seoul') end
+    from public.open_sessions o where o.id = sid), w.due) end
+  from w, mk
+$function$;

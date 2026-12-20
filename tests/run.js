@@ -1666,7 +1666,7 @@ const SUITES = {
       state.dirty = false; await loadAll();
       const x = attRows("last").rows.find(y => y.p.id === "p2");
       return { today: todayAbsHtml(), go: x.go, no: x.no, early: x.early, n: x.n, who: (openAttWho("2026-11-04"), document.querySelector("#sheet .vote-who").innerText) + (closeSheet(), "") }; });
-    assert.match(r.today, /홍길동[^]*19:30 도착[^]*수업/); assert.doesNotMatch(r.today, /불참 1/);
+    assert.doesNotMatch(r.today, /홍길동/, "이름은 칩을 눌러야(2026-12-20)"); assert.doesNotMatch(r.today, /불참 1/);
     assert.deepStrictEqual([r.go, r.no, r.early], [r.n, 0, 1], "조퇴도 참");
     assert.match(r.who, /홍길동\s*19:30 도착/);
     await c.go("report"); await q.click('[data-act="attper"][data-k="last"]'); await q.waitForTimeout(200);
@@ -1763,6 +1763,33 @@ const SUITES = {
     }
   },
   // 마감 지난 미응답(2026-12-19): 정규 훈련 · 교류전 · 팀 행사 일정마다 '미응답 N' + 이름 → attend 홈 확인 사항 · [확인]하면 숨김(인원 바뀌면 다시) · 출석률 미응답 칸 강조
+  // 2026-12-20 점검 고친 것: 2026 · 2027 나누기(12/21, 전력분석은 안 숨김) · 교류전 불참은 출석률 X · 늦게 생긴 정규 훈련 마감 · 마감 없는 교류전도 미응답 · 1 · 2월 2년차 전력분석
+  async audit20(b) {
+    let a = await openApp(b, "coach", { now: new Date("2027-01-05T10:00:00+09:00") }), p = a.page;
+    const load = () => p.evaluate(async () => { const db = window.__db; db.absences = [{ id: "a1", player_id: "p2", date: "2026-12-15", mode: "out", reason: "class" }, { id: "a2", player_id: "p2", date: "2026-12-22", mode: "out", reason: "class" }];
+      state.dirty = false; await loadAll(); return Object.keys(state.absences.p2 || {}).sort(); });
+    assert.deepStrictEqual(await load(), ["2026-12-22"], "2027 = 12/21부터");
+    await a.go("scout"); await p.waitForTimeout(400);
+    assert.ok(await p.evaluate(() => sc().matches.some(m => m.id === "m1")), "전력분석(2026-10-30)은 안 숨김");
+    await p.evaluate(() => lsSet(AR_KEY, true));
+    assert.deepStrictEqual(await load(), ["2026-12-15"], "2026 = 12/20까지");
+    assert.ok(await p.evaluate(() => autoAnalyst({ ny: 2 }) && autoAnalyst({ ny: 1 }) && !autoAnalyst({ ny: 3 })), "1 · 2월은 2년차도 전력분석");
+    clean(a); await a.ctx.close();
+    a = await openApp(b, "coach", { now: new Date("2026-12-23T10:00:00+09:00") }); p = a.page;
+    const r = await p.evaluate(async () => { const db = window.__db; delete state.attFrom;
+      db.friendlies.push({ id: "fy", team_id: "men", date: "2026-12-22", opponent: "연세대", format: "6", start_time: "14:00", end_time: "17:00" });
+      db.event_votes = [{ kind: "friendly", ref_id: "fy", player_id: "p2", going: false, reason: "rest" }];
+      db.practice_times = (db.practice_times || []).concat([{ key: "2026-12-25", start_time: "18:00", end_time: "21:00", created_at: "2026-12-23T09:00:00+09:00" }]);
+      db.vote_nr_seen = []; await loadAll();
+      const row = attRows("month", "match").rows.find(x => x.p.id === "p2");
+      return { fno: row.fno, no: row.no, n: row.n, nr: nrAll().map(x => [x.key, x.pids]), due: voteDue("2026-12-25").toISOString(), due2: voteDue("2026-12-30").toISOString(), ana: autoAnalyst({ ny: 2 }) }; });
+    assert.strictEqual(r.fno, 1); assert.strictEqual(r.no, 0, "교류전 불참은 출석률에 안 셈");
+    assert.deepStrictEqual(r.nr.find(x => x[0] === "friendly:fy"), ["friendly:fy", ["p1"]], "마감 없는 교류전도 경기 시작 지나면 미응답");
+    assert.strictEqual(r.due, "2026-12-24T00:00:00.000Z", "늦게 생긴 정규 훈련 = 만든 뒤 24시간");
+    assert.strictEqual(r.due2, "2026-12-27T15:00:00.000Z", "평소는 전주 일요일 자정");
+    assert.strictEqual(r.ana, false, "12월엔 2년차 전력분석 아님");
+    clean(a); await a.ctx.close();
+  },
   async noresp(b) {
     const a = await openApp(b, "coach", { now: new Date("2026-12-23T10:00:00+09:00") }), p = a.page;
     await p.evaluate(async () => { const db = window.__db; delete state.attFrom;
@@ -1771,7 +1798,7 @@ const SUITES = {
       if (!db.events.some(e => e.id === "e7")) db.events.push({ id: "e7", name: "겨울배", kind: "major", start_date: "2027-01-09", end_date: "2027-01-10", must_weeks: 3 });
       db.events.push({ id: "pz", name: "송년회", kind: "party", start_date: "2026-12-27", end_date: "2026-12-27", vote_due: "2026-12-22T23:59:00+09:00" }, { id: "pw", name: "신년회", kind: "party", start_date: "2027-01-03", end_date: "2027-01-03", vote_due: "2026-12-30T23:59:00+09:00" });
       db.event_votes = [{ kind: "friendly", ref_id: "fz", player_id: "p1", going: true }];
-      localStorage.removeItem("snuvt-nr-seen"); await loadAll(); });
+      db.vote_nr_seen = []; await loadAll(); });
     const l = await p.evaluate(() => nrNew().map(x => [x.key, x.pids]));
     assert.deepStrictEqual(l.find(x => x[0] === "abs:2026-12-23"), ["abs:2026-12-23", ["p2"]], JSON.stringify(l));
     assert.deepStrictEqual(l.find(x => x[0] === "friendly:fz"), ["friendly:fz", ["p2"]]);
@@ -1780,9 +1807,12 @@ const SUITES = {
     assert.ok(!l.some(x => x[0] === "abs:2026-12-30"), "다음 주는 마감 전");
     await a.go("home"); await p.waitForTimeout(300);
     if (process.env.SHOTDIR) { const el = await p.$(".late-box"); if (el) await el.screenshot({ path: `${process.env.SHOTDIR}/noresp-home.png` }); }
-    const h = await a.text(".late-box"); assert.match(h, /미응답 1/); assert.match(h, /정규 훈련/); assert.match(h, /홍길동/); assert.match(h, /송년회/);
+    const h = await a.text(".late-box"); assert.match(h, /미응답 1/); assert.match(h, /정규 훈련/); assert.doesNotMatch(h, /홍길동/, "이름은 칩을 눌러야"); assert.match(h, /송년회/);
+    await p.click('.late-box [data-act="attwho"]'); await p.waitForTimeout(200);
+    assert.match(await a.text("#sheet"), /미응답 1[\s\S]*홍길동/); await p.evaluate(() => closeSheet());
     await p.click('[data-act="lateseen"]'); await p.waitForTimeout(300);
     assert.strictEqual(await p.$(".late-box"), null, "확인하면 숨김");
+    assert.ok(await p.evaluate(() => window.__w.some(w => w[0] === "vote_nr_seen" && w[1] === "upsert")), "확인은 DB(운영진 같이)");
     // 새 부원이 빠진 상태면(인원 바뀜) 다시 뜸
     await p.evaluate(async () => { window.__db.event_votes = []; state.dirty = false; await loadAll(); render(); });
     assert.match(await a.text(".late-box"), /고려대/);
@@ -3257,10 +3287,10 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     const a = await openApp(b, "coach", { now: NY }), p = a.page;
     const seen = () => p.evaluate(async () => { await scoutLoad(); return { ev: (state.events || []).map(e => e.name), no: state.notices.length, ab: Object.keys(state.absences).length, sc: sc().matches.length }; });
     let s = await seen();
-    assert.deepStrictEqual(s.ev, [], "2026 일정 숨김"); assert.strictEqual(s.no, 0, "2026 공지 숨김"); assert.strictEqual(s.ab, 0, "2026 불참 숨김"); assert.strictEqual(s.sc, 0, "2026 전력분석 숨김");
+    assert.deepStrictEqual(s.ev, [], "2026 일정 숨김"); assert.strictEqual(s.no, 0, "2026 공지 숨김"); assert.strictEqual(s.ab, 0, "2026 불참 숨김"); assert.ok(s.sc > 0, "전력분석은 안 숨김(2026-12-20)");
     assert.ok((await p.evaluate(() => (lsGet(snapKey()) || {}).events || [])).length > 0, "저장본엔 그대로");
     await p.evaluate(() => { openSettings(); });
-    assert.match(await a.text("#setpanel"), /지난 기록/);
+    assert.match(await a.text("#setpanel"), /시즌[\s\S]*2027[\s\S]*2026/);
     await p.click('[data-act="arset"][data-v="1"]');
     await p.waitForFunction(() => typeof state !== "undefined" && state.loaded, null, { timeout: 15000 }); await p.waitForTimeout(1200);
     s = await seen();
