@@ -117,6 +117,12 @@ const SUITES = {
     await a.go("scout"); assert.ok(await p.$(".sc-kind .sc-xl"), "엑셀 = 칩 줄 안"); assert.strictEqual(await p.$(".sec-head > .sc-xl"), null);
     await a.go("report"); assert.strictEqual(await p.$eval(".att-k:not(.on)", e => getComputedStyle(e).borderTopColor), "rgba(0, 0, 0, 0)", "출석률 칸 테 없음");
     clean(a); await a.ctx.close();
+    // 세련 5차: 웹 홈 · 일정 달력은 스크롤해도 붙어 있음, 일정 달력 칸 60
+    const w = await openApp(b, "coach", { width: 1280, height: 700 }), q = w.page;
+    assert.strictEqual(await q.$eval(".home-cols .home-cal", e => getComputedStyle(e).position), "sticky", "웹 홈 달력 붙음");
+    await w.go("season"); assert.strictEqual(await q.$eval(".sched-cols > .sched-cal", e => getComputedStyle(e).position), "sticky", "웹 일정 달력 붙음");
+    assert.strictEqual(await q.$eval(".sched-cal .cd", e => e.offsetHeight), 60, "일정 달력 칸 60");
+    clean(w); await w.ctx.close();
   },
   // 투표 창에서 바로 일정 수정(2026-12-20): 일정 권한(관리자 · 주장 · 부주장)만 '수정' → 교류전 · 대회 수정 창, 부원은 없음
   async voteedit(b) {
