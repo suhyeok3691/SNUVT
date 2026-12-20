@@ -4644,3 +4644,25 @@ $function$;
 -- 2026-12-20 사용자: 없앤 부상 · 통증 기능의 옛 데이터 지움(동의 · 개인 조정 custom은 남김). logs · pain_checks는 이미 비어 있음
 update public.health set pain = '{}'::jsonb, injuries = '[]'::jsonb, rehab = '[]'::jsonb, ankle_l = 0, ankle_r = 0, ankle_last = null, knee_injury = false, note = null
 where pain <> '{}'::jsonb or injuries <> '[]'::jsonb or rehab <> '[]'::jsonb or ankle_l <> 0 or ankle_r <> 0 or ankle_last is not null or knee_injury or note is not null;
+
+-- 2026-12-20 방학 남녀 합동 자율 훈련 시작일(학기마다, 그 학기 뒤 방학). null = 종강 다음 날부터
+alter table public.terms add column if not exists joint_from date;
+create or replace function public.joint_ensure(ds date[])
+returns setof public.open_sessions
+language plpgsql security definer set search_path = '' as $$
+declare t text := private.my_team();
+begin
+  if t is null or not private.is_member() or coalesce(array_length(ds, 1), 0) > 60 then return; end if;
+  return query
+  insert into public.open_sessions (team_id, date, start_time, end_time, joint, canceled, created_by)
+  select t, d, coalesce(o.start_time, '18:00'), coalesce(o.end_time, '22:00'), true, coalesce(o.canceled, false), auth.uid()
+  from unnest(ds) as d
+  left join lateral (select x.start_time, x.end_time, x.canceled from public.open_sessions x where x.joint and x.date = d and x.team_id <> t limit 1) o on true
+  where extract(isodow from d) in (1, 3, 4, 5) and d between (now() at time zone 'Asia/Seoul')::date - 1 and (now() at time zone 'Asia/Seoul')::date + 70
+    and not exists (select 1 from public.terms tm where tm.joint_from is not null and d < tm.joint_from and tm.joint_from - d <= 100)
+  on conflict (team_id, date) where joint do nothing
+  returning *;
+end $$;
+-- 2026 겨울: 주장 연락으로 1월 둘째 주(2027-01-11)부터. 그 전에 생긴 합동 줄은 취소(삭제 X)
+update public.terms set joint_from = '2027-01-11', updated_at = now() where id = '2026-2';
+update public.open_sessions set canceled = true where joint and not canceled and date > '2026-12-21' and date < '2027-01-11';

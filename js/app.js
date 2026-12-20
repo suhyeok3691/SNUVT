@@ -234,7 +234,8 @@ function vacOn(date) {
 // 방학 합동 자율 훈련 날(필참 · 대회 · 교류전 · 훈련 없음 아닌 월 · 수 · 목 · 금)
 // 정규 훈련 날(훈련 없음 · 교류전 따지기 전): 방학엔 필참 주의 월 · 수 · 목 · 금만
 const baseTeam = date => { const i = seasonDay(date, events()), v = ["match", "tryout"].includes(i.slot) ? null : vacOn(date); return v ? !!v.must && v.days.includes(i.d) : i.slot === "team"; };
-const vacJointOn = date => { const v = vacOn(date); if (!v || v.must || !VAC_DOW.includes(dDiff(date, mondayOf(date))) || holidayOn(date)) return false; const i = infoOn(date); return !i.cup && !i.ob && !["match", "tryout", "friendly"].includes(i.slot) && !state.teamOff[date]; };
+const jointFrom = date => { const j = termOf(termIdOf(date)).jf || ""; return j && dDiff(j, date) <= 100 ? j : ""; }; // 방학 합동 훈련 시작일(terms.joint_from, 없으면 종강 다음 날)
+const vacJointOn = date => { const v = vacOn(date); if (!v || v.must || date < jointFrom(date) || !VAC_DOW.includes(dDiff(date, mondayOf(date))) || holidayOn(date)) return false; const i = infoOn(date); return !i.cup && !i.ob && !["match", "tryout", "friendly"].includes(i.slot) && !state.teamOff[date]; };
 const infoOn = date => {
   let i = seasonDay(date, events()); const off = state.teamOff[date], f = friendlyOn(date), cp = cupOn(date);
   // 교내 대회 주: 정규 훈련 대신 대회 (남녀 함께 운영)
@@ -2131,7 +2132,7 @@ function openTermForm(id) {
     <form class="f" id="termForm" data-id="${id}" data-close="1"><div class="pair">
       <label class="fl">개강<input type="date" id="tm-s" value="${esc(x.start)}"></label>
       <label class="fl">종강 (보강 끝)<input type="date" id="tm-e" value="${esc(x.end)}"></label>
-    </div><p class="small"><a href="${SNU_CAL}" target="_blank" rel="noopener">서울대 학사일정</a></p>
+    </div><label class="fl">방학 합동 훈련 시작<input type="date" id="tm-j" value="${esc(x.jf || "")}"></label><p class="small"><a href="${SNU_CAL}" target="_blank" rel="noopener">서울대 학사일정</a></p>
     <div class="row"><button class="btn primary" type="submit">저장</button></div></form>`;
   el.hidden = false; document.body.classList.add("noscroll");
 }
@@ -4656,9 +4657,10 @@ document.addEventListener("submit", async ev => {
       else ok(await sb.from("open_sessions").insert({ date: txt("op-date"), start_time: st, end_time: en, place: txt("op-place") || null, note: txt("op-note") || null }));
       if (!f.dataset.joint) toast("자율 훈련 추가됨");
     } else if (f.id === "termForm") {
-      const st = txt("tm-s") || null, en = txt("tm-e") || null;
+      const st = txt("tm-s") || null, en = txt("tm-e") || null, jf = txt("tm-j") || null;
       if (st && en && en <= st) { toast("종강이 개강보다 빠름"); return; }
-      ok(await sb.from("terms").upsert({ id: f.dataset.id, start_date: st, end_date: en, updated_at: new Date().toISOString() }));
+      if (jf && en && jf <= en) { toast("합동 훈련 시작이 종강보다 빠름"); return; }
+      ok(await sb.from("terms").upsert({ id: f.dataset.id, start_date: st, end_date: en, joint_from: jf, updated_at: new Date().toISOString() }));
       toast("학사일정 저장됨 · 프로그램 조정됨");
     } else if (f.id === "lvForm" || f.id === "lvLineupForm" || f.id === "lvPtsForm") {
       await lvSubmit(f); return;
@@ -5046,7 +5048,7 @@ function buildState(raw) {
   for (const r of raw.event_votes || []) (ev[r.kind + ":" + r.ref_id] = ev[r.kind + ":" + r.ref_id] || {})[r.player_id] = { going: !!r.going, reason: r.reason || "", note: r.note || "", mode: r.going && r.mode || "", at: r.going ? hhmm(r.at_time) : "", days: Array.isArray(r.days) ? [...r.days].sort() : null, ref: r.ref_id };
   state.evVotes = ev;
   buildCups(raw);
-  state.terms = (raw.terms || []).map(r => ({ id: r.id, start: r.start_date || "", end: r.end_date || "" })).sort((a, b) => a.id.localeCompare(b.id));
+  state.terms = (raw.terms || []).map(r => ({ id: r.id, start: r.start_date || "", end: r.end_date || "", jf: r.joint_from || "" })).sort((a, b) => a.id.localeCompare(b.id));
   buildGuest(raw);
   const ab = {}, pa = {}, ti = {};
   for (const r of raw.team_absent || []) (ab[r.player_id] = ab[r.player_id] || {})[r.date] = { id: null, reason: "", note: "" };

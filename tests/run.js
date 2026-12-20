@@ -3279,6 +3279,19 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.match(JSON.stringify((await a.writes("practice_plans")).at(-1)), /여자부 리시브/, "복사해서 우리 계획");
     clean(a); await a.ctx.close();
   },
+  async jointfrom(b) { // 방학 합동 훈련 시작일(terms.joint_from): 그 전엔 합동 자율 안 만들고 안 보임
+    const a = await openApp(b, "coach", { now: new Date("2026-12-16T10:00:00+09:00") }), p = a.page;
+    await p.waitForTimeout(500);
+    const r = await p.evaluate(() => { state.terms = [{ id: "2026-2", start: "2026-09-01", end: "2026-12-14", jf: "2027-01-11" }];
+      return { j8: vacJointOn("2027-01-08"), j11: vacJointOn("2027-01-11"), j16: vacJointOn("2026-12-16"), from: jointFrom("2027-01-04"), sep: jointFrom("2026-09-02") }; });
+    assert.deepStrictEqual(r, { j8: false, j11: true, j16: false, from: "2027-01-11", sep: "" });
+    await p.evaluate(() => openTermForm("2026-2"));
+    assert.strictEqual(await p.inputValue("#tm-j"), "2027-01-11");
+    await p.evaluate(() => { document.getElementById("tm-j").value = "2027-01-04"; });
+    await p.click('#termForm button[type="submit"]'); await p.waitForTimeout(500);
+    assert.match(JSON.stringify(await a.writes("terms")), /"joint_from":"2027-01-04"/, "시작일 저장");
+    clean(a); await a.ctx.close();
+  },
   async holiday(b) { // 빨간 날: 정규 훈련 · 합동 자율 기본 없음, 그날 시간을 넣으면 있음, 달력 빨간 숫자
     const a = await openApp(b, "coach", { now: new Date("2026-12-16T10:00:00+09:00") }), p = a.page;
     const r = await p.evaluate(() => {
