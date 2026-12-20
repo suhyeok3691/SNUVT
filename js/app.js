@@ -513,7 +513,7 @@ function softHead(sec) {
     act.append(document.querySelector("header.top .theme-btn"), sb); document.querySelector("header.top .top-row").after(act);
     act.insertAdjacentHTML("beforeend", `<button class="btn am-btn" id="amBtn" type="button" data-act="amenu" aria-label="메뉴" aria-expanded="false"><span></span><span></span></button>`); // 휴대폰: apple.com처럼 두 줄 메뉴 버튼
     const ta = document.createElement("div"); ta.id = "tabAct"; ta.className = "tab-act"; document.getElementById("tabs").after(ta); }
-  if (act) setHtml(document.getElementById("shView"), state.staff && state.loaded ? `<button class="btn mode sh-view" type="button" data-act="rolepick" title="화면 보기">${esc(VIEW_LABEL(state.viewAs))} 화면<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>` : "");
+  if (act) setHtml(document.getElementById("shView"), state.staff && state.loaded ? `<button class="btn mode sh-view" type="button" data-act="rolepick" title="화면 보기">${esc(VIEW_LABEL(state.viewAs))}<span class="shv-x"> 화면</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>` : "");
 }
 // 새 틀 웹 위 메뉴(가운데): 마우스를 올리거나 누르면 그 메뉴의 화면들이 아래 판에 가로 한 줄로 펼쳐짐(apple.com처럼). 전력분석은 안의 탭을 펼침
 function navDd(bar) {
@@ -2569,13 +2569,15 @@ function scoutList() {
   const S = sc(); if (S.ltab === "live") S.ltab = "match"; if (S.ltab === "opp") S.ltab = "report";
   const canV = can("analysis"), canL = lvCan(), lvAll = lv().games["scout:all"];
   const addM = canV && canL ? `<button class="btn add" type="button" data-act="scadd">+ 경기</button>` : canV ? `<button class="btn add" type="button" data-act="scnew">+ 경기</button>` : canL ? `<button class="btn add" type="button" data-act="scnewlv">+ 경기</button>` : "";
-  const head = `<div class="sec-head"><h2 class="vh">전력분석</h2>${S.matches.length ? `<button class="btn link small" type="button" data-act="scxlsx" data-id="">엑셀</button>` : ""}${S.ltab === "report" ? (canV ? `<button class="btn add" type="button" data-act="rpnew">+ 리포트</button>` : "") : S.ltab === "match" ? addM : ""}</div>`;
   const chips = () => { // 팀별 기록: 0인 칩은 숨김, 고른 종류가 0이면 다른 쪽으로
     if (S.ltab === "report") { const ks = SC_KIND.filter(([k]) => scKindN(k) > 0); if (!ks.length) return "";
       if (!ks.some(([k]) => k === scMk())) { S.mk = ks[0][0]; S.oppSel = ""; }
       return `<div class="sc-row sc-kind">${ks.map(([k, l]) => scChip("scmk", k, scMk(), `${l} <span class="sc-n-in">${scKindN(k)}</span>`)).join("")}</div>`; }
     return `<div class="sc-row sc-kind">${SC_KIND.map(([k, l]) => scChip("scmk", k, S.ltab === "season" && S.mk === "cmp" ? "cmp" : scMk(), `${l} <span class="sc-n-in">${scKindN(k)}</span>`)).join("")}${S.ltab === "season" ? scChip("scmk", "cmp", S.mk, "대회 vs 교류전") : ""}</div>`; };
-  const tabs = (S.ltab === "report" || !(S.matches.length || (S.ltab === "match" && (lvAll || []).length)) ? "" : chips());
+  const xl = S.matches.length ? `<button class="btn link small sc-xl" type="button" data-act="scxlsx" data-id="">엑셀</button>` : "";
+  const tabs0 = (S.ltab === "report" || !(S.matches.length || (S.ltab === "match" && (lvAll || []).length)) ? "" : chips());
+  const tabs = tabs0 ? tabs0.replace(/<\/div>$/, xl + "</div>") : ""; // 엑셀은 대회 · 교류전 칩 줄 오른쪽(혼자 한 줄 X, 2026-12-20)
+  const head = `<div class="sec-head"><h2 class="vh">전력분석</h2>${tabs ? "" : xl}${S.ltab === "report" ? (canV ? `<button class="btn add" type="button" data-act="rpnew">+ 리포트</button>` : "") : S.ltab === "match" ? addM : ""}</div>`;
   let body;
   if (S.ltab === "match") body = scoutMatchList();
   else if (S.ltab === "report") body = `${scoutReports()}${S.matches.length ? `<section class="sec sc-opp-sec"><h3>팀별 기록</h3>${S.all !== true ? (scoutAll(), loaderHtml(true)) : chips() + scoutOpp()}</section>` : ""}`;

@@ -2815,6 +2815,43 @@ i.dot.k-party { background: var(--blue); }
   :root[data-ui="soft"] .attend > li:is(:has(.at-links), :has(> .at-side > :nth-child(3))) > .at-when > .at-links { flex: none; margin: 0; }
   :root[data-ui="soft"] .attend > li:is(:has(.at-links), :has(> .at-side > :nth-child(3))) > .at-side { flex: 1 0 auto; max-width: 100%; justify-content: flex-end; flex-wrap: wrap; }
 }
+
+/* 디자인 다듬기 2(2026-12-20) */
+/* ① 홈 투표 줄: 위 · 아래 선이 겹쳐 두 줄로 보이던 것 → 한 줄 */
+:root[data-ui="soft"] .nt-vote .mv-row { border-bottom: 0; }
+/* ② 회색 칸 안 회색 칩이 안 보이던 것(대회 · 9인제 · 영상 · 종강) → 살짝 진한 회색 */
+:root[data-ui="soft"] [class="chip"] { background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--muted); }
+/* ③ '오늘' 배지가 칸 위로 튀어나오던 것 → 날짜 자리에 '오늘' */
+:root[data-ui="soft"] :is(.day, .pr-day) .tdy { position: static; transform: none; padding: 0; background: none; color: inherit; font-size: inherit; line-height: inherit; order: 0; }
+:root[data-ui="soft"] .day:has(.tdy) { display: grid; }
+:root[data-ui="soft"] .day:has(.tdy) .dt, :root[data-ui="soft"] .pr-day:has(.tdy) > b { display: none; }
+:root[data-ui="soft"] .day .tdy { grid-row: 2; font-size: 11px; font-weight: 700; color: var(--sec); }
+:root[data-ui="soft"] .day[aria-pressed="true"] .tdy { color: #fff; }
+:root[data-ui="soft"] .pr-day .tdy { grid-row: 2; font-size: 13px; font-weight: 700; color: var(--sec); }
+:root[data-ui="soft"] .pr-day.on .tdy { color: #fff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"])[data-ui="soft"] :is(.day[aria-pressed="true"], .pr-day.on) .tdy { color: #0d0f16; } }
+:root[data-theme="dark"][data-ui="soft"] :is(.day[aria-pressed="true"], .pr-day.on) .tdy { color: #0d0f16; }
+/* ④ 주 넘기기: 큰 연파랑 동그라미 → 달력처럼 꺾쇠만 */
+:root[data-ui="soft"] .wnav > .btn:not(.link) { background: none; color: var(--sec); min-width: 36px; padding: 6px; font-size: 22px; font-weight: 700; }
+/* ⑤ 전력분석 엑셀: 대회 · 교류전 칩 줄 오른쪽 */
+:root[data-ui="soft"] .sc-kind .sc-xl { margin-left: auto; }
+/* ⑥ 일본 고교 지역 목록: 둥근 모서리 때문에 휘어 보이던 구분선 → 곧은 선 */
+:root[data-ui="soft"] .boxes > .jp-box { border-radius: 0; }
+/* ⑦ 출석률 숫자 칸: 테두리 상자 → 테 없는 회색 칸 */
+:root[data-ui="soft"] .att-k { border-color: transparent; background: var(--card); }
+/* ⑧ 접는 제목의 ▼ 글자 → 꺾쇠(펼치면 아래로) */
+:root[data-ui="soft"] details.sec > summary { list-style: none; }
+:root[data-ui="soft"] details.sec > summary::-webkit-details-marker { display: none; }
+:root[data-ui="soft"] details.sec > summary h3::after { content: ""; display: inline-block; width: 7px; height: 7px; margin-left: 8px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: translateY(-3px) rotate(45deg); transition: transform .2s; }
+:root[data-ui="soft"] details.sec:not([open]) > summary h3::after { transform: translateY(-1px) rotate(-45deg); }
+/* ⑨ 휴대폰 위 띠: '관리자 화면' → '관리자'(긴 제목과 붙지 않게) */
+@media (max-width: 759px) { :root[data-ui="soft"] .shv-x { display: none; } }
+/* ⑩ 할 일 숫자: 경고 주황 → 파랑(경고 아님) */
+:root[data-ui="soft"] .home-todo .mv-head .chip.warn { background: var(--blue-soft); color: var(--sec); }
+/* ⑪ 일정 관리 줄 목록도 다른 목록처럼 회색 칸 안에 */
+html[data-view="sched"][data-ui="soft"] main .sec > ul.watch { background: var(--card); border-radius: var(--rc); padding: 4px 16px; margin: 0; list-style: none; }
+html[data-view="sched"][data-ui="soft"] main .sec > ul.watch > li { min-height: 52px; }
+html[data-view="sched"][data-ui="soft"] main .sec > ul.watch > li:first-child { border-top: 0; }
 </style>
 </head>
 <body>
@@ -2847,6 +2884,6 @@ i.dot.k-party { background: var(--blue); }
 <script src="js/money.js?v=10"></script>
 <script src="js/notion.js?v=2"></script>
 <script src="js/jpmap.js?v=1"></script>
-<script src="js/app.js?v=577"></script>
+<script src="js/app.js?v=600"></script>
 </body>
 </html>
