@@ -69,9 +69,8 @@ header.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; b
 .dday { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); white-space: nowrap; }
 .dday:empty { display: none; }
 .when { display: inline-flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
-.home-link { display: inline-flex; align-items: center; gap: 8px; color: inherit; text-decoration: none; min-width: 0; padding: 3px 8px 3px 4px; margin-left: -4px; border-radius: 12px; -webkit-tap-highlight-color: transparent; transition: background-color .15s, transform .12s; }
-.home-link:hover { background: var(--surface-2); }
-.home-link:active { background: var(--surface-2); transform: scale(.97); }
+.home-link { display: inline-flex; align-items: center; gap: 8px; color: inherit; text-decoration: none; min-width: 0; padding: 3px 8px 3px 4px; margin-left: -4px; border-radius: 12px; -webkit-tap-highlight-color: transparent; transition: transform .12s; }
+.home-link:active { transform: scale(.95); }
 .home-link img, .home-link h1 { pointer-events: none; }
 .dday strong { font-family: var(--f-data); font-size: 14px; background: var(--yellow); color: var(--on-yellow); padding: 1px 8px; border-radius: 6px; font-variant-numeric: tabular-nums; }
 .who { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); min-width: 0; }
@@ -390,7 +389,6 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .add-box:hover { background: var(--blue-soft); }
 .bx-q { margin-top: 4px; }
 .lib-cats { display: flex; flex-wrap: wrap; gap: 6px; }
-.lib-cats .chip { cursor: pointer; font: inherit; font-size: 12.5px; padding: 3px 10px; }
 .lib-cats .chip.on { background: var(--fill); color: #fff; border-color: var(--fill); }
 .lib { display: flex; flex-wrap: wrap; gap: 6px; max-height: 42vh; overflow-y: auto; padding: 2px; }
 .lib-box { cursor: pointer; }
@@ -2905,6 +2903,24 @@ html[data-view="sched"][data-ui="soft"] main .sec > ul.watch > li:first-child { 
   :root[data-ui="soft"] .sched-cal .cd { height: 60px; }
   :root[data-ui="soft"] .sched-cols > .sched-cal { position: sticky; top: 124px; align-self: start; }
 }
+/* ===== 세련 6차(2026-12-21) =====
+ * ① 제목 옆 '+ 추가' 알약: 34 → 26(제목 글자 높이에 맞춤, 누르는 자리는 위아래로 넓힘)
+ * ② 홈 확인 사항 = 투표와 같은 회색 칸, 줄 전체가 버튼(왼쪽 이름 · 날짜, 오른쪽 미응답 수), 확인은 제목 줄 오른쪽
+ * ③ 가운뎃점으로 이은 글은 항목째 줄바꿈(.nb)
+ * ④ 일정 관리 줄 끝 버튼(수정 · 취소)은 오른쪽 끝에 맞춤 */
+:root[data-ui="soft"] main :is(.sec-head, .mv-head, .panel > .row.between):has(> h3:not(.vh)) > .btn.add { position: relative; min-height: 26px; padding: 0 10px; margin-block: -3px; font-size: 12.5px; }
+:root[data-ui="soft"] main :is(.sec-head, .mv-head, .panel > .row.between):has(> h3:not(.vh)) > .btn.add::after { content: ""; position: absolute; inset: -8px -4px; }
+:root[data-ui="soft"] .late-box .mv-head > .btn.add { margin-left: auto; }
+:root[data-ui="soft"] .late-box .late-list { margin: 10px 0 0; padding: 2px 18px; background: var(--card); border-radius: var(--rc); }
+:root[data-ui="soft"] .late-box .nr-row { padding: 0; }
+.nr-row > button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 54px; padding: 8px 0; border: 0; background: none; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
+.nr-t { display: grid; gap: 1px; min-width: 0; }
+.nr-t b { font-size: 15px; font-weight: 700; letter-spacing: -.015em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nr-n { flex: none; font-size: 13px; font-weight: 700; color: var(--warn); }
+.nb { display: inline-block; max-width: 100%; }
+html[data-view="sched"][data-ui="soft"] main .sec > ul.watch > li > .btn { min-height: 28px; padding: 0 12px; font-size: 12.5px; }
+html[data-view="sched"][data-ui="soft"] main .sec > ul.watch:not(.op-list) > li > .btn:last-child { margin-left: auto; }
+html[data-view="sched"][data-ui="soft"] main .sec > ul.watch > li > .btn.link.danger:last-child { margin-right: -12px; }
 </style>
 </head>
 <body>
@@ -2937,6 +2953,6 @@ html[data-view="sched"][data-ui="soft"] main .sec > ul.watch > li:first-child { 
 <script src="js/money.js?v=10"></script>
 <script src="js/notion.js?v=3"></script>
 <script src="js/jpmap.js?v=2"></script>
-<script src="js/app.js?v=612"></script>
+<script src="js/app.js?v=613"></script>
 </body>
 </html>

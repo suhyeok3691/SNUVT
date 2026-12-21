@@ -1247,14 +1247,14 @@ const SUITES = {
       await p.click('[data-act="scltab"][data-k="season"]'); await p.waitForTimeout(100); }
     await p.click('[data-act="scltab"][data-k="report"]'); await p.waitForTimeout(150);
     assert.doesNotMatch(await p.$eval("#scOppSel", e => e.textContent).catch(() => ""), /국민대/, "팀별 대회에 교류전 상대 없음");
-    // 시즌 비교: 같은 선수 대회 vs 교류전, 교류전에서만 좋으면 표시
+    // 시즌 비교: 같은 선수 대회 vs 교류전, 비교 문장 · 꼬리표 없음(2026-12-21)
     await p.evaluate(() => { const S = sc(), pid = sortedPlayers()[0].id, mk = (id, mid, action, set) => ({ id, match_id: mid, set_no: set, side: "us", player_id: pid, action, skill: "attack", grade: action === "kill" ? "#" : "=", created_at: "2026-11-0" + set + "T10:00:00Z" });
       S.events.mf = [1, 2, 3, 4, 5, 6].map(i => mk("f" + i, "mf", "kill", 1 + (i % 2)));
       S.events.mm = [1, 2, 3, 4, 5, 6].map(i => mk("m" + i, "mm", i <= 2 ? "kill" : "aerr", 1 + (i % 2))); state.dirty = false; render(); });
     await p.click('[data-act="scltab"][data-k="season"]'); await p.waitForTimeout(100);
     await p.click('[data-act="scmk"][data-v="cmp"]'); await p.waitForTimeout(150);
     if (process.env.SHOT) await (await p.$("main")).screenshot({ path: process.env.SHOT });
-    { const t = await a.text("main"); assert.match(t, /교류전에서만 좋음/); assert.match(t, /1\.000/); assert.match(t, /-\.333/); assert.match(t, /\+1\.333/); }
+    { const t = await a.text("main"); assert.doesNotMatch(t, /교류전에서만 좋음|대회에서 더|교류전만/); assert.match(t, /1\.000/); assert.match(t, /-\.333/); assert.match(t, /\+1\.333/); }
     await p.click('[data-act="scltab"][data-k="report"]'); await p.waitForTimeout(100);
     assert.strictEqual(await p.$('[data-act="scmk"][data-v="cmp"]'), null, "비교는 시즌 탭에서만");
     // Match Setup: 종류 칸 (지금 고른 종류가 기본) — 팀별 기록엔 분석된 교류전 팀이 없어 칩이 숨으니 경기 탭에서
@@ -1870,7 +1870,8 @@ const SUITES = {
     assert.ok(!l.some(x => x[0] === "abs:2026-12-30"), "다음 주는 마감 전");
     await a.go("home"); await p.waitForTimeout(300);
     if (process.env.SHOTDIR) { const el = await p.$(".late-box"); if (el) await el.screenshot({ path: `${process.env.SHOTDIR}/noresp-home.png` }); }
-    const h = await a.text(".late-box"); assert.match(h, /미응답 1/); assert.match(h, /정규 훈련/); assert.doesNotMatch(h, /홍길동/, "이름은 칩을 눌러야"); assert.match(h, /송년회/);
+    assert.ok(await p.evaluate(() => { const h = document.querySelector(".late-box h3").getBoundingClientRect(), b = document.querySelector('.late-box [data-act="lateseen"]').getBoundingClientRect(); return b.height <= 28 && Math.abs((h.top + h.bottom - b.top - b.bottom) / 2) < 2; }), "확인 = 제목 줄에 맞춘 작은 알약");
+    const h = await a.text(".late-box"); assert.match(h, /모두 확인/); assert.match(h, /미응답 1/); assert.match(h, /정규 훈련/); assert.doesNotMatch(h, /홍길동/, "이름은 칩을 눌러야"); assert.match(h, /송년회/);
     await p.click('.late-box [data-act="attwho"]'); await p.waitForTimeout(200);
     assert.match(await a.text("#sheet"), /미응답 1[\s\S]*홍길동/); await p.evaluate(() => closeSheet());
     await p.click('[data-act="lateseen"]'); await p.waitForTimeout(300);
@@ -2592,7 +2593,7 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     await q.evaluate(async () => { (window.__db.vote_late = window.__db.vote_late || []).push({ id: "vl1", player_id: "p2", kind: "abs", date: "2026-11-04", ref_id: null, what: "out", reason: "병원 예약", created_at: "2026-11-04T09:30:00+09:00", seen_at: null }); state.dirty = false; await loadAll(); });
     await c.go("home");
     assert.doesNotMatch(await c.text(".home-todo"), /마감 후/, "할 일 말고 확인 사항");
-    assert.match(await c.text(".late-box"), /^확인 사항 1 홍길동 불참 11\/4 \(수\) 정규 훈련 · 마감 후 변경 병원 예약/);
+    assert.match(await c.text(".late-box"), /^확인 사항 1 확인 홍길동 불참 11\/4 \(수\) 정규 훈련 · 마감 후 변경 병원 예약/);
     await q.click('.late-box [data-act="lateseen"]'); await q.waitForTimeout(300);
     assert.strictEqual(await q.$(".late-box"), null);
     await c.go("season"); assert.match(await c.text("main"), /정규 훈련[^]*참석 \d+/, "일정에 참석 인원");
