@@ -9,7 +9,7 @@ import { aiErr, aiOn, aiPlan } from "./ai.ts";
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "Content-Type": "application/json" } });
-const NV = "2022-06-28";
+let NV = "2022-06-28";
 const TOKEN = Deno.env.get("NOTION_TOKEN") || "";
 
 type Rt = { t: string; b?: 1; i?: 1; s?: 1; c?: 1; u?: string };
@@ -26,7 +26,7 @@ async function api(path: string, body?: unknown) {
   for (let n = 0; n < 3; n++) {
     const r = await fetch("https://api.notion.com/v1/" + path, { method: body ? "POST" : "GET", headers: { Authorization: `Bearer ${TOKEN}`, "Notion-Version": NV, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
     if (r.status === 429) { await new Promise(res => setTimeout(res, 800 * (n + 1))); continue; }
-    if (!r.ok) throw new Error(`notion ${r.status}`);
+    if (!r.ok) throw new Error(`notion ${r.status} ${(await r.text()).slice(0, 200)}`);
     return await r.json();
   }
   throw new Error("notion 429");
@@ -190,6 +190,8 @@ Deno.serve(async (req) => {
     // 점검: body { diag: [노션 페이지 id…] } → 페이지 상태 · 첫 페이지 표 모양만 돌려줌(아무것도 안 고침)
     const body = await req.json().catch(() => ({}));
     if (Array.isArray(body.diag)) return json(await diag(body.diag, teams[0]?.notion_url || ""));
+    // 점검: { raw: [{ p: 경로, b?: 본문 }], nv?: 노션 API 버전 } → 노션 응답 그대로(읽기만)
+    if (Array.isArray(body.raw)) { if (body.nv) NV = String(body.nv); const out: any[] = []; for (const x of body.raw.slice(0, 8)) { try { out.push(await api(String(x.p), x.b)); } catch (e) { out.push({ p: x.p, error: String((e as Error).message) }); } } NV = "2022-06-28"; return json(out); }
   } else {
     const auth = req.headers.get("Authorization") || "";
     const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
