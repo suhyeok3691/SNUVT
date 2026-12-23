@@ -4722,3 +4722,14 @@ begin
   on conflict (team_id, date) where joint do nothing
   returning *;
 end $$;
+
+-- 2026-12-23 노션 계획도 앱에서 고치고 지움: 지우거나 훈련이 없어진 날(자율 훈련 삭제 · 정규 훈련 없음) → hidden. 앱에서 고치면 notion_at 끝 '|app' → 동기화가 안 덮음(노션을 다시 고치면 노션 내용으로)
+alter table public.practice_plans add column if not exists hidden boolean not null default false;
+create or replace function public.joint_plans(d1 date, d2 date)
+returns table (team_id text, date date, title text, goal text, blocks jsonb)
+language sql stable security definer set search_path = '' as $$
+  select p.team_id, p.date, p.title, p.goal, p.blocks
+  from public.practice_plans p
+  where private.is_member() and p.published and not p.hidden and p.date between d1 and d2 and p.team_id <> private.my_team()
+    and exists (select 1 from public.open_sessions o where o.joint and not o.canceled and o.date = p.date and o.team_id = p.team_id)
+$$;

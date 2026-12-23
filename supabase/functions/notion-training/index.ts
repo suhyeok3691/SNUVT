@@ -1,6 +1,6 @@
 // 2027 주장 노션 훈련 → 앱 훈련 계획(practice_plans) 자동 채우기
 // 팀(teams.notion_url) 노션 페이지에서 날짜별 훈련(날짜 든 제목 · 하위 페이지 · 표 줄)을 찾아 그날 계획으로 저장(parse.js)
-// - 노션에서 온 계획만(notion_id 있음) 고치고 지움. 앱에서 만든 계획 · 지난 날은 안 건드림
+// - 노션에서 온 계획만(notion_id 있음) 고치고 지움. 앱에서 만든 계획 · 지난 날 · 앱에서 고치거나 지운 노션 계획(notion_at '…|app')은 안 건드림(노션을 다시 고치면 노션 내용으로)
 // - 부름: 예약 작업(x-cron, 두 팀 다) · 앱(로그인, 내 팀만, 팀마다 1분에 한 번)
 // 노션 키는 Supabase 함수 비밀값 NOTION_TOKEN (주장이 만든 내부 통합, 콘텐츠 읽기만)
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
@@ -84,7 +84,10 @@ const lastRun = new Map<string, number>();
 async function syncTeam(team: string, url: string) {
   const root = hex(url); if (!root) return { team, changed: 0, skipped: "no_page" };
   const now = new Date(), from = iso(new Date(now.getTime() - 3 * 86400e3)), to = iso(new Date(now.getTime() + 90 * 86400e3));
-  const rp = await api(`pages/${pid(root)}`), rootBlocks = await children(pid(root), 0);
+  // 주소가 일정 표(데이터베이스) 자체면 그 표만 읽음, 페이지면 페이지 안(표 · 하위 페이지 · 제목)을 찾음
+  let isDb = false, rp: any;
+  try { rp = await api(`databases/${pid(root)}`); isDb = true; } catch (_) { rp = await api(`pages/${pid(root)}`); }
+  const rootBlocks: Blk[] = isDb ? [{ k: "db", id: root, r: [], items: await dbRows(pid(root)) }] : await children(pid(root), 0);
   let days = findDays({ blocks: rootBlocks }, now);
   // 사흘 전 ~ 90일 뒤(지난 며칠은 주장이 고치면 반영). 날짜 없는 하위 페이지(예: '1월 3주차') 안도 한 번 더 찾음 (10개까지)
   for (const b of rootBlocks.filter((x) => x.k === "page" && !days.some((d) => d.ref === x.id)).slice(0, 10)) {
@@ -104,6 +107,7 @@ async function syncTeam(team: string, url: string) {
     // AI로 정리한 건 notion_at 끝에 "|ai". 키를 넣으면 규칙으로 만든 계획도 한 번 다시 정리, AI가 실패하면 다음 번에 다시
     const want = aiOn() ? at + "|ai" : at;
     if (old && old.notion_id === ref && old.notion_at === want && at) continue;
+    if (old && old.notion_id === ref && old.notion_at === at + "|app" && at) continue; // 앱에서 고치거나 지운 계획: 노션을 그 뒤에 다시 고치기 전까지 그대로
     const src = d.ref ? await children(pid(d.ref), 0) : d.src;
     const t0 = (d as any).at as string | null, toM = (x: string | null) => x ? Number(x.slice(0, 2)) * 60 + Number(x.slice(3, 5)) : null;
     // deno-lint-ignore no-explicit-any
@@ -116,7 +120,7 @@ async function syncTeam(team: string, url: string) {
     if (p) mark = want; else { p = rule; if (aiOn()) mark = at + "|r"; }
     linkPeople(p, roster);
     if (!p.blocks.length) { const tx = toText(src); dbg.push({ date: d.date, rule: rule.blocks.length, len: tx.length }); keep.delete(d.date); emptied.add(d.date); continue; } // 빈 틀(아직 안 쓴 날) · 훈련 아닌 글은 안 넣음
-    const row = { team_id: team, date: d.date, title: p.title, goal: p.goal, blocks: p.blocks, start_time: p.start, end_time: p.end || (rule.end && (!p.start || rule.start === p.start) ? rule.end : null), published: true, author: null, notion_id: ref, notion_at: mark, updated_at: new Date().toISOString() };
+    const row = { team_id: team, date: d.date, title: p.title, goal: p.goal, blocks: p.blocks, start_time: p.start, end_time: p.end || (rule.end && (!p.start || rule.start === p.start) ? rule.end : null), published: true, hidden: false, author: null, notion_id: ref, notion_at: mark, updated_at: new Date().toISOString() };
     const { error } = await svc.from("practice_plans").upsert(row, { onConflict: "team_id,date" });
     if (!error) changed++;
   }
@@ -144,6 +148,7 @@ async function syncTeam(team: string, url: string) {
 async function diag(ids: string[], url: string) {
   const pages: any[] = [];
   for (const id of ids.slice(0, 5)) {
+    try { const db = await api(`databases/${dash(hex(id))}`); pages.push({ id, db: plain(db.title || []), parent: db.parent, props: Object.entries(db.properties || {}).map(([k, v]: any) => k + ":" + v.type) }); continue; } catch (_) { /* 표 아님 */ }
     try { const p = await api(`pages/${dash(hex(id))}`); pages.push({ id, archived: p.archived, trash: p.in_trash, parent: p.parent, edited: p.last_edited_time, title: titleOf(p), date: dateOf(p), cat: selOf(p, /항목|종류|분류|구분|카테고리/), who: selOf(p, /주체|팀|대상|부/), props: Object.fromEntries(Object.entries(p.properties || {}).map(([k, v]: any) => [k, v.type])) }); }
     catch (e) { pages.push({ id, error: String((e as Error).message) }); }
   }

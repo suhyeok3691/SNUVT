@@ -202,7 +202,13 @@ const prNtTime = date => { const p = (state.practice || {})[date], ok = x => /^\
   let end = ok(p.end) ? p.end : ""; if (!end) { const tot = (p.blocks || []).reduce((a, b) => a + (Number(b.minutes) || 0), 0), m = Number(p.start.slice(0, 2)) * 60 + Number(p.start.slice(3)) + tot; if (tot > 0 && m < 24 * 60) end = `${pad(Math.floor(m / 60))}:${pad(m % 60)}`; }
   return { start: p.start, end }; };
 const teamTimeOn = date => state.ptimes[date] || prNtTime(date) || TEAM_TIME;
-const prRow = r => ({ title: r.title || "", goal: r.goal || "", blocks: Array.isArray(r.blocks) ? r.blocks : [], published: r.published !== false, start: r.start_time ? String(r.start_time).slice(0, 5) : null, end: r.end_time ? String(r.end_time).slice(0, 5) : null, notion: !!r.notion_id });
+const prRow = r => ({ title: r.title || "", goal: r.goal || "", blocks: Array.isArray(r.blocks) ? r.blocks : [], published: r.published !== false, start: r.start_time ? String(r.start_time).slice(0, 5) : null, end: r.end_time ? String(r.end_time).slice(0, 5) : null, notion: !!r.notion_id, nAt: r.notion_at || "" });
+// 노션 계획을 앱에서 고치거나 지우면 notion_at = 노션 수정 시각 + "|app" → 동기화가 안 덮음. 주장이 그 뒤 노션을 다시 고치면 노션 내용으로 바뀜(나중에 고친 쪽)
+const prApp = p => p && p.notion ? { notion_at: String(p.nAt || "").split("|")[0] + "|app" } : {};
+const prRows = rows => Object.fromEntries((rows || []).filter(r => !r.hidden).map(r => [r.date, prRow(r)])); // 지운 노션 계획(hidden)은 빼고
+// 훈련이 없어진 날(자율 훈련 삭제 · 정규 훈련 없음) → 그날 노션 계획 숨김, 다시 열면 보임
+async function prNtHide(date, on = true) { try { if (on) { const p = state.practice[date]; if (!p || !p.notion) return; ok(await sb.from("practice_plans").update({ hidden: true, ...prApp(p) }).eq("date", date)); delete state.practice[date]; }
+  else ok(await sb.from("practice_plans").update({ hidden: false }).eq("date", date).eq("hidden", true)); } catch (e) { /* 다음에 */ } }
 // 자율 훈련이 기본 시간(18:00–21:00, 예전 합동 18:00–22:00) 그대로면 노션 훈련 시간으로 보여 줌(직접 바꾼 시간은 그대로)
 function prNtOpens() { for (const l of Object.values(state.opens || {})) for (const o of l) { if (o.s0 === undefined) { o.s0 = o.start; o.e0 = o.end; }
   const t = prNtTime(o.date), def = (!o.s0 || o.s0 === OPEN_TIME.start) && (!o.e0 || o.e0 === OPEN_TIME.end || o.e0 === TEAM_TIME.end);
@@ -641,7 +647,7 @@ function prDateNow() {
   return (days.find(d => d.date >= t) || days.at(-1) || {}).date || null;
 }
 function viewPractice() {
-  const days = practiceDays(), date = prDateNow(), canEd = can("practice") && !(state.practice[date] || {}).notion; // 노션에서 온 계획은 노션에서 고침(js/notion.js)
+  const days = practiceDays(), date = prDateNow(), canEd = can("practice");
   nsSync();
   let edit = canEd && state.prEdit;
   if (!date) return emptyLine("앞으로 훈련 날 없음");
@@ -650,7 +656,7 @@ function viewPractice() {
   // 날짜 띠: 피지컬 요일 띠와 같은 모양(요일 위 · 날짜 아래 · 계획 있으면 아래 띠 · 고른 날은 파랑)
   const t = iso(today());
   const chips = `<div class="pr-days">${days.map(d => `<button type="button" class="pr-day ${d.date === date ? "on" : ""} ${d.date < t ? "past" : ""} ${state.practice[d.date] ? "has" : ""}" data-act="prday" data-d="${d.date}" aria-pressed="${d.date === date}"><span>${DOW_KO[parseD(d.date).getDay()]}</span><b>${md(parseD(d.date))}</b>${d.date === t ? '<span class="tdy">오늘</span>' : ""}</button>`).join("")}</div>`;
-  const right = plan && plan.notion ? "" : canEd && jp ? `<button class="btn small" type="button" data-act="prnew" data-k="joint">복사해서 편집</button>` : canEd && plan ? `${edit ? `<label class="check"><input type="checkbox" data-act="prpub" ${plan.published ? "checked" : ""}> 선수에게 공개</label>` : ""}<button class="btn ${edit ? "primary" : ""} small" type="button" data-act="predit">${edit ? "완료" : "편집"}</button>` : "";
+  const right = canEd && jp ? `<button class="btn small" type="button" data-act="prnew" data-k="joint">복사해서 편집</button>` : canEd && plan ? `${edit ? `<label class="check"><input type="checkbox" data-act="prpub" ${plan.published ? "checked" : ""}> 선수에게 공개</label>` : ""}<button class="btn ${edit ? "primary" : ""} small" type="button" data-act="predit">${edit ? "완료" : "편집"}</button>` : "";
   // 장소는 계획이 있으면 아래 'N개 블록' 줄로(날짜 줄이 휴대폰에서 두 줄로 넘어가지 않게)
   const place = !plan ? "" : op ? op.place : info.slot === "friendly" ? "" : TRAIN_PLACE, noPlace = s => place ? s.split(" · ").filter(x => x !== place).join(" · ") : s;
   const head = dayHead(date, (plan && plan.title) || "훈련 계획", right, noPlace(op ? openLabel(op) + (jp ? ` · ${jp.team === "women" ? "여자부" : "남자부"} 계획` : "") : tdLabel(info)));
@@ -696,7 +702,8 @@ async function prSave(date, fn) {
   const cur = state.practice[date] ? JSON.parse(JSON.stringify(state.practice[date])) : { title: "", goal: "", blocks: [], published: true };
   const next = fn(cur) || cur;
   try {
-    ok(await sb.from("practice_plans").upsert({ team_id: TEAM.id, date, title: next.title || null, goal: next.goal || null, blocks: next.blocks, published: next.published !== false, updated_at: new Date().toISOString() }));
+    ok(await sb.from("practice_plans").upsert({ team_id: TEAM.id, date, title: next.title || null, goal: next.goal || null, blocks: next.blocks, published: next.published !== false, ...prApp(next), updated_at: new Date().toISOString() }));
+    if (next.notion) next.nAt = prApp(next).notion_at;
     state.practice[date] = next; state.dirty = false; render(); return true;
   } catch (e) { toast(failMsg(e)); return false; }
 }
@@ -4043,8 +4050,8 @@ document.addEventListener("click", async ev => {
   if (act === "teamoff") {
     const date = b.dataset.date;
     try {
-      if (state.teamOff[date]) { ok(await sb.from("team_off").delete().eq("date", date)); delete state.teamOff[date]; toast("정규 훈련 있음으로 복구됨"); }
-      else { ok(await sb.from("team_off").insert({ date })); state.teamOff[date] = { note: "" }; toast("정규 훈련 없음으로 지정됨"); }
+      if (state.teamOff[date]) { ok(await sb.from("team_off").delete().eq("date", date)); delete state.teamOff[date]; await prNtHide(date, false); toast("정규 훈련 있음으로 복구됨"); }
+      else { ok(await sb.from("team_off").insert({ date })); state.teamOff[date] = { note: "" }; await prNtHide(date); toast("정규 훈련 없음으로 지정됨"); }
     } catch (e) { toast(failMsg(e)); }
     state.dirty = false; return render();
   }
@@ -4085,7 +4092,7 @@ document.addEventListener("click", async ev => {
     closeSettings(); lsDel(snapKey()); jpCacheDel(); try { await sb.auth.signOut({ scope: "local" }); } catch (e) {} toast("탈퇴 완료"); return;
   }
   if (act === "jointback") {
-    try { ok(await sb.rpc("joint_set", { d: b.dataset.d, st: null, en: null, cancel: false })); toast("다시 열림"); } catch (e) { toast(failMsg(e)); }
+    try { ok(await sb.rpc("joint_set", { d: b.dataset.d, st: null, en: null, cancel: false })); await prNtHide(b.dataset.d, false); toast("다시 열림"); } catch (e) { toast(failMsg(e)); }
     state.dirty = false; return loadAll();
   }
   if (act === "openedit") return openEditOpen(b.dataset.id);
@@ -4093,7 +4100,7 @@ document.addEventListener("click", async ev => {
     const jo = openById(b.dataset.id); if (!jo) return;
     const vn = Object.keys(jo.votes).length + jointOther(jo).length, sub = [shortDate(parseD(jo.date)), jo.joint ? "남녀부 모두" : "", vn ? `투표 ${vn}명` : ""].filter(Boolean).join(" · ");
     if (!await confirmDel(`이 자율 훈련을 삭제할까요?\n${sub}`)) return;
-    try { ok(jo && jo.joint ? await sb.rpc("joint_set", { d: jo.date, st: null, en: null, cancel: true }) : await sb.from("open_sessions").delete().eq("id", b.dataset.id)); closeSheet(); toast("삭제됨"); } catch (e) { toast(failMsg(e)); }
+    try { ok(jo && jo.joint ? await sb.rpc("joint_set", { d: jo.date, st: null, en: null, cancel: true }) : await sb.from("open_sessions").delete().eq("id", b.dataset.id)); await prNtHide(jo.date); closeSheet(); toast("삭제됨"); } catch (e) { toast(failMsg(e)); }
     state.dirty = false; return loadAll();
   }
   if (act === "calmonth") { state.calMonth = b.dataset.m; state.calDay = null; state.dirty = false; return render(); }
@@ -4278,7 +4285,7 @@ document.addEventListener("click", async ev => {
     return prSave(d, p => { p.blocks = k === "tpl" ? prFit(PRACTICE_TEMPLATE(), d) : k === "copy" && prev ? JSON.parse(JSON.stringify(state.practice[prev].blocks)) : []; if (k === "copy" && prev) { p.title = state.practice[prev].title; p.goal = state.practice[prev].goal; } });
   }
   if (act === "prfit") return prSave(prDateNow(), p => { prFit(p.blocks, prDateNow()); });
-  if (act === "prwipe") { if (!await confirmDel("이날 훈련 계획을 지울까요?")) return; const d = prDateNow(); try { ok(await sb.from("practice_plans").delete().eq("date", d)); delete state.practice[d]; state.prEdit = false; render(); toast("삭제됨"); } catch (e) { toast(failMsg(e)); } return; }
+  if (act === "prwipe") { if (!await confirmDel("이날 훈련 계획을 지울까요?")) return; const d = prDateNow(), p = state.practice[d]; try { ok(p && p.notion ? await sb.from("practice_plans").update({ hidden: true, ...prApp(p) }).eq("date", d) : await sb.from("practice_plans").delete().eq("date", d)); delete state.practice[d]; state.prEdit = false; render(); toast("삭제됨"); } catch (e) { toast(failMsg(e)); } return; }
   if (act === "prmove") { const i = Number(b.dataset.b), j = i + Number(b.dataset.d); return prSave(prDateNow(), p => { if (j < 0 || j >= p.blocks.length) return; [p.blocks[i], p.blocks[j]] = [p.blocks[j], p.blocks[i]]; }); }
   if (act === "prbdel") { if (!await confirmDel("이 블록을 지울까요?")) return; const i = Number(b.dataset.b); return prSave(prDateNow(), p => { p.blocks.splice(i, 1); }); }
   if (act === "prblk") return openPrBlock(b.dataset.b);
@@ -4661,13 +4668,13 @@ document.addEventListener("submit", async ev => {
       if (off) {
         ok(await sb.from("team_off").upsert({ team_id: TEAM.id, date, note }));
         if (state.ptimes[date]) ok(await sb.from("practice_times").delete().eq("key", date));
-        toast("그날 정규 훈련 없음으로 지정됨");
+        await prNtHide(date); toast("그날 정규 훈련 없음으로 지정됨");
       } else {
         const st = txt("ptd-s"), en = txt("ptd-e") || null;
         if (!st) { toast("시작 시간을 넣어 주세요."); return; }
         if (en && en <= st) { toast("끝 시간이 시작보다 빠름"); return; }
         ok(await sb.from("practice_times").upsert({ team_id: TEAM.id, key: date, start_time: st, end_time: en, note }));
-        if (state.teamOff[date]) ok(await sb.from("team_off").delete().eq("date", date));
+        if (state.teamOff[date]) { ok(await sb.from("team_off").delete().eq("date", date)); await prNtHide(date, false); }
         toast("그날 훈련 시간 변경됨");
       }
     } else if (f.id === "friendlyForm") {
@@ -5127,7 +5134,7 @@ function buildState(raw) {
   for (const r of raw.player_private || []) if (state.players[r.player_id]) Object.assign(state.players[r.player_id], { height: r.height == null ? null : Number(r.height), weight: r.weight == null ? null : Number(r.weight), weightPrivate: !!r.weight_private, heightPrivate: !!r.height_private });
   state.videos = (raw.videos || []).map(r => ({ id: r.id, kind: r.kind, cat: r.category, title: r.title, yt: r.yt, date: r.date, note: r.note || "", year: r.year ?? null, both: !!r.both_teams }));
   state.notes = (raw.training_notes || []).map(r => ({ id: r.id, pid: r.player_id, date: r.date, good: r.good || "", fix: r.fix || "", next: r.next || "", body: r.body || "", shared: !!r.shared }));
-  state.practice = Object.fromEntries((raw.practice_plans || []).map(r => [r.date, prRow(r)])); prNtOpens();
+  state.practice = prRows(raw.practice_plans); prNtOpens();
   state.edits = (raw.program_edits || []).map(r => ({ id: r.id, pid: r.player_id || null, slot: r.slot, block: r.block, op: r.op, name: r.name, rx: r.rx || "", cue: r.cue || "" }));
   const tests = {};
   for (const r of raw.tests || []) {

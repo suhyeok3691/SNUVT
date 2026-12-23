@@ -3600,7 +3600,21 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
       assert.ok(!t.includes("세터: 이석훈"), "이름은 칩으로");
       assert.strictEqual(await p.locator(".pr-who .chip.me").count(), role === "coach" ? 2 : 0, "내 이름 칩 강조(블락 · 세터)");
       assert.strictEqual(await p.evaluate(() => window.__nsCalls), 1, "한 번만 부름");
-      assert.strictEqual(await p.locator('[data-act="predit"]').count(), 0, "노션 계획은 편집 없음");
+      assert.strictEqual(await p.locator('[data-act="predit"]').count(), role === "coach" ? 1 : 0, "노션 계획도 앱에서 편집(훈련 관리 권한)");
+      if (role === "coach") {
+        // 앱에서 고치면 notion_at '…|app'(동기화가 안 덮음), 지우면 행은 두고 hidden(동기화가 안 되살림)
+        await p.evaluate(() => { window.__w = []; return prSave("2026-11-03", c => { c.title = "앱 수정"; }); });
+        assert.strictEqual(await p.evaluate(() => window.__w.find(x => x[0] === "practice_plans")[2].notion_at), "x|app");
+        await p.evaluate(() => { window.confirmDel = async () => true; window.__w = []; state.prDate = "2026-11-03"; state.prEdit = true; render(); });
+        await p.click('[data-act="prwipe"]'); await p.waitForTimeout(300);
+        assert.deepStrictEqual(await p.evaluate(() => window.__w.filter(x => x[0] === "practice_plans").map(x => [x[1], x[2] && x[2].hidden, x[2] && x[2].notion_at])), [["update", true, "x|app"]], "노션 계획 지우기 = 숨김");
+        assert.ok(!(await p.evaluate(() => state.practice["2026-11-03"])), "화면에서 빠짐");
+        assert.deepStrictEqual(await p.evaluate(() => Object.keys(prRows([{ date: "2026-11-05", blocks: [], notion_id: "a", hidden: true }, { date: "2026-11-06", blocks: [] }]))), ["2026-11-06"], "숨긴 계획은 안 받음");
+        // 훈련이 없어진 날(자율 훈련 삭제 · 정규 훈련 없음) → 그날 노션 계획 숨김, 앱에서 만든 계획은 그대로
+        await p.evaluate(async () => { window.__w = []; state.practice["2026-11-07"] = { title: "", goal: "", blocks: [], published: true, notion: true, nAt: "t|ai" }; state.practice["2026-11-08"] = { title: "", goal: "", blocks: [], published: true, notion: false }; await prNtHide("2026-11-07"); await prNtHide("2026-11-08"); });
+        assert.deepStrictEqual(await p.evaluate(() => window.__w.filter(x => x[0] === "practice_plans").map(x => [x[1], x[2].hidden, x[2].notion_at])), [["update", true, "t|app"]]);
+        assert.deepStrictEqual(await p.evaluate(() => [!!state.practice["2026-11-07"], !!state.practice["2026-11-08"]]), [false, true]);
+      }
       clean(a); await a.ctx.close();
     }
     // 설정 화면엔 노션 칸 없음 · 링크 저장 함수 set_notion_url 은 남김
