@@ -19,7 +19,9 @@ const wexpSelect = (id, cur, required, blank = "고르기") => `<label class="fl
 const normNy = v => { const n = parseInt(String(v || "").replace(/\D/g, ""), 10); return n >= 1 && n <= 10 ? n : null; };
 // 지우기 버튼은 수정 창 맨 아래 따로 (수정·저장 버튼과 떨어지게)
 const delZone = (attrs, label) => `<div class="del-zone"><button class="btn danger" type="button" ${attrs}>${label}</button></div>`;
-const addDelZone = (attrs, label) => { const b = document.querySelector("#sheet .sheet-body"); if (b) b.insertAdjacentHTML("beforeend", delZone(attrs, label)); };
+// 아래 창(수정 창): 고정된 '저장' 옆에 두어 스크롤 없이 늘 보이게(2026-12-23)
+const addDelZone = (attrs, label) => { const b = document.querySelector("#sheet .sheet-body"), s = b && b.querySelector('form > .row > button[type="submit"]'); if (!b) return;
+  if (s) s.parentElement.insertAdjacentHTML("afterbegin", `<button class="btn danger row-del" type="button" ${attrs} aria-label="${label}">${label.replace(/^.* (?=삭제$)/, "")}</button>`); else b.insertAdjacentHTML("beforeend", delZone(attrs, label)); };
 // 삭제 확인: 화면 가운데 창 (네 / 아니요)
 // enter: true면 바로 Enter = 네 (되돌리기처럼 자주 쓰는 것)
 function confirmDel(msg, yes = "네, 삭제", enter = false) {
@@ -2109,7 +2111,7 @@ function viewSched() {
       ${chg.length ? `<ul class="watch">${chg.map(([d, o, off]) => `<li><span class="num">${shortDate(parseD(d))}</span>${off ? `<span class="chip">훈련 없음</span>` : `<span>${esc(timeTxt(o))}</span>`}${o.note ? `<span class="small muted">${esc(o.note)}</span>` : ""}<button class="btn link danger" type="button" ${off ? `data-act="teamoff" data-date="${esc(d)}"` : `data-act="ptdel" data-key="${esc(d)}"`}>취소</button></li>`).join("")}</ul>` : emptyLine("바꾼 날 없음")}
     </section></div>
     <div class="col"><section class="sec"><div class="sec-head"><h3>자율 훈련</h3>${addBtn("open", "자율 훈련")}</div>
-      ${(() => { const l = Object.values(state.opens).flat().filter(o => o.date >= t).sort((a, b) => a.date.localeCompare(b.date)); return l.length ? `<ul class="watch op-list">${l.map(o => `<li><span class="num">${shortDate(parseD(o.date))}</span><span>${nbSeg(openLabel(o).split(" · ").filter(x => x !== "자율 훈련" && x !== TRAIN_PLACE).join(" · "))}</span><span class="chip ok">참석 ${openGo(o)}</span>${o.joint ? `<button class="btn link" type="button" data-act="openedit" data-id="${esc(o.id)}">시간</button>` : `<button class="btn link" type="button" data-act="openedit" data-id="${esc(o.id)}">수정</button>`}<button class="btn link danger" type="button" data-act="delopen" data-id="${esc(o.id)}">취소</button></li>`).join("")}</ul>` : emptyLine("자율 훈련 없음"); })()}
+      ${(() => { const l = Object.values(state.opens).flat().filter(o => o.date >= t).sort((a, b) => a.date.localeCompare(b.date)); return l.length ? `<ul class="watch op-list">${l.map(o => `<li><span class="num">${shortDate(parseD(o.date))}</span><span>${nbSeg(openLabel(o).split(" · ").filter(x => x !== "자율 훈련" && x !== TRAIN_PLACE).join(" · "))}</span><span class="chip ok">참석 ${openGo(o)}</span>${o.joint ? `<button class="btn link" type="button" data-act="openedit" data-id="${esc(o.id)}">시간</button>` : `<button class="btn link" type="button" data-act="openedit" data-id="${esc(o.id)}">수정</button>`}<button class="btn link danger" type="button" data-act="delopen" data-id="${esc(o.id)}">삭제</button></li>`).join("")}</ul>` : emptyLine("자율 훈련 없음"); })()}
     </section></div>
   </div>${schedEtcHtml()}${termsHtml()}`;
 }
@@ -2212,6 +2214,7 @@ const FORMS = {
       <div class="pair"><label class="fl">시작<input type="time" id="op-s" value="${OPEN_TIME.start}"></label><label class="fl">끝<input type="time" id="op-e" value="${OPEN_TIME.end}"></label></div>
       <label class="fl">장소<input id="op-place" maxlength="60" value="${TRAIN_PLACE}"></label>
       <label class="fl wide">메모<input id="op-note" maxlength="100"></label>
+      ${DUE_FIELD}
     </div><div class="row"><button class="btn primary" type="submit">추가</button></div></form>`],
 };
 // 자율 훈련 수정: 추가 창을 열고 값 채우기. 방학 합동은 두 팀 같이라 시간만(joint_set)
@@ -2223,7 +2226,10 @@ function openEditOpen(id) {
   f.dataset.s = o.start; f.dataset.e = o.end;
   if (o.joint) { f.dataset.joint = o.date; for (const i of ["op-date", "op-place", "op-note"]) { const x = document.getElementById(i); x.required = false; x.closest("label").hidden = true; } }
   else f.dataset.id = o.id;
-  f.querySelector('button[type="submit"]').textContent = "저장";
+  f.dataset.created = o.created; f.dataset.due = o.due || "";
+  { const du = document.getElementById("vt-due-d"); du.max = o.date; if (o.due) { du.dataset.touched = "1"; dueSetV(dtLocal(new Date(o.due))); } else dueAuto(); }
+  document.querySelector("#sheet h3").textContent = "자율 훈련 수정"; f.querySelector('button[type="submit"]').textContent = "저장";
+  addDelZone(`data-act="delopen" data-id="${esc(o.id)}"`, "자율 훈련 삭제");
 }
 // 수정: 추가 창을 열고 값 채우기
 function openEditForm(k, id) {
@@ -3473,6 +3479,7 @@ function tvMade(date) {
   return c.length ? c.map(x => new Date(x)).sort((a, b) => b - a)[0] : null;
 }
 function voteDue(date, open) {
+  if (open && open.due) return new Date(open.due); // 만든 사람이 정한 마감(open_sessions.vote_due), 비우면 아래 기본
   const w = new Date(mondayOf(date) + "T00:00:00+09:00");
   if (!open) { const mk = tvMade(date); if (!mk || mk < w) return w;
     const st = /^\d{2}:\d{2}$/.test(teamTimeOn(date).start || "") ? teamTimeOn(date).start : "18:00";
@@ -3482,7 +3489,7 @@ function voteDue(date, open) {
   return new Date(Math.min(new Date(open.created).getTime() + 864e5, st.getTime()));
 }
 const voteLate = (date, open) => date >= iso(today()) && Date.now() >= voteDue(date, open).getTime();
-const dueTxt = (date, open) => { const d = new Date(voteDue(date, open).getTime() - 6e4); return `마감 ${d.getMonth() + 1}/${d.getDate()} (${DOW_KO[d.getDay()]}) ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const dueTxt = (date, open) => { const d = new Date(voteDue(date, open).getTime() - (open && open.due ? 0 : 6e4)); return `마감 ${d.getMonth() + 1}/${d.getDate()} (${DOW_KO[d.getDay()]}) ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 /* 교류전 · 대회 · 팀 행사 투표 마감(2026-12-17): 만든 사람이 정함(friendlies · events.vote_due, 없으면 마감 없음)
  * 마감 뒤 바꾸면 정규 훈련처럼 사유(vote_late kind friendly · event) → attend 알림 · 홈 확인 사항 (DB 트리거 ev_vote_late_guard) */
 const dueFmt = (d, short) => `마감 ${d.getMonth() + 1}/${d.getDate()}${short ? "" : ` (${DOW_KO[d.getDay()]})`} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -3508,6 +3515,10 @@ const dtLocal = d => `${iso(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const dueEnd = n => { const d = addDays(today(), n); d.setHours(23, 59, 0, 0); return d; };
 function dueAuto() {
   const el = document.getElementById("vt-due-d"), f = el && el.closest("form"); if (!el || el.dataset.touched) return;
+  if (f.id === "openForm") { // 자율 훈련: 비우거나 안 바꾸면 기본 마감(그 주 전 일요일 23:59, 늦게 만들면 24시간)
+    const od = document.getElementById("op-date").value;
+    return dueSetV(od ? dtLocal(new Date(voteDue(od, { created: f.dataset.created || new Date().toISOString(), start: document.getElementById("op-s").value, joint: !!f.dataset.joint }).getTime() - 6e4)) : "");
+  }
   const tour = f.dataset.tour, start = (document.getElementById(f.id === "friendlyForm" ? "fr-date" : "ev-start") || {}).value;
   if (!start || (f.id === "eventForm" && !tour && document.getElementById("ev-kind").value !== "party")) { dueSetV(""); return; }
   const cap = new Date(dAdd(start, -1) + "T23:59:00+09:00"), now = Date.now();
@@ -3517,14 +3528,14 @@ function dueAuto() {
   dueSetV(d.getTime() > now ? dtLocal(d) : "");
 }
 function dueSync() { const f = document.getElementById("eventForm"), box = f && !f.dataset.tour && f.querySelector(".vdue"); if (box) box.hidden = document.getElementById("ev-kind").value !== "party"; }
-document.addEventListener("change", e => { const x = e.target; if (!x) return; if (x.id === "vt-due-d" || x.id === "vt-due-t") { document.getElementById("vt-due-d").dataset.touched = "1"; const t = document.getElementById("vt-due-t"); if (x.id === "vt-due-d" && x.value && t && !t.value) t.value = "23:59"; } if (["fr-date", "ev-start", "ev-kind"].includes(x.id)) { dueSync(); dueAuto(); const d = document.getElementById("vt-due-d"); if (d && x.id !== "ev-kind") d.max = x.value || ""; } });
+document.addEventListener("change", e => { const x = e.target; if (!x) return; if (x.id === "vt-due-d" || x.id === "vt-due-t") { document.getElementById("vt-due-d").dataset.touched = "1"; const t = document.getElementById("vt-due-t"); if (x.id === "vt-due-d" && x.value && t && !t.value) t.value = "23:59"; } if (x.id === "op-date" || x.id === "op-s") { dueAuto(); if (x.id === "op-date") document.getElementById("vt-due-d").max = x.value || ""; } if (["fr-date", "ev-start", "ev-kind"].includes(x.id)) { dueSync(); dueAuto(); const d = document.getElementById("vt-due-d"); if (d && x.id !== "ev-kind") d.max = x.value || ""; } });
 // 저장 전 확인: 마감은 경기 시작 전, 새로 만들 땐 지금 뒤
 function dueRead(start, t, isNew) {
   const v = dueGetV(), box = document.querySelector(".vdue");
   if (!v || (box && box.hidden)) return { due: null };
   const d = new Date(v);
   if (isNaN(d)) return { err: "투표 마감을 확인해 주세요" };
-  if (d > new Date(`${start}T${t || "23:59"}:00+09:00`)) return { err: "투표 마감이 경기 시작보다 늦음" };
+  if (d > new Date(`${start}T${t || "23:59"}:00+09:00`)) return { err: `투표 마감이 ${document.getElementById("openForm") ? "훈련" : "경기"} 시작보다 늦음` };
   if (isNew && d.getTime() <= Date.now()) return { err: "투표 마감이 이미 지남" };
   return { due: d.toISOString() };
 }
@@ -4079,9 +4090,10 @@ document.addEventListener("click", async ev => {
   }
   if (act === "openedit") return openEditOpen(b.dataset.id);
   if (act === "delopen") {
-    if (!await confirmDel("이 자율 훈련을 취소할까요?")) return;
-    const jo = openById(b.dataset.id);
-    try { ok(jo && jo.joint ? await sb.rpc("joint_set", { d: jo.date, st: null, en: null, cancel: true }) : await sb.from("open_sessions").delete().eq("id", b.dataset.id)); toast("취소됨"); } catch (e) { toast(failMsg(e)); }
+    const jo = openById(b.dataset.id); if (!jo) return;
+    const vn = Object.keys(jo.votes).length + jointOther(jo).length, sub = [shortDate(parseD(jo.date)), jo.joint ? "남녀부 모두" : "", vn ? `투표 ${vn}명` : ""].filter(Boolean).join(" · ");
+    if (!await confirmDel(`이 자율 훈련을 삭제할까요?\n${sub}`)) return;
+    try { ok(jo && jo.joint ? await sb.rpc("joint_set", { d: jo.date, st: null, en: null, cancel: true }) : await sb.from("open_sessions").delete().eq("id", b.dataset.id)); closeSheet(); toast("삭제됨"); } catch (e) { toast(failMsg(e)); }
     state.dirty = false; return loadAll();
   }
   if (act === "calmonth") { state.calMonth = b.dataset.m; state.calDay = null; state.dirty = false; return render(); }
@@ -4671,12 +4683,14 @@ document.addEventListener("submit", async ev => {
     } else if (f.id === "openForm") {
       const st = txt("op-s") || null, en = txt("op-e") || null;
       if (st && en && en <= st) { toast("끝 시간이 시작보다 빠름"); return; }
-      if (f.dataset.joint) { if (!st || !en) { toast("시작 · 끝 시간을 넣어 주세요."); return; } ok(await sb.rpc("joint_set", { d: f.dataset.joint, st, en, cancel: null })); toast("저장됨"); }
+      const dr = document.getElementById("vt-due-d").dataset.touched ? dueRead(txt("op-date"), st, !f.dataset.id && !f.dataset.joint) : { due: null }; if (dr.err) { toast(dr.err); return; }
+      if (f.dataset.joint) { if (!st || !en) { toast("시작 · 끝 시간을 넣어 주세요."); return; } ok(await sb.rpc("joint_set", { d: f.dataset.joint, st, en, cancel: null }));
+        if ((dr.due ? Date.parse(dr.due) : 0) !== (f.dataset.due ? Date.parse(f.dataset.due) : 0)) ok(await sb.rpc("joint_due", { d: f.dataset.joint, due: dr.due })); toast("저장됨"); }
       else if (f.dataset.id) { // 시간을 안 바꿨으면 시간은 안 씀(노션 훈련 시간 따라가던 것 유지)
-        const row = { date: txt("op-date"), place: txt("op-place") || null, note: txt("op-note") || null };
+        const row = { date: txt("op-date"), place: txt("op-place") || null, note: txt("op-note") || null, vote_due: dr.due };
         if ((st || "") !== f.dataset.s || (en || "") !== f.dataset.e) Object.assign(row, { start_time: st, end_time: en });
         ok(await sb.from("open_sessions").update(row).eq("id", f.dataset.id)); toast("저장됨");
-      } else ok(await sb.from("open_sessions").insert({ date: txt("op-date"), start_time: st, end_time: en, place: txt("op-place") || null, note: txt("op-note") || null }));
+      } else ok(await sb.from("open_sessions").insert({ date: txt("op-date"), start_time: st, end_time: en, place: txt("op-place") || null, note: txt("op-note") || null, vote_due: dr.due }));
       if (!f.dataset.joint && !f.dataset.id) toast("자율 훈련 추가됨");
     } else if (f.id === "termForm") {
       const st = txt("tm-s") || null, en = txt("tm-e") || null, jf = txt("tm-j") || null;
@@ -5053,7 +5067,7 @@ function buildState(raw) {
   for (const r of raw.open_votes || []) { (vt[r.session_id] = vt[r.session_id] || {})[r.player_id] = !!r.going; if (r.going && r.mode) (vp[r.session_id] = vp[r.session_id] || {})[r.player_id] = { mode: r.mode, at: hhmm(r.at_time) }; }
   state.jointHave = new Set(); state.jointOff = {};
   for (const r of raw.open_sessions || []) { if (r.joint) { state.jointHave.add(r.date); if (r.canceled) { state.jointOff[r.date] = r.id; continue; } }
-    (op[r.date] = op[r.date] || []).push({ id: r.id, date: r.date, start: r.start_time || "", end: r.end_time || "", place: r.place || TRAIN_PLACE, note: r.note || "", created: r.created_at || "", joint: !!r.joint, votes: vt[r.id] || {}, part: vp[r.id] || {} }); }
+    (op[r.date] = op[r.date] || []).push({ id: r.id, date: r.date, start: r.start_time || "", end: r.end_time || "", place: r.place || TRAIN_PLACE, note: r.note || "", created: r.created_at || "", due: r.vote_due || null, joint: !!r.joint, votes: vt[r.id] || {}, part: vp[r.id] || {} }); }
   state.opens = op;
   const jo = {};
   for (const r of raw.joint_votes || []) (jo[r.date] = jo[r.date] || []).push({ name: r.name, team: r.team_id, going: !!r.going, mode: r.going && r.mode || "", at: r.going ? hhmm(r.at_time) : "" });

@@ -128,8 +128,8 @@ function stTripForm(t) {
       <div class="fl wide"><div class="st-mh">같이 간 사람 <span class="small muted" id="st-n"></span><button class="btn link small" type="button" data-act="stall" id="st-all">전체</button></div><div class="st-mem" id="st-cur">${sortedPlayers().map(ck).join("")}</div>
         ${al.length ? `<details class="st-al" ${al.some(p => mem.has(p.id)) ? "open" : ""}><summary class="small">졸업생</summary><div class="st-mem">${al.map(ck).join("")}</div></details>` : ""}</div>
       ${t ? "" : `<label class="rp-ck wide"><input type="checkbox" id="st-ntc" checked> 같이 간 사람에게 "비용 올려 주세요" 공지</label>`}
-    </div><div class="row"><button class="btn primary" type="submit">${t ? "저장" : "만들기"}</button></div>
-    ${t ? `<div class="del-zone"><button class="btn danger small" type="button" data-act="stdel">정산 삭제</button></div>` : ""}</form>`;
+    </div><div class="row"><button class="btn primary" type="submit">${t ? "저장" : "만들기"}</button></div></form>`;
+  if (t) addDelZone(`data-act="stdel"`, "정산 삭제");
   el.hidden = false; document.body.classList.add("noscroll"); stCountMem();
 }
 function stCountMem() { const n = document.getElementById("st-n"), b = document.getElementById("st-all"), c = [...document.querySelectorAll('#st-cur input[name="st-m"]')];
@@ -193,8 +193,8 @@ function stItemForm(id) {
       ${mgr ? `<label class="fl wide">낸 사람<select id="st-by"><option value="__club" ${x && x.from_club ? "selected" : ""}>공금 (동아리 돈으로 먼저 냄)</option>${who.map(p => `<option value="${esc(p)}" ${(x ? !x.from_club && x.paid_by === p : p === state.myPid) ? "selected" : ""}>${esc(stName(p))}</option>`).join("")}</select></label>` : ""}
       <p class="small muted wide" id="st-carnote"></p>
       <label class="fl wide">영수증 사진${x && (x.receipts || []).length ? ` <span class="small muted">${x.receipts.length}장</span>` : ""}<input type="file" id="st-files" accept="image/*" multiple></label>
-    </div><div class="row"><button class="btn primary" type="submit">${x ? "저장" : "올리기"}</button></div>
-    ${x ? `<div class="del-zone"><button class="btn danger small" type="button" data-act="stitemdel" data-id="${esc(x.id)}">비용 삭제</button></div>` : ""}</form>`;
+    </div><div class="row"><button class="btn primary" type="submit">${x ? "저장" : "올리기"}</button></div></form>`;
+  if (x) addDelZone(`data-act="stitemdel" data-id="${esc(x.id)}"`, "비용 삭제");
   el.hidden = false; document.body.classList.add("noscroll"); stCarNote();
 }
 // 유류비 · 톨비: 차마다 달라서 운전자가 대략 적음(계산 안 함, 영수증 없어도 됨)

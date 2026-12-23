@@ -480,6 +480,7 @@ function ctEditForm(id) {
       <label class="fl" id="cte-shotw">강타 · 연타<select id="cte-shot">${CT_SHOT.map(([k, l]) => `<option value="${k}" ${(e.shot || "") === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
       <label class="fl" id="cte-atw">공격 종류<select id="cte-at"><option value="">안 고름</option>${CT_ATYPE.map(([k, l]) => `<option value="${k}" ${e.skill === "attack" && e.kind === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
     </div><div class="row"><button class="btn primary" type="submit">저장</button></div></form>`;
+  addDelZone(`data-act="ctdelrec" data-id="${esc(e.id)}"`, "기록 삭제");
   el.hidden = false; document.body.classList.add("noscroll");
   const sideSel = document.getElementById("cte-side"), whoSel = document.getElementById("cte-who"), actSel = document.getElementById("cte-act"), det = document.getElementById("cte-det"), detw = document.getElementById("cte-detw");
   // 서브 · 공격(점수 · 이어짐): 떨어진 자리를 코트에서 찍거나 고침 (예전에 안 찍은 기록도 여기서 넣음)

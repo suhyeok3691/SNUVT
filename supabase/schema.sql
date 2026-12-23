@@ -4676,3 +4676,49 @@ update public.open_sessions set end_time = '21:00' where joint and date >= '2026
 
 -- 2026-12-20 노션 '훈련 시간' 끝 시각(앱이 정규 · 자율 훈련 시간을 노션 시간으로 맞춤)
 alter table public.practice_plans add column if not exists end_time text;
+
+-- 2026-12-23 자율 훈련 투표 마감 설정(open_sessions.vote_due, 비우면 예전 규칙 그대로) · 합동은 두 팀 같이(joint_due)
+alter table public.open_sessions add column if not exists vote_due timestamptz;
+create or replace function private.vote_due(d date, sid uuid default null) returns timestamptz
+language sql stable security definer set search_path = '' as $$
+  with w as (select ((d - (extract(isodow from d)::int - 1))::timestamp at time zone 'Asia/Seoul') as due),
+  pt as (select x.created_at, x.start_time from public.practice_times x where x.key = d::text and x.team_id = private.my_team()),
+  mk as (select greatest((select created_at from pt),
+    (select max(e.created_at) from public.events e where e.team_id = private.my_team() and e.kind in ('major', 'minor')
+      and d between e.start_date - 7 * coalesce(e.must_weeks, 2) and e.end_date)) as t)
+  select case when sid is null then
+    case when mk.t is null or mk.t < w.due then w.due
+      else least(mk.t + interval '24 hours',
+        (d + coalesce((select case when start_time::text ~ '^\d{1,2}:\d{2}' then substring(start_time::text from '^\d{1,2}:\d{2}')::time end from pt), time '18:00'))::timestamp at time zone 'Asia/Seoul') end
+  else coalesce((
+    select case when o.vote_due is not null then o.vote_due when o.joint or o.created_at < w.due then w.due
+      else least(o.created_at + interval '24 hours',
+        (o.date + case when o.start_time ~ '^\d{1,2}:\d{2}' then substring(o.start_time from '^\d{1,2}:\d{2}')::time else time '23:59' end)::timestamp at time zone 'Asia/Seoul') end
+    from public.open_sessions o where o.id = sid), w.due) end
+  from w, mk
+$$;
+create or replace function public.joint_due(d date, due timestamptz)
+returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not private.can('attend') then raise exception 'forbidden' using errcode = '42501'; end if;
+  update public.open_sessions set vote_due = due where joint and date = d;
+end $$;
+revoke all on function public.joint_due(date, timestamptz) from public, anon;
+grant execute on function public.joint_due(date, timestamptz) to authenticated;
+create or replace function public.joint_ensure(ds date[])
+returns setof public.open_sessions
+language plpgsql security definer set search_path = '' as $$
+declare t text := private.my_team();
+begin
+  if t is null or not private.is_member() or coalesce(array_length(ds, 1), 0) > 60 then return; end if;
+  return query
+  insert into public.open_sessions (team_id, date, start_time, end_time, joint, canceled, created_by, vote_due)
+  select t, d, coalesce(o.start_time, '18:00'), coalesce(o.end_time, '21:00'), true, coalesce(o.canceled, false), auth.uid(), o.vote_due
+  from unnest(ds) as d
+  left join lateral (select x.start_time, x.end_time, x.canceled, x.vote_due from public.open_sessions x where x.joint and x.date = d and x.team_id <> t limit 1) o on true
+  where extract(isodow from d) in (1, 3, 4, 5) and d between (now() at time zone 'Asia/Seoul')::date - 1 and (now() at time zone 'Asia/Seoul')::date + 70
+    and not exists (select 1 from public.terms tm where tm.joint_from is not null and d < tm.joint_from and tm.joint_from - d <= 100)
+  on conflict (team_id, date) where joint do nothing
+  returning *;
+end $$;

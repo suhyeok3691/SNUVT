@@ -251,7 +251,7 @@ function myVoteRows() {
       rows.push({ d, todo: !cur, html: `<span class="mv-n"><button type="button" class="mv-open" data-act="absopen" data-date="${d}"><b>정규 훈련</b> <span class="small muted">${esc(md(parseD(d)) + " (" + DOW_KO[parseD(d).getDay()] + ")" + (tt.start ? " " + tt.start : ""))}</span>${!cur && due ? ` <span class="small mv-due">${esc(due)}</span>` : ""}</button></span>${voteSeg("team", d, cur)}` }); }
     for (const [d, os] of Object.entries(state.opens)) if (d >= t && d <= dAdd(t, 14)) for (const o of os) {
       const v = o.votes[me.id];
-      rows.push({ d, todo: v === undefined, html: `<span class="mv-n"><button type="button" class="mv-open" data-act="voteopen" data-type="open" data-id="${esc(o.id)}"><b>자율 훈련</b> <span class="small muted">${esc(md(parseD(d)) + (o.start ? " " + o.start : ""))}</span></button></span>${voteSeg("open", o.id, oCur(o, me.id))}` });
+      rows.push({ d, todo: v === undefined, html: `<span class="mv-n"><button type="button" class="mv-open" data-act="voteopen" data-type="open" data-id="${esc(o.id)}"><b>자율 훈련</b> <span class="small muted">${esc(md(parseD(d)) + (o.start ? " " + o.start : ""))}</span>${v === undefined && !voteLate(d, o) ? ` <span class="small mv-due">${esc(dueTxt(d, o).replace(/ \([^)]*\)/, ""))}</span>` : ""}</button></span>${voteSeg("open", o.id, oCur(o, me.id))}` });
     }
     for (const c of state.cups || []) {
       const days = cupDays(c).filter(d => d >= t); if (!days.length) continue;
@@ -287,7 +287,7 @@ function refSel(k, l, cur, people, avNames) {
 async function openCmpForm(kind, id) {
   const c = curCup(), el = document.getElementById("sheet");
   const people = kind === "match" && c ? await cupPeople() : [];
-  let title = "", html = "";
+  let title = "", html = "", del = null;
   const opt = (v, l, cur) => `<option value="${esc(v)}" ${v === cur ? "selected" : ""}>${esc(l)}</option>`;
   if (kind === "cup") {
     const x = id ? cupById(id) : null, s = x || {};
@@ -300,7 +300,7 @@ async function openCmpForm(kind, id) {
       <label class="fl">장소<input id="cc-place" maxlength="60" value="${esc(s.place || "")}" placeholder="예: 71동 B코트"></label>
       <label class="fl wide">카페 글 주소<input id="cc-cafe" type="url" maxlength="300" value="${esc(s.cafe || CAFE_URL)}"></label>
       <label class="fl wide">메모<input id="cc-note" maxlength="500" value="${esc(s.note || "")}"></label>
-    </div><div class="row"><button class="btn primary" type="submit">${x ? "저장" : "추가"}</button></div></form>${x ? delZone(`data-act="cmpdelcup" data-id="${x.id}"`, "교내 대회 삭제") : ""}`;
+    </div><div class="row"><button class="btn primary" type="submit">${x ? "저장" : "추가"}</button></div></form>`; if (x) del = [`data-act="cmpdelcup" data-id="${x.id}"`, "교내 대회 삭제"];
   } else if (kind === "score" && c) {
     const m = c.matches.find(x => x.id === id); if (!m) return;
     const A = cmpSide(c, m, "a"), B = cmpSide(c, m, "b"), sets = Array.isArray(m.sets) ? m.sets : [], ff = m.score === "기권승" ? (m.winner === sideId(c, m, "a") ? "b" : "a") : "";
@@ -312,7 +312,7 @@ async function openCmpForm(kind, id) {
         ${[0, 1, 2].map(i => `<tr><th>${i + 1}세트${i === 2 ? ` <span class="small muted">(15점)</span>` : ""}</th><td>${pts(i, 0)}</td><td>${pts(i, 1)}</td></tr>`).join("")}
       </tbody></table>
       <label class="fl">기권<select id="sc-ff"><option value="">없음</option><option value="a" ${ff === "a" ? "selected" : ""}>${esc(A)} 기권</option><option value="b" ${ff === "b" ? "selected" : ""}>${esc(B)} 기권</option></select></label>
-      <div class="row"><button class="btn primary" type="submit">저장</button></div></form>${m.score ? delZone(`data-act="cmpscoredel" data-id="${m.id}"`, "기록 지우기") : ""}`;
+      <div class="row"><button class="btn primary" type="submit">저장</button></div></form>`; if (m.score) del = [`data-act="cmpscoredel" data-id="${m.id}"`, "기록 삭제"];
   } else if (kind === "draw" && c) {
     const n = c.teams.filter(t => !t.withdrawn).length, cur = new Set(c.teams.map(t => t.grp).filter(Boolean)).size || Math.min(3, Math.max(1, Math.round(n / 3)));
     title = "조 추첨";
@@ -327,7 +327,7 @@ async function openCmpForm(kind, id) {
       <div class="pair"><label class="fl">조<input id="ct-grp" maxlength="4" value="${esc(s.grp || "")}" placeholder="A"></label><label class="fl">조 안 순서<input id="ct-sort" type="number" min="1" max="20" value="${s.sort ?? ""}"></label></div>
       <label class="check"><input type="checkbox" id="ct-wd" ${s.withdrawn ? "checked" : ""}> 기권</label>
       <label class="check"><input type="checkbox" id="ct-ko" ${s.koOut ? "checked" : ""}> 본선 기권</label>
-    </div><div class="row"><button class="btn primary" type="submit">${x ? "저장" : "추가"}</button></div></form>${x ? delZone(`data-act="cmpdel" data-t="cup_teams" data-id="${x.id}"`, "팀 삭제") : ""}`;
+    </div><div class="row"><button class="btn primary" type="submit">${x ? "저장" : "추가"}</button></div></form>`; if (x) del = [`data-act="cmpdel" data-t="cup_teams" data-id="${x.id}"`, "팀 삭제"];
   } else if (kind === "match" && c) {
     const x = id ? c.matches.find(m => m.id === id) : null, s = x || { date: c.start, stage: "group", refs: {} };
     const d = s.date, av = availOf(c, d), cnt = refCounts(c);
@@ -346,9 +346,10 @@ async function openCmpForm(kind, id) {
     <h4 class="cmp-sub">심판</h4>
     <div class="fields cmp-refs">${REF_ROLES.map(([k, l]) => refSel(k, l, (s.refs || {})[k] || "", people, pool.map(v => v.name))).join("")}</div>
     ${pool.length ? `<p class="small muted">${dayKo(d)} 참</p><div class="cmp-pool">${pool.map(v => `<button type="button" class="chip sc-chip" data-act="cmpfill" data-n="${esc(v.name)}">${teamTag(v.team)}${esc(v.name)}${v.note ? ` <em>${esc(v.note)}</em>` : ""}${cnt[v.name] ? ` <sub>${cnt[v.name]}</sub>` : ""}</button>`).join("")}</div>` : `<p class="small muted">${dayKo(d)} 참 인원 없음</p>`}
-    <div class="row"><button class="btn primary" type="submit">${x ? "저장" : "추가"}</button></div></form>${x ? delZone(`data-act="cmpdel" data-t="cup_matches" data-id="${x.id}"`, "경기 삭제") : ""}`;
+    <div class="row"><button class="btn primary" type="submit">${x ? "저장" : "추가"}</button></div></form>`; if (x) del = [`data-act="cmpdel" data-t="cup_matches" data-id="${x.id}"`, "경기 삭제"];
   } else return;
   el.querySelector(".sheet-body").innerHTML = `<div class="row between"><h3>${title}</h3><button class="btn link" type="button" data-act="sheetclose">닫기</button></div>${html}`;
+  if (del) addDelZone(...del);
   const stg = document.getElementById("cm-stage");
   if (stg) stg.addEventListener("change", () => { const ko = stg.value !== "group"; el.querySelectorAll(".cm-team").forEach(x => x.hidden = ko); el.querySelectorAll(".cm-slot").forEach(x => x.hidden = !ko); });
   el.hidden = false; document.body.classList.add("noscroll");
