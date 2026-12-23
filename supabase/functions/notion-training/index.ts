@@ -67,8 +67,13 @@ async function children(id: string, depth: number): Promise<Blk[]> {
   return out;
 }
 async function dbRows(id: string): Promise<Row[]> {
-  const j = await api(`databases/${id}/query`, { page_size: 100, sorts: [{ timestamp: "created_time", direction: "descending" }] });
-  const rows: Row[] = (j.results || []).filter((p: any) => p.object === "page" && !p.archived).map((p: any) => ({ id: hex(p.id), t: titleOf(p), d: dateOf(p), e: p.last_edited_time, cat: selOf(p, /항목|종류|분류|구분|카테고리/), who: selOf(p, /주체|팀|대상|부/) }));
+  // 최근 만든 순으로 500줄까지(다음 쪽도 읽음 — 줄이 100개를 넘으면 예전 훈련 줄이 밀려나던 문제)
+  const all: any[] = []; let cur: string | undefined;
+  for (let n = 0; n < 5; n++) {
+    const j = await api(`databases/${id}/query`, { page_size: 100, sorts: [{ timestamp: "created_time", direction: "descending" }], ...(cur ? { start_cursor: cur } : {}) });
+    all.push(...(j.results || [])); if (!j.has_more) break; cur = j.next_cursor;
+  }
+  const rows: Row[] = all.filter((p: any) => p.object === "page" && !p.archived).map((p: any) => ({ id: hex(p.id), t: titleOf(p), d: dateOf(p), e: p.last_edited_time, cat: selOf(p, /항목|종류|분류|구분|카테고리/), who: selOf(p, /주체|팀|대상|부/) }));
   return rows.sort((a, b) => (b.d || b.e).localeCompare(a.d || a.e));
 }
 const svc = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -90,7 +95,7 @@ async function syncTeam(team: string, url: string) {
   const cur = new Map((have || []).map((r: any) => [String(r.date), r]));
   const { data: pl } = await svc.from("players").select("id,name,alumni").eq("team_id", team);
   const roster = (pl || []).filter((r: any) => !r.alumni);
-  let changed = 0, aiLeft = 2; const keep = new Set<string>(); const dbg: any[] = []; // 빈 틀로 건너뛴 날(응답 teams[].skip, 점검용)
+  let changed = 0, aiLeft = 2; const keep = new Set<string>(), emptied = new Set<string>(); const dbg: any[] = []; // 빈 틀로 건너뛴 날 · 노션에서 안 잡혔지만 페이지는 있어 남긴 날(응답 teams[].skip, 점검용)
   for (const d of days) {
     const old: any = cur.get(d.date);
     if (old && !old.notion_id) continue; // 앱에서 만든 계획은 그대로
@@ -110,16 +115,61 @@ async function syncTeam(team: string, url: string) {
     if (p && !p.blocks.length && rule.blocks.length) p = { ...rule };
     if (p) mark = want; else { p = rule; if (aiOn()) mark = at + "|r"; }
     linkPeople(p, roster);
-    if (!p.blocks.length) { const tx = toText(src); dbg.push({ date: d.date, rule: rule.blocks.length, len: tx.length }); keep.delete(d.date); continue; } // 빈 틀(아직 안 쓴 날) · 훈련 아닌 글은 안 넣음
+    if (!p.blocks.length) { const tx = toText(src); dbg.push({ date: d.date, rule: rule.blocks.length, len: tx.length }); keep.delete(d.date); emptied.add(d.date); continue; } // 빈 틀(아직 안 쓴 날) · 훈련 아닌 글은 안 넣음
     const row = { team_id: team, date: d.date, title: p.title, goal: p.goal, blocks: p.blocks, start_time: p.start, end_time: p.end || (rule.end && (!p.start || rule.start === p.start) ? rule.end : null), published: true, author: null, notion_id: ref, notion_at: mark, updated_at: new Date().toISOString() };
     const { error } = await svc.from("practice_plans").upsert(row, { onConflict: "team_id,date" });
     if (!error) changed++;
   }
   // 노션에서 없어진 날(오늘 뒤) → 앱 계획도 지움 (노션에서 온 것만)
   const today = iso(now);
-  const gone = (have || []).filter((r: any) => r.notion_id && String(r.date) >= today && !keep.has(String(r.date))).map((r: any) => r.date);
+  // 지우기 전에 노션 페이지를 직접 확인: 휴지통 · 날짜나 항목 · 팀이 바뀐 것만 지움. 못 읽으면(404 포함) 그대로 둠
+  const gone: string[] = [];
+  for (const r of (have || []).filter((r: any) => r.notion_id && String(r.date) >= today && !keep.has(String(r.date)))) {
+    const id = String(r.notion_id);
+    if (emptied.has(String(r.date))) { gone.push(r.date); continue; } // 읽어 보니 비어 있음(주장이 내용을 지움)
+    if (id.includes("#")) { if (days.length) gone.push(r.date); continue; } // 같은 페이지 안 제목으로 찾은 날
+    try {
+      const pg = await api(`pages/${dash(id)}`);
+      const d = dateOf(pg), cat = selOf(pg, /항목|종류|분류|구분|카테고리/), who = selOf(pg, /주체|팀|대상|부/) || "";
+      const otherTeam = !/남녀|합동|전체/.test(who) && (/여자/.test(who) ? "women" : /남자/.test(who) ? "men" : null);
+      if (pg.archived || pg.in_trash || (d && d.slice(0, 10) !== String(r.date)) || (cat !== undefined && !/훈련|연습/.test(cat)) || (otherTeam && otherTeam !== team)) gone.push(r.date);
+      else dbg.push({ date: r.date, kept: "notion_ok" });
+    } catch (e) { dbg.push({ date: r.date, kept: String((e as Error).message) }); } // 404 = 지워졌거나 연동 키가 못 보는 곳으로 옮겨짐 → 구별 안 되니 남김
+  }
   if (gone.length) { const { error } = await svc.from("practice_plans").delete().eq("team_id", team).in("date", gone); if (!error) changed += gone.length; }
   return { team, changed, days: days.length, ...(dbg.length ? { skip: dbg } : {}), ...(aiErr ? { ai: aiErr } : {}) };
+}
+
+// deno-lint-ignore no-explicit-any
+async function diag(ids: string[], url: string) {
+  const pages: any[] = [];
+  for (const id of ids.slice(0, 5)) {
+    try { const p = await api(`pages/${dash(hex(id))}`); pages.push({ id, archived: p.archived, trash: p.in_trash, parent: p.parent, edited: p.last_edited_time, title: titleOf(p), date: dateOf(p), cat: selOf(p, /항목|종류|분류|구분|카테고리/), who: selOf(p, /주체|팀|대상|부/), props: Object.fromEntries(Object.entries(p.properties || {}).map(([k, v]: any) => [k, v.type])) }); }
+    catch (e) { pages.push({ id, error: String((e as Error).message) }); }
+  }
+  const root = hex(url); let top: any = null;
+  try {
+    const j = await api(`blocks/${dash(root)}/children?page_size=100`);
+    top = { more: j.has_more, kinds: (j.results || []).map((b: any) => b.type + (b.type === "child_database" ? ":" + hex(b.id) + ":" + (b.child_database?.title || "") : b.type === "child_page" ? ":" + (b.child_page?.title || "") : "")) };
+    for (const b of (j.results || []).filter((x: any) => x.type === "child_database")) {
+      try { const q = await api(`databases/${b.id}/query`, { page_size: 100, sorts: [{ timestamp: "created_time", direction: "descending" }] }); const rows = (q.results || []).map((p: any) => ({ d: dateOf(p), cat: selOf(p, /항목|종류|분류|구분|카테고리/), who: selOf(p, /주체|팀|대상|부/) })); top[hex(b.id)] = { n: rows.length, more: q.has_more, train: rows.filter((r: any) => /훈련|연습/.test(r.cat || "")).map((r: any) => `${r.d}|${r.who}`).slice(0, 40), cats: [...new Set(rows.map((r: any) => r.cat))] }; }
+      catch (e) { top[hex(b.id)] = { error: String((e as Error).message) }; }
+    }
+  } catch (e) { top = { error: String((e as Error).message) }; }
+  // 연동 키가 볼 수 있는 표 전부(검색) + 첫 페이지 아래 구조(깊이 4)
+  let dbs: any = null, tree: any[] = [];
+  try { const q = await api("search", { filter: { property: "object", value: "database" }, page_size: 50 }); dbs = (q.results || []).map((d: any) => ({ id: hex(d.id), t: plain(d.title || []), parent: d.parent, props: Object.entries(d.properties || {}).map(([k, v]: any) => k + ":" + v.type) })); } catch (e) { dbs = String((e as Error).message); }
+  const walk = async (id: string, dep: number, pre: string) => {
+    if (tree.length > 120) return;
+    let j: any; try { j = await api(`blocks/${id}/children?page_size=100`); } catch (e) { tree.push(pre + "ERR " + (e as Error).message); return; }
+    for (const b of j.results || []) {
+      const v = b[b.type] || {}; const txt = (v.rich_text ? plain(v.rich_text) : v.title || "").slice(0, 40);
+      tree.push(`${pre}${b.type}:${hex(b.id).slice(0, 8)}:${txt}`);
+      if (b.has_children && dep < 4 && b.type !== "child_database") await walk(b.id, dep + 1, pre + "  ");
+    }
+  };
+  await walk(dash(root), 0, "");
+  return { pages, top, dbs, tree };
 }
 
 Deno.serve(async (req) => {
@@ -132,6 +182,9 @@ Deno.serve(async (req) => {
     const { data: kd } = await svc.rpc("push_keys"); const k = (Array.isArray(kd) ? kd[0] : kd) || {};
     if (!k.cron || cronH !== k.cron) return json({ error: "forbidden" }, 403);
     const { data } = await svc.from("teams").select("id,notion_url").not("notion_url", "is", null); teams = data || [];
+    // 점검: body { diag: [노션 페이지 id…] } → 페이지 상태 · 첫 페이지 표 모양만 돌려줌(아무것도 안 고침)
+    const body = await req.json().catch(() => ({}));
+    if (Array.isArray(body.diag)) return json(await diag(body.diag, teams[0]?.notion_url || ""));
   } else {
     const auth = req.headers.get("Authorization") || "";
     const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
