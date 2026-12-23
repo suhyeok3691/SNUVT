@@ -238,7 +238,6 @@ function pickHtml(c) {
 function myVoteRows() {
   const me = playerOf(state.myPid), t = iso(today()), rows = [];
   if (me && !me.military) {
-    const line = (name, when, right) => `<span class="mv-n"><b>${esc(name)}</b> <span class="small muted">${esc(when)}</span></span>${right}`;
     for (const x of voteItems()) {
       if (!frIn(vTgt(x.kind, x.id), me.id)) continue; // 지정 투표에서 빠진 교류전
       const v = evVotesOf(x.kind, x.id)[me.id], info = vcInfo(x.kind, x.id).trim();
@@ -252,7 +251,7 @@ function myVoteRows() {
       rows.push({ d, todo: !cur, html: `<span class="mv-n"><button type="button" class="mv-open" data-act="absopen" data-date="${d}"><b>정규 훈련</b> <span class="small muted">${esc(md(parseD(d)) + " (" + DOW_KO[parseD(d).getDay()] + ")" + (tt.start ? " " + tt.start : ""))}</span>${!cur && due ? ` <span class="small mv-due">${esc(due)}</span>` : ""}</button></span>${voteSeg("team", d, cur)}` }); }
     for (const [d, os] of Object.entries(state.opens)) if (d >= t && d <= dAdd(t, 14)) for (const o of os) {
       const v = o.votes[me.id];
-      rows.push({ d, todo: v === undefined, html: line("자율 훈련", `${md(parseD(d))}${o.start ? " " + o.start : ""}`, voteSeg("open", o.id, oCur(o, me.id))) });
+      rows.push({ d, todo: v === undefined, html: `<span class="mv-n"><button type="button" class="mv-open" data-act="voteopen" data-type="open" data-id="${esc(o.id)}"><b>자율 훈련</b> <span class="small muted">${esc(md(parseD(d)) + (o.start ? " " + o.start : ""))}</span></button></span>${voteSeg("open", o.id, oCur(o, me.id))}` });
     }
     for (const c of state.cups || []) {
       const days = cupDays(c).filter(d => d >= t); if (!days.length) continue;

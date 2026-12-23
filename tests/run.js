@@ -141,6 +141,41 @@ const SUITES = {
     assert.strictEqual(await p.$("#voteForm .vote-ed"), null, "부원은 수정 없음");
     clean(a); await a.ctx.close();
   },
+  // 홈에서 자율 훈련 수정(2026-12-23): 훈련 관리 권한(attend)만 '수정', 투표는 그대로 · 시간 안 바꾸면 시간 안 씀 · 합동은 시간만(joint_set)
+  async openedit(b) {
+    const dir = process.env.SHOTDIR, seed = () => { const db = window.__db; db.open_sessions = [
+      { id: "o1", date: "2026-11-01", start_time: "18:00", end_time: "21:00", place: null, note: null, joint: false, canceled: false, created_at: "2026-10-01T00:00:00Z" },
+      { id: "o2", date: "2026-11-07", start_time: "18:00", end_time: "21:00", place: null, note: "공 챙기기", joint: false, canceled: false, created_at: "2026-10-01T00:00:00Z" }];
+      db.open_votes = [{ session_id: "o2", player_id: "p1", going: true }, { session_id: "o2", player_id: "p2", going: true }]; return loadAll(true); };
+    let a = await openApp(b, "coach", { fonts: !!dir }), p = a.page;
+    await p.evaluate(seed); await a.go("home"); await p.waitForTimeout(400);
+    await p.click('.home-votes .mv-open[data-type="open"][data-id="o2"]'); await p.waitForTimeout(300);
+    if (dir) await p.screenshot({ path: dir + "/openedit-vote.png" });
+    await p.click("#voteForm .vote-ed"); await p.waitForTimeout(400);
+    if (dir) await p.screenshot({ path: dir + "/openedit-form.png" });
+    assert.deepStrictEqual(await p.evaluate(() => ["op-date", "op-s", "op-e", "op-place", "op-note"].map(i => document.getElementById(i).value)), ["2026-11-07", "18:00", "21:00", "71동(구체육관) B코트", "공 챙기기"]);
+    await p.evaluate(() => { document.getElementById("op-place").value = "체육관 A"; });
+    await p.click('#openForm button[type="submit"]'); await p.waitForTimeout(500);
+    let w = await a.writes("open_sessions"); assert.strictEqual(w.length, 1); assert.strictEqual(w[0][1], "update");
+    assert.deepStrictEqual(w[0][2], { date: "2026-11-07", place: "체육관 A", note: "공 챙기기" }, "시간 안 바꾸면 시간 안 씀");
+    assert.ok(await p.evaluate(() => document.getElementById("sheet").hidden && !!document.querySelector(".home-votes")), "홈 그대로");
+    await p.evaluate(() => openEditOpen("o2")); await p.evaluate(() => { document.getElementById("op-s").value = "19:00"; });
+    await p.click('#openForm button[type="submit"]'); await p.waitForTimeout(500);
+    w = await a.writes("open_sessions"); assert.strictEqual(w[1][2].start_time, "19:00"); assert.strictEqual(w[1][2].end_time, "21:00");
+    assert.deepStrictEqual(await a.writes("open_votes"), [], "투표 안 건드림");
+    // 오늘 훈련 출석 · 달력 명단 창에서도
+    await p.click('.today-abs [data-act="attwho"][data-id="o1"]'); await p.waitForTimeout(300);
+    if (dir) await p.screenshot({ path: dir + "/openedit-who.png" });
+    await p.click('#sheet [data-act="openedit"]'); await p.waitForTimeout(200);
+    assert.strictEqual(await p.$eval("#op-date", e => e.value), "2026-11-01"); await p.evaluate(() => closeSheet());
+    // 권한: 훈련 담당은 있음, 전력분석 담당 · 부원 보기는 없음
+    for (const [v, want] of [["ops", true], ["vice", true], ["analyst", false], ["player", false]]) assert.strictEqual(await p.evaluate(v => { state.viewAs = v; render(); openVote("open", "o2"); return !!document.querySelector("#voteForm .vote-ed"); }, v), want, v);
+    clean(a); await a.ctx.close();
+    a = await openApp(b, "player"); p = a.page;
+    await p.evaluate(seed); await p.evaluate(() => openVote("open", "o2")); assert.strictEqual(await p.$("#voteForm .vote-ed"), null, "부원은 수정 없음");
+    await p.evaluate(() => openAttWho("2026-11-07", "o2")); assert.strictEqual(await p.$('#sheet [data-act="openedit"]'), null, "명단 창도 없음");
+    clean(a); await a.ctx.close();
+  },
   // 디자인 확인용 화면 사진 (SHOTDIR 있을 때만): node run.js shots → SHOTDIR/역할-화면.png
   async shots(b) {
     const dir = process.env.SHOTDIR; if (!dir) return;
@@ -3293,7 +3328,7 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     assert.deepStrictEqual(c.set[0], { d: "2026-12-18", st: null, en: null, cancel: true }); assert.ok(!c.has && c.off.includes("2026-12-18"), "취소된 날 숨김 · 다시 만들지 않음");
     assert.strictEqual(await p.evaluate(() => (window.__rpcs || []).filter(x => x[0] === "joint_ensure" && x[1].ds.includes("2026-12-18")).length), 1, "취소한 날 다시 안 만듦");
     // 합동 시간 바꾸기(두 팀 같이)
-    await p.evaluate(id => document.body.insertAdjacentHTML("beforeend", `<button id="ttime" data-act="jointtime" data-id="${id}"></button>`), await p.evaluate(() => state.opens["2026-12-21"][0].id));
+    await p.evaluate(id => document.body.insertAdjacentHTML("beforeend", `<button id="ttime" data-act="openedit" data-id="${id}"></button>`), await p.evaluate(() => state.opens["2026-12-21"][0].id));
     await p.click("#ttime"); await p.evaluate(() => { document.getElementById("op-s").value = "14:00"; document.getElementById("op-e").value = "18:00"; });
     assert.ok(await p.evaluate(() => document.getElementById("op-date").closest("label").hidden), "날짜 칸 숨김");
     await p.click('#openForm button[type="submit"]'); await p.waitForTimeout(500);

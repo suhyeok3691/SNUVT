@@ -2109,7 +2109,7 @@ function viewSched() {
       ${chg.length ? `<ul class="watch">${chg.map(([d, o, off]) => `<li><span class="num">${shortDate(parseD(d))}</span>${off ? `<span class="chip">훈련 없음</span>` : `<span>${esc(timeTxt(o))}</span>`}${o.note ? `<span class="small muted">${esc(o.note)}</span>` : ""}<button class="btn link danger" type="button" ${off ? `data-act="teamoff" data-date="${esc(d)}"` : `data-act="ptdel" data-key="${esc(d)}"`}>취소</button></li>`).join("")}</ul>` : emptyLine("바꾼 날 없음")}
     </section></div>
     <div class="col"><section class="sec"><div class="sec-head"><h3>자율 훈련</h3>${addBtn("open", "자율 훈련")}</div>
-      ${(() => { const l = Object.values(state.opens).flat().filter(o => o.date >= t).sort((a, b) => a.date.localeCompare(b.date)); return l.length ? `<ul class="watch op-list">${l.map(o => `<li><span class="num">${shortDate(parseD(o.date))}</span><span>${nbSeg(openLabel(o).split(" · ").filter(x => x !== "자율 훈련" && x !== TRAIN_PLACE).join(" · "))}</span><span class="chip ok">참석 ${openGo(o)}</span>${o.joint ? `<button class="btn link" type="button" data-act="jointtime" data-id="${esc(o.id)}">시간</button>` : ""}<button class="btn link danger" type="button" data-act="delopen" data-id="${esc(o.id)}">취소</button></li>`).join("")}</ul>` : emptyLine("자율 훈련 없음"); })()}
+      ${(() => { const l = Object.values(state.opens).flat().filter(o => o.date >= t).sort((a, b) => a.date.localeCompare(b.date)); return l.length ? `<ul class="watch op-list">${l.map(o => `<li><span class="num">${shortDate(parseD(o.date))}</span><span>${nbSeg(openLabel(o).split(" · ").filter(x => x !== "자율 훈련" && x !== TRAIN_PLACE).join(" · "))}</span><span class="chip ok">참석 ${openGo(o)}</span>${o.joint ? `<button class="btn link" type="button" data-act="openedit" data-id="${esc(o.id)}">시간</button>` : `<button class="btn link" type="button" data-act="openedit" data-id="${esc(o.id)}">수정</button>`}<button class="btn link danger" type="button" data-act="delopen" data-id="${esc(o.id)}">취소</button></li>`).join("")}</ul>` : emptyLine("자율 훈련 없음"); })()}
     </section></div>
   </div>${schedEtcHtml()}${termsHtml()}`;
 }
@@ -2214,6 +2214,17 @@ const FORMS = {
       <label class="fl wide">메모<input id="op-note" maxlength="100"></label>
     </div><div class="row"><button class="btn primary" type="submit">추가</button></div></form>`],
 };
+// 자율 훈련 수정: 추가 창을 열고 값 채우기. 방학 합동은 두 팀 같이라 시간만(joint_set)
+function openEditOpen(id) {
+  const o = openById(id); if (!o || !can("attend")) return;
+  openForm("open");
+  const f = document.getElementById("openForm"), set = (i, v) => { document.getElementById(i).value = v || ""; };
+  set("op-date", o.date); set("op-s", o.start); set("op-e", o.end); set("op-place", o.place); set("op-note", o.note);
+  f.dataset.s = o.start; f.dataset.e = o.end;
+  if (o.joint) { f.dataset.joint = o.date; for (const i of ["op-date", "op-place", "op-note"]) { const x = document.getElementById(i); x.required = false; x.closest("label").hidden = true; } }
+  else f.dataset.id = o.id;
+  f.querySelector('button[type="submit"]').textContent = "저장";
+}
 // 수정: 추가 창을 열고 값 채우기
 function openEditForm(k, id) {
   const ev0 = k === "event" ? (state.events || []).find(x => x.id === id) : null;
@@ -3184,6 +3195,8 @@ async function tvQuick(date, go) {
   if (m !== "in" || voteLate(date)) return openAbsent(date, m);
   try { ok(await sb.from("absences").upsert({ player_id: state.myPid, date, mode: "in", at_time: null, reason: "etc", note: null, author: uid() }, { onConflict: "player_id,date" })); toast("참 응답됨"); await loadAll(); } catch (e) { toast(failMsg(e)); }
 }
+// 투표 창 '수정': 대회 · 교류전 · 팀 행사 = 일정 권한, 자율 훈련 = 훈련 관리 권한(attend, DB open_sessions 쓰기와 같음)
+const voteEditOk = type => type === "open" ? can("attend") : (type === "event" || type === "friendly") && can("schedule");
 function openVote(type, id) {
   let title = "", when = "", cur = null, withReason = type !== "open";
   if (type === "cup") { const [cid, d] = id.split("|"), c = cupById(cid) || {}; title = c.name || "교내 대회"; when = d ? dayKo(d) : ""; const v = c.id ? availOf(c, d)[state.myPid] : null; cur = v ? { going: v.going, reason: v.reason, note: v.note } : null; }
@@ -3194,7 +3207,7 @@ function openVote(type, id) {
   const no = cur && !cur.going, pv = cur && cur.going && cur.mode ? cur.mode : "", part = type === "open" || type === "friendly" || isParty(type, id), info = vcInfo(type, id);
   const dOn = d => cur ? !!cur.going && (!cur.days || cur.days.includes(d)) : null, why = no || (pv && withReason) || (pd && ds.some(d => dOn(d) === false));
   el.innerHTML = `<form class="cf-card vote-card" id="voteForm" data-type="${type}" data-id="${esc(id)}" role="dialog" aria-modal="true" aria-labelledby="vfH">
-    <button type="button" class="vote-x" data-cf="0" aria-label="닫기">×</button>${(type === "event" || type === "friendly") && can("schedule") ? `<button type="button" class="btn link small vote-ed" data-act="voteedit" data-type="${type}" data-id="${esc(id)}">수정</button>` : ""}
+    <button type="button" class="vote-x" data-cf="0" aria-label="닫기">×</button>${voteEditOk(type) ? `<button type="button" class="btn link small vote-ed" data-act="voteedit" data-type="${type}" data-id="${esc(id)}">수정</button>` : ""}
     <p id="vfH" class="cf-h">${esc(title)}</p><p class="cf-b small muted">${esc(when)}</p>${info ? `<p class="vote-info">${esc(info)}</p>` : ""}${type === "open" && state.myPid ? (() => { const o = openById(id); return o ? dueHtml(o.date, o, "vt-late") : ""; })() : type === "event" || type === "friendly" ? evDueHtml(type, id) : ""}
     ${state.myPid ? "" : `<style>#voteForm .vote-pick, #voteForm .vote-acts { display: none; }</style>`}
     ${pd ? `<div class="vote-days">${ds.map(d => `<div class="vd-row"><span class="num">${esc(dayKo(d))}</span><span class="vote-pick sm" role="radiogroup" aria-label="${esc(dayKo(d))}"><label><input type="radio" name="vd-${d}" value="1" ${dOn(d) === true ? "checked" : ""}><span class="go">참</span></label><label><input type="radio" name="vd-${d}" value="0" ${dOn(d) === false ? "checked" : ""}><span class="no">불참</span></label></span></div>`).join("")}</div>` : ""}
@@ -3583,7 +3596,7 @@ function openAttWho(date, oid) {
   if (o) { go = ps.filter(p => o.votes[p.id] === true).map(p => [p, null, (o.part || {})[p.id]]); no = ps.filter(p => o.votes[p.id] === false).map(p => [p]); none = ps.filter(p => o.votes[p.id] === undefined).map(p => [p]); }
   else { go = ps.filter(p => tvGo(p, date)).map(p => [p, null, partOf(p.id, date)]); no = ps.map(p => [p, absOf(p.id, date)]).filter(([, a]) => a); none = ps.filter(p => !absOf(p.id, date) && !tvGo(p, date)).map(p => [p]); }
   const grp = (cls, lab, l) => l.length ? `<div class="who-g ${cls}"><b>${lab} ${l.length}</b><div>${l.map(([p, a, x]) => `<span class="who-c">${esc(p.name)}${x ? `<small>${esc(partTxt(x))}${whyTxt(x) ? " · " + esc(whyTxt(x)) : ""}</small>` : ""}${a && can("attend") && (a.reason || a.note) ? `<small>${esc(ABS_REASONS[a.reason] || "")}${a.note ? " · " + esc(a.note) : ""}</small>` : ""}${can("attend") && lateOf(p.id, date) ? `<small>마감 후</small>` : ""}</span>`).join("")}</div></div>` : "";
-  el.querySelector(".sheet-body").innerHTML = `<div class="row between"><h3>${esc(o ? openLabel(o) : tdLabel(infoOn(date)))}</h3><button class="btn link" type="button" data-act="sheetclose">닫기</button></div>
+  el.querySelector(".sheet-body").innerHTML = `<div class="row between"><h3>${esc(o ? openLabel(o) : tdLabel(infoOn(date)))}</h3><span class="row">${o && can("attend") ? `<button class="btn link small" type="button" data-act="openedit" data-id="${esc(o.id)}">수정</button>` : ""}<button class="btn link" type="button" data-act="sheetclose">닫기</button></span></div>
     <p class="small muted">${longDate(parseD(date))}</p><div class="vote-who">${grp("go", "참석", go)}${grp("no", "불참", no)}${grp("none", "미응답", none)}${(() => { const gs = o ? jointOther(o).filter(x => x.going).map(x => ({ name: x.name, pos: x.team === "women" ? "여" : "남", start: null, x })) : (state.guestList || {})[date] || []; return gs.length ? `<div class="who-g go"><b>${o ? "다른 팀" : esc(state.guest ? state.guest.team.label : "다른 팀")} ${gs.length}</b><div>${gs.map(x => `<span class="who-c">${esc(x.name)}${x.pos || x.start || (x.x && x.x.mode) ? `<small>${[x.pos, x.start ? guestTime(x) : "", x.x && x.x.mode ? partTxt(x.x) : ""].filter(Boolean).map(esc).join(" · ")}</small>` : ""}</span>`).join("")}</div></div>` : ""; })()}</div>`;
   el.hidden = false; document.body.classList.add("noscroll");
 }
@@ -4064,14 +4077,7 @@ document.addEventListener("click", async ev => {
     try { ok(await sb.rpc("joint_set", { d: b.dataset.d, st: null, en: null, cancel: false })); toast("다시 열림"); } catch (e) { toast(failMsg(e)); }
     state.dirty = false; return loadAll();
   }
-  if (act === "jointtime") {
-    const o = openById(b.dataset.id); if (!o) return;
-    openForm("open"); const f = document.getElementById("openForm"); f.dataset.joint = o.date;
-    const set = (i, v) => { const x = document.getElementById(i); if (x) x.value = v || ""; };
-    set("op-date", o.date); set("op-s", o.start); set("op-e", o.end);
-    for (const i of ["op-date", "op-place", "op-note"]) { const x = document.getElementById(i); if (x) { x.required = false; x.closest("label").hidden = true; } }
-    f.querySelector('button[type="submit"]').textContent = "저장"; return;
-  }
+  if (act === "openedit") return openEditOpen(b.dataset.id);
   if (act === "delopen") {
     if (!await confirmDel("이 자율 훈련을 취소할까요?")) return;
     const jo = openById(b.dataset.id);
@@ -4222,7 +4228,7 @@ document.addEventListener("click", async ev => {
   if (act === "evcut") return evCutSet(b.dataset.id, b.dataset.v === "undo");
   if (act === "evfiledel") { const e = (state.events || []).find(x => x.id === b.dataset.id); if (!e || !await confirmDel("이 대진표를 뺄까요?", "빼기")) return; try { await evFilesSave(e.id, (e.files || []).filter((_, i) => i !== Number(b.dataset.i))); toast("빠짐"); } catch (err) { toast(failMsg(err)); } return; }
   if (act === "termedit") return openTermForm(b.dataset.id);
-  if (act === "voteedit") { const c = document.getElementById("confirmBox"); if (c) { c.hidden = true; c.onclick = null; } return openEditForm(b.dataset.type, b.dataset.id); } // 투표 창 → 일정 수정(관리자 · 주장 등 일정 권한, 2026-12-20)
+  if (act === "voteedit") { const c = document.getElementById("confirmBox"); if (c) { c.hidden = true; c.onclick = null; } return b.dataset.type === "open" ? openEditOpen(b.dataset.id) : openEditForm(b.dataset.type, b.dataset.id); } // 투표 창 → 일정 수정(관리자 · 주장 등 일정 권한, 2026-12-20)
   if (act === "editevent" || act === "editfriendly") return openEditForm(act === "editevent" ? "event" : "friendly", b.dataset.id);
   if (act === "vcadd") return vcAdd(b.dataset.type, b.dataset.id);
   if (act === "vcopen") return openCmt(b.dataset.type, b.dataset.id, b.dataset.d);
@@ -4666,8 +4672,12 @@ document.addEventListener("submit", async ev => {
       const st = txt("op-s") || null, en = txt("op-e") || null;
       if (st && en && en <= st) { toast("끝 시간이 시작보다 빠름"); return; }
       if (f.dataset.joint) { if (!st || !en) { toast("시작 · 끝 시간을 넣어 주세요."); return; } ok(await sb.rpc("joint_set", { d: f.dataset.joint, st, en, cancel: null })); toast("저장됨"); }
-      else ok(await sb.from("open_sessions").insert({ date: txt("op-date"), start_time: st, end_time: en, place: txt("op-place") || null, note: txt("op-note") || null }));
-      if (!f.dataset.joint) toast("자율 훈련 추가됨");
+      else if (f.dataset.id) { // 시간을 안 바꿨으면 시간은 안 씀(노션 훈련 시간 따라가던 것 유지)
+        const row = { date: txt("op-date"), place: txt("op-place") || null, note: txt("op-note") || null };
+        if ((st || "") !== f.dataset.s || (en || "") !== f.dataset.e) Object.assign(row, { start_time: st, end_time: en });
+        ok(await sb.from("open_sessions").update(row).eq("id", f.dataset.id)); toast("저장됨");
+      } else ok(await sb.from("open_sessions").insert({ date: txt("op-date"), start_time: st, end_time: en, place: txt("op-place") || null, note: txt("op-note") || null }));
+      if (!f.dataset.joint && !f.dataset.id) toast("자율 훈련 추가됨");
     } else if (f.id === "termForm") {
       const st = txt("tm-s") || null, en = txt("tm-e") || null, jf = txt("tm-j") || null;
       if (st && en && en <= st) { toast("종강이 개강보다 빠름"); return; }
