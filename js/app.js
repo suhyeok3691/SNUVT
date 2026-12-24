@@ -2093,7 +2093,7 @@ function calHtml(me, home) {
   for (let k = 0; k < lead; k++) cells.push(`<span class="cd blank"></span>`);
   for (let d = 1; d <= days; d++) {
     const ds = `${ym}-${String(d).padStart(2, "0")}`, i = infoOn(ds), k = CAL_KIND(i, ds), a = me && absOf(me.id, ds), op = k !== "open" && opensOn(ds).length, hol = holidayOn(ds), cl = CAL_SHORT(k, i) || (hol ? holShort(hol) : "");
-    cells.push(`<button type="button" class="cd ${k ? "k-" + k : ""} ${hol ? "hol" : ""} ${ds === t ? "today" : ""} ${ds === sel ? "sel" : ""} ${ds < t ? "past" : ""}" data-act="calday" data-d="${ds}" aria-pressed="${ds === sel}" aria-label="${longDate(parseD(ds))}${hol ? " " + hol : ""}${k ? " " + CAL_LABEL[k] : ""}${op ? " 자율 훈련" : ""}${a ? " 불참" : ""}"><span class="n">${d}</span>${cl ? `<span class="cl" aria-hidden="true">${cl}</span>` : ""}${a ? `<i class="abs" aria-hidden="true"></i>` : ""}${op ? `<i class="opn" aria-hidden="true"></i>` : ""}</button>`);
+    cells.push(`<button type="button" class="cd ${k ? "k-" + k : ""} ${hol ? "hol" : ""} ${ds === t ? "today" : ""} ${ds === sel ? "sel" : ""} ${ds < t ? "past" : ""}" data-act="calday" data-d="${ds}" aria-pressed="${ds === sel}" aria-label="${longDate(parseD(ds))}${hol ? " " + hol : ""}${k ? " " + CAL_LABEL[k] : ""}${op ? " 자율 훈련" : ""}${a ? " 불참" : ""}"><span class="n">${d}</span><span class="cl" aria-hidden="true">${cl}</span>${a ? `<i class="abs" aria-hidden="true"></i>` : ""}${op ? `<i class="opn" aria-hidden="true"></i>` : ""}</button>`);
   }
   let detail = "";
   if (sel) {

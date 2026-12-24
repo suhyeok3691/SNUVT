@@ -2833,6 +2833,8 @@ i.dot.k-party { background: var(--blue); }
 :root[data-ui="soft"] .cd.sel, :root[data-ui="soft"] .cal .cd.sel { box-shadow: none !important; }
 :root[data-ui="soft"] .cd.sel:not(.today) .n { background: color-mix(in srgb, var(--ink) 10%, transparent); }
 :root[data-ui="soft"] .cd { gap: 2px; }
+:root[data-ui="soft"] .cd .n { flex: none; }
+:root[data-ui="soft"] .cd .cl { flex: none; height: 12px; line-height: 12px; } /* 글자 없는 날도 자리를 비워 둠 → 한 주의 숫자 높이가 같음 */
 :root[data-ui="soft"] .cd.sel.today .n { box-shadow: inset 0 0 0 1.5px var(--fill), inset 0 0 0 3.5px var(--card); } /* 고리는 동그라미 안쪽으로 — 밖으로 나가면 아래 글자와 겹침 */
 @media (hover: hover) { :root[data-ui="soft"] .cd:hover:not(.today):not(.sel) .n { background: color-mix(in srgb, var(--ink) 5%, transparent); } }
 /* 날짜 고르기 창도 동그라미 */
