@@ -2739,28 +2739,15 @@ i.dot.k-party { background: var(--blue); }
 .jt-t.r { right: 0; justify-content: flex-start; }
 .jt-n { overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
 .jt-p { flex-shrink: 0; font-size: 11px; color: var(--muted); }
+@media (max-width: 520px) { .jt { --jw: 35%; } .jt .jt-svg.d { display: none; } .jt .jt-svg.m { display: block; } .jt-p { display: none; } .jt-t { font-size: 11.5px; padding: 0 3px; letter-spacing: -.02em; } }
 .jt-t.out { opacity: .4; }
 .jt-sd { flex-shrink: 0; width: 15px; height: 15px; border-radius: 999px; background: var(--blue); color: var(--surface); font-size: 10px; font-weight: 800; line-height: 15px; text-align: center; }
 .jt-t.champ .jt-n { color: var(--blue); font-weight: 800; }
 .jt-mid { position: absolute; left: var(--jw); right: var(--jw); top: 0; bottom: 0; pointer-events: none; }
-.jt-svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.jt-svg { display: block; width: 100%; height: 100%; overflow: visible; } .jt-svg.m { display: none; }
 .jt-svg line { stroke: var(--muted); stroke-opacity: .45; stroke-width: 1.2; vector-effect: non-scaling-stroke; }
 .jt-svg line.w { stroke: var(--blue); stroke-opacity: 1; stroke-width: 2.4; }
 .jt-f { position: absolute; left: 50%; transform: translate(-50%, -160%); font-size: 11.5px; font-weight: 700; color: var(--muted); }
-/* 휴대폰 (2026-12-24): 한 장 대신 왼쪽 | 오른쪽 블록 한쪽씩 화면 폭 전체 · 학교 왼쪽 → 결승 오른쪽 */
-.jh, .jh-head .seg.jh-seg { display: none; }
-@media (max-width: 520px) {
-  .jt { display: none; } .jh { display: block; }
-  .jh-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; } .jh-head h3 { margin: 0; flex-shrink: 0; }
-  .jh-head .seg.jh-seg { display: flex; flex: 0 1 230px; margin: 0; } .jh-seg .seg-tab { flex: 1; white-space: nowrap; }
-  .jh-tree { position: relative; --jw: 56%; }
-  .jh .jt-t { height: 36px; font-size: 15px; gap: 6px; padding: 0 8px 0 0; justify-content: flex-start; } .jh .jt-p { font-size: 12px; }
-  .jh .jt-sd { width: 19px; height: 19px; font-size: 12px; line-height: 19px; }
-  .jh .jt-mid { right: 0; }
-  .jh-f { position: absolute; right: 0; transform: translateY(calc(-100% - 4px)); font-size: 13px; line-height: 1.2; font-weight: 700; color: var(--muted); } .jh-f.w { color: var(--blue); }
-  .jh-fin { display: flex; align-items: center; gap: 8px; padding: 4px 0 8px; margin-bottom: 8px; border-bottom: 1px solid var(--line); } .jh-fin b { flex-shrink: 0; font-size: 15px; }
-  .jh-fs { flex: 1; min-width: 0; } .jh-fs .jt-t { position: static; width: 100%; padding: 0; } .jh-fs .jt-t.l { justify-content: flex-end; }
-}
 /* 일본 지도 (2026-12-17) */
 .jp-mapwrap { display: grid; gap: 14px; }
 @media (min-width: 760px) { .jp-mapwrap { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; } .jp-mapwrap > .jp-map { position: sticky; top: 84px; } .jp-mapwrap .jp-pgrid { grid-template-columns: 1fr; } }
@@ -3013,6 +3000,6 @@ html[data-view="sched"][data-ui="soft"] main .sec > ul.watch > li > .btn.link.da
 <script src="js/money.js?v=11"></script>
 <script src="js/notion.js?v=4"></script>
 <script src="js/jpmap.js?v=2"></script>
-<script src="js/app.js?v=622"></script>
+<script src="js/app.js?v=623"></script>
 </body>
 </html>

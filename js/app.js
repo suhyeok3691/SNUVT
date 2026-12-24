@@ -1457,53 +1457,43 @@ function jpDeriveDraws(J) {
 }
 // 전국 대진표(jp_draw) 한 장 트리: slot 1~32 = 2회전 자리(같은 slot 두 학교 = 1회전), 앞 절반 = 왼쪽 · 뒤 절반 = 오른쪽 → 가운데 결승.
 // 이긴 쪽 선 파랑 · 진 학교 흐리게 · 학교 누르면 학교 화면 (2026-12-18)
-// 휴대폰(520px 이하)은 한 장 대신 왼쪽 | 오른쪽 블록 한쪽씩 화면 폭 전체(.jh, J.bside, 2026-12-24) — 둘 다 그리고 CSS가 하나만 보임
 function jpBracket(tourn, yr, g) {
   const J = jp(), d = (J.draw || []).filter(r => r.tourn === tourn && r.year === yr && r.gender === g).sort((a, b) => a.slot - b.slot || a.seq - b.seq); if (!d.length) return "";
   const nk = (n, p) => jpDk(n, p, g, tourn), kk = tourn === "kokutai", seeds = jpSeedMap(tourn, yr, g);
   const ms = [...(J.drawM || []), ...(J.top || [])].filter(m => m.tourn === tourn && m.year === yr && m.gender === g && m.a_sets != null && m.a_sets !== m.b_sets);
   const res = (rnd, x, y) => { if (!x || !y) return null; const k = [x, y].sort().join("|"), m = ms.find(m2 => m2.rnd === rnd && [nk(m2.a_name, m2.a_pref), nk(m2.b_name, m2.b_pref)].sort().join("|") === k); return m ? { w: m.a_sets > m.b_sets ? nk(m.a_name, m.a_pref) : nk(m.b_name, m.b_pref), sc: `${Math.max(m.a_sets, m.b_sets)}-${Math.min(m.a_sets, m.b_sets)}` } : null; };
   const sid = r => { const id = ((J.natReps || []).find(x => x.tourn === tourn && x.year === yr && x.gender === g && x.name === r.name && x.pref === r.pref) || {}).school_id; return id && jpSchool(id) ? id : (jpFindSchool(r.name, r.pref, g) || {}).id; };
-  const max = Math.max(...d.map(r => r.slot)), half = Math.ceil(max / 2);
+  const max = Math.max(...d.map(r => r.slot)), half = Math.ceil(max / 2), RH = 26;
   // 선 x: 학교 칸 끝 0 → 1회전 · 2회전 · 3회전 · 8강 · 4강 → 가운데 500 (오른쪽은 1000 - x)
   const RND = ["", ...jpRounds(tourn).slice(0, -1)], NL = RND.length - 1, LX = NL === 5 ? [0, 70, 160, 250, 340, 425] : RND.map((_, i) => Math.round(425 * i / NL));
-  const lost = new Set();
+  const lines = [], teams = [], lost = new Set();
   // n = { x, y, w(이긴 학교), kids } — 이긴 쪽 선은 win
-  const join = (o, kids, lv, side) => { const { lines } = o, X = LX[lv] * o.sx, x = side ? 1000 - X : X, r = kids.length === 2 ? res(RND[lv], kids[0].w, kids[1].w) : null, y = kids.reduce((s, k) => s + k.y, 0) / kids.length;
+  const join = (kids, lv, side) => { const x = side ? 1000 - LX[lv] : LX[lv], r = kids.length === 2 ? res(RND[lv], kids[0].w, kids[1].w) : null, y = kids.reduce((s, k) => s + k.y, 0) / kids.length;
     for (const k of kids) { const win = r && k.w === r.w; if (r && k.w && !win) lost.add(k.w); lines.push([k.x, k.y, x, k.y, win]); lines.push([x, k.y, x, y, win]); }
     return { x, y, w: r ? r.w : null, sc: r && r.sc, kids }; };
-  const sideTree = (o, from, to, side) => {
+  const sideTree = (from, to, side) => {
     const rows = d.filter(r => r.slot >= from && r.slot <= to), x0 = side ? 1000 : 0;
-    const leaf = rows.map((r, i) => { const n = { x: x0, y: (i + .5) * o.RH, w: nk(r.name, r.pref), r, side, i }; o.teams.push(n); return n; });
+    const leaf = rows.map((r, i) => { const n = { x: x0, y: (i + .5) * RH, w: nk(r.name, r.pref), r, side, i }; teams.push(n); return n; });
     let lv = [];
-    for (let s = from; s <= to; s++) { const t = leaf.filter(n => n.r.slot === s); if (!t.length) continue; lv.push(t.length > 1 ? join(o, t, 1, side) : t[0]); }
-    for (let L = 2; L <= NL && lv.length > 1; L++) { const nx = []; for (let i = 0; i < lv.length; i += 2) nx.push(lv[i + 1] ? join(o, [lv[i], lv[i + 1]], L, side) : lv[i]); lv = nx; }
+    for (let s = from; s <= to; s++) { const t = leaf.filter(n => n.r.slot === s); if (!t.length) continue; lv.push(t.length > 1 ? join(t, 1, side) : t[0]); }
+    for (let L = 2; L <= NL && lv.length > 1; L++) { const nx = []; for (let i = 0; i < lv.length; i += 2) nx.push(lv[i + 1] ? join([lv[i], lv[i + 1]], L, side) : lv[i]); lv = nx; }
     return { top: lv[0], n: rows.length };
   };
-  const web = { lines: [], teams: [], RH: 26, sx: 1 }, { lines } = web;
-  const L = sideTree(web, 1, half, 0), R = sideTree(web, half + 1, max, 1), H = Math.max(L.n, R.n) * web.RH, cy = H / 2;
+  const L = sideTree(1, half, 0), R = sideTree(half + 1, max, 1), H = Math.max(L.n, R.n) * RH, cy = H / 2;
   // 결승: 양쪽 4강 승자 → 가운데
   const fin = res("F", L.top.w, R.top.w);
   for (const [t, s] of [[L.top, 0], [R.top, 1]]) { const win = fin && t.w === fin.w; lines.push([t.x, t.y, t.x, cy, win]); lines.push([t.x, cy, 500, cy, win]); }
   if (fin) for (const t of [L.top, R.top]) if (t.w && t.w !== fin.w) lost.add(t.w);
   const out = n => lost.has(n.w);
   const champ = fin && fin.w;
-  const tHtml = (n, RH) => { const km = kk && String(n.r.name).match(/^(.+?)\((.+?)\)$/), id = kk ? km && (jpFindSchool(km[2], n.r.pref, g) || {}).id : sid(n.r), s = id && jpSchool(id), pk = JP_PREF[n.r.pref] ? JP_PREF[n.r.pref][0] : n.r.pref;
+  const tHtml = n => { const km = kk && String(n.r.name).match(/^(.+?)\((.+?)\)$/), id = kk ? km && (jpFindSchool(km[2], n.r.pref, g) || {}).id : sid(n.r), s = id && jpSchool(id), pk = JP_PREF[n.r.pref] ? JP_PREF[n.r.pref][0] : n.r.pref;
     const lab = kk ? pk : s ? s.name_ko : jpKo(n.r.name).replace(/(高等学校|高校|高)$/, ""), pf = kk ? (s ? s.name_ko : km ? jpKo(km[2]).replace(/(高等学校|高校|高)$/, "") : "선발") : pk;
     const cls = `jt-t ${n.side ? "r" : "l"}${out(n) ? " out" : ""}${champ === n.w ? " champ" : ""}`, st = `top:${n.i * RH}px`;
     const sd = seeds.get(n.w), inner = `${sd != null ? `<span class="jt-sd" title="${sd ? sd + "번 " : ""}시드">${sd || ""}</span>` : ""}<span class="jt-n">${esc(lab)}</span><span class="jt-p">${esc(pf)}</span>`;
     return s ? `<button type="button" class="${cls}" style="${st}" data-act="jpschool" data-id="${esc(id)}" title="${esc(lab)} · ${esc(pf)}">${inner}</button>` : `<span class="${cls}" style="${st}">${inner}</span>`; };
-  const svgOf = (ls, w0, h) => `<svg class="jt-svg" viewBox="0 0 ${w0} ${h}" preserveAspectRatio="none" aria-hidden="true">${ls.map(([x1, y1, x2, y2, w]) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"${w ? ' class="w"' : ""}/>`).join("")}</svg>`;
-  // 휴대폰: 고른 블록만, 학교는 늘 왼쪽 · 결승은 오른쪽 끝 (선은 줄여서 끝에 '결승' 글자 자리를 남김)
-  const bs = J.bside ? 1 : 0, ph = { lines: [], teams: [], RH: 36, sx: .88 }, B = bs ? sideTree(ph, half + 1, max, 0) : sideTree(ph, 1, half, 0), bw = !!fin && B.top.w === fin.w, PH = B.n * ph.RH;
-  ph.lines.push([B.top.x, B.top.y, 500, B.top.y, bw]);
-  const seg = `<div class="seg fill jh-seg" role="tablist">${["왼쪽 블록", "오른쪽 블록"].map((x, i) => `<button type="button" class="seg-tab ${bs === i ? "on solid" : ""}" role="tab" aria-selected="${bs === i}" data-act="jpbside" data-v="${i}">${x}</button>`).join("")}</div>`;
-  // 양쪽 결승 학교가 정해지면 한 줄 (한쪽만 보여서 상대가 안 보이므로)
-  const fz = t => { const n = web.teams.find(x => x.w === t.w); return `<div class="jh-fs">${tHtml({ ...n, side: t === L.top ? 0 : 1, i: 0 }, 0)}</div>`; };
-  const finRow = L.top.w && R.top.w ? `<div class="jh-fin">${fz(L.top)}<b>${fin ? fin.w === L.top.w ? fin.sc.replace("-", " : ") : fin.sc.split("-").reverse().join(" : ") : "결승"}</b>${fz(R.top)}</div>` : "";
-  return `<section class="sec"><div class="jh-head"><h3>대진표</h3>${seg}</div>
-    <div class="jt" style="height:${H}px">${web.teams.map(n => tHtml(n, web.RH)).join("")}<div class="jt-mid">${svgOf(lines, 1000, H)}<span class="jt-f" style="top:${cy}px">${champ ? "우승" : "결승"}</span></div></div>
-    <div class="jh">${finRow}<div class="jh-tree" style="height:${PH}px">${ph.teams.map(n => tHtml(n, ph.RH)).join("")}<div class="jt-mid">${svgOf(ph.lines, 500, PH)}<span class="jh-f${bw ? " w" : ""}" style="top:${B.top.y}px">${bw ? "우승" : "결승"}</span></div></div></div></section>`;
+  // 휴대폰용 선(.m)은 양쪽을 0.8배로 좁혀 가운데 '결승' 글자 자리를 넓힘 — 글자가 세로선과 안 겹치게 (2026-12-24)
+  const svgOf = (cls, sx) => { const X = x => x === 500 ? 500 : x < 500 ? x * sx : 1000 - (1000 - x) * sx; return `<svg class="jt-svg ${cls}" viewBox="0 0 1000 ${H}" preserveAspectRatio="none" aria-hidden="true">${lines.map(([x1, y1, x2, y2, w]) => `<line x1="${X(x1)}" y1="${y1}" x2="${X(x2)}" y2="${y2}"${w ? ' class="w"' : ""}/>`).join("")}</svg>`; }, svg = svgOf("d", 1) + svgOf("m", .8);
+  return `<section class="sec"><h3>대진표</h3><div class="jt" style="height:${H}px">${teams.map(tHtml).join("")}<div class="jt-mid">${svg}<span class="jt-f" style="top:${cy}px">${champ ? "우승" : "결승"}</span></div></div></section>`;
 }
 function jpYosenPref(l, tourn, yr, g) {
   const J = jp(), byP = {}; for (const v of l) { const k = jpVidPref(v) || "?"; (byP[k] = byP[k] || []).push(v); }
@@ -4181,7 +4171,6 @@ document.addEventListener("click", async ev => {
     else if (act === "jpypref") { if (!J.ypref) pushInner(); J.ypref = v; J.search = null; J.open = null; state.dirty = false; render(); window.scrollTo(0, 0); return; }
     else if (act === "jpprefback") { if (history.state && history.state.inner) return history.back(); J.ypref = null; J.open = null; state.dirty = false; render(); window.scrollTo(0, 0); return; }
     else if (act === "jpyear") { J.year = Number(v); J.stage = null; J.ypref = null; J.search = null; }
-    else if (act === "jpbside") J.bside = Number(v);
     else if (act === "jpstage") { J.stage = v; J.ypref = null; J.search = null; J.open = null; }
     else if (act === "jpfilt") return jpFiltSheet();
     else if (act === "jpmap") { const r = JP_PREF[v] ? JP_PREF[v][1] : null;
