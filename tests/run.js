@@ -3175,12 +3175,15 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
       assert.ok(await p.isVisible("#intro .intro"), "소개 카드");
       assert.deepStrictEqual(await p.$$eval("#intro .intro-s h2", l => l.map(x => x.textContent)), ["홈", "일정", "훈련", "영상", "대회", "전력분석", "설정"]);
       assert.ok(await p.$$eval("#intro .intro-l li", l => l.length) >= 16, "기능마다 설명 줄");
+      assert.ok(!(await p.textContent("#intro .intro-track")).includes("일정 관리"), "부원은 일정 관리 줄 없음");
+      assert.ok(await p.$$eval("#intro .intro-s", l => l.every(s => s.scrollHeight <= s.clientHeight + 1 && s.scrollWidth <= s.clientWidth + 1)), "장마다 스크롤 없이 다 보임");
+      assert.ok(await p.$$eval("#intro .intro-pic", l => l.length === 7 && l.every(s => s.scrollHeight <= s.clientHeight + 1 && s.scrollWidth <= s.clientWidth + 1)), "그림이 칸 안에");
       const box = await p.$eval("#intro .intro", e => { const r = e.getBoundingClientRect(); return [r.width, r.height]; });
       if (w === 390) assert.ok(box[0] >= 370 && box[1] === 844, "휴대폰은 화면 전체 " + box); else assert.ok(box[0] === 480 && box[1] < 900, "웹은 가운데 카드");
       if (process.env.DARK) await p.emulateMedia({ colorScheme: "dark" });
       const shot = async n => { if (process.env.SHOTDIR) await p.screenshot({ path: path.join(process.env.SHOTDIR, `intro-${w === 390 ? "phone" : "web"}-${n}${process.env.DARK ? "-dark" : ""}.png`) }); };
       await p.waitForTimeout(400); await shot(1);
-      for (let i = 0; i < 6; i++) { await p.click("#intro .intro-next"); await p.waitForTimeout(350); if (i === 2) await shot(4); if (i === 5) await shot(7); }
+      for (let i = 0; i < 6; i++) { await p.click("#intro .intro-next"); await p.waitForTimeout(350); await shot(i + 2); }
       assert.strictEqual(await p.textContent("#intro .intro-next"), "시작");
       assert.strictEqual(await p.$$eval("#intro .intro-dots .on", l => l.length), 1);
       const vis = await p.$eval('#intro .intro-s[aria-hidden="false"]', e => { const r = e.getBoundingClientRect(); return Math.round(r.left); });
@@ -3209,6 +3212,15 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     await kp.evaluate(() => openSettings()); await kp.waitForTimeout(200);
     await kp.click('[data-act="introshow"]'); await kp.waitForTimeout(300);
     assert.ok(await kp.isVisible("#intro .intro"), "관리자 소개 카드 다시 보기");
+    assert.deepStrictEqual(await kp.$$eval("#intro .intro-s h2", l => l.map(x => x.textContent)), ["홈", "일정", "훈련", "영상", "대회", "전력분석", "관리", "설정"], "관리자는 관리 장까지");
+    for (const [w, h] of [[360, 660], [320, 568], [1200, 700]]) { // 작은 화면에서도 안 잘림
+      await kp.setViewportSize({ width: w, height: h }); await kp.waitForTimeout(100);
+      assert.ok(await kp.$$eval("#intro .intro-s", l => l.every(s => s.scrollHeight <= s.clientHeight + 1 && s.scrollWidth <= s.clientWidth + 1)), "작은 화면 " + w + "×" + h);
+      if (process.env.SHOTDIR) await kp.screenshot({ path: path.join(process.env.SHOTDIR, `intro-small-${w}.png`) });
+    }
+    await kp.setViewportSize({ width: 390, height: 844 });
+    assert.ok((await kp.textContent("#intro .intro-track")).includes("일정 관리"));
+    if (process.env.SHOTDIR) { await kp.evaluate(() => introGo(6)); await kp.waitForTimeout(400); await kp.screenshot({ path: path.join(process.env.SHOTDIR, "intro-coach-7.png") }); }
     await kp.click("#intro .intro-skip"); await kp.waitForTimeout(300);
     assert.strictEqual(await kp.$("#intro"), null); clean(k); await k.ctx.close();
     const m2 = await openApp(b, "player"); await m2.page.evaluate(() => openSettings()); await m2.page.waitForTimeout(200);

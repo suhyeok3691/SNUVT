@@ -5290,24 +5290,42 @@ async function pushNudge() {
     : st === "inappx" ? `<section class="panel nudge"><b>알림 꺼짐 · Safari로 열기</b></section>` : "";
 }
 // 소개 카드: 앱을 열 때마다 뜨고, '다시 보지 않기'를 누르면 다시 안 뜸(profiles.intro_seen + 이 기기)
-const INTRO = [
-  ["home", "홈", [["오늘", "당일 일정 · 출석 투표"], ["공지 · 투표", "팀 공지 · 참석 투표 · 댓글"], ["달력", "날짜별 일정"]]],
-  ["schedule", "일정", [["달력", "월별 일정"], ["다가오는 일정", "2주 내 일정 · 참석"], ["일정 관리", "훈련 변경 · 자율 훈련"]]],
-  ["record", "훈련", [["훈련 계획", "시간대별 훈련 구성"], ["훈련 노트", "훈련 회고"], ["피지컬", "요일별 운동 처방 · 무게 자동 계산"]]],
-  ["video", "영상", [["팀 영상", "경기 영상"], ["일본 고교", "일본 고교 배구 영상"]]],
-  ["trophy", "대회", [["경기", "대회 · 교류전 · 교내 대회"], ["대회 화면", "투표 · 엔트리 · 라인업"], ["정산", "대회 비용 정산"]]],
-  ["chart", "전력분석", [["경기", "영상 분석 · 실시간 기록"], ["시즌", "팀 · 선수 지표"], ["리포트", "상대 팀 분석"]]],
-  ["gear", "설정", [["내 정보", "연락처 · 학번 · 년차"], ["알림", "공지 · 투표 알림"]]],
+// [그림(INTRO_PIC), 메뉴 이름, 줄(이름 · 설명 · 볼 수 있는 권한)] — 메뉴 · 화면이 바뀌면 그림과 줄도 같이 고침
+const introRow = (a, sub, r) => `<div class="ip-r"><span><b>${a}</b>${sub ? `<small>${sub}</small>` : ""}</span>${r || ""}</div>`;
+const introSeg = (l, on) => `<span class="ip-seg">${l.map((x, i) => `<i${i === on ? ' class="on"' : ""}>${x}</i>`).join("")}</span>`;
+const introDay = (d, t, c) => `<span${c ? ` class="${c}"` : ""}><b>${d}</b><small>${t || ""}</small></span>`;
+const INTRO_PIC = {
+  home: () => `<div class="ip-date">11.04<em>.</em></div>${introRow("정규 훈련", "18:00–22:00", introSeg(["참", "늦참", "조퇴", "불참"], 0))}${introRow("서울대배", "11/21–11/22", introSeg(["참", "불참"], -1))}`,
+  schedule: () => `<div class="ip-cal">${["일", "월", "화", "수", "목", "금", "토"].map(x => `<small>${x}</small>`).join("")}${introDay(1)}${introDay(2)}${introDay(3)}${introDay(4, "훈련", "on")}${introDay(5)}${introDay(6, "훈련")}${introDay(7, "대회")}${introDay(8, "교류전")}${introDay(9)}${introDay(10)}${introDay(11, "훈련")}${introDay(12)}${introDay(13, "훈련")}${introDay(14)}</div>`,
+  practice: () => [["18:00", "워밍업", 20], ["18:20", "리시브", 30], ["18:50", "블로킹", 30], ["19:20", "공격 연계", 40]].map(([t, n, m]) => `<div class="ip-r ip-t"><em>${t}</em><b>${n}</b><small>${m}분</small></div>`).join(""),
+  video: () => `<div class="ip-v">${["팀 영상", "일본 고교"].map(t => `<span><i><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg></i><b>${t}</b></span>`).join("")}</div>`,
+  cup: () => introRow("서울대배", "대회 6인제 · 11/21–11/22", "<em>참 14</em>") + introRow("연세대와 교류전", "교류전 6인제 · 11/8 (일)", "<em>참 12</em>") + introRow("총장배", "교내 대회", "<em>8팀</em>"),
+  analysis: () => [["공격", 72], ["서브", 48], ["리시브", 61], ["블로킹", 35]].map(([n, v]) => `<div class="ip-b"><b>${n}</b><i><u style="width:${v}%"></u></i></div>`).join(""),
+  admin: () => [["S", "4년차", 96], ["OH", "2년차", 91], ["MB", "1년차", 88]].map(([q, y, v]) => `<div class="ip-r ip-m"><em>${q}</em><b>부원</b><small>${y}</small><em>${v}%</em></div>`).join(""),
+  gear: () => introRow("알림", "", "<em>켜짐</em>") + introRow("화면", "", introSeg(["밝게", "어둡게", "기기 따라"], 0)) + introRow("내 정보", "", "<small>›</small>"),
+};
+const INTRO_ALL = [
+  ["home", "홈", [["오늘", "당일 일정 · 훈련 계획"], ["공지 · 투표", "팀 공지 · 참석 투표 · 댓글"], ["달력", "날짜별 일정 · 참석 명단"]]],
+  ["schedule", "일정", [["일정", "월별 달력 · 2주 일정"], ["투표 마감", "훈련 전주 일요일 23:59"], ["일정 관리", "훈련 변경 · 자율 훈련 · 학사일정", "attend"]]],
+  ["practice", "훈련", [["훈련 계획", "시간대별 훈련 · 내 포지션"], ["훈련 노트", "훈련 메모"], ["피지컬", "요일별 운동 처방 · 무게 자동 계산"]]],
+  ["video", "영상", [["팀 영상", "연도별 경기 영상"], ["일본 고교", "학교 · 대회별 영상 · 대진표"]]],
+  ["cup", "대회", [["경기", "대회 · 교류전 · 교내 대회"], ["대회 화면", "투표 · 엔트리 · 라인업 · 대진표"], ["정산", "대회 비용 정산"]]],
+  ["analysis", "전력분석", [["경기", "영상 분석 · 실시간 기록"], ["시즌", "팀 · 선수 지표"], ["리포트", "상대 팀 분석 · 팀별 기록"]]],
+  ["admin", "관리", [["부원", "가입 승인 · 명단 · 직책", "roster"], ["출석률", "참석 · 불참 · 미응답 집계", "attend"]]],
+  ["gear", "설정", [["내 정보", "연락처 · 학번 · 년차"], ["알림", "공지 · 투표 마감 알림"], ["화면", "밝게 · 어둡게 · 기기 따라"]]],
 ];
+// 지금 보기(직책)에서 들어갈 수 있는 화면만 — 부원은 '관리' 장 · '일정 관리' 줄 없음
+const introCards = () => INTRO_ALL.map(([k, t, l]) => [k, t, l.filter(x => !x[2] || can(x[2]))]).filter(x => x[2].length);
+let INTRO = [];
 const INTRO_KEY = () => "snuvt-intro2-" + uid(), intro = { i: 0, on: false };
 function introCheck(force) {
   if (document.querySelector("#intro:not(.out)")) return;
   document.querySelectorAll("#intro.out").forEach(e => e.remove());
   if (!force && (intro.on || state.introSeen !== false || !state.loaded || state.booting || state.recovery || !state.role || state.role === "pending" || needsSelfReg() || lsGet(INTRO_KEY()))) return;
-  intro.on = true; intro.i = 0;
+  intro.on = true; intro.i = 0; INTRO = introCards();
   document.body.insertAdjacentHTML("beforeend", `<div class="intro-bg" id="intro"><div class="intro" role="dialog" aria-modal="true" aria-label="SNUVT">
     <button class="intro-skip" type="button" data-act="introend">닫기</button>
-    <div class="intro-view"><div class="intro-track">${INTRO.map(([k, t, l], i) => `<section class="intro-s" aria-hidden="${i ? "true" : "false"}"><div class="intro-ic">${svg(k)}</div><h2>${t}</h2><ul class="intro-l">${l.map(([a, d]) => `<li><b>${a}</b><span>${d}</span></li>`).join("")}</ul></section>`).join("")}</div></div>
+    <div class="intro-view"><div class="intro-track">${INTRO.map(([k, t, l], i) => `<section class="intro-s" aria-hidden="${i ? "true" : "false"}"><div class="intro-pic ip-${k}" aria-hidden="true">${INTRO_PIC[k]()}</div><h2>${t}</h2><ul class="intro-l">${l.map(([a, d]) => `<li><b>${a}</b><span>${d}</span></li>`).join("")}</ul></section>`).join("")}</div></div>
     <div class="intro-foot"><div class="intro-dots">${INTRO.map((x, i) => `<button type="button" data-act="introdot" data-i="${i}" aria-label="${i + 1}"></button>`).join("")}</div><button class="btn primary intro-next" type="button" data-act="intronext">다음</button><button class="intro-never" type="button" data-act="intronever">다시 보지 않기</button></div>
   </div></div>`);
   document.body.classList.add("noscroll");

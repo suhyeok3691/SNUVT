@@ -2432,12 +2432,41 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
 .intro-skip:hover { color: var(--ink); }
 .intro-view { flex: 1; overflow: hidden; display: flex; }
 .intro-track { display: flex; width: 100%; transition: transform .32s cubic-bezier(.2, .8, .2, 1); }
-.intro-s { flex: 0 0 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 24px; overflow-y: auto; box-sizing: border-box; }
-.intro-ic { width: 64px; height: 64px; border-radius: var(--r-card, 20px); background: var(--blue-soft); color: var(--blue); display: grid; place-items: center; margin-bottom: 16px; }
-.intro-ic svg { width: 32px; height: 32px; stroke-width: 1.6; }
+.intro-s { flex: 0 0 100%; display: flex; flex-direction: column; align-items: center; text-align: center; padding: clamp(4px, 8vh, 80px) 24px 12px; overflow-y: auto; box-sizing: border-box; }
+/* 장마다 지금 화면을 작게 옮긴 그림 (INTRO_PIC, 높이가 같아 제목 자리가 안 움직임) */
+.intro-pic { flex: none; width: 100%; max-width: 360px; height: 200px; margin-bottom: 28px; padding: 12px 18px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; border-radius: var(--r-card, 20px); background: color-mix(in srgb, var(--ink) 5%, var(--surface)); color: var(--ink); text-align: left; overflow: hidden; }
+.intro-pic b { font-size: 13.5px; font-weight: 700; letter-spacing: -.015em; }
+.intro-pic small { font-size: 11.5px; color: var(--muted); }
+.intro-pic em { font-style: normal; font-size: 12.5px; font-weight: 700; color: var(--blue); }
+.ip-r { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 46px; white-space: nowrap; }
+.ip-r + .ip-r { border-top: 1px solid var(--line); }
+.ip-r > span:first-child { display: grid; gap: 1px; }
+.ip-date { font-family: var(--f-data); font-size: 42px; font-weight: 700; line-height: 1; margin-bottom: 6px; }
+.intro-pic .ip-date em { font-size: inherit; }
+.ip-seg { display: inline-flex; padding: 2px; border-radius: 999px; background: var(--surface); }
+.ip-seg i { padding: 5px 8px; border-radius: 999px; font-style: normal; font-size: 11.5px; font-weight: 600; line-height: 1.2; }
+.ip-seg i.on { background: var(--fill); color: #fff; }
+.ip-cal { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 8px; text-align: center; }
+.ip-cal > small:first-child { color: var(--crit); } .ip-cal > small:nth-child(7) { color: var(--blue); }
+.ip-cal > span { display: grid; justify-items: center; align-content: start; gap: 2px; min-height: 48px; }
+.ip-cal > span b { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 999px; }
+.ip-cal > span.on b { background: var(--fill); color: #fff; }
+.ip-cal > span small { font-size: 10px; font-weight: 700; color: var(--blue); }
+.ip-t, .ip-m { min-height: 38px; }
+.ip-t b, .ip-m b { flex: 1; }
+.ip-t em { width: 40px; } .ip-m em:first-child { width: 28px; }
+.ip-v { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ip-v span { display: grid; gap: 8px; }
+.ip-v i { display: grid; place-items: center; aspect-ratio: 16 / 10; border-radius: var(--r-in, 12px); background: var(--fill); color: #fff; }
+.ip-v svg { width: 26px; height: 26px; }
+.ip-b { display: grid; grid-template-columns: 52px 1fr; align-items: center; gap: 10px; min-height: 36px; }
+.ip-b i { height: 10px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.ip-b u { display: block; height: 100%; border-radius: 999px; background: var(--fill); }
+@media (max-height: 740px) { .intro .intro-pic { height: 168px; margin-bottom: 16px; } .intro .intro-s { padding-top: 4px; } }
+@media (max-height: 640px) { .intro .intro-pic { display: none; } }
 .intro-s h2 { margin: 0 0 8px; font-family: var(--f-body); font-size: 28px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); }
-.intro-l { list-style: none; margin: 20px 0 0; padding: 0; width: 100%; max-width: 320px; text-align: left; }
-.intro-l li { display: grid; grid-template-columns: 84px 1fr; gap: 12px; align-items: baseline; padding: 14px 0; border-top: 1px solid var(--line); }
+.intro-l { list-style: none; margin: 10px 0 0; padding: 0; width: 100%; max-width: 360px; text-align: left; }
+.intro-l li { display: grid; grid-template-columns: 84px 1fr; gap: 12px; align-items: baseline; padding: clamp(11px, 1.9vh, 17px) 0; border-top: 1px solid var(--line); }
 .intro-l li:first-child { border-top: 0; }
 .intro-l b { font-size: 14px; font-weight: 700; color: var(--blue); }
 .intro-l span { font-size: 15px; line-height: 1.45; color: var(--ink); word-break: keep-all; }
@@ -2447,12 +2476,14 @@ legend { padding: 0 8px 0 0; color: var(--muted); font-size: 13px; }
 .intro-dots { display: flex; gap: 8px; }
 .intro-dots button { width: 7px; height: 7px; padding: 0; border: 0; border-radius: 999px; background: var(--line); cursor: pointer; transition: width .25s, background .25s; }
 .intro-dots button.on { width: 22px; background: var(--blue); }
+:root[data-ui="soft"] .intro .intro-foot .btn.intro-next { border-radius: 999px; }
 .intro-next { width: 100%; max-width: 360px; min-height: 50px; font-size: 16px; font-weight: 600; }
 @media (min-width: 760px) {
   .intro-bg { background: rgba(10, 16, 30, 0.45); }
-  .intro { width: 480px; height: 600px; max-height: calc(100vh - 48px); padding: 14px 0 22px; border-radius: var(--r-card, 20px); background: var(--surface); box-shadow: 0 24px 60px rgba(10, 16, 30, 0.25); animation: moreUp .3s cubic-bezier(.2, .8, .2, 1); }
+  .intro { width: 480px; height: 660px; max-height: calc(100vh - 48px); padding: 14px 0 22px; border-radius: var(--r-card, 20px); background: var(--surface); box-shadow: 0 24px 60px rgba(10, 16, 30, 0.25); animation: moreUp .3s cubic-bezier(.2, .8, .2, 1); }
   .intro-next { max-width: 320px; }
-  .intro-s { padding: 0 52px; }
+  .intro-s { padding: 4px 52px 12px; }
+  .intro-pic { max-width: none; height: 184px; margin-bottom: 24px; }
   .intro-l { max-width: none; }
   .intro-l li { grid-template-columns: 96px 1fr; gap: 16px; padding: 15px 0; }
   .intro-l b { font-size: 15px; }
@@ -2957,6 +2988,6 @@ html[data-view="sched"][data-ui="soft"] main .sec > ul.watch > li > .btn.link.da
 <script src="js/money.js?v=11"></script>
 <script src="js/notion.js?v=4"></script>
 <script src="js/jpmap.js?v=2"></script>
-<script src="js/app.js?v=618"></script>
+<script src="js/app.js?v=619"></script>
 </body>
 </html>
