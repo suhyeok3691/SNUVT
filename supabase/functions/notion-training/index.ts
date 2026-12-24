@@ -5,7 +5,7 @@
 // 노션 키는 Supabase 함수 비밀값 NOTION_TOKEN (주장이 만든 내부 통합, 콘텐츠 읽기만)
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { findDays, linkPeople, toPlan, toText } from "./parse.js";
-import { aiErr, aiOn, aiPlan } from "./ai.ts";
+import { aiErr, aiOn, aiPlan, aiUse } from "./ai.ts";
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "Content-Type": "application/json" } });
@@ -192,6 +192,13 @@ Deno.serve(async (req) => {
     if (Array.isArray(body.diag)) return json(await diag(body.diag, teams[0]?.notion_url || ""));
     // 점검: { raw: [{ p: 경로, b?: 본문 }], nv?: 노션 API 버전 } → 노션 응답 그대로(읽기만)
     if (Array.isArray(body.raw)) { if (body.nv) NV = String(body.nv); const out: any[] = []; for (const x of body.raw.slice(0, 8)) { try { out.push(await api(String(x.p), x.b)); } catch (e) { out.push({ p: x.p, error: String((e as Error).message) }); } } NV = "2022-06-28"; return json(out); }
+    // 점검: { try: { page, title?, team?, models: [모델 id…] } } → 그 글을 모델마다 정리한 결과만 돌려줌(저장 안 함)
+    if (body.try) {
+      const x = body.try, src = await children(pid(hex(x.page)), 0), { data: pl } = await svc.from("players").select("id,name,alumni").eq("team_id", x.team || "men");
+      const roster = (pl || []).filter((r: any) => !r.alumni), out: any = { len: toText(src).length, rule: linkPeople(toPlan(x.title || "", src), roster), ai: [] };
+      for (const m of (x.models || []).slice(0, 4)) { const p = await aiPlan(x.title || "", src, null, String(m)); out.ai.push({ ask: m, use: aiUse, err: aiErr, plan: linkPeople(p, roster) }); }
+      return json(out);
+    }
   } else {
     const auth = req.headers.get("Authorization") || "";
     const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });

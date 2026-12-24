@@ -3,9 +3,11 @@ import Anthropic from "npm:@anthropic-ai/sdk@1.21.0";
 import { fromAI, toText } from "./parse.js";
 
 const KEY = Deno.env.get("ANTHROPIC_API_KEY") || "";
-const MODEL = Deno.env.get("NOTION_AI_MODEL") || "claude-opus-5-6";
+const MODEL = Deno.env.get("NOTION_AI_MODEL") || "claude-sonnet-5-6";
 export const aiOn = () => !!KEY;
 export let aiErr = ""; // 마지막 실패 이유(키 값은 안 담김) → 함수 응답 teams[].ai
+// deno-lint-ignore no-explicit-any
+export let aiUse: any = null; // 마지막 호출의 실제 모델 · 토큰(점검용)
 const client = KEY ? new Anthropic({ apiKey: KEY, maxRetries: 1, timeout: 60e3 }) : null;
 
 const str = { type: "string" }, int = { type: "integer" };
@@ -30,14 +32,14 @@ const SYSTEM = `서울대 배구부 앱의 '훈련 계획'으로 옮길 수 있�
 - title: 글 제목에서 날짜를 뺀 이름. 그냥 "훈련"이면 "".`;
 
 // deno-lint-ignore no-explicit-any
-export async function aiPlan(title: string, src: any[], dateStart: number | null) {
+export async function aiPlan(title: string, src: any[], dateStart: number | null, model = MODEL) {
   if (!client) return null;
   const text = toText(src);
   if (!text.trim()) return null;
   try {
-    aiErr = "";
+    aiErr = ""; aiUse = null;
     const r = await client.beta.messages.create({
-      model: MODEL,
+      model,
       max_tokens: 8000,
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
@@ -46,6 +48,7 @@ export async function aiPlan(title: string, src: any[], dateStart: number | null
       messages: [{ role: "user", content: `제목: ${title || ""}\n\n${text}` }],
     // deno-lint-ignore no-explicit-any
     } as any);
+    aiUse = { model: r.model, in: r.usage?.input_tokens, out: r.usage?.output_tokens };
     if (r.stop_reason !== "end_turn") { aiErr = "stop " + r.stop_reason; return null; }
     // deno-lint-ignore no-explicit-any
     const t = (r.content as any[]).filter((b) => b.type === "text").map((b) => b.text).join("");
