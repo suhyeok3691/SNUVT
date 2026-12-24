@@ -5039,7 +5039,7 @@ async function loadAll(soft) {
   state.loaded = true; state.offline = false;
   render(soft === true);
   if (state.net && queue().length) flushQueue();
-  if (state.net) { jointEnsure(); tvSync(); }
+  if (state.net) { jointEnsure(); prNtOpenEnsure(); tvSync(); }
 }
 // 정규 훈련 투표 알림용: 다음 3주의 훈련 날 · 열림 시각을 서버에 적음(바뀌었을 때만, 서버 tv_push 가 알림)
 let _tvSent = "";
@@ -5059,6 +5059,13 @@ async function jointEnsure() {
   for (let k = 0; k < 21; k++) { const d = dAdd(t, k); if (!state.jointHave.has(d) && vacJointOn(d)) ds.push(d); }
   const key = TEAM.id + ds.join(); if (!ds.length || key === _jointAsked) return; _jointAsked = key;
   try { const r = await sb.rpc("joint_ensure", { ds }); if (!r.error && r.data && r.data.length) loadAll(true); } catch (e) { /* 다음에 다시 */ }
+}
+// 노션 일정 훈련 줄(남녀부 = 두 팀) → 그날 자율 훈련(투표) 자동 생성. 정규 훈련 · 교류전 · 대회 · 이미 자율 훈련 있는 날은 뺌(서버 notion_open_ensure)
+let _ntOpenAsked = "";
+async function prNtOpenEnsure() {
+  const t = iso(today()), ds = Object.keys(state.practice || {}).filter(d => d >= t && state.practice[d].notion && !opensOn(d).length && !isTeamDay(infoOn(d)) && !["match", "tryout"].includes(infoOn(d).slot)).sort().slice(0, 60);
+  const key = TEAM.id + ds.join(); if (!ds.length || key === _ntOpenAsked) return; _ntOpenAsked = key;
+  try { const r = await sb.rpc("notion_open_ensure", { ds }); if (!r.error && r.data && r.data.length) loadAll(true); } catch (e) { /* 다음에 다시 */ }
 }
 function buildState(raw) {
   const n = v => v == null ? null : Number(v);

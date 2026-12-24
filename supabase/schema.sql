@@ -4733,3 +4733,30 @@ language sql stable security definer set search_path = '' as $$
   where private.is_member() and p.published and not p.hidden and p.date between d1 and d2 and p.team_id <> private.my_team()
     and exists (select 1 from public.open_sessions o where o.joint and not o.canceled and o.date = p.date and o.team_id = p.team_id)
 $$;
+
+-- 2026-12-24 노션 일정에 훈련 줄(남녀부 → 두 팀, 남자부 · 여자부 → 그 팀)이 있으면 그날 자율 훈련(투표) 자동으로 만듦
+-- 앱이 정규 훈련 · 이미 자율 훈련 있는 날을 빼고 날짜를 넘김. 서버는 그날 숨기지 않은 노션 계획이 있는지 확인
+-- 그날 줄이 없으면 새로(18:00–21:00, B코트), 합동 시작일 전에 일괄 취소된 합동 줄이면 일반 자율로 다시 엶. 앱에서 지운 날은 계획이 숨김이라 안 만듦
+create or replace function public.notion_open_ensure(ds date[])
+returns setof public.open_sessions
+language plpgsql security definer set search_path = '' as $$
+declare t text := private.my_team(); d date; today date := (now() at time zone 'Asia/Seoul')::date;
+begin
+  if t is null or not private.is_member() or coalesce(array_length(ds, 1), 0) > 60 then return; end if;
+  foreach d in array ds loop
+    continue when d < today or d > today + 90;
+    continue when not exists (select 1 from public.practice_plans p where p.team_id = t and p.date = d and p.notion_id is not null and not p.hidden);
+    perform pg_advisory_xact_lock(hashtext('notion_open:' || t || d::text));
+    if not exists (select 1 from public.open_sessions o where o.team_id = t and o.date = d) then
+      return query insert into public.open_sessions (team_id, date, start_time, end_time, place, joint, canceled, created_by)
+        values (t, d, '18:00', '21:00', '71동(구체육관) B코트', false, false, auth.uid()) returning *;
+    elsif not exists (select 1 from public.open_sessions o where o.team_id = t and o.date = d and not o.canceled) then
+      return query update public.open_sessions o set joint = false, canceled = false, place = coalesce(o.place, '71동(구체육관) B코트')
+        where o.team_id = t and o.date = d and o.joint and o.canceled
+          and exists (select 1 from public.terms tm where tm.joint_from is not null and d < tm.joint_from and tm.joint_from - d <= 100)
+        returning o.*;
+    end if;
+  end loop;
+end $$;
+revoke all on function public.notion_open_ensure(date[]) from public, anon;
+grant execute on function public.notion_open_ensure(date[]) to authenticated;

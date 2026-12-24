@@ -142,6 +142,21 @@ const SUITES = {
     clean(a); await a.ctx.close();
   },
   // 수정 창 삭제 버튼(2026-12-23): 긴 창(대회 · 교류전)도 스크롤 없이 '저장' 옆에 보임, 추가 창엔 없음
+  // 노션 일정 훈련 줄 → 자율 훈련(투표) 자동 생성: 정규 훈련 날 · 이미 자율 훈련 있는 날 · 지난 날 · 앱에서 만든 계획은 빼고 서버에 넘김
+  async ntopen(b) {
+    const a = await openApp(b, "coach"), p = a.page;
+    const ds = await p.evaluate(async () => {
+      const t = iso(today()), off = [1, 2, 3, 4, 5, 6, 7, 8].map(k => dAdd(t, k)).filter(d => !isTeamDay(infoOn(d)) && !["match", "tryout"].includes(infoOn(d).slot) && !opensOn(d).length), team = [1, 2, 3, 4, 5, 6, 7, 8].map(k => dAdd(t, k)).find(d => isTeamDay(infoOn(d)));
+      const P = n => ({ title: "", goal: "", blocks: [], published: true, notion: n });
+      state.practice = { [off[0]]: P(true), [off[1]]: P(false), [dAdd(t, -1)]: P(true), ...(team ? { [team]: P(true) } : {}) };
+      window.__rpcs = []; await prNtOpenEnsure();
+      return [off[0], (window.__rpcs || []).filter(r => r[0] === "notion_open_ensure").map(r => r[1].ds)];
+    });
+    assert.deepStrictEqual(ds[1], [[ds[0]]], "노션 계획 있는 자율 날만");
+    await p.evaluate(async () => { window.__rpcs = []; await prNtOpenEnsure(); });
+    assert.strictEqual(await p.evaluate(() => (window.__rpcs || []).filter(r => r[0] === "notion_open_ensure").length), 0, "같은 날짜면 다시 안 부름");
+    clean(a); await a.ctx.close();
+  },
   async delvis(b) {
     for (const width of [390, 1280]) {
       const a = await openApp(b, "coach", { width, height: 844, fonts: !!process.env.SHOTDIR }), p = a.page;
