@@ -1123,16 +1123,26 @@ const SUITES = {
       J.tab = "tourn"; J.tourn = "haruko"; J.g = "m"; J.year = 0; J.stage = null; J.ypref = null; state.dirty = false; render(); });
     await p.waitForTimeout(200);
     assert.match(await a.text(".jp-stage .on"), /전국 대회/, "대진표 나오면 전국 먼저");
-    assert.strictEqual(await p.$$eval(".jt-t", l => l.length), 18, "학교 전부 한 장에");
-    assert.strictEqual(await p.$$eval(".jt-t.l", l => l.length), 10, "앞 절반 = 왼쪽");
+    assert.strictEqual(await p.$$eval(".jt .jt-t", l => l.length), 18, "학교 전부 한 장에");
+    assert.strictEqual(await p.$$eval(".jt .jt-t.l", l => l.length), 10, "앞 절반 = 왼쪽");
     assert.ok(await p.$(".jt-svg line.w"), "이긴 쪽 선");
     assert.ok(await p.$(".jt-t.out"), "진 학교 흐리게");
     assert.match(await a.text(".jt-f"), /결승/);
-    { const [lx, rx] = await p.evaluate(() => [".jt-t.l", ".jt-t.r"].map(q => document.querySelector(q).getBoundingClientRect().left)); assert.ok(rx > lx + 150, "왼쪽 · 오른쪽"); }
-    { const w = await p.evaluate(() => document.querySelector(".jt").scrollWidth <= document.querySelector(".jt").clientWidth + 1); assert.ok(w, "휴대폰 옆으로 안 넘침"); }
+    // 휴대폰: 한쪽 블록만 화면 폭 전체 · 글자 15px · 결승 글자가 선과 안 겹침 · 블록 바꾸기 / 웹: 한 장 그대로 (2026-12-24)
+    { const st = () => p.evaluate(() => { const q = s2 => [...document.querySelectorAll(s2)], vis = e => e.getClientRects().length > 0, f = document.querySelector(".jh-f").getBoundingClientRect();
+        return { one: q(".jt").some(vis), n: q(".jh-tree .jt-t").filter(vis).length, fs: getComputedStyle(document.querySelector(".jh-tree .jt-n")).fontSize, cut: q(".jh-tree .jt-n").filter(e => e.scrollWidth > e.clientWidth + 1).length,
+          over: document.documentElement.scrollWidth > innerWidth, hit: q(".jh-tree line").filter(l => { const r = l.getBoundingClientRect(); return r.left < f.right && r.right > f.left && r.top < f.bottom && r.bottom > f.top; }).length, y: scrollY, on: document.querySelector(".jh-seg .on").textContent, first: document.querySelector(".jh-tree .jt-t").textContent }; });
+      const vp = p.viewportSize();
+      for (const w of [360, 390]) { await p.setViewportSize({ width: w, height: 800 });
+        await p.click('.jh-seg [data-v="0"]'); await p.waitForTimeout(150); const l = await st();
+        assert.deepStrictEqual([l.one, l.n, l.fs, l.cut, l.over, l.hit, l.on], [false, 10, "15px", 0, false, 0, "왼쪽 블록"], `휴대폰 왼쪽 ${w}`);
+        await p.click('.jh-seg [data-v="1"]'); await p.waitForTimeout(150); const r = await st();
+        assert.deepStrictEqual([r.n, r.hit, r.over, r.on], [8, 0, false, "오른쪽 블록"], `휴대폰 오른쪽 ${w}`); assert.notStrictEqual(r.first, l.first); assert.strictEqual(r.y, l.y, "보던 자리 그대로"); }
+      await p.setViewportSize({ width: 1280, height: 900 }); await p.waitForTimeout(100);
+      const [web, ph, lx, rx] = await p.evaluate(() => [document.querySelector(".jt").getClientRects().length, document.querySelector(".jh").getClientRects().length + document.querySelector(".jh-seg").getClientRects().length, ...[".jt .jt-t.l", ".jt .jt-t.r"].map(q => document.querySelector(q).getBoundingClientRect().left)]);
+      assert.ok(web && !ph && rx > lx + 150, "웹은 한 장"); await p.setViewportSize(vp); await p.click('.jh-seg [data-v="0"]'); await p.waitForTimeout(150); }
     assert.ok(await p.$('.jt-t[data-act="jpschool"][data-id="seifu"]'), "학교 → 학교 화면");
-    assert.deepStrictEqual(await p.$$eval(".jt-sd", l => l.map(x => x.textContent)), ["1", "4"], "시드: 1번 = 자리 1 · 4번 = 자리 16");
-    if (process.env.SHOTDIR) { await (await p.$(".jt")).screenshot({ path: `${process.env.SHOTDIR}/bracket-phone.png` }); }
+    assert.deepStrictEqual(await p.$$eval(".jt .jt-sd", l => l.map(x => x.textContent)), ["1", "4"], "시드: 1번 = 자리 1 · 4번 = 자리 16");
     { const m = (await a.text("main")).match(/.{0,20}[\u3040-\u30ff\u4e00-\u9fff].{0,20}/); assert.strictEqual(m && m[0], null, "화면에 한자 · 일본어 없음"); }
     await p.click('.jp-stage [data-v="yosen"]'); await p.waitForTimeout(200);
     assert.match(await a.text('[data-act="jpypref"][data-v="熊本"]'), /우승 ?학교10/, "현 결과 없으면 전국 대진 학교");
@@ -1168,12 +1178,12 @@ const SUITES = {
       return { n: d.length, max: Math.max(...d.map(x => x.slot)), pair: d.filter(x => x.slot === 1).map(x => x.name), miss, seeded };
     });
     assert.deepStrictEqual(r, { n: 33, max: 32, pair: ["学校0工", "学校32"], miss: 0, seeded: ["学校8", "学校20", "学校30", "学校5"] });
-    assert.strictEqual(await p.$$eval(".jt-sd", l => l.length), 4, "시드 표시 넷");
+    assert.strictEqual(await p.$$eval(".jt .jt-sd", l => l.length), 4, "시드 표시 넷");
     await p.waitForTimeout(200);
-    assert.strictEqual(await p.$$eval(".jt-t", l => l.length), 33, "학교 전부");
+    assert.strictEqual(await p.$$eval(".jt .jt-t", l => l.length), 33, "학교 전부");
     assert.match(await a.text(".jt-f"), /우승/, "결승 결과 → 우승");
-    assert.strictEqual(await p.$$eval(".jt-t.champ", l => l.length), 1, "우승 학교 하나");
-    assert.strictEqual(await p.$$eval(".jt-t:not(.out)", l => l.length), 1, "우승 학교 빼고 전부 진 학교");
+    assert.strictEqual(await p.$$eval(".jt .jt-t.champ", l => l.length), 1, "우승 학교 하나");
+    assert.strictEqual(await p.$$eval(".jt .jt-t:not(.out)", l => l.length), 1, "우승 학교 빼고 전부 진 학교");
     clean(a); await a.ctx.close();
   },
   // '본선 (라운드 모름)' 영상 → 두 학교가 그해 만난 경기로 라운드 · 두 번 만났으면 그대로 · 인터하이 제목 패자부활전 (2026-12-18)
@@ -1222,7 +1232,7 @@ const SUITES = {
       return [1, 16, 17, 32].map(k => d.filter(x => x.slot === k).map(x => x.name.replace(/_.*/, "")).join()); });
     assert.deepStrictEqual(r.map(x => x.slice(0, 1)), ["種", "種", "種", "種"], "시드 = 구역 바깥 끝 " + r);
     await p.waitForTimeout(200);
-    assert.deepStrictEqual(await p.$$eval(".jt-sd", l => l.map(x => x.textContent)), ["", "", "", ""], "번호 없는 시드 넷");
+    assert.deepStrictEqual(await p.$$eval(".jt .jt-sd", l => l.map(x => x.textContent)), ["", "", "", ""], "번호 없는 시드 넷");
     clean(a); await a.ctx.close();
   },
   // 국민스포츠대회 대진표: 현 = 한 팀(이름이 '현(학교)' · '현' 섞여도 같은 팀), 1회전 · 2회전 · 8강 · 4강 · 결승 → 24팀 16자리
@@ -1241,9 +1251,12 @@ const SUITES = {
     });
     assert.deepStrictEqual(r, { n: 24, max: 16 });
     await p.waitForTimeout(200);
-    assert.strictEqual(await p.$$eval(".jt-t", l => l.length), 24, "24팀");
+    assert.strictEqual(await p.$$eval(".jt .jt-t", l => l.length), 24, "24팀");
+    assert.strictEqual(await p.$$eval(".jh-fin .jt-t", l => l.length), 2, "휴대폰 결승 한 줄");
+    assert.match(await a.text(".jh-fin b"), /^2 : 1$/); assert.match(await a.text(".jh-f"), /우승/, "우승 학교 쪽 블록");
+    if (process.env.SHOTDIR) await (await p.$("section:has(> .jh)")).screenshot({ path: `${process.env.SHOTDIR}/bracket-kokutai.png` });
     assert.match(await a.text(".jt-f"), /우승/);
-    assert.strictEqual(await p.$$eval(".jt-t.champ", l => l.length), 1);
+    assert.strictEqual(await p.$$eval(".jt .jt-t.champ", l => l.length), 1);
     clean(a); await a.ctx.close();
   },
   // 전국 대진표 사진(SHOTDIR 있을 때만): 하루코 2027 남자 52팀 실제 이름 · 휴대폰 · 웹
@@ -1261,7 +1274,8 @@ const SUITES = {
         J.drawM = [["R1", "佐賀学園", "山形城北", 2, 1], ["R1", "東洋", "高松工芸", 2, 0], ["R1", "松本国際", "松阪工", 0, 2], ["R2", "清風", "佐賀学園", 2, 0], ["R2", "東洋", "松阪工", 2, 1], ["R3", "清風", "東洋", 2, 1]].map(([rnd, a_name, b_name, a_sets, b_sets]) => ({ tourn: "haruko", gender: "m", year: 2027, rnd, a_name, b_name, a_sets, b_sets }));
         J.tab = "tourn"; J.tourn = "haruko"; J.g = "m"; J.year = 0; J.stage = null; J.ypref = null; state.dirty = false; render(); });
       await p.waitForTimeout(300);
-      await (await p.$(".jt")).screenshot({ path: `${process.env.SHOTDIR}/bracket-${tag}${process.env.DARK ? "-dark" : ""}.png` });
+      const shot = x => p.$("section:has(> .jh)").then(e => e.screenshot({ path: `${process.env.SHOTDIR}/bracket-${tag}${x}${process.env.DARK ? "-dark" : ""}.png` }));
+      await shot(""); if (tag === "phone") { await p.screenshot({ path: `${process.env.SHOTDIR}/bracket-screen.png` }); await p.click('.jh-seg [data-v="1"]'); await p.waitForTimeout(200); await shot("-right"); }
       clean(a); await a.ctx.close();
     }
   },
