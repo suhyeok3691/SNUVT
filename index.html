@@ -707,6 +707,8 @@ input[type="time"]::-webkit-date-and-time-value { text-align: left; }
 table.roster { width: 100%; }
 table.roster th, table.roster td { padding: 9px 10px; vertical-align: middle; }
 table.roster td.num, table.roster th.num { text-align: center; width: 44px; padding-left: 4px; padding-right: 4px; color: var(--muted); }
+/* 학번(전화 .r-tel도 같음): Saira Condensed는 숫자마다 너비가 다름(tabular-nums 없음) → 숫자 너비가 같은 본문 글꼴 */
+table.roster td.r-sid { font-family: var(--f-body); font-weight: 500; letter-spacing: 0; white-space: nowrap; }
 .pf-tfl { display: grid; gap: 3px; font-size: 12.5px; color: var(--muted); font-weight: 500; min-width: 0; position: relative; }
 .pf-tsel { min-width: 0; width: 100%; }
 .pf-tsel summary { list-style: none; box-sizing: border-box; width: 100%; cursor: pointer; font-size: 15px; color: var(--ink); background: var(--surface-2); border: 1px solid var(--line); border-radius: 7px; padding: 6px 28px 6px 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; position: relative; }
@@ -714,7 +716,7 @@ table.roster td.num, table.roster th.num { text-align: center; width: 44px; padd
 .pf-tsel summary::after { content: "▾"; position: absolute; right: 9px; top: 50%; transform: translateY(-50%); font-size: 12px; color: var(--muted); }
 .pf-tpop { position: absolute; z-index: 30; top: 100%; left: 0; margin-top: 4px; min-width: 180px; display: grid; gap: 8px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: 0 8px 24px rgba(0,0,0,.12); }
 @media (max-width: 760px) { .pf-tsel summary { font-size: 16px; } }
-.r-tel { color: var(--blue); text-decoration: none; font-family: var(--f-data); font-size: 13.5px; }
+.r-tel { color: var(--blue); text-decoration: none; font-family: var(--f-body); font-weight: 500; font-size: 13.5px; white-space: nowrap; }
 /* 오늘 할 것: 권장은 동그란 칸 위에 */
 .picks { margin-top: 12px; }
 .pick { font: inherit; font-size: 14px; font-weight: 700; color: inherit; display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 36px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); cursor: pointer; white-space: nowrap; position: relative; }
