@@ -3755,6 +3755,27 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
     await p.evaluate(() => document.querySelector("table.roster").scrollIntoView({ block: "center" })); await p.waitForTimeout(200);
     await p.screenshot({ path: `${dir}/sid-roster-d.png` }); await a.ctx.close();
   },
+  // 학번 글꼴: 명단 칸 · 입력 칸 모두 숫자 너비가 같은 본문 글꼴(휴대폰 · 웹)
+  async sidfont(b) {
+    for (const width of [390, 1280]) {
+      const a = await openApp(b, "coach", { width, height: 860, fonts: !!process.env.SHOTDIR }), p = a.page;
+      const fam = sel => p.evaluate(s => getComputedStyle(document.querySelector(s)).fontFamily.split(",")[0].replace(/"/g, ""), sel);
+      await a.go("roster");
+      await p.evaluate(() => { state.sids = { p1: "2025-11145", p2: "2024-16500" }; state.contacts = { p1: "010-1111-1111", p2: "010-9876-5432" }; render(); }); await p.waitForTimeout(300);
+      assert.strictEqual(await fam("table.roster td.r-sid"), "IBM Plex Sans KR", "명단 학번 글꼴 " + width);
+      if (process.env.SHOTDIR) {
+        const w = await p.evaluate(async () => { await document.fonts.ready; return [...document.querySelectorAll("table.roster td.r-sid")].filter(t => /\d/.test(t.textContent)).map(t => { const r = document.createRange(); r.selectNodeContents(t); const q = r.getBoundingClientRect(); return [q.left, q.width]; }); });
+        assert.ok(w.length === 2 && w.every(x => Math.abs(x[0] - w[0][0]) < 1 && Math.abs(x[1] - w[0][1]) < 1) || width < 641, "학번 너비 · 시작 같음 " + JSON.stringify(w));
+        console.log(width, JSON.stringify(w)); await p.screenshot({ path: `${process.env.SHOTDIR}/sidfont-${width}.png` });
+      }
+      await p.click('[data-act="pedit"][data-pid="p2"]'); await p.waitForSelector("#pf-sid");
+      assert.strictEqual(await fam("#pf-sid"), "IBM Plex Sans KR", "부원 고치기 학번 칸 글꼴 " + width);
+      await p.evaluate(() => { state.dirty = false; });
+      await p.evaluate(() => openSettings()); await p.waitForTimeout(300);
+      assert.strictEqual(await fam("#pr-sid"), "IBM Plex Sans KR", "내 정보 학번 칸 글꼴 " + width);
+      clean(a); await a.ctx.close();
+    }
+  },
   // 포지션 사진(SHOTDIR): 설정 내 정보(휴대폰) · 부원 고치기(웹) · 명단(웹)
   async posshot(b) {
     const dir = process.env.SHOTDIR; if (!dir) return; const T = process.env.TAG || "now";

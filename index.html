@@ -707,6 +707,8 @@ input[type="time"]::-webkit-date-and-time-value { text-align: left; }
 table.roster { width: 100%; }
 table.roster th, table.roster td { padding: 9px 10px; vertical-align: middle; }
 table.roster td.num, table.roster th.num { text-align: center; width: 44px; padding-left: 4px; padding-right: 4px; color: var(--muted); }
+/* 학번: Saira Condensed는 숫자마다 너비가 다름(tabular-nums 없음) → 숫자 너비가 같은 본문 글꼴 */
+table.roster td.r-sid { font-family: var(--f-body); font-weight: 500; letter-spacing: 0; white-space: nowrap; }
 .pf-tfl { display: grid; gap: 3px; font-size: 12.5px; color: var(--muted); font-weight: 500; min-width: 0; position: relative; }
 .pf-tsel { min-width: 0; width: 100%; }
 .pf-tsel summary { list-style: none; box-sizing: border-box; width: 100%; cursor: pointer; font-size: 15px; color: var(--ink); background: var(--surface-2); border: 1px solid var(--line); border-radius: 7px; padding: 6px 28px 6px 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; position: relative; }
