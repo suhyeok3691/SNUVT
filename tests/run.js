@@ -3521,6 +3521,23 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
       clean(a); await a.ctx.close();
     }
   },
+  // 달력 오늘 + 고른 날(2026-12-24): 겹동그라미 고리가 숫자 동그라미 밖으로 안 나감 · 아래 글자('자율')와 안 겹침 (사진: SHOTDIR, TAG)
+  async calring(b) {
+    const dir = process.env.SHOTDIR, tag = process.env.TAG || "after";
+    for (const [w, k] of [[360, "s"], [390, "m"], [1280, "d"]]) {
+      const a = await openApp(b, "player", { width: w, height: 844, fonts: !!dir, now: new Date("2026-11-04T10:00:00+09:00") }), p = a.page;
+      if (process.env.DARK) await p.emulateMedia({ colorScheme: "dark" });
+      for (const v of ["home", "season"]) {
+        await a.go(v); if (v === "home") await p.click('.home-cal [data-d="2026-11-04"]'); await p.waitForTimeout(400);
+        const r = await p.evaluate(() => { const c = document.querySelector("main .cal .cd.sel.today"), n = c.querySelector(".n"), l = c.querySelector(".cl"), q = c.getBoundingClientRect(), nr = n.getBoundingClientRect(), lr = l.getBoundingClientRect();
+          return { sh: getComputedStyle(n).boxShadow, gap: lr.top - nr.bottom, w: nr.width, h: nr.height, inside: nr.top >= q.top && lr.bottom <= q.bottom }; });
+        if (dir) await (await p.$("main .cal")).screenshot({ path: `${dir}/${tag}-${v}-${k}.png` });
+        if (tag === "after") { const sh = r.sh.split(/,(?![^(]*\))/); assert.ok(sh.length === 2 && sh.every(x => /inset/.test(x)), "고리는 동그라미 안쪽 " + r.sh);
+          assert.ok(r.gap >= 2, "글자와 간격 " + JSON.stringify(r)); assert.ok(r.w === r.h && r.inside, "칸 안에 다 들어감 " + JSON.stringify(r)); }
+      }
+      clean(a); await a.ctx.close();
+    }
+  },
   // 휴대폰 일정 줄(2026-12-19): 칩이 많은 줄(팀 행사)도 제목이 한 줄 폭 유지 · 줄에 이름 목록 없음(칩을 눌러야 명단) · 부원도 참석 N 누르면 명단, 사유는 안 보임
   async agendarow(b) {
     const dir = process.env.SHOTDIR, tag = process.env.TAG || "after";
