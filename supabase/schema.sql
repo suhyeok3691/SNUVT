@@ -4760,3 +4760,7 @@ begin
 end $$;
 revoke all on function public.notion_open_ensure(date[]) from public, anon;
 grant execute on function public.notion_open_ensure(date[]) to authenticated;
+
+-- 2026-12-24 사용자: 노션 확인 5분마다 → 1시간마다(훈련 계획 화면을 열면 팀마다 1분에 한 번 따로 부름)
+select cron.unschedule('notion-sync-5m');
+select cron.schedule('notion-sync-1h', '7 * * * *', $$select private.notion_call() where exists (select 1 from public.teams where notion_url is not null)$$);

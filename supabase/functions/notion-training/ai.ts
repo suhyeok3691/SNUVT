@@ -3,7 +3,7 @@ import Anthropic from "npm:@anthropic-ai/sdk@1.21.0";
 import { fromAI, toText } from "./parse.js";
 
 const KEY = Deno.env.get("ANTHROPIC_API_KEY") || "";
-const MODEL = Deno.env.get("NOTION_AI_MODEL") || "claude-opus-5-5";
+const MODEL = Deno.env.get("NOTION_AI_MODEL") || "claude-opus-5-6";
 export const aiOn = () => !!KEY;
 export let aiErr = ""; // 마지막 실패 이유(키 값은 안 담김) → 함수 응답 teams[].ai
 const client = KEY ? new Anthropic({ apiKey: KEY, maxRetries: 1, timeout: 60e3 }) : null;
