@@ -3552,6 +3552,29 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
       clean(a); await a.ctx.close();
     }
   },
+  // 달 · 주 넘기기(2026-12-24): 넘겨도 ‹ › 와 줄 높이 그대로 · 오늘 / 이번 주는 › 왼쪽 · 제목과 안 겹침 (사진: SHOTDIR)
+  async navfix(b) {
+    const dir = process.env.SHOTDIR;
+    for (const [w, k] of [[360, "s"], [390, "m"], [1280, "d"]]) {
+      const a = await openApp(b, "coach", { width: w, height: 844, fonts: !!dir }), p = a.page;
+      for (const [v, sel, act, ti, lab] of [["home", ".cal-head", "calmonth", "h3", "오늘"], ["season", ".cal-head", "calmonth", "h3", "오늘"], ["train", ".wnav", "week", ".wcur b", "이번 주"]]) {
+        await a.go(v); await p.waitForTimeout(300);
+        const m = () => p.evaluate(([sel, ti]) => { const h = document.querySelector("main " + sel), R = e => e.getBoundingClientRect(), bs = [...h.querySelectorAll("button")], now = h.querySelector(".nav-now"), nx = bs[bs.length - 1];
+          const tr = Math.max(...[...h.querySelectorAll(ti)].map(e => { const g = document.createRange(); g.selectNodeContents(e); return Math.min(R(g).right, R(e).right); }));
+          return { l: R(bs[0]).left, r: R(nx).left, y: R(nx).top - R(h).top, h: R(h).height, now: now && now.textContent, ok: !now || (R(now).right <= R(nx).left + .5 && R(now).left >= tr + 2), d: now && [R(now).left, tr] }; }, [sel, ti]);
+        const base = await m(); assert.strictEqual(base.now, null, v + " 처음엔 버튼 없음");
+        for (const lb of ["다음", "다음", "이전", "이전", "이전"]) {
+          await p.click(`main ${sel} [data-act="${act}"][aria-label^="${lb}"]`); await p.waitForTimeout(200);
+          const x = await m(); for (const q of ["l", "r", "y", "h"]) assert.ok(Math.abs(x[q] - base[q]) < .6, `${v} ${w} ${q} 자리 그대로 ` + JSON.stringify([base, x]));
+          assert.ok(x.ok, `${v} ${w} ${lab} = › 왼쪽 · 제목과 안 겹침 ` + JSON.stringify(x));
+        }
+        assert.strictEqual((await m()).now, lab);
+        if (dir) await (await p.$("main " + sel)).screenshot({ path: `${dir}/nav-${v}-${k}.png` });
+        await p.click(`main ${sel} .nav-now`); await p.waitForTimeout(200); assert.strictEqual((await m()).now, null, "누르면 지금으로");
+      }
+      clean(a); await a.ctx.close();
+    }
+  },
   // 휴대폰 일정 줄(2026-12-19): 칩이 많은 줄(팀 행사)도 제목이 한 줄 폭 유지 · 줄에 이름 목록 없음(칩을 눌러야 명단) · 부원도 참석 N 누르면 명단, 사유는 안 보임
   async agendarow(b) {
     const dir = process.env.SHOTDIR, tag = process.env.TAG || "after";
