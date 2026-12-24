@@ -3763,6 +3763,7 @@ print(json.dumps(out, ensure_ascii=False))`]).toString());
       await a.go("roster");
       await p.evaluate(() => { state.sids = { p1: "2025-11145", p2: "2024-16500" }; state.contacts = { p1: "010-1111-1111", p2: "010-9876-5432" }; render(); }); await p.waitForTimeout(300);
       assert.strictEqual(await fam("table.roster td.r-sid"), "IBM Plex Sans KR", "명단 학번 글꼴 " + width);
+      assert.strictEqual(await fam("table.roster .r-tel"), "IBM Plex Sans KR", "명단 전화 글꼴 " + width);
       if (process.env.SHOTDIR) {
         const w = await p.evaluate(async () => { await document.fonts.ready; return [...document.querySelectorAll("table.roster td.r-sid")].filter(t => /\d/.test(t.textContent)).map(t => { const r = document.createRange(); r.selectNodeContents(t); const q = r.getBoundingClientRect(); return [q.left, q.width]; }); });
         assert.ok(w.length === 2 && w.every(x => Math.abs(x[0] - w[0][0]) < 1 && Math.abs(x[1] - w[0][1]) < 1) || width < 641, "학번 너비 · 시작 같음 " + JSON.stringify(w));
