@@ -4764,3 +4764,56 @@ grant execute on function public.notion_open_ensure(date[]) to authenticated;
 -- 2026-12-24 사용자: 노션 확인 5분마다 → 1시간마다(훈련 계획 화면을 열면 팀마다 1분에 한 번 따로 부름)
 select cron.unschedule('notion-sync-5m');
 select cron.schedule('notion-sync-1h', '7 * * * *', $$select private.notion_call() where exists (select 1 from public.teams where notion_url is not null)$$);
+
+-- 2026-12-27 일본 고교 영상 = 풀영상만: 10분 이하 · 배구 경기가 아닌 영상 숨김 (지우지 않음, 규칙을 고치면 다시 보임)
+-- hid = 숨긴 까닭(null = 보임): short 10분 이하 · sport 다른 종목 · school 학교 소개 · 행사 · fake 경기 화면 없는 뉴스 · 요약 · warm 경기 전 연습
+-- gone_at 은 유튜브에서 없어진 것(다시 살아나면 비움)이라 따로 둠. 학교 탐방(practice · bq-visit)은 길이를 안 봄. 길이를 모르면 안 숨김
+alter table public.jp_videos add column if not exists hid text;
+create or replace function private.jp_len_s(l text) returns int language sql immutable set search_path = '' as $$
+  select case when l ~ '^\d{1,3}(:\d\d){1,2}$' then (select sum(x::int * (60 ^ (n - o))::int)::int from (select x, o, count(*) over () n from unnest(string_to_array(l, ':')) with ordinality u(x, o)) q) end
+$$;
+create or replace function private.jp_video_hide(title text, ch text, len text, tourn text, source text) returns text language sql immutable set search_path = '' as $$
+  with t as (select coalesce(tourn, '') = 'practice' or coalesce(source, '') = 'bq-visit' as visit, title ~* 'バレー|volley|春高|春の高校|第\s*[1-5１-５一二三四五]\s*セット' as vb, title ~* 'セット|ノーカット|フル|full' as full_m)
+  select case
+    when not visit and private.jp_len_s(len) <= 600 then 'short'
+    when not vb and title ~* '野球|甲子園|シートノック|バスケ|basketball|ウ[ィイ]ンターカップ|サッカー|soccer|テニス|tennis|卓球|ラグビー|駅伝|ハンドボール|handball|陸上|ソフトボール|ソフト部|剣道|柔道|弓道|相撲|ボクシング|レスリング|フェンシング|体操|水泳|競泳|バドミントン|badminton|ドッジ|ウエイトリフティング|(^|[^0-9A-Za-z])[1-4]Q([^0-9A-Za-z]|$)' then 'sport'
+    when not vb and title ~ '学校紹介|高校紹介|学科紹介|学校説明|説明会|説明動画|学校案内|オープンスクール|文化祭|学園祭|体育祭|運動会|高校受験|公立高校入試|偏差値|進路指導|ラジオ|ダンス|チアリ|チアダンス|マーチング|吹奏|和太鼓|バトン部|定期演奏会|演劇' then 'school'
+    when not visit and source = 'search' and (coalesce(ch, '') ~* 'デイリーニュースジャパン|Dazn News JPA|Japan Sports Arena|Tokyo Stories|日本音楽スター倶楽部|Ap ki Dua|^latest news|Japan Express News|Japan News 24'
+      or (not full_m and title ~ '何が起き|衝撃|まさかの(展開|結末|大波乱|大逆転|試練)')) then 'fake'
+    when not visit and not full_m and title ~ '^練習 |(アタック|直前|試合前|前日|対人|スパイク|サーブ|合同)練習' then 'warm'
+  end from t
+$$;
+-- 어느 함수가 넣든 · 고치든 지킴. 이름이 jp_videos_prenat 뒤라 대회(tourn)를 바로잡은 다음에 돎. 서버 함수(service_role)는 private 스키마를 못 써서 security definer
+create or replace function private.jp_video_zhide() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  new.hid := private.jp_video_hide(new.title, new.ch, new.len, new.tourn, new.source);
+  return new;
+end $$;
+revoke all on function private.jp_len_s(text), private.jp_video_hide(text, text, text, text, text), private.jp_video_zhide() from public, anon, authenticated;
+create or replace trigger jp_videos_zhide before insert or update on public.jp_videos for each row execute function private.jp_video_zhide();
+create or replace function public.jp_videos_pack()
+returns json language sql stable set search_path to '' as $$
+  select coalesce(json_agg(json_build_array(v.id, v.source, v.title, v.published, v.year, v.tourn, v.gender, v.rnd, v.schools, v.ch, v.len, v.noembed) order by v.added_at desc), '[]'::json)
+  from public.jp_videos v where v.gone_at is null and v.hid is null
+$$;
+-- 숨긴 영상은 oEmbed 확인도 안 함 (채널 끄기 jp_sources_prune 은 그대로 gone_at 만 봄: 짧은 영상만 있는 채널도 풀영상이 새로 올라올 수 있음)
+create or replace function private.jp_alive_send(n int default 80) returns int language plpgsql security definer set search_path = '' as $$
+declare k int := 0; r record; y int := extract(year from now())::int;
+begin
+  for r in
+    select v.id from public.jp_videos v
+    where v.hid is null and not exists (select 1 from private.jp_alive_req q where q.vid = v.id)
+      and (v.alive_at is null or v.alive_at < now() - case when v.gone_at is null and coalesce(v.year, 0) >= y then interval '6 hours' else interval '7 days' end)
+    order by v.alive_at is not null, coalesce(v.year, 0) >= y desc, v.alive_at nulls first, v.added_at desc
+    limit n
+  loop
+    insert into private.jp_alive_req(req, vid) values (net.http_get('https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=' || r.id || '&format=json', timeout_milliseconds := 15000), r.id);
+    k := k + 1;
+  end loop;
+  return k;
+end $$;
+-- 있던 영상에 적용
+update public.jp_videos v set hid = private.jp_video_hide(v.title, v.ch, v.len, v.tourn, v.source)
+where v.hid is distinct from private.jp_video_hide(v.title, v.ch, v.len, v.tourn, v.source);
+-- 길이를 모르는 영상 채우기(jp-sync mode 'len', 유튜브 공식 API): 함수 비밀값 YT_KEY 가 있을 때만 일함. 05:30 · 18:30
+select cron.schedule('jp-len-2d', '30 20,9 * * *', 'select private.jp_sync_call(''len'')');

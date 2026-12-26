@@ -1,6 +1,6 @@
 // 일본 고교 배구 영상 모으기: 등록한 유튜브 채널·재생목록의 영상 목록을 읽어 jp_videos 에 쌓고,
 // 제목에서 학교(jp_schools 이름·별칭)·대회·연도·라운드·남녀를 찾아 붙임. 서버 예약 작업(x-cron)만 부를 수 있음.
-// mode: new(새 영상만, 기본) · full(처음부터 끝까지, 이어서) · retag(태그만 다시) · fill(전국 경기마다 더 찾기) · schools(학교별 검색) · ch(채널 이름·재생 가능 여부) · newschools(빠진 상대 학교 넣기) · chans(전국 경기 풀영상을 여러 개 올린 채널을 출처로 더하기)
+// mode: new(새 영상만, 기본) · full(처음부터 끝까지, 이어서) · retag(태그만 다시) · fill(전국 경기마다 더 찾기) · schools(학교별 검색) · ch(채널 이름·재생 가능 여부) · newschools(빠진 상대 학교 넣기) · chans(전국 경기 풀영상을 여러 개 올린 채널을 출처로 더하기) · len(빈 길이를 유튜브 공식 API 로 채우기, YT_KEY 있을 때만)
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -8,6 +8,14 @@ const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { sta
 const UA = { "Accept-Language": "ja-JP,ja;q=0.9", "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36", Cookie: "CONSENT=YES+1" };
 type V = { id: string; title: string; published: string | null; len: string | null; ch?: string | null };
 const runs = (x: any) => x?.runs?.[0]?.text ?? x?.simpleText ?? null;
+// 채널 목록(lockupViewModel)의 길이: 섬네일 배지 글자 「46:38」. 「ライブ」「近日公開」 배지는 길이가 아님 → null
+const badgeLen = (lk: any): string | null => {
+  for (const o of lk?.contentImage?.thumbnailViewModel?.overlays || [])
+    for (const b of [...(o.thumbnailBottomOverlayViewModel?.badges || []), ...(o.thumbnailOverlayBadgeViewModel?.thumbnailBadges || [])]) {
+      const t = String(b?.thumbnailBadgeViewModel?.text || "").trim(); if (/^\d+(:\d\d)+$/.test(t)) return t;
+    }
+  return null;
+};
 
 function walk(o: any, out: V[], cont: { t: string | null }) {
   if (!o || typeof o !== "object") return;
@@ -24,7 +32,7 @@ function walk(o: any, out: V[], cont: { t: string | null }) {
     const md = lk.metadata?.lockupMetadataViewModel;
     const rows = JSON.stringify(md?.metadata || {});
     const pub = (rows.match(/"content":"([^"]*(?:前|ago)[^"]*)"/) || [])[1] || null;
-    out.push({ id: lk.contentId, title: md?.title?.content ?? "", published: pub, len: null });
+    out.push({ id: lk.contentId, title: md?.title?.content ?? "", published: pub, len: badgeLen(lk) });
     return;
   }
   const c = o.continuationItemRenderer?.continuationEndpoint?.continuationCommand?.token;
@@ -287,10 +295,12 @@ const VISIT = /潜入|密着|練習風景|練習メニュー|1日練習|部活�
 const HARD = /インタビュー|会見|取材|試合後|表彰|閉会式|開会式|入場行進|ハイライト|ダイジェスト|shorts|切り抜き|名場面|好プレー|スーパープレー|プレー集|(スパイク|レシーブ|ブロック|サーブ|アタック|トス|ディグ)集|まとめ|highlight|優勝の瞬間|ラストポイント|勝ち上がり|予告|特集|ニュース|応援団|応援合戦|応援歌|応援メドレー|応援風景|振り返[りる]|校歌|斉唱|カモンロッソ|パブリックビューイング|同時視聴|生観戦|リアクション|ウォッチパーティ|吹奏楽/i;
 const SOFT = /公式練習|スパイク練習|サーブ練習|フリースパイク|メンバー紹介|選手紹介|サービスエース|マッチポイント|ウォーミングアップ|応援|のアップ|アップ風景|試合前アップ/;
 const secs = (len: string | null) => { if (!len) return null; const p = len.split(":").map(Number); return p.some(isNaN) ? null : p.reduce((a, x) => a * 60 + x, 0); };
+// 풀영상만: 10분 이하는 안 받음 (2026-12-27 사용자). 이미 있는 영상은 지우지 않고 DB 트리거 jp_videos_zhide 가 숨김(hid)
+const MIN_SEC = 600;
 function notMatch(title: string, len: string | null) {
   const t = norm(title);
   if (HARD.test(t) || (SOFT.test(t) && !/セット|フル|全試合|full/i.test(t))) return true;
-  const s = secs(len); return s !== null && s < 480;
+  const s = secs(len); return s !== null && s <= MIN_SEC;
 }
 // 「연습·탐방」은 학교 탐방(잠입·밀착)만 둠. 스파이크 연습 같은 짧은 연습 영상은 뺌
 // 자동으로 더한 채널(id 'a-…', 아래 roleOf 로 'auto')은 배구 말고 다른 영상도 올리므로 고교 대회로 읽히고 학교가 나오는 영상만
@@ -304,9 +314,12 @@ async function upsert(src: any, vs: V[]) {
   const now = new Date().toISOString();
   // 한 묶음에 같은 영상이 두 번 있으면 upsert 가 통째로 실패(ON CONFLICT … a second time) → id 로 한 번씩만
   const uniq = [...new Map(vs.filter((v) => v.id && v.title).map((v) => [v.id, v])).values()];
-  const rows = uniq.map((v) => ({ id: v.id, source: src.id, title: v.title, published: v.published, seen_at: now, len: v.len, ...(v.ch ? { ch: v.ch } : {}), ...tag(v.title, v.published) })).filter((r) => keepRow(roleOf(src), r));
-  // 채널 이름을 모르는 영상은 ch 를 덮어쓰지 않게 따로
-  for (const part of [rows.filter((r: any) => r.ch), rows.filter((r: any) => !r.ch)])
+  const rows = uniq.map((v) => ({ id: v.id, source: src.id, title: v.title, published: v.published, seen_at: now, len: v.len, ...(v.ch ? { ch: v.ch } : {}), ...tag(v.title, v.published) }))
+    // 길이는 여기서 안 봄: 짧은 영상도 길이와 함께 넣고 DB 트리거가 숨김(hid) → 이미 있던 영상의 빈 길이도 채워짐
+    .filter((r) => keepRow(roleOf(src), { ...r, len: null }))
+    .map((r: any) => { if (!r.len) delete r.len; return r; });
+  // 채널 이름 · 길이를 모르는 영상은 ch · len 을 빈 값으로 덮어쓰지 않게 열이 같은 것끼리 따로
+  for (const part of [[true, true], [true, false], [false, true], [false, false]].map(([c, l]) => rows.filter((r: any) => !!r.ch === c && !!r.len === l)))
     for (let i = 0; i < part.length; i += 200) { const r = await sb.from("jp_videos").upsert(part.slice(i, i + 200), { onConflict: "id" }); if (r.error) throw r.error; }
 }
 
@@ -392,7 +405,7 @@ async function fill(deadline: number, only = "") {
   const cy = new Date().getFullYear();
   const ms = ((await sb.from("jp_matches").select("id,tourn,year,gender,rnd,a_name,b_name,a_pref,b_pref,searched_at").gte("year", cy - 7).limit(5000)).data || []) as any[];
   const vids: any[] = [];
-  for (let from = 0; ; from += 1000) { const r = await sb.from("jp_videos").select("id,title,tourn,year,rnd,schools,source,ch").in("tourn", ["haruko", "ih", "kokutai"]).gte("year", cy - 7).range(from, from + 999); vids.push(...(r.data || [])); if ((r.data || []).length < 1000) break; }
+  for (let from = 0; ; from += 1000) { const r = await sb.from("jp_videos").select("id,title,tourn,year,rnd,schools,source,ch,hid").in("tourn", ["haruko", "ih", "kokutai"]).gte("year", cy - 7).range(from, from + 999); vids.push(...(r.data || [])); if ((r.data || []).length < 1000) break; }
   const known = new Set(vids.map((v) => v.id));
   // 제목 정규화는 한 번만 (경기마다 다시 하면 CPU 한도를 넘음)
   const byTY = new Map<string, any[]>();
@@ -415,7 +428,7 @@ async function fill(deadline: number, only = "") {
     const hitS = (ids: string[], raws: string[], sc: string[], t: string) => ids.some((i) => sc.includes(i)) || raws.some((x) => x.length >= 2 && t.includes(x));
     const pairN = (t: string, sc: string[]) => hitS(Ai, A, sc, t) && hitS(Bi, B, sc, t);
     const pair = (title: string, sc: string[]) => pairN(norm(title), sc);
-    const have = (byTY.get(m.tourn + "|" + m.year) || []).filter((v) => pairN(v.nt, v.schools || []) && (m.tourn !== "kokutai" || v.rnd === m.rnd));
+    const have = (byTY.get(m.tourn + "|" + m.year) || []).filter((v) => !v.hid && pairN(v.nt, v.schools || []) && (m.tourn !== "kokutai" || v.rnd === m.rnd));
     const chans = new Set(have.map((v) => v.ch || v.source));
     if (chans.size >= 4) continue;
     const g = m.gender === "w" ? "女子" : "男子", rj = RND_JA[m.rnd] || "";
@@ -466,7 +479,7 @@ async function fill(deadline: number, only = "") {
 async function addChans() {
   const cnt = new Map<string, { n: number; vid: string }>();
   for (let from = 0; ; from += 1000) {
-    const r = await sb.from("jp_videos").select("id,ch,rnd").eq("source", "search").in("tourn", ["haruko", "ih", "kokutai"]).not("ch", "is", null).range(from, from + 999); const l = (r.data || []) as any[];
+    const r = await sb.from("jp_videos").select("id,ch,rnd").eq("source", "search").is("hid", null).in("tourn", ["haruko", "ih", "kokutai"]).not("ch", "is", null).range(from, from + 999); const l = (r.data || []) as any[];
     for (const v of l) { if (!v.ch || !v.rnd || String(v.rnd).startsWith("yosen")) continue; const o = cnt.get(v.ch) || { n: 0, vid: v.id }; o.n++; cnt.set(v.ch, o); }
     if (l.length < 1000) break;
   }
@@ -652,11 +665,32 @@ async function schoolsFill(deadline: number, limit = 60) {
   return { searched, added, schools: done.length };
 }
 
+// ---------- 길이 채우기 (mode 'len') ----------
+// 길이를 모르는 영상(len null)을 유튜브 공식 API videos.list 로 채움: 50개에 1칸(하루 무료 10,000칸). 키는 함수 비밀값 YT_KEY, 없으면 아무것도 안 함
+const isoLen = (d: string) => { const m = d.match(/^P(?:(\d+)D)?T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/); if (!m) return null;
+  const s = Number(m[1] || 0) * 86400 + Number(m[2] || 0) * 3600 + Number(m[3] || 0) * 60 + Number(m[4] || 0); if (!s) return null;
+  const h = Math.floor(s / 3600), p = (n: number) => String(n).padStart(2, "0"); return h ? `${h}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}` : `${Math.floor(s / 60)}:${p(s % 60)}`; };
+async function fillLen() {
+  const key = Deno.env.get("YT_KEY"); if (!key) return { skip: "no YT_KEY" };
+  const deadline = Date.now() + 100000; let asked = 0, filled = 0, last = "";
+  while (Date.now() < deadline) {
+    const l = ((await sb.from("jp_videos").select("id,source,title").is("len", null).is("gone_at", null).gt("id", last).order("id").limit(50)).data || []) as any[];
+    if (!l.length) break;
+    last = l[l.length - 1].id; asked += l.length;
+    const r = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=contentDetails&id=${l.map((v) => v.id).join(",")}&key=${key}`);
+    if (!r.ok) return { asked, filled, error: r.status };
+    const len = new Map(((await r.json()).items || []).map((x: any) => [x.id, isoLen(x.contentDetails?.duration || "")]));
+    const rows = l.filter((v) => len.get(v.id)).map((v) => ({ ...v, len: len.get(v.id) }));
+    if (rows.length) { const u = await sb.from("jp_videos").upsert(rows, { onConflict: "id" }); if (u.error) throw u.error; filled += rows.length; }
+  }
+  return { asked, filled };
+}
+
 Deno.serve(async (req) => {
   const { data: kd } = await sb.rpc("push_keys"); const k = (Array.isArray(kd) ? kd[0] : kd) || {};
   if (!k.cron || req.headers.get("x-cron") !== k.cron) return json({ error: "forbidden" }, 403);
   const body = await req.json().catch(() => ({})); PAGES = 0;
-  const mode = ["new", "full", "retag", "fill", "schools", "ch", "newschools", "chans"].includes(body.mode) || /^fill:[a-z]+(:\d{4})?$/.test(body.mode || "") ? body.mode : "new";
+  const mode = ["new", "full", "retag", "fill", "schools", "ch", "newschools", "chans", "len"].includes(body.mode) || /^fill:[a-z]+(:\d{4})?$/.test(body.mode || "") ? body.mode : "new";
   if (mode === "ch") {
     // 채널 이름이 비었거나 퍼가기 여부를 아직 모르는 영상: oEmbed 로 채움
     // 200 = 채널 이름, 401/403 = 채널 주인이 다른 사이트 재생을 막음(noembed), 404 = 지워졌거나 비공개(noembed)
@@ -670,18 +704,19 @@ Deno.serve(async (req) => {
     }
     return json({ mode, filled: n });
   }
+  if (mode === "len") return json({ mode, ...(await fillLen()) });
   if (mode === "chans") return json({ mode, ...(await addChans()) });
   await loadSchools();
   if (mode === "retag") {
     const ROLE = new Map((((await sb.from("jp_sources").select("id,role")).data || []) as any[]).map((x) => [x.id, roleOf(x)]));
     let n = 0; const drop: string[] = [];
     for (let from = 0; ; from += 1000) {
-      const r = await sb.from("jp_videos").select("id,source,title,len,published,added_at,seen_at").order("id").range(from, from + 999);
+      const r = await sb.from("jp_videos").select("id,source,title,published,added_at,seen_at").order("id").range(from, from + 999);
       const l = r.data || []; if (!l.length) break;
-      const all = l.map((v: any) => ({ id: v.id, source: v.source, title: v.title, len: v.len, ...tag(v.title, v.published, v.seen_at || v.added_at) }));
-      // 규칙이 바뀌어 이제 경기 풀영상이 아닌 것은 지움
-      const bad = all.filter((v) => !keepRow(ROLE.get(v.source), v)).map((v) => v.id);
-      const rows = all.filter((v) => !bad.includes(v.id)).map(({ len: _l, ...v }) => v);
+      const all = l.map((v: any) => ({ id: v.id, source: v.source, title: v.title, ...tag(v.title, v.published, v.seen_at || v.added_at) }));
+      // 규칙이 바뀌어 이제 경기 풀영상이 아닌 것은 지움 (제목으로만. 짧은 영상은 지우지 않고 DB 트리거가 숨김)
+      const bad = all.filter((v) => !keepRow(ROLE.get(v.source), { ...v, len: null })).map((v) => v.id);
+      const rows = all.filter((v) => !bad.includes(v.id));
       for (let i = 0; i < rows.length; i += 200) await sb.from("jp_videos").upsert(rows.slice(i, i + 200), { onConflict: "id" });
       drop.push(...bad); n += l.length; if (l.length < 1000) break;
     }

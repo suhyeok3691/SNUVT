@@ -94,7 +94,7 @@ Deno.serve(async (req) => {
       q++;
       for (const v of await ytSearch(qq)) {
         if (ok.some((o) => o.id === v.id) || NOT.test(v.title)) continue;
-        const s = secs(v.len); if (s !== null && s < 480) continue;
+        const s = secs(v.len); if (s !== null && s <= 600) continue; // 풀영상만(10분 이하 뺌)
         const t = v.title.normalize("NFKC");
         if (!hitS(t, A, m.a_name) || !hitS(t, B, m.b_name)) continue;
         if (m.gender === "m" && /女子|women|girls/i.test(t) || m.gender === "w" && /男子|\bmen\b|boys/i.test(t)) continue;
