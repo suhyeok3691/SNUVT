@@ -55,7 +55,55 @@ async function nsFakeSync(p, date, plan) {
       db.practice_plans.push({ date, title: plan.title, goal: plan.goal, blocks: plan.blocks, start_time: plan.start, published: true, notion_id: "p1", notion_at: "x" }); return { data: { changed: 1 } }; };
     state.prDate = date; }, [date, plan]);
 }
+// 서브캐치 · 수비 배치: 이석훈 노트북(파이썬)을 돌려 나온 답
+const PLACE_REF = require("./place.ref.json");
 const SUITES = {
+  // 서브캐치 · 수비 배치(place.js): 노트북과 같은 답 · 파이프/백어택은 로테로 빼기 · 분석 탭(칩) · 리포트(한눈에) · 분석 대상 아닌 팀은 안 나옴
+  async place(b) {
+    const a = await openApp(b, "coach", { width: Number(process.env.W) || 1280, height: 900 }), p = a.page, SHOT = process.env.SHOTDIR, tag = process.env.TAG || "web";
+    if (SHOT) await p.addStyleTag({ content: "header, .topbar, .sec-tabs, #toast, .fab, [class*=note-fab] { position: static !important; }" });
+    if (process.env.DARK) await p.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
+    // 1. 계산: 노트북(파이썬)에서 나온 답
+    const calc = await p.evaluate(() => { const sv = [[1.2, 7.4, "s2"], [4.4, 8.1, "s1"], [7.9, 6.6, "s3"], [5.6, 4.2, "ace"], [2.8, 3.4, "s1"], [8.5, 8.2, "s2"], [3.1, 6.2, "s3"], [6.3, 7.7, "ace"]].map(([x, y, g]) => ({ x, y, g }));
+      const at = [[.6, 2.1, 0], [1.4, 4.4, 0], [4.6, 1.2, 0], [7.7, 2.5, 0], [6.8, 5.9, 1], [3.3, 6.6, 1], [8.3, 4.1, 0], [5.2, 3.0, 0], [2.2, 1.6, 0]].map(([x, y, t]) => ({ x, y, tip: !!t }));
+      return { s: [0, 1, 2, 3, 4, 5].map(r => { const q = pzServe(sv, r); return [q.n, q.pos.O1, q.pos.O2, q.pos.L]; }), d: [["OH", 1], ["OH", 2], ["OP", 1], ["OP", 2], ["MB", 1]].map(([k, n]) => { const q = pzDefense(at, k, n); return [q.n, q.shutN, q.pos]; }) }; });
+    assert.deepStrictEqual(calc, PLACE_REF, "노트북과 같은 배치");
+    // 2. 가짜 기록: B대 서브 24개 · 공격(OH 전위 · 후위, OP 후위, 종류 있는 것)
+    await p.evaluate(() => { const db = window.__db; let s = 77, i = 0; const r = () => (s = s * 16807 % 2147483647) / 2147483647, L = (db.scout_matches.find(m => m.id === "m1").lineup.opp), no = q => L.slots[L.pos.indexOf(q)];
+      const add = o => db.scout_events.push({ id: "e" + i, match_id: "m1", set_no: 1, rot: 1, opp_rot: 1, rally: ++i, side: "opp", created_at: new Date(Date.parse("2026-10-30T10:00:00Z") + i * 1000).toISOString(), ...o });
+      for (let k = 0; k < 24; k++) add({ skill: "serve", action: ["ace", "s3", "s2", "s1"][k % 4], opp_no: L.slots[k % 3], x: Math.round(r() * 100), y: Math.round(35 + r() * 62) });
+      add({ skill: "serve", action: "s1", opp_no: L.slots[0], x: -8, y: 50 }); add({ skill: "serve", action: "serr", opp_no: L.slots[0] });
+      const oh = L.pos.indexOf("OH"), op = L.pos.indexOf("OP"), rotFor = (i, z) => (((i + 1 - z) % 6) + 6) % 6 + 1; // 그 선수가 z번 자리에 오는 로테
+      const at = r => add({ skill: "cfg", action: "cfg", opp_rot: r, serve: "us" }), hit = o => add({ skill: "attack", action: "inplay", x: Math.round(r() * 100), y: Math.round(25 + r() * 70), ...o });
+      at(rotFor(oh, 4)); for (let k = 0; k < 12; k++) hit({ opp_no: L.slots[oh] }); // 전위 → 레프트
+      at(rotFor(oh, 6)); for (let k = 0; k < 3; k++) hit({ opp_no: L.slots[oh] });  // 후위 → 파이프
+      at(rotFor(op, 1)); for (let k = 0; k < 2; k++) hit({ opp_no: L.slots[op] });  // 후위 → 백어택
+      at(rotFor(op, 2)); for (let k = 0; k < 9; k++) hit({ opp_no: L.slots[op], shot: k % 3 ? null : "soft" });
+      for (let k = 0; k < 7; k++) hit({ opp_no: no("MB"), kind: k % 2 ? "a" : "b" }); hit({ opp_no: no("MB"), kind: "fc" }); hit({ opp_no: L.slots[oh], action: "aerr", x: -10 });
+      add({ side: "us", skill: "serve", action: "s1", player_id: "p1", x: 40, y: 70 }); });
+    await a.go("scout"); await p.waitForTimeout(300); await p.click('[data-act="scopen"][data-id="m1"]'); await p.waitForTimeout(300); await p.click('[data-act="sctab"][data-k="stats"]');
+    const S = '[data-pz="m1:opp:s"]', D = '[data-pz="m1:opp:a"]', ready = (n = 8000) => p.waitForFunction(() => document.querySelector("[data-pz]") && ![...document.querySelectorAll("[data-pz]")].some(e => /계산 중/.test(e.textContent)), null, { timeout: n });
+    await ready(); let t = await a.text(S);
+    assert.match(t, /B대 서브 24개/, "코트 밖 · 범실 서브는 뺌"); assert.match(t, /닿는 공 \d+/); assert.ok(!/기록 부족/.test(t)); assert.match(await a.text('[data-pz="m1:us:s"]'), /기록 부족/);
+    for (const k of ["OH1", "OH2", "MB2", "OP"]) assert.ok((await p.$$eval(S + " .pz-p text", e => e.map(x => x.textContent))).includes(k), k);
+    const map0 = await p.$eval(S + " svg", e => e.innerHTML); await p.click(S + ' [data-act="pzrot"][data-v="2"]'); await ready(); assert.notStrictEqual(await p.$eval(S + " svg", e => e.innerHTML), map0, "세터 자리 바꾸기");
+    await p.click(S + ' [data-act="pzwho"]:nth-of-type(2)'); await ready(); assert.match(await a.text(S), /서브 8개 기록 부족/, "서버 한 명");
+    t = await a.text(D); assert.match(t, /레프트 12/); assert.match(t, /라이트 9/); assert.match(t, /속공 7/); assert.match(t, /제외:.*파이프 3/); assert.match(t, /백어택 2/); assert.match(t, /앞차 1/);
+    await p.click(D + ' [data-act="pzatk"][data-v="MB"]'); await ready(); assert.strictEqual((await p.$$(D + ' [data-act="pzblk"]')).length, 1, "속공은 블로킹 1명");
+    await p.click(D + ' [data-act="pzatk"][data-v="OP"]'); await ready(); await p.click(D + ' [data-act="pzblk"][data-v="1"]'); await ready(); assert.ok((await p.$$eval(D + " .pz-p text", e => e.map(x => x.textContent))).includes("MB"), "블로킹 1명이면 미들도 수비");
+    const wide = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); assert.ok(wide <= 0, "가로로 안 넘침 " + wide);
+    if (SHOT) for (const [n, q] of [["s", S], ["d", D]]) await p.locator(`section:has(> .ct-spots > ${q})`).last().screenshot({ path: `${SHOT}/place-${tag}-${n}.png` });
+    // 분석 대상이 우리 팀만이면 상대 배치 없음
+    await p.evaluate(() => { scMatch().focus = "us"; state.dirty = false; render(); }); assert.ok(!await p.$(S) && await p.$('[data-pz="m1:us:s"]'), "대상 아닌 팀 빠짐");
+    await p.evaluate(() => { scMatch().focus = null; state.dirty = false; render(); });
+    // 3. 리포트: 세터 자리 6개 · 공격 5가지 한눈에
+    await p.evaluate(() => { const S = sc(); S.rp = { list: [{ id: "r1", opponent: "B대", title: "B대 분석", kinds: ["match", "friendly"], excl: [], body: {} }], open: "r1", saving: {}, timers: {} }; S.ltab = "report"; state.scoutId = null; state.dirty = false; render(); });
+    await p.waitForSelector('[data-pz="r1:s"]'); await ready(20000);
+    assert.strictEqual((await p.$$('[data-pz="r1:s"] .pz-cell')).length, 6); assert.strictEqual((await p.$$('[data-pz="r1:a"] .pz-cell')).length, 5); assert.match(await a.text('[data-pz="r1:a"]'), /파이프 3/);
+    await p.click('[data-pz="r1:s"] [data-act="pzwho"]:nth-of-type(2)'); await ready(20000); assert.match(await a.text('[data-pz="r1:s"]'), /서브 8개/);
+    if (SHOT) { await p.locator('[data-pz="r1:s"]').screenshot({ path: `${SHOT}/place-${tag}-rs.png` }); await p.locator('[data-pz="r1:a"]').screenshot({ path: `${SHOT}/place-${tag}-ra.png` }); }
+    clean(a); await a.ctx.close();
+  },
   // 팀 행사 투표(2026-12-17): 부원도 일정 목록에서 참 · 늦참 · 불참 · 미응답 숫자, 투표 창 명단은 고른 것별(늦참 따로) · 사진은 SHOTDIR 있을 때(TAG=before|after)
   async partywho(b) {
     const dir = process.env.SHOTDIR;
@@ -752,7 +800,7 @@ const SUITES = {
     await p.click('[data-act="ctnospot"]'); await p.waitForTimeout(200);
     assert.strictEqual((await a.writes("scout_events"))[1][2].x, null);
     await p.click('[data-act="sctab"][data-k="stats"]'); await p.waitForTimeout(300);
-    assert.strictEqual(await p.evaluate(() => document.querySelectorAll(".ct-spots circle").length), 1, "분석 탭에 점 하나");
+    assert.strictEqual(await p.evaluate(() => document.querySelectorAll(".ct-spots circle:not([data-pz] *)").length), 1, "분석 탭에 점 하나");
     clean(a); await a.ctx.close();
   },
   // 공격 강타 · 연타: Hit In Play 는 떨어진 자리 단계에서 연타를 고르면 shot = soft, Tip · Dump 는 저절로 연타 → 분석 탭 전체 · 강타 · 연타

@@ -1068,6 +1068,14 @@ sub { font-size: 10px; color: var(--muted); }
 .ct-spot-team { display: grid; gap: 8px; min-width: 0; }
 .ct-spot-team h4 { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
 .ct-spot-team .lv-cwrap { max-width: 280px; }
+/* 서브캐치 · 수비 배치 (place.js) */
+.pz-p circle { fill: #fff; stroke: #0F0F70; stroke-width: 2; } .pz-p text { fill: #0F0F70; font: 700 12px var(--f-body); text-anchor: middle; } .pz-p.on circle { fill: #0F0F70; stroke: #fff; } .pz-p.on text { fill: #fff; }
+.pz-sh { fill: var(--ink); opacity: .1; } .pz-bl { stroke: var(--ink); stroke-width: 8; stroke-linecap: round; } .pz-bt { fill: var(--ink); font: 700 13px var(--f-body); text-anchor: middle; }
+.ct-spot-team.pz .lv-cwrap { max-width: 340px; width: 100%; margin: 4px 0; } .pz .lv-leg { margin: 0; }
+.pz-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 12px; } .pz-cell { min-width: 0; break-inside: avoid; } .pz-cell h5 { margin: 0; font-size: 13.5px; }
+.pz-all .pz-p circle { r: 22px; } .pz-all .pz-p text { font-size: 16px; } .pz-all .pz-bt { font-size: 16px; } .pz-all .lv-dot { r: 6.5px; }
+@media (min-width: 1000px) { .pz-grid.n6 { grid-template-columns: repeat(6, minmax(0, 1fr)); } .pz-grid.n5 { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .pz-grid { grid-template-columns: 1fr 1fr; gap: 12px 10px; } .pz .sc-row { gap: 5px; } .pz .sc-row .sc-chip { padding: 5px 9px; } }
 .lv-dot-k.ct-k-in { background: var(--surface); box-shadow: inset 0 0 0 2px #6b7280; }
 /* 홈 맨 위: 오늘 할 것 · 알림 안내 */
 .todo-card { display: grid; gap: 10px; }
@@ -2996,10 +3004,11 @@ html[data-view="sched"][data-ui="soft"] main .sec > ul.watch > li > .btn.link.da
 <script src="js/campus.js?v=265"></script>
 <script src="js/court.js?v=264"></script>
 <script src="js/live.js?v=258"></script>
-<script src="js/report.js?v=13"></script>
+<script src="js/place.js?v=1"></script>
+<script src="js/report.js?v=14"></script>
 <script src="js/money.js?v=11"></script>
 <script src="js/notion.js?v=4"></script>
 <script src="js/jpmap.js?v=2"></script>
-<script src="js/app.js?v=623"></script>
+<script src="js/app.js?v=624"></script>
 </body>
 </html>

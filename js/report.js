@@ -111,7 +111,7 @@ function rpData(r) {
   const our = (() => { const sm = sc().matches.filter(m => !ctNine(m) && scSnuSide(m) && rpInRange(r, m) && (r.kinds || ["match"]).includes(scKindOf(m)) && ctUse(m, scSnuSide(m))), A = sm.map(scAsSnu), e = A.flatMap(x => ctReal(x.ev)).filter(x => x.side === "us"), p = A.flatMap(x => x.pts);
     const ns = new Set(A.flatMap((x, i) => x.ev.filter(y => y.action).map(y => sm[i].id + ":" + y.set_no))).size, s = ctSum(e), so = p.filter(x => x.serve === "opp"), br = p.filter(x => x.serve === "us");
     return { n: sm.length, s, ns, se: e.filter(x => CT_CNT.srv_err.includes(x.action)).length, so: rpPct(so.filter(x => x.won).length, so.length), br: rpPct(br.filter(x => x.won).length, br.length) }; })();
-  return { t, msAll, ms, N, ev, te, pts, nSets, posVotes, posOf, nos, rows, rowOf, team, lm, lside, setter, ace, order, svTop, lmSlots, pinch, rstat, gS, gC, starts, stS, stC, opts, rec, hole, our };
+  return { t, msAll, ms, N, NE, ev, te, pts, nSets, posVotes, posOf, nos, rows, rowOf, team, lm, lside, setter, ace, order, svTop, lmSlots, pinch, rstat, gS, gC, starts, stS, stC, opts, rec, hole, our };
 }
 /* ---- 리포트 한 장 ---- */
 function scoutReport() {
@@ -148,6 +148,7 @@ function scoutReport() {
     return `<div class="rp-card"><div class="rp-ch"><b>#${n}</b> <span class="small muted">${esc(posOf(n))}</span><span class="rp-chs">${l.length}개 · 에이스 ${s.sa} · 범실 ${er} · 점수 ${rpF2(s.ss)}</span></div>
       <div class="rp-cb"><div class="rp-mini">${dots.length ? ctCourtSvg(dots) : `<span class="small muted">떨어진 자리 기록 없음</span>`}</div><div class="rp-cx"><p class="small">${ty}</p>${rpTx(r, "sv." + n, "서브 스타일 · 주의 포인트 (예: 엔드라인 기준 두 발, 긴 건 오버로)", true)}</div></div></div>`; };
   const s3 = `<section class="sec rp-sec"><h3>3. 서브</h3><div class="rp-cards">${order.map(srow).join("") || emptyLine("서브 기록 없음")}</div>
+    <h4>서브캐치 배치</h4>${pzReport(r, D.NE, true)}
     <label class="rp-l">가장 주의해야 할 서브 ${svTop.length ? `<span class="small muted">서브 점수 높은 순: ${svTop.map(x => `#${x.n} ${rpF2(x.s.ss)}`).join(" · ")}</span>` : ""}</label>${rpTx(r, "sv_warn", "예) 20번 (범실 0개) / 3번 세터 서브")}
     <label class="rp-l">핀치 서버 ${pinch.length ? `<span class="small muted">라인업 밖에서 서브한 선수: ${pinch.map(n => "#" + n).join(" · ")}</span>` : ""}</label>${rpTx(r, "sv_pinch", "번호 · 투입 상황(누구랑 교체) · 서브 특징")}</section>`;
   // 4. 공격: 로테이션별 (서브 시 = T 서브 · 브레이크, 캐치 시 = T 리시브 · 사이드아웃)
@@ -161,7 +162,8 @@ function scoutReport() {
       const s = ctSum(l), ty = rpTop(l.map(e => CT_ATN[e.kind] || "").filter(Boolean), 3).map(([k, v]) => `${k} ${v}`).join(" · ") || "공격 종류 기록 없음";
       const dots = l.filter(e => e.x != null && e.y != null).map(e => ({ x: e.x, y: e.y, c: CT_CNT.att_pt.includes(e.action) ? "gL" : CT_CNT.att_err.includes(e.action) ? "gR" : "gE" }));
       return `<div class="rp-card"><div class="rp-ch"><b>#${n}</b> <span class="small muted">${esc(posOf(n))}</span><span class="rp-chs">${l.length}번 · 성공 ${rpP(rpPct(s.ak, s.at))} · 효율 ${rpP(rpPct(s.ak - s.ae, s.at))}</span></div>
-        <div class="rp-cb"><div class="rp-mini">${dots.length ? ctCourtSvg(dots) : `<span class="small muted">떨어진 자리 기록 없음</span>`}</div><div class="rp-cx"><p class="small">${ty}</p>${rpTx(r, "atk." + n, "주요 코스 · 버릇 · 블로킹 대응 · 수비 대응", true)}</div></div></div>`; }).join("") || emptyLine("공격 3번 이상인 선수 없음")}</div></section>`;
+        <div class="rp-cb"><div class="rp-mini">${dots.length ? ctCourtSvg(dots) : `<span class="small muted">떨어진 자리 기록 없음</span>`}</div><div class="rp-cx"><p class="small">${ty}</p>${rpTx(r, "atk." + n, "주요 코스 · 버릇 · 블로킹 대응 · 수비 대응", true)}</div></div></div>`; }).join("") || emptyLine("공격 3번 이상인 선수 없음")}</div>
+    <h4>수비 배치</h4>${pzReport(r, D.NE, false)}</section>`;
   // 5. 수비 (우리 서브 전략)
   const s5 = `<section class="sec rp-sec"><h3>5. 수비 · 우리 서브 전략</h3><h4>서브 타깃 (리시브 점수 낮은 순, 3번 이상 받은 선수)</h4>
     ${rec.length ? `<div class="tw"><table class="rp-t"><thead><tr><th>순위</th><th>번호</th><th>포지션</th><th>리시브 점수</th><th>받은 수</th><th>노릴 코스 · 방향</th></tr></thead><tbody>${rec.map((o, i) => `<tr class="${i === rec.length - 1 && rec.length > 1 ? "rp-avoid" : ""}"><td>${i === rec.length - 1 && rec.length > 1 ? "피할 선수" : `${i + 1}순위`}</td><td class="num"><b>${o.n}</b></td><td>${esc(posOf(o.n))}</td><td class="num ${good(o.x.리시브점수, 2, 1.5)}">${rpF2(o.x.리시브점수)}</td><td class="num">${o.x.s.rc}</td><td class="rp-wide">${rpTx(r, "tgt." + o.n, "예) 10번과 20번 사이")}</td></tr>`).join("")}</tbody></table></div>` : emptyLine("리시브 기록 부족")}

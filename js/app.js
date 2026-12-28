@@ -2699,6 +2699,8 @@ function scoutStats(ev, pts) {
     <section class="sec"><h3>공격 종류</h3>${ctAtkTypes(all)}</section>
     <section class="sec"><h3>공격이 떨어진 자리</h3>${ctSpotStats(all)}</section>
     <section class="sec"><h3>서브가 떨어진 자리</h3>${ctSpotStats(all, "serve")}</section>
+    ${ctNine(m) || !m ? "" : `<section class="sec"><h3>서브캐치 배치</h3>${pzMatch(m, all, ev, true)}</section>
+    <section class="sec"><h3>수비 배치</h3>${pzMatch(m, all, ev, false)}</section>`}
     ${ctNine(m) ? "" : `<section class="sec"><h3>로테이션별 득실 · ${esc(ctTA(m))}</h3>${scRotTable(pl, m)}</section>
     <section class="sec"><h3>로테이션별 득실 · ${esc((m && m.opponent) || "상대")}</h3>${ctOppRotTable(pl, m)}</section>`}`;
 }
@@ -4195,6 +4197,7 @@ document.addEventListener("click", async ev => {
   if (act.startsWith("ct")) return courtClick(b, act);
   if (act.startsWith("lv")) return liveClick(b, act);
   if (act.startsWith("rp")) return rpClick(b, act);
+  if (act.startsWith("pz")) return pzClick(b, act);
   if (act.startsWith("st")) return stClick(b, act);
   if (act.startsWith("ns")) return nsClick(b, act);
   if (act.startsWith("sc")) {
