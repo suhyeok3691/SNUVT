@@ -4823,7 +4823,7 @@ select cron.schedule('jp-len-2d', '30 20,9 * * *', 'select private.jp_sync_call(
 create or replace function private.jp_is_set(title text, len text) returns boolean language sql immutable set search_path = '' as $$
   with t as (select normalize(title, NFKC) n, private.jp_len_s(len) s)
   select coalesce(n ~* '第\s*[1-5一二三四五]\s*セット|[1-5一二三四五]\s*セット(目|[^0-9ァ-ヶ]|$)|\mset\s*[1-5]\M|[1-5]\s*(st|nd|rd|th)?\s*set\M|\m(first|second|third|fourth|fifth|final)\s*set\M|(ファイナル|最終|ラスト)セット'
-    and n !~ '得点集|プレー集|終盤|中盤|後半|前半|途中|短縮|のみ|一部だけ|ハイライト|ダイジェスト|ラリー|[0-9]から'
+    and n !~ '得点集|プレー集|セット(目)?\s*(終盤|中盤)|後半|前半|途中|短縮|のみ|一部だけ|ハイライト|ダイジェスト|ラリー|[0-9]から'
     and (n ~ 'セット\s*(-\s*[1-9]|[1-9](\s|$))' or s >= 300
       or (s >= 180 and n ~* '第?\s*[5五]\s*セット|\mset\s*5\M|\m(fifth|final)\s*set\M|(ファイナル|最終|ラスト)セット')), false) from t
 $$;
