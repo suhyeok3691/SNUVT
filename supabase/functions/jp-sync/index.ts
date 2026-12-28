@@ -297,10 +297,12 @@ const SOFT = /公式練習|スパイク練習|サーブ練習|フリースパイ
 const secs = (len: string | null) => { if (!len) return null; const p = len.split(":").map(Number); return p.some(isNaN) ? null : p.reduce((a, x) => a * 60 + x, 0); };
 // 풀영상만: 10분 이하는 안 받음 (2026-12-27 사용자). 이미 있는 영상은 지우지 않고 DB 트리거 jp_videos_zhide 가 숨김(hid)
 const MIN_SEC = 600;
+// 세트별 영상은 10분 이하도 받음(2026-12-29 사용자). 한 세트가 다 든 것만 보이는 건 DB private.jp_is_set 이 정함
+const SET = /第[1-5一二三四五]セット|[1-5一二三四五]セット(目|[^0-9ァ-ヶ]|$)|set[1-5]|[1-5](st|nd|rd|th)?set|(first|second|third|fourth|fifth|final)set|(ファイナル|最終|ラスト)セット/i;
 function notMatch(title: string, len: string | null) {
   const t = norm(title);
   if (HARD.test(t) || (SOFT.test(t) && !/セット|フル|全試合|full/i.test(t))) return true;
-  const s = secs(len); return s !== null && s <= MIN_SEC;
+  const s = secs(len); return s !== null && s <= (SET.test(t) ? 60 : MIN_SEC);
 }
 // 「연습·탐방」은 학교 탐방(잠입·밀착)만 둠. 스파이크 연습 같은 짧은 연습 영상은 뺌
 // 자동으로 더한 채널(id 'a-…', 아래 roleOf 로 'auto')은 배구 말고 다른 영상도 올리므로 고교 대회로 읽히고 학교가 나오는 영상만

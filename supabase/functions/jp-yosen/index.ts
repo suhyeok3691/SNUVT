@@ -60,6 +60,7 @@ function yearOk(t: string, tourn: string, year: number) {
   const d = t.match(/(20[0-3]\d)\s*[.\/\-年]\s*(\d{1,2})/); if (d) return Number(d[1]) + (tourn === "haruko" && Number(d[2]) >= 6 ? 1 : 0) === year;
   const ys = [...t.matchAll(/20[0-3]\d/g)].map((x) => Number(x[0])); return !ys.length || ys.includes(year) || (tourn === "haruko" && ys.includes(year - 1));
 }
+const SET = /第[1-5一二三四五]セット|[1-5一二三四五]セット(目|[^0-9ァ-ヶ]|$)|set[1-5]|[1-5](st|nd|rd|th)?set|(first|second|third|fourth|fifth|final)set|(ファイナル|最終|ラスト)セット/i; // jp-sync 와 같음
 const secs = (len: string | null) => { if (!len) return null; const p = len.split(":").map(Number); return p.some(isNaN) ? null : p.reduce((a, x) => a * 60 + x, 0); };
 const RND: Record<string, string> = { F: "F", REP: "F", SF: "SF", "3rd": "3rd", QF: "QF" };
 const RJ: Record<string, string> = { F: "決勝", SF: "準決勝", "3rd": "3位決定戦", QF: "準々決勝" };
@@ -94,7 +95,7 @@ Deno.serve(async (req) => {
       q++;
       for (const v of await ytSearch(qq)) {
         if (ok.some((o) => o.id === v.id) || NOT.test(v.title)) continue;
-        const s = secs(v.len); if (s !== null && s <= 600) continue; // 풀영상만(10분 이하 뺌)
+        const s = secs(v.len); if (s !== null && s <= (SET.test(norm(v.title)) ? 60 : 600)) continue; // 풀영상만(10분 이하 뺌, 세트별 영상은 받음)
         const t = v.title.normalize("NFKC");
         if (!hitS(t, A, m.a_name) || !hitS(t, B, m.b_name)) continue;
         if (m.gender === "m" && /女子|women|girls/i.test(t) || m.gender === "w" && /男子|\bmen\b|boys/i.test(t)) continue;

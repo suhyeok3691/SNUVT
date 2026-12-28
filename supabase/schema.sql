@@ -4817,3 +4817,27 @@ update public.jp_videos v set hid = private.jp_video_hide(v.title, v.ch, v.len, 
 where v.hid is distinct from private.jp_video_hide(v.title, v.ch, v.len, v.tourn, v.source);
 -- 길이를 모르는 영상 채우기(jp-sync mode 'len', 유튜브 공식 API): 함수 비밀값 YT_KEY 가 있을 때만 일함. 05:30 · 18:30
 select cron.schedule('jp-len-2d', '30 20,9 * * *', 'select private.jp_sync_call(''len'')');
+
+-- 2026-12-29 사용자: 세트별 영상은 10분 이하라도 다시 보이게. 한 세트가 다 든 것만 = 제목에 몇 세트인지 있고 5분 이상(5세트 · 마지막 세트는 3분 이상).
+-- 「2セット-2」처럼 한 세트를 번호로 나눠 올린 조각은 길이를 안 봄. 득점 모음 · 후반만 · 도중부터 · 줄인 영상은 그대로 숨김
+create or replace function private.jp_is_set(title text, len text) returns boolean language sql immutable set search_path = '' as $$
+  with t as (select normalize(title, NFKC) n, private.jp_len_s(len) s)
+  select coalesce(n ~* '第\s*[1-5一二三四五]\s*セット|[1-5一二三四五]\s*セット(目|[^0-9ァ-ヶ]|$)|\mset\s*[1-5]\M|[1-5]\s*(st|nd|rd|th)?\s*set\M|\m(first|second|third|fourth|fifth|final)\s*set\M|(ファイナル|最終|ラスト)セット'
+    and n !~ '得点集|プレー集|終盤|中盤|後半|前半|途中|短縮|のみ|一部だけ|ハイライト|ダイジェスト|ラリー|[0-9]から'
+    and (n ~ 'セット\s*(-\s*[1-9]|[1-9](\s|$))' or s >= 300
+      or (s >= 180 and n ~* '第?\s*[5五]\s*セット|\mset\s*5\M|\m(fifth|final)\s*set\M|(ファイナル|最終|ラスト)セット')), false) from t
+$$;
+revoke all on function private.jp_is_set(text, text) from public, anon, authenticated;
+create or replace function private.jp_video_hide(title text, ch text, len text, tourn text, source text) returns text language sql immutable set search_path = '' as $$
+  with t as (select coalesce(tourn, '') = 'practice' or coalesce(source, '') = 'bq-visit' as visit, title ~* 'バレー|volley|春高|春の高校|第\s*[1-5１-５一二三四五]\s*セット' as vb, title ~* 'セット|ノーカット|フル|full' as full_m)
+  select case
+    when not visit and private.jp_len_s(len) <= 600 and not private.jp_is_set(title, len) then 'short'
+    when not vb and title ~* '野球|甲子園|シートノック|バスケ|basketball|ウ[ィイ]ンターカップ|サッカー|soccer|テニス|tennis|卓球|ラグビー|駅伝|ハンドボール|handball|陸上|ソフトボール|ソフト部|剣道|柔道|弓道|相撲|ボクシング|レスリング|フェンシング|体操|水泳|競泳|バドミントン|badminton|ドッジ|ウエイトリフティング|(^|[^0-9A-Za-z])[1-4]Q([^0-9A-Za-z]|$)' then 'sport'
+    when not vb and title ~ '学校紹介|高校紹介|学科紹介|学校説明|説明会|説明動画|学校案内|オープンスクール|文化祭|学園祭|体育祭|運動会|高校受験|公立高校入試|偏差値|進路指導|ラジオ|ダンス|チアリ|チアダンス|マーチング|吹奏|和太鼓|バトン部|定期演奏会|演劇' then 'school'
+    when not visit and source = 'search' and (coalesce(ch, '') ~* 'デイリーニュースジャパン|Dazn News JPA|Japan Sports Arena|Tokyo Stories|日本音楽スター倶楽部|Ap ki Dua|^latest news|Japan Express News|Japan News 24'
+      or (not full_m and title ~ '何が起き|衝撃|まさかの(展開|結末|大波乱|大逆転|試練)')) then 'fake'
+    when not visit and not full_m and title ~ '^練習 |(アタック|直前|試合前|前日|対人|スパイク|サーブ|合同)練習' then 'warm'
+  end from t
+$$;
+update public.jp_videos v set hid = private.jp_video_hide(v.title, v.ch, v.len, v.tourn, v.source)
+where v.hid is distinct from private.jp_video_hide(v.title, v.ch, v.len, v.tourn, v.source);
