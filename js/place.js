@@ -251,7 +251,7 @@ function pzAttacks(m, side, ev) {
 }
 
 /* ---- 5. 화면 ---- */
-const PZ_NAME = { O1: "OH1", O2: "OH2", M1: "MB1", M2: "MB2" }, PZ_SET = [1, 6, 5, 4, 3, 2]; // 계산 순서(R1~R6)마다 세터 자리
+const PZ_NAME = { O1: "OH1", O2: "OH2", M1: "MB1", M2: "MB2", RB: "S" }, PZ_SET = [1, 6, 5, 4, 3, 2]; // 계산 순서(R1~R6)마다 세터 자리
 const PZ_LOW = 20; // 이보다 적으면 "기록 부족"
 const pzSt = id => { const S = sc(); S.pz = S.pz || {}; return S.pz[id] || (S.pz[id] = { r: 0, who: "", atk: "OH", n: 2 }); };
 // 우리 코트 (네트가 위). 파랑 = 닿는 공 · 빨강 = 못 닿는 공 · 회색 = 블로킹에 걸리는 공
@@ -264,31 +264,40 @@ function pzCourt(srv, balls, q) {
     sh = `<polygon class="pz-sh" points="${pzShadowPts(b).map(p => at(p[0], p[1]).map(f).join()).join(" ")}"/><line class="pz-bl" x1="${f((9 - b.lo) * 100 / 3)}" y1="${f(y)}" x2="${f((9 - b.hi) * 100 / 3)}" y2="${f(y)}"/>`;
     ppl = `<text class="pz-bt" x="${f((9 - (b.lo + b.hi) / 2) * 100 / 3)}" y="${f(y + 19)}">${b.who.map(w => w[0]).sort((c, d) => (c === "MB") - (d === "MB")).join(" · ")}</text>`; }
   if (q) ppl += Object.entries(q.pos).map(([p, [x, y]]) => man(PZ_NAME[p] || p, ...at(x, y), !srv || q.rec.includes(p))).join("");
-  return `<svg class="lv-c pz-c" viewBox="-16 -8 332 326" role="img" aria-label="${srv ? "서브캐치" : "수비"} 배치"><rect x="1" y="1" width="298" height="298" class="lv-c-bd"/>${sh}<line x1="0" y1="100" x2="300" y2="100" class="lv-c-al"/><line x1="0" y1="1" x2="300" y2="1" class="lv-c-net"/>${balls.map(dot).join("")}${ppl}</svg>`;
+  return `<svg class="lv-c pz-c" viewBox="-16 -8 332 326" role="img" aria-label="${srv ? "서브캐치" : "수비"} 배치"><rect x="1" y="1" width="298" height="298" class="lv-c-bd"/>${sh}<line x1="100" y1="0" x2="100" y2="300" class="lv-c-g"/><line x1="200" y1="0" x2="200" y2="300" class="lv-c-g"/><line x1="0" y1="200" x2="300" y2="200" class="lv-c-g"/><line x1="0" y1="100" x2="300" y2="100" class="lv-c-al"/><line x1="0" y1="1" x2="300" y2="1" class="lv-c-net"/>${balls.map((b, i) => [q && !q.hit[i] && !(q.shut && q.shut[i]), dot(b, i)]).sort((a, b) => a[0] - b[0]).map(x => x[1]).join("")}${ppl}</svg>`;
 }
-function pzOne(srv, balls, a) {
+const pzLeg = srv => `<p class="small muted lv-leg"><span><i class="lv-dot-k gL"></i>닿는 공</span><span><i class="lv-dot-k gR"></i>못 닿는 공</span>${srv ? "" : `<span><i class="lv-dot-k gE"></i>블로킹</span>`}</p>`;
+// 한 칸: 제목 + 닿는 공 / 전체(블로킹에 걸린 공도 막은 것으로 셈 — 1명 · 2명을 바로 견주게) + 코트
+function pzOne(srv, balls, a, title = "", low = false) {
   if (!balls.length) return emptyLine(srv ? "서브 기록 없음" : "공격 기록 없음");
-  const q = pzAsk(srv ? "srv" : "def", { balls, ...a }), key = (c, t, n) => `<span><i class="lv-dot-k ${c}"></i>${t} ${n}</span>`;
-  const leg = q === undefined ? "계산 중" : !q ? "배치 없음" : key("gL", "닿는 공", q.n) + key("gR", "못 닿는 공", q.total - q.n - (q.shutN || 0)) + (srv ? "" : key("gE", "블로킹", q.shutN));
-  return `<div class="lv-cwrap pz-w">${pzCourt(srv, balls, q)}</div><p class="small muted lv-leg">${leg}</p>`;
+  const q = pzAsk(srv ? "srv" : "def", { balls, ...a }), num = q === undefined ? "계산 중" : !q ? "배치 없음" : `${title ? "" : "닿는 공 "}<b>${q.n + (q.shutN || 0)}</b> / ${q.total}${q.shutN && !title ? ` <small>블로킹 ${q.shutN}</small>` : ""}`;
+  return `<span class="pz-t">${title ? `<span class="pz-n">${title}</span>` : ""}${low ? ctCoverChip("low") : ""}<span class="pz-v">${num}</span></span><span class="lv-cwrap pz-w">${pzCourt(srv, balls, q)}</span>`;
 }
+const pzSel = (I, st) => { const who = I.who.some(w => w[0] === st.who) ? st.who : ""; return { who, all: who ? I.balls.filter(b => b.k === who) : I.balls }; };
+// 리포트에 늘어놓는 칸: 서브캐치 = 세터 자리 6개, 수비 = 공격 자리 × 블로킹 수
+const pzGridOf = (I, all) => I.srv ? PZ_SET.map((z, r) => ({ t: `세터 ${z}번`, s: `세터 ${z}번`, balls: all, a: { r } }))
+  : PZ_ATK.flatMap(([c, l]) => { const b = all.filter(x => x.c === c); return b.length ? (c === "MB" ? [1] : [1, 2]).map(n => ({ t: `${l} · 블로킹 ${n}`, low: b.length < PZ_LOW, s: `${l} ${n}명`, balls: b, a: { atk: c, n } })) : []; });
 function pzInner(id) {
   const I = PZ_IN[id], st = pzSt(id), srv = I.srv, chip = (act, v, cur, l) => `<button type="button" class="chip sc-chip ${String(v) === String(cur) ? "on" : ""}" data-act="${act}" data-id="${esc(id)}" data-v="${esc(v)}">${l}</button>`;
-  const who = I.who.some(w => w[0] === st.who) ? st.who : "", all = who ? I.balls.filter(b => b.k === who) : I.balls;
+  const { who, all } = pzSel(I, st);
   const lowOf = l => l.length && l.length < PZ_LOW ? ctCoverChip("low") : "";
-  const whoRow = I.who.length > 1 ? `<div class="sc-row">${chip("pzwho", "", who, "전체")}${I.who.map(([k, l]) => chip("pzwho", k, who, esc(l))).join("")}</div>` : "";
+  const whoRow = I.who.length > 1 ? `<div class="sc-row">${chip("pzwho", "", who, "전체")}${I.who.map(([k, l]) => chip("pzwho", k, who, `${esc(l)} <small>${I.balls.filter(b => b.k === k).length}</small>`)).join("")}</div>` : "";
   const outN = srv ? "" : Object.entries(I.out).map(([k, n]) => `${k ? CT_ATN[k] : "기타"} ${n}`).join(" · "), outP = outN ? `<p class="small muted">제외: ${esc(outN)}</p>` : "";
   const of = c => all.filter(b => b.c === c);
-  const head = `<h4>${I.name ? esc(I.name) + " " : ""}${srv ? "서브" : "공격"} <span class="small muted">${all.length}개</span> ${I.low || (srv ? lowOf(all) : I.grid ? PZ_ATK.map(([c]) => lowOf(of(c))).find(Boolean) || "" : "")}</h4>`;
-  if (I.grid) {
-    const cell = (t, h) => `<div class="pz-cell"><h5>${t}</h5>${h}</div>`;
-    return `${head}${whoRow}<div class="pz-grid ${srv ? "n6" : "n5"}">${srv ? PZ_SET.map((z, r) => cell(`세터 ${z}번 자리`, pzOne(true, all, { r }))).join("")
-      : PZ_ATK.flatMap(([c, l]) => { const b = of(c); return b.length ? (c === "MB" ? [1] : [1, 2]).map(n => cell(`${l} ${b.length}개 · 블로킹 ${n}명`, pzOne(false, b, { atk: c, n }))) : []; }).join("") || emptyLine("공격 기록 없음")}</div>${outP}`;
-  }
-  if (srv) return `${head}${whoRow}<div class="sc-row"><span class="sc-k">세터 자리</span>${PZ_SET.map((z, r) => chip("pzrot", r, st.r, z + "번")).join("")}</div>${pzOne(true, all, { r: st.r })}`;
-  const n = st.atk === "MB" ? 1 : st.n, b = of(st.atk);
-  return `${head}${whoRow}<div class="sc-row">${PZ_ATK.map(([c, l]) => chip("pzatk", c, st.atk, `${l} <small>${of(c).length}</small>`)).join("")}${lowOf(b)}</div>
-    <div class="sc-row"><span class="sc-k">블로킹</span>${(st.atk === "MB" ? [1] : [1, 2]).map(k => chip("pzblk", k, n, k + "명")).join("")}</div>${pzOne(false, b, { atk: st.atk, n })}${outP}`;
+  const head = `<h4>${I.name ? esc(I.name) + " " : ""}${srv ? "서브" : "공격"} <span class="small muted">${all.length}개</span> ${I.low || (srv ? lowOf(all) : "")}</h4>`;
+  if (I.grid) return `${head}${whoRow}${pzLeg(srv)}<div class="pz-grid ${srv ? "n6" : "n5"}">${pzGridOf(I, all).map((c, i) => `<button type="button" class="pz-cell" data-act="pzbig" data-id="${esc(id)}" data-v="${i}" aria-label="${c.t} 크게 보기">${pzOne(srv, c.balls, c.a, c.t, c.low)}</button>`).join("")}</div>${outP}`;
+  if (srv) return `${head}${whoRow}<div class="sc-row"><span class="sc-k">세터 자리</span>${PZ_SET.map((z, r) => chip("pzrot", r, st.r, z + "번")).join("")}</div>${pzOne(true, all, { r: st.r })}${pzLeg(true)}`;
+  // 고른 공격 자리에 기록이 없으면(예: 미들 한 명만 고름) 기록이 가장 많은 자리로
+  const atk = of(st.atk).length ? st.atk : PZ_ATK.map(x => x[0]).sort((c, d) => of(d).length - of(c).length)[0], n = atk === "MB" ? 1 : st.n, b = of(atk);
+  return `${head}${whoRow}<div class="sc-row">${PZ_ATK.filter(([c]) => of(c).length).map(([c, l]) => chip("pzatk", c, atk, `${l} <small>${of(c).length}</small>`)).join("")}${lowOf(b)}</div>
+    <div class="sc-row"><span class="sc-k">블로킹</span>${(atk === "MB" ? [1] : [1, 2]).map(k => chip("pzblk", k, n, k + "명")).join("")}</div>${pzOne(false, b, { atk, n })}${pzLeg(false)}${outP}`;
+}
+// 리포트 칸을 누르면 크게 (창 안 칩으로 옆 칸)
+function pzBig(id, i) {
+  const I = PZ_IN[id], el = document.getElementById("sheet"), cs = pzGridOf(I, pzSel(I, pzSt(id)).all), c = cs[i], who = I.who.find(w => w[0] === pzSt(id).who); if (!c) return;
+  el.querySelector(".sheet-body").innerHTML = `<div class="row between"><h3>${I.srv ? "서브캐치" : "수비"} 배치${who ? ` · ${esc(who[1])}` : ""}</h3><button class="btn link" type="button" data-act="sheetclose">닫기</button></div>
+    <div class="pz pz-big"><div class="sc-row">${cs.map((x, k) => `<button type="button" class="chip sc-chip ${k === i ? "on" : ""}" data-act="pzbig" data-id="${esc(id)}" data-v="${k}">${x.s}</button>`).join("")}</div>${pzOne(I.srv, c.balls, c.a, "", c.low)}${pzLeg(I.srv)}</div>`;
+  el.hidden = false; document.body.classList.add("noscroll");
 }
 const pzBox = (id, I) => { PZ_IN[id] = I; return `<div class="ct-spot-team pz ${I.grid ? "pz-all" : ""}" data-pz="${esc(id)}">${pzInner(id)}</div>`; };
 const pzWho = (l, nm) => { const n = new Map(); l.forEach(b => n.set(b.k, (n.get(b.k) || 0) + 1)); return [...n.keys()].sort((a, b) => n.get(b) - n.get(a)).map(k => [k, nm(k)]); };
@@ -306,6 +315,7 @@ function pzReport(r, NE, srv) {
   return balls.length ? pzBox(`${r.id}:${srv ? "s" : "a"}`, { srv, grid: true, name: "", low: "", balls, out, who: pzWho(balls, k => "#" + k) }) : emptyLine(srv ? "낙구 위치 서브 기록 없음" : "낙구 위치 공격 기록 없음");
 }
 function pzClick(b, act) {
+  if (act === "pzbig") return PZ_IN[b.dataset.id] && pzBig(b.dataset.id, Number(b.dataset.v));
   const id = b.dataset.id, st = pzSt(id), v = b.dataset.v, el = b.closest("[data-pz]"); if (!el || !PZ_IN[id]) return;
   if (act === "pzwho") st.who = v; else if (act === "pzrot") st.r = Number(v); else if (act === "pzatk") st.atk = v; else if (act === "pzblk") st.n = Number(v);
   el.innerHTML = pzInner(id);

@@ -90,6 +90,7 @@ const SUITES = {
     await p.click(S + ' [data-act="pzwho"]:nth-of-type(2)'); await ready(); assert.match(await a.text(S), /서브 8개 기록 부족/, "서버 한 명");
     t = await a.text(D); assert.match(t, /레프트 12/); assert.match(t, /라이트 9/); assert.match(t, /속공 7/); assert.match(t, /제외:.*파이프 3/); assert.match(t, /백어택 2/); assert.match(t, /앞차 1/);
     await p.click(D + ' [data-act="pzatk"][data-v="MB"]'); await ready(); assert.strictEqual((await p.$$(D + ' [data-act="pzblk"]')).length, 1, "속공은 블로킹 1명");
+    await p.click(D + ' [data-act="pzatk"][data-v="OH"]'); await p.click(D + ' [data-act="pzwho"][data-v="13"]'); await ready(); assert.match(await a.text(D), /닿는 공 \d+ \/ 7/, "미들 한 명을 고르면 속공으로"); await p.click(D + ' [data-act="pzwho"][data-v=""]'); await ready();
     await p.click(D + ' [data-act="pzatk"][data-v="OP"]'); await ready(); await p.click(D + ' [data-act="pzblk"][data-v="1"]'); await ready(); assert.ok((await p.$$eval(D + " .pz-p text", e => e.map(x => x.textContent))).includes("MB"), "블로킹 1명이면 미들도 수비");
     const wide = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); assert.ok(wide <= 0, "가로로 안 넘침 " + wide);
     if (SHOT) for (const [n, q] of [["s", S], ["d", D]]) await p.locator(`section:has(> .ct-spots > ${q})`).last().screenshot({ path: `${SHOT}/place-${tag}-${n}.png` });
@@ -100,6 +101,7 @@ const SUITES = {
     await p.evaluate(() => { const S = sc(); S.rp = { list: [{ id: "r1", opponent: "B대", title: "B대 분석", kinds: ["match", "friendly"], excl: [], body: {} }], open: "r1", saving: {}, timers: {} }; S.ltab = "report"; state.scoutId = null; state.dirty = false; render(); });
     await p.waitForSelector('[data-pz="r1:s"]'); await ready(20000);
     assert.strictEqual((await p.$$('[data-pz="r1:s"] .pz-cell')).length, 6); assert.strictEqual((await p.$$('[data-pz="r1:a"] .pz-cell')).length, 5); assert.match(await a.text('[data-pz="r1:a"]'), /파이프 3/);
+    await p.click('[data-pz="r1:a"] [data-act="pzbig"][data-v="2"]'); await p.waitForTimeout(300); assert.match(await a.text("#sheet .pz-big"), /닿는 공 \d+ \/ 9/, "칸 누르면 크게"); await p.click('#sheet [data-act="pzbig"][data-v="4"]'); assert.match(await a.text("#sheet .pz-big"), /\/ 7/, "창 안에서 옆 칸"); await p.click('#sheet [data-act="sheetclose"]'); await p.waitForTimeout(400);
     await p.click('[data-pz="r1:s"] [data-act="pzwho"]:nth-of-type(2)'); await ready(20000); assert.match(await a.text('[data-pz="r1:s"]'), /서브 8개/);
     if (SHOT) { await p.locator('[data-pz="r1:s"]').screenshot({ path: `${SHOT}/place-${tag}-rs.png` }); await p.locator('[data-pz="r1:a"]').screenshot({ path: `${SHOT}/place-${tag}-ra.png` }); }
     clean(a); await a.ctx.close();
