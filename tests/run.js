@@ -1098,6 +1098,25 @@ const SUITES = {
       await a.ctx.close();
     }
   },
+  // 일본 고교 영상 구분: 학교 화면은 왼쪽 칸에 해 · 대회와 라운드는 줄마다 안 되풀이 · 라운드 묶음 사이가 칸 사이보다 넓음 (2026-12-30)
+  async jpgroup(b) {
+    for (const w of [390, 1280]) {
+      const a = await openApp(b, "coach", { width: w, height: 900 }), p = a.page;
+      await a.go("jp"); await p.waitForTimeout(400);
+      await p.evaluate(() => { const J = jp(), v = (id, year, rnd, title, len) => ({ id, source: "search", title, year, tourn: "haruko", gender: "m", rnd, schools: ["seifu", "omi"], ch: "t" + id, len, noembed: false });
+        J.videos = [v("g1", 2025, "SF", "清風 vs 近江 準決勝", "1:00:00"), v("g2", 2025, "SF", "春高2025 清風 vs 近江", "1:10:00"), v("g3", 2024, "SF", "春高2024 清風 vs 近江", "1:00:00"), v("g4", null, "SF", "清風 vs 近江", "1:00:00"), v("g5", 2023, "QF", "清風 vs 近江 準々決勝", "1:00:00")];
+        J.school = "seifu"; J.stourn = "haruko"; J.syear = null; state.dirty = false; render(); });
+      await p.waitForTimeout(200);
+      assert.deepStrictEqual(await p.$$eval(".jp-yr", l => l.map(x => x.textContent)), ["2025", "2024", "2023"], "왼쪽 칸에 해");
+      const rows = await p.$$eval(".jp-grp .jp-vt .small", l => l.map(x => x.textContent.trim()));
+      assert.strictEqual(rows[0], "채널 2곳"); assert.ok(rows.every(t => !/하루코|결승|^ ·/.test(t)), "대회 · 라운드 되풀이 없음: " + rows);
+      const g = await p.evaluate(() => { const r = e => e.getBoundingClientRect(), G = [...document.querySelectorAll(".jp-grp")], l = [...G[0].querySelectorAll(".jp-v")]; return { grp: r(G[1]).top - r(G[0]).bottom, row: r(l[1]).top - r(l[0]).bottom, x: [...new Set(l.map(e => Math.round(r(e.querySelector(".jp-vt")).left)))].length, chip: Math.round(r(l[0].querySelector(".jp-parts .chip")).left - r(l[0].querySelector(".jp-vt")).left) }; });
+      assert.ok(g.grp >= g.row * 2, `묶음 사이 ${g.grp} > 칸 사이 ${g.row}`); assert.strictEqual(g.x, 1, "제목 왼쪽 줄 맞음"); assert.strictEqual(g.chip, 0, "칩도 제목과 같은 줄");
+      await p.evaluate(() => { const J = jp(); J.school = null; J.tab = "tourn"; J.tourn = "haruko"; J.g = "m"; J.year = 2025; J.stage = "nat"; state.dirty = false; render(); }); await p.waitForTimeout(150);
+      assert.match(await a.text(".jp-grp .jp-vt"), /하루코 2025 · 준결승/, "대회 탭 줄은 그대로");
+      await a.ctx.close();
+    }
+  },
   // 일본 고교 모으는 채널: 꺼진 채널(off_at = 살아 있는 영상 0개 · 없어진 채널)은 목록 · 개수에서 빠짐 (2026-12-18)
   async jpsrcoff(b) {
     const a = await openApp(b, "coach"), p = a.page;

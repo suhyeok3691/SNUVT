@@ -2978,6 +2978,13 @@ html[data-view="sched"][data-ui="soft"] main .sec > ul.watch > li > .btn.link.da
 :root[data-ui="soft"] :is(.cal-head, .wnav) > :last-child { grid-column: 3; }
 :root[data-ui="soft"] :is(.cal-head, .wnav) > .nav-now { grid-column: 2; justify-self: end; min-width: 0; }
 @media (max-width: 389px) { :root[data-ui="soft"] .cal-head h3, :root[data-ui="soft"] .wnav .wcur b { font-size: 17px; } :root[data-ui="soft"] :is(.cal-head, .wnav) > .nav-now.btn.link.small { padding-inline: 10px; } }
+/* 일본 고교 영상 구분(2026-12-30): 라운드 묶음 사이는 넓게 · 경기 칸 테두리 진하게 · 학교 화면은 왼쪽 칸에 해 */
+.jp-grp + .jp-grp { margin-top: 24px; }
+.jp-list { gap: 10px; }
+.jp-v:not(.open) { border-color: color-mix(in srgb, var(--ink) 20%, transparent); }
+.jp-list:has(.jp-yr) .jp-ic { width: 48px; } /* 해 모르는 영상(아이콘)도 같은 폭 → 제목 줄 맞춤 */
+.jp-yr { font-family: var(--f-data); font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.jp-list:has(.jp-yr) :is(.jp-parts, .jp-ytb) { margin-left: 16px; }
 </style>
 </head>
 <body>
@@ -3011,6 +3018,6 @@ html[data-view="sched"][data-ui="soft"] main .sec > ul.watch > li > .btn.link.da
 <script src="js/money.js?v=11"></script>
 <script src="js/notion.js?v=4"></script>
 <script src="js/jpmap.js?v=2"></script>
-<script src="js/app.js?v=624"></script>
+<script src="js/app.js?v=625"></script>
 </body>
 </html>

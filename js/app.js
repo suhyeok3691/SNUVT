@@ -1018,7 +1018,9 @@ function jpVidPref(v) {
   return (v._pf = k && JP_PREF[k] ? k : null);
 }
 const jpIsYosen = v => String(v.rnd || "").split(":").includes("yosen") && v.tourn !== "kokutai";
-const jpMeta = v => [v.tourn && JP_TOURN[v.tourn] ? JP_TOURN[v.tourn] + (v.year ? " " + v.year : "") : (v.year || ""), jpRnd(v.rnd, v.tourn, jpIsYosen(v) ? jpVidPref(v) : null), v.schools && jpG(v) === "w" ? "여자" : "", v.ch || (jp().sources.find(s => s.id === v.source) || {}).label || ""].filter(Boolean).join(" · ");
+// o(학교 화면): yr = 해는 왼쪽 칸에(jpIcon) · grp = 대회 · 라운드는 위 탭과 묶음 제목에 있으니 줄마다 되풀이하지 않음 (2026-12-30)
+const jpInHead = (v, o) => !!o.grp && jpRndKey(v) !== "yosen";
+const jpMeta = (v, o = {}) => [o.grp ? "" : v.tourn && JP_TOURN[v.tourn] ? JP_TOURN[v.tourn] + (v.year && !o.yr ? " " + v.year : "") : (!o.yr && v.year || ""), jpInHead(v, o) ? "" : jpRnd(v.rnd, v.tourn, jpIsYosen(v) ? jpVidPref(v) : null), v.schools && jpG(v) === "w" ? "여자" : "", v.ch || (jp().sources.find(s => s.id === v.source) || {}).label || ""].filter(Boolean).join(" · ");
 // 같은 경기(같은 채널 · 같은 제목)가 세트·전후편으로 나뉜 영상은 하나로 묶음
 const JP_PART = [/[\(（]?\s*第?\s*[0-9一二三四五]+(?:\s*[・,，.･•~～\-－と&]\s*[0-9一二三四五]+)*\s*セット(?:目)?(?:のみ|まで)?\s*[\)）]?/g, /(?:最終|ファイナル|ゴールデン)セット/g, /【?\s*(?:前編|中編|後編)\s*】?/g, /(?:その|Part\.?|part\.?|PART)\s*[0-9]+/g, /途中から~?|【?ノーカット版?】?|フル(?:バージョン)?/g];
 function jpPartOf(title) {
@@ -1043,12 +1045,13 @@ const jpYt = id => `https://www.youtube.com/watch?v=${esc(id)}`;
 const jpPlay = (v, cls, inner, extra = "") => v.noembed ? `<a class="${cls}" href="${jpYt(v.id)}" target="_blank" rel="noopener noreferrer">${inner}</a>` : `<button type="button" class="${cls}" data-act="jpplay" data-id="${esc(v.id)}"${extra}>${inner}</button>`;
 const jpYtMark = v => v.noembed ? ` <span class="jp-ytm">유튜브 ↗</span>` : "";
 const jpFrame = cur => !cur ? "" : cur.noembed ? `<a class="btn small jp-ytb" href="${jpYt(cur.id)}" target="_blank" rel="noopener noreferrer">유튜브에서 보기 ↗</a>` : `<div class="vid-frame"><iframe src="https://www.youtube-nocookie.com/embed/${esc(cur.id)}?playsinline=1&rel=0&autoplay=1" title="${esc(cur.title)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div><a class="btn link small" href="${jpYt(cur.id)}" target="_blank" rel="noopener noreferrer">유튜브에서 열기 ↗</a>`;
-function jpRow(g, head) {
+const jpIcon = (v, o) => o.yr && v.year ? `<span class="jp-ic jp-yr">${v.year}</span>` : `<span class="jp-ic">${svg("video")}</span>`;
+function jpRow(g, head, o = {}) {
   const J = jp(), v0 = g[0], cur = g.find(v => v.id === J.open && !v.noembed), multi = g.length > 1;
   const title = multi ? jpPartOf(v0.title).show : v0.title;
   const frame = jpFrame(cur);
   const parts = multi ? `<div class="jp-parts">${g.map((v, i) => jpPlay(v, `chip sc-chip ${J.open === v.id ? "on" : ""}`, esc(v.part.label || `영상 ${i + 1}`) + (v.noembed ? " ↗" : ""))).join("")}</div>` : "";
-  const inner = `<span class="jp-ic">${svg("video")}</span><span class="jp-vt"><b>${esc(head || jpKo(title))}</b><span class="small muted">${esc(jpMeta(v0))}${multi ? ` · 영상 ${g.length}개` : v0.len ? " · " + esc(v0.len) : ""}${jpYtMark(v0)}</span></span>`;
+  const inner = `${jpIcon(v0, o)}<span class="jp-vt"><b>${esc(head || jpKo(title))}</b><span class="small muted">${esc([jpMeta(v0, o), multi ? `영상 ${g.length}개` : v0.len].filter(Boolean).join(" · "))}${jpYtMark(v0)}</span></span>`;
   return `<li class="jp-v ${cur ? "open" : ""}">${multi && v0.noembed ? `<div class="jp-vh">${inner}</div>` : jpPlay(cur || v0, "jp-vh", inner)}${parts}${frame}</li>`;
 }
 // 같은 경기(같은 대회·연도·라운드·남녀·두 학교)를 여러 채널이 올렸으면 한 칸에 모아 골라 보게 함
@@ -1083,13 +1086,13 @@ function jpHead(v0, names) {
   const pre = [pf ? JP_PREF[pf][0] : "", rl].filter(Boolean).join(" ");
   return pre ? `${pre} · ${vs}` : vs;
 }
-function jpMatchRow(m) {
-  if (m.length === 1) return jpRow(m[0], jpMatchKey(m[0][0]) ? jpHead(m[0][0], jpVsName(m[0][0])) : "");
+function jpMatchRow(m, o = {}) {
+  if (m.length === 1) return jpRow(m[0], jpMatchKey(m[0][0]) ? jpHead(m[0][0], jpVsName(m[0][0])) : "", o);
   const J = jp(), all = m.flat(), v0 = all[0], cur = all.find(v => v.id === J.open), curG = cur ? m.find(g => g.includes(cur)) : null;
   const names = jpVsName(v0);
   // 라운드가 적힌 영상(「決勝」)을 대표로
   const vr = all.find(v => String(v.rnd || "").split(":").some(x => x && x !== "yosen")) || v0;
-  const meta = jpMeta({ ...vr, source: null, ch: null });
+  const meta = jpMeta({ ...vr, source: null, ch: null }, o);
   const play = cur && !cur.noembed ? cur : null;
   const frame = play ? jpFrame(play) : "";
   // 채널 칩: 막힌 영상 하나짜리는 바로 유튜브로, 나뉜 채널은 누르면 세트 칩이 나옴(J.open 을 그 채널 첫 영상으로)
@@ -1097,10 +1100,10 @@ function jpMatchRow(m) {
     return g.length === 1 ? jpPlay(t, `chip sc-chip ${on}`, lab + (t.noembed ? " ↗" : ""), ' data-keep="1"') : `<button type="button" class="chip sc-chip ${on}" data-act="jpplay" data-id="${esc(t.id)}" data-keep="1">${lab}</button>`; }).join("")}</div>`;
   const parts = curG && curG.length > 1 ? `<div class="jp-parts">${curG.map((v, i) => jpPlay(v, `chip sc-chip ${J.open === v.id ? "on" : ""}`, esc(v.part.label || `영상 ${i + 1}`) + (v.noembed ? " ↗" : ""))).join("")}</div>` : "";
   const first = m.map(g => g[0]).find(v => !v.noembed);
-  const inner = `<span class="jp-ic">${svg("video")}</span><span class="jp-vt"><b>${esc(jpHead(vr, names))}</b><span class="small muted">${esc(meta)} · 채널 ${m.length}곳</span></span>`;
+  const inner = `${jpIcon(vr, o)}<span class="jp-vt"><b>${esc(jpHead(vr, names))}</b><span class="small muted">${esc([meta, `채널 ${m.length}곳`].filter(Boolean).join(" · "))}</span></span>`;
   return `<li class="jp-v jp-m ${play ? "open" : ""}">${first || cur ? `<button type="button" class="jp-vh" data-act="jpplay" data-id="${esc((cur || first).id)}">${inner}</button>` : `<div class="jp-vh">${inner}</div>`}${vers}${parts}${frame}</li>`;
 }
-const jpList = l => l.length ? `<ul class="jp-list">${jpMatches(l).map(jpMatchRow).join("")}</ul>` : emptyLine("영상 없음");
+const jpList = (l, o) => l.length ? `<ul class="jp-list">${jpMatches(l).map(m => jpMatchRow(m, o)).join("")}</ul>` : emptyLine("영상 없음");
 // 대회 성적: 위키백과(일본어) 역대 결과표로 만든 jp_results (영상 제목으로 짐작하지 않음)
 const JP_PLACE = { 1: "우승", 2: "준우승", 3: "4강" };
 const JP_RECENT = 2019; // 학교 페이지: 이 해부터는 연도별로, 그 전은 '그 외'
@@ -1351,7 +1354,7 @@ function viewJp() {
       const src = c.stage === "nat" ? c.nat : l;
       const groups = isB ? JP_BLOCK_KIND.map(([lab]) => [lab, src.filter(v => jpBlockKind(v) === lab).sort((a2, b2) => (RK[jpRndKey(a2)] ?? 99) - (RK[jpRndKey(b2)] ?? 99))]).filter(([, x]) => x.length) : jpRoundSections(src, ["haruko", "ih", "kokutai"].includes(J.tourn), J.tourn);
       const brk = c.hasDraw && (c.stage === "nat" || (!c.split && J.tourn === "kokutai")) ? jpBracket(J.tourn, yr, J.g) : "";
-      main = brk + (groups.length ? groups.map(([lab, x]) => `<section class="sec"><h3>${lab} <span class="small muted">${jpCount(x)}</span></h3>${jpList(x)}</section>`).join("") : brk ? "" : emptyLine("영상 없음"));
+      main = brk + (groups.length ? groups.map(([lab, x]) => `<section class="sec jp-grp"><h3>${lab} <span class="small muted">${jpCount(x)}</span></h3>${jpList(x)}</section>`).join("") : brk ? "" : emptyLine("영상 없음"));
     }
     const stageSeg = c.seg ? `<div class="seg fill jp-stage" role="tablist">${[["nat", "전국 대회", c.nat], ["yosen", "현 예선", c.yosen]].map(([k, lab, x]) => `<button type="button" class="seg-tab ${c.stage === k ? "on solid" : ""}" role="tab" aria-selected="${c.stage === k}" data-act="jpstage" data-v="${k}">${lab} <span class="jp-sn">${x.length ? jpCount(x) : ""}</span></button>`).join("")}</div>` : "";
     const inPref = c.stage === "yosen" && J.ypref;
@@ -1398,7 +1401,7 @@ function jpSchoolPage(s) {
     ${visit.length ? `<section class="sec"><h3>학교 탐방 <span class="small muted">${visit.length}</span></h3>${jpList(visit)}</section>` : ""}
     ${groups.length ? `<div class="sc-row jp-regs">${groups.map(([k, x]) => `<button type="button" class="chip sc-chip ${k === sel ? "on" : ""}" data-act="jpstourn" data-v="${k || ""}">${k === "old" ? `그 외 (${JP_RECENT - 1}년 이전)` : k ? JP_TOURN[k] : "기타"} <span class="small">${jpCount(x)}</span></button>`).join("")}</div>
       ${years.length > 1 ? `<div class="sc-row jp-years">${[[null, "전체"], ...years.map(y => [y, y + "년"])].map(([y, l2]) => `<button type="button" class="chip sc-chip ${y === yr ? "on" : ""}" data-act="jpsyear" data-v="${y || ""}">${l2}${y ? ` <span class="small">${jpCount(allL.filter(v => v.year === y))}</span>` : ""}</button>`).join("")}</div>` : ""}
-      ${secs.map(([lab, x]) => `<section class="sec">${lab ? `<h3>${lab} <span class="small muted">${jpCount(x)}</span></h3>` : ""}${jpList(x)}</section>`).join("")}` : ""}
+      ${secs.map(([lab, x]) => `<section class="sec jp-grp">${lab ? `<h3>${lab} <span class="small muted">${jpCount(x)}</span></h3>` : ""}${jpList(x, { yr: true, grp: !!lab })}</section>`).join("")}` : ""}
     ${!l.length ? emptyLine("모아 둔 영상 없음") : ""}
     ${jpSearchBox(`${q} バレー`, [["", "전체"], ["春高", "하루코"], ["インターハイ", "인터하이"], ["練習", "연습"]])}</section>`;
 }
